@@ -7,7 +7,7 @@ noconsole_str = os.getenv('DECKY_NOCONSOLE', '0')
 noconsole = bool(noconsole_str)
 repo = os.getenv('DECKY_REPO', 'SteamDeckHomebrew/decky-loader')
 branch = os.getenv('DECKY_BRANCH', 'main')
-pr = os.getenv('DECKY_PR', None)
+pr = os.getenv('DECKY_PR', '')  # None would be written into os.environ and stop the binary at start
 with open('build_config.py', 'w') as f:
     f.write(f"""
 import os

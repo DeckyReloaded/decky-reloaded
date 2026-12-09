@@ -1,0 +1,220 @@
+//! Loader settings files (`<settings dir>/<name>.json`), compatible with Decky Loader's `SettingsManager`
+//! (`backend/decky_loader/settings.py`, docs/compat/CONTRACT.md §6.1):
+//!
+//! - the file is created empty when missing and read on open;
+//! - an unreadable file gives empty settings and is replaced by the next write;
+//! - every `set` rewrites the whole file like Python's `json.dump(indent=4, ensure_ascii=False)`, byte for byte,
+//!   keeping key order;
+//! - `*.json` files lying in the Homebrew root are moved into the settings directory.
+
+use std::fs;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+
+use serde_json::ser::{Formatter, PrettyFormatter, Serializer};
+pub use serde_json::{Map, Value};
+
+pub struct Settings {
+    path: PathBuf,
+    values: Map<String, Value>,
+}
+
+impl Settings {
+    /// Opens `<dir>/<name>.json`, creating `dir` and an empty file when missing.
+    pub fn open(dir: &Path, name: &str) -> io::Result<Self> {
+        fs::create_dir_all(dir)?;
+        let path = dir.join(format!("{name}.json"));
+        let mut settings = Self {
+            path,
+            values: Map::new(),
+        };
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&settings.path)
+        {
+            Ok(_) => {}
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => settings.read(),
+            Err(e) => return Err(e),
+        }
+        Ok(settings)
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Re-reads the file. Like Decky, a missing, empty or broken file only logs and leaves the settings empty.
+    pub fn read(&mut self) {
+        match fs::read(&self.path)
+            .map_err(|e| e.to_string())
+            .and_then(|b| parse(&b))
+        {
+            Ok(values) => self.values = values,
+            Err(e) => {
+                eprintln!("settings: cannot read {}: {e}", self.path.display());
+                self.values = Map::new();
+            }
+        }
+    }
+
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        self.values.get(key)
+    }
+
+    pub fn all(&self) -> &Map<String, Value> {
+        &self.values
+    }
+
+    /// Sets one key and writes the file.
+    pub fn set(&mut self, key: &str, value: Value) -> io::Result<()> {
+        self.values.insert(key.to_owned(), value);
+        self.commit()
+    }
+
+    /// Writes the file through a temporary file, so a crash never leaves it half written.
+    pub fn commit(&self) -> io::Result<()> {
+        let tmp = self.path.with_extension("json.tmp");
+        let mut file = fs::File::create(&tmp)?;
+        file.write_all(&to_python_json(&Value::Object(self.values.clone())))?;
+        file.sync_all()?;
+        fs::rename(&tmp, &self.path)
+    }
+}
+
+fn parse(bytes: &[u8]) -> Result<Map<String, Value>, String> {
+    match serde_json::from_slice(bytes).map_err(|e| e.to_string())? {
+        Value::Object(map) => Ok(map),
+        // shortcut: Python would keep a non-object value and fail on the first get; treating it as empty is enough
+        // until a real file like that shows up.
+        other => Err(format!("expected an object, found {other}")),
+    }
+}
+
+/// Moves every `*.json` file from the Homebrew root into the settings directory (Decky's old layout).
+pub fn migrate_root_json(homebrew: &Path, settings_dir: &Path) -> io::Result<()> {
+    fs::create_dir_all(settings_dir)?;
+    for entry in fs::read_dir(homebrew)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name.to_string_lossy().ends_with(".json") {
+            fs::rename(entry.path(), settings_dir.join(name))?;
+        }
+    }
+    Ok(())
+}
+
+/// Gives `dir` to `uid:gid` when it belongs to someone else (Decky does this for the settings directory).
+#[cfg(unix)]
+pub fn ensure_owner(dir: &Path, uid: u32, gid: u32) -> io::Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    if fs::metadata(dir)?.uid() != uid {
+        std::os::unix::fs::chown(dir, Some(uid), Some(gid))?;
+    }
+    Ok(())
+}
+
+/// Serializes like Python's `json.dump(value, indent=4, ensure_ascii=False)`.
+pub fn to_python_json(value: &Value) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut ser = Serializer::with_formatter(
+        &mut out,
+        PythonFormatter(PrettyFormatter::with_indent(b"    ")),
+    );
+    serde::Serialize::serialize(value, &mut ser).expect("writing to a Vec cannot fail");
+    out
+}
+
+struct PythonFormatter<'a>(PrettyFormatter<'a>);
+
+impl Formatter for PythonFormatter<'_> {
+    fn write_f64<W: ?Sized + Write>(&mut self, w: &mut W, v: f64) -> io::Result<()> {
+        w.write_all(python_float_repr(v).as_bytes())
+    }
+    fn begin_array<W: ?Sized + Write>(&mut self, w: &mut W) -> io::Result<()> {
+        self.0.begin_array(w)
+    }
+    fn end_array<W: ?Sized + Write>(&mut self, w: &mut W) -> io::Result<()> {
+        self.0.end_array(w)
+    }
+    fn begin_array_value<W: ?Sized + Write>(&mut self, w: &mut W, first: bool) -> io::Result<()> {
+        self.0.begin_array_value(w, first)
+    }
+    fn end_array_value<W: ?Sized + Write>(&mut self, w: &mut W) -> io::Result<()> {
+        self.0.end_array_value(w)
+    }
+    fn begin_object<W: ?Sized + Write>(&mut self, w: &mut W) -> io::Result<()> {
+        self.0.begin_object(w)
+    }
+    fn end_object<W: ?Sized + Write>(&mut self, w: &mut W) -> io::Result<()> {
+        self.0.end_object(w)
+    }
+    fn begin_object_key<W: ?Sized + Write>(&mut self, w: &mut W, first: bool) -> io::Result<()> {
+        self.0.begin_object_key(w, first)
+    }
+    fn begin_object_value<W: ?Sized + Write>(&mut self, w: &mut W) -> io::Result<()> {
+        self.0.begin_object_value(w)
+    }
+    fn end_object_value<W: ?Sized + Write>(&mut self, w: &mut W) -> io::Result<()> {
+        self.0.end_object_value(w)
+    }
+}
+
+/// Python's `repr(float)`: shortest round-trip digits, positional for exponents -4..16, else `1e+16` style.
+fn python_float_repr(v: f64) -> String {
+    let sci = format!("{v:e}"); // shortest round-trip digits, e.g. "-1.2345e20", "1e-5"
+    let (mantissa, exp) = sci.split_once('e').expect("{:e} always has an exponent");
+    let exp: i32 = exp.parse().expect("integer exponent");
+    let (sign, mantissa) = mantissa
+        .strip_prefix('-')
+        .map_or(("", mantissa), |m| ("-", m));
+    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    if (-4..16).contains(&exp) {
+        let point = exp + 1; // digits before the decimal point
+        let body = if point <= 0 {
+            format!("0.{}{digits}", "0".repeat((-point) as usize))
+        } else if point as usize >= digits.len() {
+            format!("{digits}{}.0", "0".repeat(point as usize - digits.len()))
+        } else {
+            format!(
+                "{}.{}",
+                &digits[..point as usize],
+                &digits[point as usize..]
+            )
+        };
+        format!("{sign}{body}")
+    } else {
+        let frac = if digits.len() > 1 {
+            format!(".{}", &digits[1..])
+        } else {
+            String::new()
+        };
+        let esign = if exp < 0 { '-' } else { '+' };
+        format!("{sign}{}{frac}e{esign}{:02}", &digits[..1], exp.abs())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn float_repr_matches_python() {
+        for (v, want) in [
+            (0.1, "0.1"),
+            (1.0, "1.0"),
+            (-2.5, "-2.5"),
+            (1e-5, "1e-05"),
+            (0.0001, "0.0001"),
+            (1e16, "1e+16"),
+            (3.0e15, "3000000000000000.0"),
+            (123456789012345.6, "123456789012345.6"),
+            (1.2345678901234568e20, "1.2345678901234568e+20"),
+            (5e-324, "5e-324"),
+            (-0.0, "-0.0"),
+            (0.0, "0.0"),
+        ] {
+            assert_eq!(python_float_repr(v), want, "{v}");
+        }
+    }
+}

@@ -1,0 +1,15 @@
+[package]
+name = "drl-settings"
+version = "0.1.0"
+description = "Loader settings files, compatible with Decky Loader's SettingsManager"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[lints]
+workspace = true

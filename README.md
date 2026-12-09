@@ -43,6 +43,8 @@ Decky Loader comes back exactly as it was before. DeckyReloaded's plugins and se
 - Contract test against any loader: `bash tests/compat/run-local.sh --compare tests/compat/baseline/decky-374ac9b-user.json`
   (Linux or WSL, Python 3.14).
 - Installer tests: `python3.14 -W error -m unittest discover -s tests/installer`.
+- Rust core (`crates/`, being moved over from the Python backend piece by piece): `cargo fmt --all --check`,
+  `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo deny check`.
 
 ## Credits
 

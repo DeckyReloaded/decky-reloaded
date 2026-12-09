@@ -1,0 +1,47 @@
+{
+    "pluginOrder": [
+        "Zebra",
+        "Ąłę ünïcödé",
+        "日本語",
+        "emoji 🎮"
+    ],
+    "store": 2,
+    "store-url": "https://example.com/a?b=1&c=\"q\"",
+    "escapes": "tab\t nl\n cr\r bs\\ quote\" ctrl\u0001\u001f del bell\u0007 ff\f bsp\b sep ",
+    "floats": [
+        0.1,
+        1.0,
+        -2.5,
+        1e-05,
+        0.0001,
+        1e+16,
+        123456789012345.6,
+        1.2345678901234568e+20,
+        5e-324,
+        -0.0,
+        3000000000000000.0
+    ],
+    "ints": [
+        0,
+        -1,
+        9007199254740993,
+        -9223372036854775808
+    ],
+    "nested": {
+        "empty_obj": {},
+        "empty_list": [],
+        "deep": {
+            "a": [
+                null,
+                true,
+                false,
+                {
+                    "b": []
+                }
+            ]
+        }
+    },
+    "frozenPlugins": [],
+    "developer.rdt.ip": null,
+    "user_info.user_name": "deck"
+}

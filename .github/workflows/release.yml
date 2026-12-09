@@ -131,6 +131,11 @@ jobs:
     uses: ./.github/workflows/build-linux-arm64.yml
     needs: [create_tag]
 
+  build_core:
+    name: Build tagged core (Linux, x86_64 and arm64)
+    uses: ./.github/workflows/build-core.yml
+    needs: [create_tag]
+
   build_win_x86_64:
     name: Build tagged artifact (Windows, arm64)
     uses: ./.github/workflows/build-win-arm64.yml
@@ -149,7 +154,7 @@ jobs:
   release:
     name: Release tagged artifacts
     runs-on: ubuntu-26.04
-    needs: [create_tag, build_linux_x86_64, build_linux_arm64, build_win_x86_64, build_win_arm64, build_macos]
+    needs: [create_tag, build_linux_x86_64, build_linux_arm64, build_core, build_win_x86_64, build_win_arm64, build_macos]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -185,6 +190,8 @@ jobs:
             dest="./PluginLoader$suffix$ext"
             mv "$source"/PluginLoader$ext "$dest"
           done
+          mv ./temp_artifacts/drl-core/drl-core ./drl-core
+          mv ./temp_artifacts/drl-core-arm64/drl-core ./drl-core-arm64
 
       - name: Pre-release 📦
         if: github.event.inputs.release == 'prerelease'
@@ -194,6 +201,7 @@ jobs:
           tag_name: ${{ needs.create_tag.outputs.tag_name }}
           files: |
             ./PluginLoade*
+            ./drl-core*
             ./dist/decky-reloaded.sh
             ./dist/decky-reloaded-installer.desktop
           prerelease: true
@@ -206,6 +214,7 @@ jobs:
           tag_name: ${{ needs.create_tag.outputs.tag_name }}
           files: |
             ./PluginLoade*
+            ./drl-core*
             ./dist/decky-reloaded.sh
             ./dist/decky-reloaded-installer.desktop
           prerelease: false

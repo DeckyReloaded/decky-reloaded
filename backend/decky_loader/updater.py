@@ -2,7 +2,7 @@ from __future__ import annotations
 from asyncio import sleep
 from logging import getLogger
 from os import getcwd, getenv, path, remove, mkdir
-from typing import TYPE_CHECKING, List, TypedDict
+from typing import TYPE_CHECKING, List, NotRequired, TypedDict
 if TYPE_CHECKING:
     from .main import PluginManager
 from .localplatform.localplatform import chmod, service_restart, service_stop, ON_LINUX, ON_WINDOWS, ON_MAC, ON_ARM64, get_keep_systemd_service, get_selinux
@@ -22,11 +22,26 @@ logger = getLogger("Updater")
 
 # systemd unit of this loader; the unit of Decky Loader is never touched.
 SERVICE_NAME = "decky-reloaded"
+# Rust core started by the unit; it runs this backend (PluginLoader) behind it.
+CORE_NAME = "drl-core"
 
 class RemoteVerAsset(TypedDict):
     name: str
     size: int
     browser_download_url: str
+    digest: NotRequired[str] # "sha256:<hex>", set by GitHub on release assets
+
+
+def check_digest(data: bytes, digest: str | None, name: str):
+    """Raises unless `data` matches the asset's "sha256:<hex>" digest. A missing digest only passes for
+    the loader binary, as in Decky Loader; the core is always checked."""
+    from hashlib import sha256
+    if not digest:
+        if name.startswith(CORE_NAME):
+            raise Exception(f"{name} has no checksum in the release")
+        return
+    if digest.removeprefix("sha256:").lower() != sha256(data).hexdigest():
+        raise Exception(f"Checksum mismatch for {name}")
 class RemoteVer(TypedDict):
     tag_name: str
     prerelease: bool
@@ -168,6 +183,29 @@ class Updater:
 
         return binary_name
     
+    def get_remote_core_name(self):
+        return CORE_NAME + ("-arm64" if ON_ARM64 else "")
+
+    async def download_core(self, asset: RemoteVerAsset):
+        """Replaces the core binary next to this one; the running core keeps its old file until the restart."""
+        name = asset["name"]
+        async with ClientSession(max_field_size=32 * 1024) as web:
+            async with web.request("GET", asset["browser_download_url"], ssl=helpers.get_ssl_context(),
+                                   allow_redirects=True) as res:
+                res.raise_for_status()
+                data = await res.read()
+        check_digest(data, asset.get("digest"), name)
+        target = path.join(getcwd(), CORE_NAME)
+        with open(target + ".new", "wb") as out:
+            out.write(data)
+        chmod(target + ".new", 755, False)
+        shutil.move(target + ".new", target)
+        if get_selinux():
+            from asyncio.subprocess import create_subprocess_exec
+            process = await create_subprocess_exec("chcon", "-t", "bin_t", target)
+            logger.info(f"Setting the executable flag with chcon returned {await process.wait()}")
+        logger.info(f"Updated {CORE_NAME}.")
+
     def get_local_binary_name(self):
         binary_name = "PluginLoader"
 
@@ -176,7 +214,7 @@ class Updater:
 
         return binary_name
 
-    async def download_decky_binary(self, download_url: str, version: str, is_zip: bool = False, size_in_bytes: int | None = None):
+    async def download_decky_binary(self, download_url: str, version: str, is_zip: bool = False, size_in_bytes: int | None = None, digest: str | None = None):
         download_filename = self.get_local_binary_name()
         download_temp_filename = download_filename + ".new"
 
@@ -199,6 +237,13 @@ class Updater:
                         if progress != new_progress:
                             self.context.loop.create_task(self.context.ws.emit("updater/update_download_percentage", new_progress))
                             progress = new_progress
+
+        try:
+            with open(path.join(getcwd(), download_temp_filename), "rb") as downloaded:
+                check_digest(downloaded.read(), digest, download_filename)
+        except Exception:
+            remove(path.join(getcwd(), download_temp_filename))
+            raise
 
         with open(path.join(getcwd(), ".loader.version"), "w", encoding="utf-8") as out:
             out.write(version)
@@ -235,16 +280,26 @@ class Updater:
         version = self.remoteVer["tag_name"]
         download_url = None
         size_in_bytes = None
+        digest = None
         remote_binary_name = self.get_remote_binary_name()
 
         for x in self.remoteVer["assets"]:
             if x["name"] == remote_binary_name:
                 download_url = x["browser_download_url"]
                 size_in_bytes = x["size"]
+                digest = x.get("digest")
                 break
-        
+
         if download_url == None:
             raise Exception("Download url not found")
+
+        if ON_LINUX:
+            # The new unit starts the core, so the core comes first: a failed download changes nothing.
+            core_name = self.get_remote_core_name()
+            core = next((x for x in self.remoteVer["assets"] if x["name"] == core_name), None)
+            if core is None:
+                raise Exception(f"{core_name} not found in release {version}")
+            await self.download_core(core)
 
         service_url = self.get_service_url()
         logger.debug("Retrieved service URL")
@@ -276,7 +331,7 @@ class Updater:
                     mkdir(path.join(getcwd(), ".systemd"))
                 shutil.move(service_file_path, path.join(getcwd(), ".systemd")+f"/{SERVICE_NAME}.service")
             
-        await self.download_decky_binary(download_url, version, size_in_bytes=size_in_bytes)
+        await self.download_decky_binary(download_url, version, size_in_bytes=size_in_bytes, digest=digest)
 
     async def do_restart(self):
         logger.info("Restarting loader for update.")

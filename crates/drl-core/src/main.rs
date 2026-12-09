@@ -8,8 +8,9 @@ use std::time::Duration;
 
 use tokio::process::{Child, Command};
 
-/// Decky's backend gives itself 40 s to shut down (`run_app(shutdown_timeout=40)`).
-const BACKEND_STOP_TIMEOUT: Duration = Duration::from_secs(45);
+/// Below the unit's TimeoutStopSec=15: systemd then kills only the core (KillMode=process), so the core must
+/// stop the backend itself first.
+const BACKEND_STOP_TIMEOUT: Duration = Duration::from_secs(12);
 
 fn fail(msg: &str) -> ExitCode {
     eprintln!("core: {msg}");

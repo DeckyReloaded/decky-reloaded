@@ -8,7 +8,7 @@ User=root
 Restart=always
 KillMode=process
 TimeoutStopSec=15
-ExecStart=/var/lib/decky-reloaded/PluginLoader
+ExecStart=/var/lib/decky-reloaded/drl-core -- /var/lib/decky-reloaded/PluginLoader
 WorkingDirectory=/var/lib/decky-reloaded
 Environment=UNPRIVILEGED_PATH=${HOMEBREW_FOLDER}
 Environment=PRIVILEGED_PATH=${HOMEBREW_FOLDER}

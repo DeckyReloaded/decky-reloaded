@@ -6,7 +6,9 @@ state in files.  python3.14 -W error -m unittest discover -s tests/installer
 
 import hashlib
 import http.server
+import json
 import os
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -71,6 +73,9 @@ class InstallerTest(unittest.TestCase):
         self.binary = self.tmp / "PluginLoader-build"
         self.binary.write_bytes(b"\x7fELF fake loader")
         self.sha = hashlib.sha256(self.binary.read_bytes()).hexdigest()
+        self.core = self.tmp / "drl-core-build"
+        self.core.write_bytes(b"\x7fELF fake core")
+        self.local = ["--file", str(self.binary), "--core-file", str(self.core)]
         self.port = free_port()
         self.server = None
         self.env = {**os.environ, "DRL_SYSROOT": str(self.root), "DRL_SYSTEMCTL": str(stub),
@@ -114,37 +119,115 @@ class InstallerTest(unittest.TestCase):
     def test_install_replaces_decky_and_keeps_data(self):
         self.install_decky()
         self.serve_token()
-        r = self.run_script("install", "--file", str(self.binary), "--sha256", self.sha)
+        r = self.run_script("install", *self.local, "--sha256", self.sha)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.unit_state(DRL), (True, True))
         self.assertEqual(self.unit_state(DECKY), (False, False))
         self.assertEqual((self.drl_dir / "PluginLoader").read_bytes(), self.binary.read_bytes())
+        self.assertEqual((self.drl_dir / "drl-core").read_bytes(), self.core.read_bytes())
         self.assertEqual((self.drl_dir / "decky-was-enabled").read_text().strip(), "yes")
         unit = (self.root / "etc/systemd/system" / DRL).read_text()
         self.assertIn(f"Environment=UNPRIVILEGED_PATH={self.home}/homebrew\n", unit)
         self.assertIn("Conflicts=plugin_loader.service\n", unit)
+        self.assertIn("ExecStart=/var/lib/decky-reloaded/drl-core -- /var/lib/decky-reloaded/PluginLoader\n", unit)
         self.assertEqual(self.user_file.read_text(), '{"keep": true}')
         self.assertTrue((self.home / "homebrew/services/PluginLoader").exists())
         self.assertTrue((self.home / ".steam/steam/.cef-enable-remote-debugging").exists())
 
     def test_embedded_unit_matches_dist_file(self):
         self.serve_token()
-        self.assertEqual(self.run_script("install", "--file", str(self.binary)).returncode, 0)
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         dist = (REPO / "dist" / DRL).read_text().replace("${HOMEBREW_FOLDER}", f"{self.home}/homebrew")
         self.assertEqual((self.root / "etc/systemd/system" / DRL).read_text(), dist)
 
     def test_checksum_mismatch_changes_nothing(self):
         self.install_decky()
-        r = self.run_script("install", "--file", str(self.binary), "--sha256", "0" * 64)
+        r = self.run_script("install", *self.local, "--sha256", "0" * 64)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("checksum mismatch", r.stderr)
         self.assertEqual(self.unit_state(DECKY), (True, True))
         self.assertFalse((self.root / "etc/systemd/system" / DRL).exists())
         self.assertFalse((self.drl_dir / "PluginLoader").exists())
 
+    def test_core_checksum_mismatch_changes_nothing(self):
+        self.install_decky()
+        r = self.run_script("install", *self.local, "--sha256", self.sha, "--core-sha256", "0" * 64)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("checksum mismatch for drl-core", r.stderr)
+        self.assertEqual(self.unit_state(DECKY), (True, True))
+        self.assertEqual(list(self.drl_dir.iterdir()), [])
+
+    def test_local_install_needs_the_core(self):
+        self.install_decky()
+        r = self.run_script("install", "--file", str(self.binary))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("--core-file", r.stderr)
+        self.assertEqual(self.unit_state(DECKY), (True, True))
+
+    def fake_github(self, assets, digest_of=None):
+        """A curl on PATH that serves one release with `assets` ({name: bytes}); real curl for localhost."""
+        gh = self.tmp / "gh"
+        (gh / "files").mkdir(parents=True)
+        listed = []
+        for name, data in assets.items():
+            (gh / "files" / name).write_bytes(data)
+            digest = (digest_of or {}).get(name, hashlib.sha256(data).hexdigest())
+            listed.append({"name": name, "size": len(data), "digest": f"sha256:{digest}",
+                           "browser_download_url": f"https://example.invalid/download/{name}"})
+        (gh / "releases.json").write_text(json.dumps(
+            [{"tag_name": "v0.1.0", "draft": False, "prerelease": False, "assets": listed}]))
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        real = shutil.which("curl")
+        (bin_dir / "curl").write_text(f"""#!/usr/bin/env bash
+all=("$@"); out=""; url=""
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; -H|--max-time) shift ;; -*) ;; *) url="$1" ;; esac; shift; done
+case "$url" in
+  http://127.0.0.1*) exec {real} "${{all[@]}}" ;;
+  */releases) cat {gh}/releases.json ;;
+  *) cp "{gh}/files/${{url##*/}}" "$out" ;;
+esac
+""")
+        (bin_dir / "curl").chmod(0o755)
+        self.env["PATH"] = f"{bin_dir}:{self.env['PATH']}"
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_release_install_downloads_core_and_loader_for_the_cpu(self):
+        self.fake_github({"PluginLoader": b"x86 loader", "drl-core": b"x86 core",
+                          "PluginLoader-arm64": b"arm loader", "drl-core-arm64": b"arm core"})
+        self.env["DRL_ARCH"] = "aarch64"
+        self.serve_token()
+        r = self.run_script("install")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.drl_dir / "PluginLoader").read_bytes(), b"arm loader")
+        self.assertEqual((self.drl_dir / "drl-core").read_bytes(), b"arm core")
+        self.assertEqual((self.drl_dir / ".loader.version").read_text().strip(), "v0.1.0")
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_release_without_core_changes_nothing(self):
+        self.install_decky()
+        self.fake_github({"PluginLoader": b"x86 loader"})
+        self.env["DRL_ARCH"] = "x86_64"
+        r = self.run_script("install")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("has no drl-core build", r.stderr)
+        self.assertEqual(self.unit_state(DECKY), (True, True))
+        self.assertEqual(list(self.drl_dir.iterdir()), [])
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_release_with_a_bad_core_download_changes_nothing(self):
+        self.install_decky()
+        self.fake_github({"PluginLoader": b"x86 loader", "drl-core": b"x86 core"}, {"drl-core": "1" * 64})
+        self.env["DRL_ARCH"] = "x86_64"
+        r = self.run_script("install")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("checksum mismatch for drl-core", r.stderr)
+        self.assertEqual(self.unit_state(DECKY), (True, True))
+        self.assertEqual(list(self.drl_dir.iterdir()), [])
+
     def test_failed_start_goes_back_to_decky(self):
         self.install_decky()
-        r = self.run_script("install", "--file", str(self.binary))  # nothing answers on the port
+        r = self.run_script("install", *self.local)  # nothing answers on the port
         self.assertEqual(r.returncode, 1)
         self.assertIn("did not start", r.stderr)
         self.assertEqual(self.unit_state(DECKY), (True, True))
@@ -156,7 +239,7 @@ class InstallerTest(unittest.TestCase):
     def test_uninstall_restores_decky_and_keeps_data(self):
         self.install_decky()
         self.serve_token()
-        self.assertEqual(self.run_script("install", "--file", str(self.binary)).returncode, 0)
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         r = self.run_script("uninstall")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.unit_state(DECKY), (True, True))
@@ -167,14 +250,14 @@ class InstallerTest(unittest.TestCase):
     def test_uninstall_leaves_disabled_decky_off(self):
         self.install_decky(enabled=False)
         self.serve_token()
-        self.assertEqual(self.run_script("install", "--file", str(self.binary)).returncode, 0)
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         self.assertEqual(self.run_script("uninstall").returncode, 0)
         self.assertEqual(self.unit_state(DECKY), (False, False))
 
     def test_uninstall_recreates_missing_decky_unit(self):
         self.install_decky()
         self.serve_token()
-        self.assertEqual(self.run_script("install", "--file", str(self.binary)).returncode, 0)
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         (self.root / "etc/systemd/system" / DECKY).unlink()  # e.g. /etc reset by a system update
         self.assertEqual(self.run_script("uninstall").returncode, 0)
         self.assertTrue((self.root / "etc/systemd/system" / DECKY).exists())
@@ -184,7 +267,7 @@ class InstallerTest(unittest.TestCase):
         self.install_decky()
         self.serve_token()
         for _ in range(2):
-            self.assertEqual(self.run_script("install", "--file", str(self.binary)).returncode, 0)
+            self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         self.assertEqual((self.drl_dir / "decky-was-enabled").read_text().strip(), "yes")
 
     # Folder swap: the active loader owns ~/homebrew, the other one is parked untouched.
@@ -199,7 +282,7 @@ class InstallerTest(unittest.TestCase):
     def test_switch_parks_decky_folder_untouched(self):
         self.install_decky()
         self.serve_token()
-        self.assertEqual(self.run_script("install", "--file", str(self.binary)).returncode, 0)
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         decky_file = self.park("decky") / "settings/SomePlugin/settings.json"
         self.assertEqual(decky_file.read_text(), '{"keep": true}')
         self.assertTrue((self.hb / ".decky-reloaded").exists())
@@ -215,10 +298,10 @@ class InstallerTest(unittest.TestCase):
     def test_switching_back_to_drl_restores_its_data(self):
         self.install_decky()
         self.serve_token()
-        self.assertEqual(self.run_script("install", "--file", str(self.binary)).returncode, 0)
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         self.user_file.write_text('{"changed": "under DRL"}')
         self.assertEqual(self.run_script("uninstall").returncode, 0)
-        self.assertEqual(self.run_script("install", "--file", str(self.binary)).returncode, 0)
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         self.assertEqual(self.user_file.read_text(), '{"changed": "under DRL"}')
         self.assertEqual((self.park("decky") / "settings/SomePlugin/settings.json").read_text(), '{"keep": true}')
         self.assertFalse(self.park("reloaded").exists())
@@ -226,16 +309,16 @@ class InstallerTest(unittest.TestCase):
     def test_update_does_not_copy_again(self):
         self.install_decky()
         self.serve_token()
-        self.assertEqual(self.run_script("install", "--file", str(self.binary)).returncode, 0)
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         self.user_file.write_text('{"changed": "under DRL"}')
-        self.assertEqual(self.run_script("install", "--file", str(self.binary)).returncode, 0)
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         self.assertEqual(self.user_file.read_text(), '{"changed": "under DRL"}')
         self.assertEqual((self.park("decky") / "settings/SomePlugin/settings.json").read_text(), '{"keep": true}')
 
     def test_not_enough_space_changes_nothing(self):
         self.install_decky()
         self.env["DRL_FREE_KB"] = "1"
-        r = self.run_script("install", "--file", str(self.binary))
+        r = self.run_script("install", *self.local)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("not enough free space", r.stderr)
         self.assertEqual(self.unit_state(DECKY), (True, True))
@@ -245,7 +328,7 @@ class InstallerTest(unittest.TestCase):
     def test_existing_parked_folder_stops_before_any_change(self):
         self.install_decky()
         self.park("decky").mkdir()
-        r = self.run_script("install", "--file", str(self.binary))
+        r = self.run_script("install", *self.local)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("already exists", r.stderr)
         self.assertEqual(self.unit_state(DECKY), (True, True))
@@ -253,7 +336,7 @@ class InstallerTest(unittest.TestCase):
 
     def test_failed_start_puts_decky_folder_back(self):
         self.install_decky()
-        self.assertEqual(self.run_script("install", "--file", str(self.binary)).returncode, 1)
+        self.assertEqual(self.run_script("install", *self.local).returncode, 1)
         self.assertFalse((self.hb / ".decky-reloaded").exists())
         self.assertEqual(self.user_file.read_text(), '{"keep": true}')
         self.assertFalse(self.park("decky").exists())
@@ -261,7 +344,7 @@ class InstallerTest(unittest.TestCase):
     def test_install_without_decky_starts_empty(self):
         subprocess.run(["rm", "-rf", str(self.hb)], check=True)
         self.serve_token()
-        self.assertEqual(self.run_script("install", "--file", str(self.binary)).returncode, 0)
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         self.assertTrue((self.hb / "plugins").is_dir())
         self.assertFalse(self.park("decky").exists())
 

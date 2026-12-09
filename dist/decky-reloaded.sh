@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # DeckyReloaded installer.
 #
-#   decky-reloaded.sh install [--prerelease] [--file PATH [--sha256 HASH]]
+#   decky-reloaded.sh install [--prerelease]
+#   decky-reloaded.sh install --file PATH --core-file PATH [--sha256 HASH] [--core-sha256 HASH]   local build
 #   decky-reloaded.sh uninstall [--keep-files]   go back to Decky Loader
 #   decky-reloaded.sh status
 #   decky-reloaded.sh menu                       interactive (used by the desktop launcher)
@@ -24,6 +25,7 @@ DECKY_UNIT=plugin_loader.service
 UNIT_DIR="$SYSROOT/etc/systemd/system"
 DRL_DIR="$SYSROOT/var/lib/decky-reloaded"
 BIN="$DRL_DIR/PluginLoader"
+CORE="$DRL_DIR/drl-core"  # Rust core; starts PluginLoader behind it
 
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
@@ -112,27 +114,45 @@ as_user() {
     if [ -n "$SYSROOT" ]; then "$@"; else sudo -u "$TARGET_USER" "$@"; fi
 }
 
-asset_name() {
+# Release assets: PluginLoader / drl-core on x86_64, PluginLoader-arm64 / drl-core-arm64 on ARM.
+asset_suffix() {
     case "${DRL_ARCH:-$(uname -m)}" in
-        x86_64|amd64) echo PluginLoader ;;
-        aarch64|arm64) echo PluginLoader-arm64 ;;
+        x86_64|amd64) echo "" ;;
+        aarch64|arm64) echo "-arm64" ;;
         *) die "unsupported CPU architecture $(uname -m)." ;;
     esac
 }
 
-# Prints "tag url size sha256" of the newest stable release (or newest of any kind with --prerelease).
+fail_new() { rm -f "$BIN.new" "$CORE.new"; die "$@"; }
+
+# Sets RELEASE (JSON) and TAG to the newest stable release (or newest of any kind with --prerelease).
 find_release() {
-    local prerelease="$1" asset json auth=()
+    local prerelease="$1" json auth=()
     command -v jq >/dev/null || die "jq is required."
-    asset="$(asset_name)"
     [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
     json="$(curl -fsSL --max-time 30 "${auth[@]}" "https://api.github.com/repos/$REPO/releases")" \
         || die "could not reach GitHub."
-    jq -r --arg a "$asset" --argjson pre "$prerelease" '
-        [.[] | select(.draft | not) | select($pre or (.prerelease | not))][0]
-        | . as $r | (.assets[] | select(.name == $a))
-        | "\($r.tag_name) \(.browser_download_url) \(.size) \(.digest // "" | sub("^sha256:"; ""))"
-    ' <<<"$json" | head -1
+    RELEASE="$(jq -c --argjson pre "$prerelease" \
+        '[.[] | select(.draft | not) | select($pre or (.prerelease | not))][0] // empty' <<<"$json")"
+    [ -n "$RELEASE" ] || die "no release found in $REPO."
+    TAG="$(jq -r .tag_name <<<"$RELEASE")"
+}
+
+check_sha() {  # file, expected sha256 (empty: no check)
+    [ -z "$2" ] || [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] \
+        || fail_new "checksum mismatch for $(basename "$1" .new), nothing was changed."
+}
+
+# Downloads asset $1 of RELEASE to $2, checking its size and checksum.
+fetch_asset() {
+    local name="$1" dest="$2" url="" size="" sha=""
+    read -r url size sha < <(jq -r --arg a "$name" '.assets[] | select(.name == $a)
+        | "\(.browser_download_url) \(.size) \(.digest // "" | sub("^sha256:"; ""))"' <<<"$RELEASE") || true
+    [ -n "$url" ] || fail_new "release $TAG has no $name build."
+    [ -n "$sha" ] || fail_new "release $TAG has no checksum for $name."
+    curl -fL --max-time 600 -o "$dest" "$url" || fail_new "download of $name failed."
+    [ "$(stat -c %s "$dest")" = "$size" ] || fail_new "download of $name is incomplete."
+    check_sha "$dest" "$sha"
 }
 
 write_unit() {
@@ -148,7 +168,7 @@ User=root
 Restart=always
 KillMode=process
 TimeoutStopSec=15
-ExecStart=/var/lib/decky-reloaded/PluginLoader
+ExecStart=/var/lib/decky-reloaded/drl-core -- /var/lib/decky-reloaded/PluginLoader
 WorkingDirectory=/var/lib/decky-reloaded
 Environment=UNPRIVILEGED_PATH=${HOMEBREW_FOLDER}
 Environment=PRIVILEGED_PATH=${HOMEBREW_FOLDER}
@@ -169,12 +189,14 @@ healthy() {
 }
 
 cmd_install() {
-    local prerelease=false file="" sha="" tag url size
+    local prerelease=false file="" sha="" core_file="" core_sha="" tag
     while [ $# -gt 0 ]; do
         case "$1" in
             --prerelease) prerelease=true ;;
             --file) file="${2:?}"; shift ;;
             --sha256) sha="${2:?}"; shift ;;
+            --core-file) core_file="${2:?}"; shift ;;
+            --core-sha256) core_sha="${2:?}"; shift ;;
             *) die "unknown option $1" ;;
         esac
         shift
@@ -185,22 +207,21 @@ cmd_install() {
 
     if [ -n "$file" ]; then
         [ -f "$file" ] || die "$file not found."
+        [ -n "$core_file" ] && [ -f "$core_file" ] || die "--file also needs --core-file with the matching drl-core."
         tag="local"
         cp -f "$file" "$BIN.new"
+        cp -f "$core_file" "$CORE.new"
+        check_sha "$BIN.new" "$sha"
+        check_sha "$CORE.new" "$core_sha"
     else
-        read -r tag url size sha < <(find_release "$prerelease") || true
-        [ -n "${url:-}" ] || die "no release with a $(asset_name) build found in $REPO."
+        find_release "$prerelease"
+        tag="$TAG"
         say "Downloading DeckyReloaded $tag"
-        curl -fL --max-time 600 -o "$BIN.new" "$url" || die "download failed."
-        [ "$(stat -c %s "$BIN.new")" = "$size" ] || { rm -f "$BIN.new"; die "download is incomplete."; }
-        [ -n "$sha" ] || { rm -f "$BIN.new"; die "the release has no checksum."; }
+        fetch_asset "drl-core$(asset_suffix)" "$CORE.new"
+        fetch_asset "PluginLoader$(asset_suffix)" "$BIN.new"
     fi
-    if [ -n "$sha" ] && [ "$(sha256sum "$BIN.new" | cut -d' ' -f1)" != "$sha" ]; then
-        rm -f "$BIN.new"
-        die "checksum mismatch, nothing was changed."
-    fi
-    chmod 755 "$BIN.new"
-    check_switch_to_drl || { rm -f "$BIN.new"; exit 1; }
+    chmod 755 "$BIN.new" "$CORE.new"
+    check_switch_to_drl || { rm -f "$BIN.new" "$CORE.new"; exit 1; }
 
     # Remember once whether Decky Loader was in use, so going back restores exactly that.
     if [ ! -f "$DRL_DIR/decky-was-enabled" ]; then
@@ -213,15 +234,16 @@ cmd_install() {
     "$SYSTEMCTL" stop "$UNIT" >/dev/null 2>&1 || true
 
     if ! switch_to_drl; then
-        rm -f "$BIN.new"
+        rm -f "$BIN.new" "$CORE.new"
         start_decky_if_it_was_on
         die "could not copy ~/homebrew; Decky Loader is back as it was."
     fi
 
+    mv -f "$CORE.new" "$CORE"
     mv -f "$BIN.new" "$BIN"
     echo "$tag" >"$DRL_DIR/.loader.version"
     if [ -z "$SYSROOT" ] && command -v getenforce >/dev/null && [ "$(getenforce)" = Enforcing ]; then
-        chcon -t bin_t "$BIN"
+        chcon -t bin_t "$BIN" "$CORE"
     fi
 
     as_user mkdir -p "$HOMEBREW/plugins"

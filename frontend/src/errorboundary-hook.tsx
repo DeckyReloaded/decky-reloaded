@@ -4,6 +4,7 @@ import { FaExclamationTriangle } from 'react-icons/fa';
 import DeckyErrorBoundary from './components/DeckyErrorBoundary';
 import DeckyIcon from './components/DeckyIcon';
 import Logger from './logger';
+import { findInSteam } from './steam-ui';
 import { CrashAction, CrashGuard } from './utils/crash-guard';
 import {
   ValveReactErrorInfo,
@@ -35,12 +36,15 @@ class ErrorBoundaryHook extends Logger {
 
     // valve writes only the sanest of code
     const exp = /^\(\)=>\([\w$]+\|\|(?:[\w$]+\(|\([\w$]+=)new [\w$]+\),[\w$]+\)$/;
-    const initErrorReportingStore = findModuleExport(
-      (e) =>
-        typeof e == 'function' &&
-        e?.toString &&
-        (exp.test(e.toString()) || e.toString() == '()=>(store||=new CErrorReportingStore,store)'),
-    );
+    const initErrorReportingStore = findInSteam<() => any>('error-store', [
+      () =>
+        findModuleExport(
+          (e) =>
+            typeof e == 'function' &&
+            e?.toString &&
+            (exp.test(e.toString()) || e.toString() == '()=>(store||=new CErrorReportingStore,store)'),
+        ),
+    ]);
 
     if (!initErrorReportingStore) {
       this.error('could not find initErrorReportingStore! error boundary hook disabled!');

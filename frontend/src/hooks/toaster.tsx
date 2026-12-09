@@ -29,7 +29,7 @@ class Toaster extends Logger {
     window.__TOASTER_INSTANCE?.deinit?.();
     window.__TOASTER_INSTANCE = this;
 
-    const ValveToastRenderer = findInSteam('toast renderer', [
+    const ValveToastRenderer = findInSteam('toast-renderer', [
       () => findVar((e) => typeof e == 'function' && e?.toString?.()?.includes('controller:`notification`,method:')),
       () => findModuleExport((e) => e?.toString?.()?.includes(`controller:"notification",method:`)),
     ]);

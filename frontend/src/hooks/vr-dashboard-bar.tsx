@@ -5,6 +5,7 @@ import { ReactNode, createElement } from 'react';
 
 import PluginBoundary from '../components/PluginBoundary';
 import Logger from '../logger';
+import { findInSteam } from '../steam-ui';
 
 declare global {
   interface Window {
@@ -43,8 +44,12 @@ class VRDashboardBarHook extends Logger {
   }
 
   init() {
-    this.barButton = findVar((e) => e?.render?.toString()?.includes('VRDashboardBarSmallButtonActive'));
-    const barComponent = findVar((e) => e?.type?.toString()?.includes('vrLocation==`dashboard-bar`'));
+    this.barButton = findInSteam('vr-bar-button', [
+      () => findVar((e) => e?.render?.toString()?.includes('VRDashboardBarSmallButtonActive')),
+    ]);
+    const barComponent = findInSteam('vr-bar', [
+      () => findVar((e) => e?.type?.toString()?.includes('vrLocation==`dashboard-bar`')),
+    ]);
 
     this.barPatch = afterPatch(barComponent, 'type', (_, ret) => {
       const nodes = findInReactTree(ret, (x) => x?.length > 6);

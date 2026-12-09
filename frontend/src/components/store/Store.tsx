@@ -29,7 +29,7 @@ const StorePage: FC<{}> = () => {
   const [pluginCount, setPluginCount] = useState<number | null>(null);
   const tabCountClass = useMemo(
     () =>
-      findInSteam<string>('store tab counter class', [
+      findInSteam<string>('store-tab-count', [
         () => tabsClasses.TabCount,
         () => findModule((m) => m?.TabCount && m?.TabTitle)?.TabCount,
       ]),

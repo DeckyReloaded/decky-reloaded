@@ -17,6 +17,9 @@ All notable changes to DeckyReloaded, newest first.
   route list or the Quick Access menu with it. Plugin parts drawn over Steam's interface (global components,
   notifications) disappear when they crash instead of covering the screen with the crash screen.
 - On the Steam beta, startup tries again when Steam reloads while the loader is reading its modules.
+- Fixes for Steam updates can arrive as data: the loader downloads extra ways to find Steam's parts
+  (`lookups.json` in DeckyReloaded/steam-watch) at most every 6 hours and uses them from its next start. The file
+  only says what to look for, never runs code; entries that do not follow the format are ignored.
 
 ### 🔧 Changed
 

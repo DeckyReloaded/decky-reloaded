@@ -36,7 +36,7 @@ const esmPopupClasses = {
 
 // Webpack Steam has every toast class in one module; on ES modules Steam @decky/ui 5 maps them (popup ones are fixed).
 type Classes = Record<string, string>;
-const [popupClasses, templateClasses]: [Classes, Classes] = findInSteam<[Classes, Classes]>('toast classes', [
+const [popupClasses, templateClasses]: [Classes, Classes] = findInSteam<[Classes, Classes]>('toast-classes', [
   () => (isEsmSteam() ? [esmPopupClasses, toastClasses] : null),
   () => {
     const m = findClassModule((m) => m.ShortTemplate);

@@ -62,7 +62,7 @@ class RouterHook extends Logger {
     const isOldRoute = (e: any) => typeof e == 'function' && /routePath:null===\(.=.\.match\)/.test(e.toString());
     const routerStackModule = () =>
       Object.values(findModuleByExport((e) => typeof e == 'string' && e == 'router-backstack', 20));
-    this.Route = findInSteam('Route component', [
+    this.Route = findInSteam('route', [
       () => findVar(isRoute),
       () => routerStackModule().find(isRoute),
       () => routerStackModule().find(isOldRoute),

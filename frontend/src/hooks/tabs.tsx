@@ -48,7 +48,7 @@ class TabsHook extends Logger {
 
   init() {
     const isQamRenderer = (e: any) => e?.type?.toString?.()?.includes('QuickAccessMenuBrowserView');
-    const qamModule = findInSteam('Quick Access menu module', [
+    const qamModule = findInSteam('quick-access-menu', [
       () => findModuleScopeByVar(isQamRenderer),
       () => findModuleByExport(isQamRenderer),
     ]);

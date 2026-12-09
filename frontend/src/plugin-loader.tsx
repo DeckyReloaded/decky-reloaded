@@ -38,7 +38,7 @@ import VRDashboardBarHook from './hooks/vr-dashboard-bar';
 import Logger from './logger';
 import { NotificationService } from './notification-service';
 import { DisabledPlugin, InstallType, Plugin, PluginLoadType } from './plugin';
-import { isEsmSteam, startFeature } from './steam-ui';
+import { isEsmSteam, refreshSteamLookups, startFeature } from './steam-ui';
 import { deinitSteamFixes, initSteamFixes } from './steamfixes';
 import { PluginUpdateMapping, checkForPluginUpdates } from './store';
 import { getVersionInfo } from './updater';
@@ -435,6 +435,7 @@ class PluginLoader extends Logger {
     this.frozenPluginsService.init();
     this.hiddenPluginsService.init();
     this.notificationService.init();
+    refreshSteamLookups();
   }
 
   public deinit() {

@@ -20,6 +20,10 @@ on:
           - patch
           - minor
           - major
+      version:
+        type: string
+        description: Exact version without "v", e.g. 0.1.0 or 0.1.1-pre1 (overrides the bump)
+        default: ''
 
 permissions:
   contents: write
@@ -51,7 +55,14 @@ jobs:
 
     - name: Prepare tag ⚙️
       id: ready_tag
+      env:
+        EXACT: ${{ github.event.inputs.version }}
       run: |
+        if [[ -n "$EXACT" ]]; then
+          [[ "$EXACT" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-pre[0-9]+)?$ ]] || { echo "bad version: $EXACT"; exit 1; }
+          echo "tag_name=v$EXACT" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
         export VERSION=${{ steps.latest_release.outputs.release }}
         echo "VERS: $VERSION"
         if [[ ${{github.event.inputs.release}} == "release" ]]; then
@@ -193,6 +204,22 @@ jobs:
           mv ./temp_artifacts/drl-core/drl-core ./drl-core
           mv ./temp_artifacts/drl-core-arm64/drl-core ./drl-core-arm64
 
+      - name: Release notes from CHANGELOG 📝
+        env:
+          TAG: ${{ needs.create_tag.outputs.tag_name }}
+        run: |
+          ver="${TAG#v}"; ver="${ver%%-pre*}"
+          {
+            if [[ "$ver" == 0.* ]]; then
+              echo "> **Early alpha.** Tested only on the maintainer's own device. Going back to Decky Loader is one command:"
+              echo "> \`curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/decky-reloaded.sh | sudo bash -s -- uninstall\`"
+              echo
+            fi
+            awk -v v="$ver" '$0 == "## [" v "]" || index($0, "## [" v "] ") == 1 {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md
+          } > notes.md
+          grep -q '^### ' notes.md || { echo "CHANGELOG.md has no section for $ver"; exit 1; }
+          cat notes.md
+
       - name: Pre-release 📦
         if: github.event.inputs.release == 'prerelease'
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
@@ -205,7 +232,7 @@ jobs:
             ./dist/decky-reloaded.sh
             ./dist/decky-reloaded-installer.desktop
           prerelease: true
-          generate_release_notes: true
+          body_path: notes.md
       - name: Release 📦
         if: github.event.inputs.release == 'release'
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
@@ -218,4 +245,4 @@ jobs:
             ./dist/decky-reloaded.sh
             ./dist/decky-reloaded-installer.desktop
           prerelease: false
-          generate_release_notes: true
+          body_path: notes.md

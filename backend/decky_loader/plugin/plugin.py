@@ -2,7 +2,8 @@ from asyncio import CancelledError, Task, create_task, sleep, wait
 from json import dumps, load, loads
 from logging import getLogger
 from os import path
-from multiprocessing import Process
+import multiprocessing
+from multiprocessing.process import BaseProcess
 from time import time
 from traceback import format_exc
 
@@ -16,6 +17,13 @@ from ..helpers import get_homebrew_path, mkdir_as_user
 from typing import Any, Callable, Coroutine, Dict, List
 
 EmittedEventCallbackType = Callable[[str, Any], Coroutine[Any, Any, Any]]
+
+# Plugins start from the forkserver (Python's default on Linux since 3.14) with the shared host preloaded: host.py.
+if "forkserver" in multiprocessing.get_all_start_methods():
+    _processes = multiprocessing.get_context("forkserver")
+    _processes.set_forkserver_preload(["decky_loader.plugin.host"])
+else:
+    _processes = multiprocessing.get_context()
 
 class PluginWrapper:
     def __init__(self, file: str, plugin_directory: str, plugin_path: str, emit_callback: EmittedEventCallbackType) -> None:
@@ -59,7 +67,7 @@ class PluginWrapper:
                 chmod(plugin_json_path, 755, False)
 
         self.sandboxed_plugin = SandboxedPlugin(self.name, self.passive, self.flags, self.file, self.plugin_directory, self.plugin_path, self.version, self.author, self.api_version)
-        self.proc: Process | None = None
+        self.proc: BaseProcess | None = None
         self._socket = LocalSocket()
         self._listener_task: Task[Any]
         self._method_call_requests: Dict[str, MethodCallRequest] = {}
@@ -139,7 +147,7 @@ class PluginWrapper:
     def start(self):
         if self.passive:
             return self
-        self.proc = Process(target=self.sandboxed_plugin.initialize, args=[self._socket])
+        self.proc = _processes.Process(target=self.sandboxed_plugin.initialize, args=[self._socket])
         self.proc.start()
         self._listener_task = create_task(self._response_listener())
         return self

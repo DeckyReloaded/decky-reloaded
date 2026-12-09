@@ -1,0 +1,4 @@
+{"run": 1, "stop_s": 0.32, "ready_s": 1.94, "plugins_s": 1.95, "processes": 27, "pss_mib": 395.2, "rss_mib": 1028.7, "cgroup_mib": 441.3, "cpu_idle_pct": 0.99}
+{"run": 2, "stop_s": 0.71, "ready_s": 1.64, "plugins_s": 1.64, "processes": 27, "pss_mib": 398.5, "rss_mib": 1031.7, "cgroup_mib": 453.1, "cpu_idle_pct": 1.0}
+{"run": 3, "stop_s": 0.8, "ready_s": 1.64, "plugins_s": 1.65, "processes": 27, "pss_mib": 397.2, "rss_mib": 1029.6, "cgroup_mib": 443.1, "cpu_idle_pct": 1.02}
+{"label": "DRL shared host, 18 plugins", "unit": "decky-reloaded", "plugins": 18, "runs": 3, "machine": "x86_64", "stop_s": 0.71, "ready_s": 1.64, "plugins_s": 1.65, "processes": 27, "pss_mib": 397.2, "rss_mib": 1029.6, "cgroup_mib": 443.1, "cpu_idle_pct": 1.0}

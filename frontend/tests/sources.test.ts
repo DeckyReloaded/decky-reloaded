@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import {
   DECKYHUB_URL,
+  DECKY_EXTENDED_URL,
   DECKY_RELOADED_LIST_URL,
   GithubRateLimitError,
   RELEASE_FRESH_MS,
@@ -227,6 +228,7 @@ test('sources: defaults, saved order, legacy custom store URL', () => {
   assert.deepEqual(resolveSources(null, 0, null), [
     { url: DECKY_RELOADED_LIST_URL, enabled: true, builtin: true },
     { url: DECKYHUB_URL, enabled: true, builtin: true },
+    { url: DECKY_EXTENDED_URL, enabled: true, builtin: true },
   ]);
 
   const saved = [
@@ -240,18 +242,22 @@ test('sources: defaults, saved order, legacy custom store URL', () => {
     { url: DECKYHUB_URL, enabled: false, builtin: true },
     { url: 'https://mine.example/list.json', enabled: true },
     { url: DECKY_RELOADED_LIST_URL, enabled: true, builtin: true },
+    { url: DECKY_EXTENDED_URL, enabled: true, builtin: true },
     { url: 'https://custom.example/plugins', enabled: true, legacy: true },
   ]);
   assert.deepEqual(sourcesToSetting(list), [
     { url: DECKYHUB_URL, enabled: false },
     { url: 'https://mine.example/list.json', enabled: true },
     { url: DECKY_RELOADED_LIST_URL, enabled: true },
+    { url: DECKY_EXTENDED_URL, enabled: true },
   ]);
 
   // store 0/1 or an invalid URL add nothing; "2" as a string still counts.
-  assert.equal(resolveSources(null, 1, 'https://custom.example/plugins').length, 2);
-  assert.equal(resolveSources(null, 2, 'not a url').length, 2);
-  assert.equal(resolveSources(null, '2', 'https://custom.example/plugins').length, 3);
+  assert.equal(resolveSources(null, 1, 'https://custom.example/plugins').length, 3);
+  assert.equal(resolveSources(null, 2, 'not a url').length, 3);
+  assert.equal(resolveSources(null, '2', 'https://custom.example/plugins').length, 4);
+  // Decky Extended set as Decky's custom store becomes the built-in source, not a second copy.
+  assert.equal(resolveSources(null, 2, DECKY_EXTENDED_URL).length, 3);
 });
 
 test('DeckyHub releases are kept across restarts, revalidated by ETag and survive the rate limit', async () => {

@@ -3,7 +3,7 @@
 A plugin loader for the Steam Deck and other SteamOS / Gamescope handhelds. It runs every
 [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) plugin without changes.
 
-**Independent fork of Decky Loader, not affiliated with SteamDeckHomebrew.** See [Credits](#credits).
+**Independent fork of Decky Loader, not affiliated with SteamDeckHomebrew or Valve.** See [Credits](#credits).
 
 > Status: in development, not released yet.
 
@@ -11,7 +11,7 @@ A plugin loader for the Steam Deck and other SteamOS / Gamescope handhelds. It r
 
 - **Drop-in replacement:** everything that works on Decky Loader works on DeckyReloaded, plugins included.
 - **Stability:** plugins isolated and restarted after a crash, a safe mode when the Steam UI keeps crashing.
-- **No central store:** you choose where plugins come from (DeckyReloaded's list, DeckyHub, any Decky-format store).
+- **No central store:** you choose where plugins come from (DeckyReloaded's list, DeckyHub, Decky Extended, any Decky-format store).
 - **Safety from the loader:** permissions shown before install, checked downloads, a block list.
 - **Handhelds:** SteamOS, Bazzite, CachyOS Handheld and Armada, on x86_64 and ARM64.
 

@@ -20,7 +20,8 @@ All notable changes to DeckyReloaded, newest first.
 - If DeckyReloaded does not start after installing, Decky Loader comes back by itself.
 
 **Store**
-- Plugin sources: DeckyReloaded's list and DeckyHub by default, any other source (also in Decky store format) by URL.
+- Plugin sources: DeckyReloaded's list, DeckyHub and Decky Extended by default, any other source (also in Decky
+  store format) by URL.
 - Plugin cards show the source, whether the author used AI, and a warning when a download has no checksum.
 - DeckyHub releases are remembered for an hour, also across restarts, so GitHub's limit of 60 checks per hour is
   rarely reached; when it is, the store says when to try again.

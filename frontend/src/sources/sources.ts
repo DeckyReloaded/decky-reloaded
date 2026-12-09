@@ -48,10 +48,12 @@ export interface SourceEntry {
 
 export const DECKY_RELOADED_LIST_URL = 'https://raw.githubusercontent.com/DeckyReloaded/plugin-list/list/plugins.json';
 export const DECKYHUB_URL = 'https://raw.githubusercontent.com/mazillka/deckyhub-registry/main/registry/apps.json';
+export const DECKY_EXTENDED_URL = 'https://decky-extended-plugins.beallio.com/plugins.json';
 
 export const DEFAULT_SOURCES: { url: string; name: string }[] = [
   { url: DECKY_RELOADED_LIST_URL, name: 'DeckyReloaded' },
   { url: DECKYHUB_URL, name: 'DeckyHub' },
+  { url: DECKY_EXTENDED_URL, name: 'Decky Extended' },
 ];
 
 const LEGACY_CUSTOM_STORE = 2;

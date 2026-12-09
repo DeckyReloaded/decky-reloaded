@@ -151,6 +151,11 @@ jobs:
     runs-on: ubuntu-26.04
     needs: [create_tag, build_linux_x86_64, build_linux_arm64, build_win_x86_64, build_win_arm64, build_macos]
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: dist
+
       - name: Fetch package artifacts ⬇️
         uses: actions/download-artifact@v8
         with:
@@ -189,6 +194,8 @@ jobs:
           tag_name: ${{ needs.create_tag.outputs.tag_name }}
           files: |
             ./PluginLoade*
+            ./dist/decky-reloaded.sh
+            ./dist/decky-reloaded-installer.desktop
           prerelease: true
           generate_release_notes: true
       - name: Release 📦
@@ -199,5 +206,7 @@ jobs:
           tag_name: ${{ needs.create_tag.outputs.tag_name }}
           files: |
             ./PluginLoade*
+            ./dist/decky-reloaded.sh
+            ./dist/decky-reloaded-installer.desktop
           prerelease: false
           generate_release_notes: true

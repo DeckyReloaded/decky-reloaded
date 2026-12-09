@@ -1,0 +1,9 @@
+#!/usr/bin/env xdg-open
+[Desktop Entry]
+Name=DeckyReLoaded installer
+Comment=Install, update or remove DeckyReLoaded
+Exec=bash -c 'f="$(mktemp)"; if curl -fsSL --connect-timeout 60 -o "$f" https://github.com/DeckyReLoaded/decky-reloaded/releases/latest/download/decky-reloaded.sh; then bash "$f" menu; else echo "Could not download the installer. Check your internet connection."; fi; rm -f "$f"; read -rp "Press Enter to close."'
+Icon=steamdeck-gaming-return
+Terminal=true
+Type=Application
+StartupNotify=false

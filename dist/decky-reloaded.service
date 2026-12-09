@@ -1,0 +1,17 @@
+[Unit]
+Description=DeckyReLoaded plugin loader
+After=network.target
+Conflicts=plugin_loader.service
+[Service]
+Type=simple
+User=root
+Restart=always
+KillMode=process
+TimeoutStopSec=15
+ExecStart=/var/lib/decky-reloaded/PluginLoader
+WorkingDirectory=/var/lib/decky-reloaded
+Environment=UNPRIVILEGED_PATH=${HOMEBREW_FOLDER}
+Environment=PRIVILEGED_PATH=${HOMEBREW_FOLDER}
+Environment=LOG_LEVEL=INFO
+[Install]
+WantedBy=multi-user.target

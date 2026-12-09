@@ -4,6 +4,20 @@ All notable changes to DeckyReloaded, newest first.
 
 ## [Unreleased]
 
+### ✨ Added
+
+- Works on the Steam beta client as well as the stable one: the loader detects how Steam's UI is built and loads
+  the matching `@decky/ui` (4 for stable, 5 for beta).
+- Plugin API version 3 from Decky Loader 4.0: plugins can patch Quick Access tabs.
+- A DeckyReloaded button in the SteamVR dashboard bar (Steam beta).
+
+### 🔧 Changed
+
+- When a Steam update breaks one loader feature (toasts, the Quick Access tab, routes), only that feature stops
+  and the log says what was not found; the loader and plugins keep running.
+- Developer settings: the text fields sit below their buttons, as in Decky Loader 4.0.
+- With React DevTools enabled, startup no longer shows a notice and waits 5 seconds.
+
 ## [0.1.0] - 2026-12-09
 
 ### ✨ Added

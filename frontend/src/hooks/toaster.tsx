@@ -8,9 +8,11 @@ import {
   injectFCTrampoline,
   replacePatch,
 } from '@decky/ui';
+import { findVar } from '@decky/ui-esm';
 
-import Toast from './components/Toast';
-import Logger from './logger';
+import Toast from '../components/Toast';
+import Logger from '../logger';
+import { findInSteam } from '../steam-ui';
 
 declare global {
   interface Window {
@@ -27,7 +29,11 @@ class Toaster extends Logger {
     window.__TOASTER_INSTANCE?.deinit?.();
     window.__TOASTER_INSTANCE = this;
 
-    const ValveToastRenderer = findModuleExport((e) => e?.toString?.()?.includes(`controller:"notification",method:`));
+    const ValveToastRenderer = findInSteam('toast renderer', [
+      () => findVar((e) => typeof e == 'function' && e?.toString?.()?.includes('controller:`notification`,method:')),
+      () => findModuleExport((e) => e?.toString?.()?.includes(`controller:"notification",method:`)),
+    ]);
+    if (!ValveToastRenderer) return;
     // TODO find a way to undo this if possible?
     const patchedRenderer = injectFCTrampoline(ValveToastRenderer);
     this.toastPatch = replacePatch(patchedRenderer, 'component', (args: any[]) => {

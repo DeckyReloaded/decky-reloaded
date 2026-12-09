@@ -1,5 +1,3 @@
-import { sleep } from '@decky/ui';
-
 import Logger from './logger';
 
 declare global {
@@ -229,7 +227,7 @@ export class WSRouter extends Logger {
 
   async onError(error: any) {
     this.error('WS DISCONNECTED', error);
-    await sleep(5000);
+    await new Promise((r) => setTimeout(r, 5000)); // DFL may not be loaded yet
     await this.connect();
   }
 

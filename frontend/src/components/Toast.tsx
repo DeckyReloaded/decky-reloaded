@@ -1,8 +1,10 @@
 import type { ToastData } from '@decky/api';
 import { Focusable, Navigation, findClassModule, joinClassNames } from '@decky/ui';
+import { toastClasses } from '@decky/ui-esm';
 import { FC, memo } from 'react';
 
 import Logger from '../logger';
+import { findInSteam, isEsmSteam } from '../steam-ui';
 
 const logger = new Logger('ToastRenderer');
 
@@ -23,7 +25,24 @@ interface ToastRendererProps extends ToastProps {
   location: ToastLocation;
 }
 
-const templateClasses = findClassModule((m) => m.ShortTemplate) || {};
+const esmPopupClasses = {
+  ShortTemplate: 'kg8VJS07NZk-',
+  Content: 'vjeKRorxqWY-',
+  Header: 'UWjdKshdhD8-',
+  Icon: 'q9vQBNOskjU-',
+  Title: 'RZ1644uUH-k-',
+  Body: '_5LTIC-a3DVw-',
+};
+
+// Webpack Steam has every toast class in one module; on ES modules Steam @decky/ui 5 maps them (popup ones are fixed).
+type Classes = Record<string, string>;
+const [popupClasses, templateClasses]: [Classes, Classes] = findInSteam<[Classes, Classes]>('toast classes', [
+  () => (isEsmSteam() ? [esmPopupClasses, toastClasses] : null),
+  () => {
+    const m = findClassModule((m) => m.ShortTemplate);
+    return m ? [m, m] : null;
+  },
+]) ?? [{}, {}];
 
 // These are memoized as they like to randomly rerender
 
@@ -32,15 +51,15 @@ const GamepadUIPopupToast: FC<Omit<ToastProps, 'newIndicator'>> = memo(({ toast 
     <div
       style={{ '--toast-duration': `${toast.duration}ms` } as React.CSSProperties}
       onClick={toast.onClick}
-      className={joinClassNames(templateClasses.ShortTemplate, toast.className || '', 'DeckyGamepadUIPopupToast')}
+      className={joinClassNames(popupClasses.ShortTemplate, toast.className || '', 'DeckyGamepadUIPopupToast')}
     >
       {toast.logo && <div className={templateClasses.StandardLogoDimensions}>{toast.logo}</div>}
-      <div className={joinClassNames(templateClasses.Content, toast.contentClassName || '')}>
-        <div className={templateClasses.Header}>
-          {toast.icon && <div className={templateClasses.Icon}>{toast.icon}</div>}
-          <div className={templateClasses.Title}>{toast.title}</div>
+      <div className={joinClassNames(popupClasses.Content, toast.contentClassName || '')}>
+        <div className={popupClasses.Header}>
+          {toast.icon && <div className={popupClasses.Icon}>{toast.icon}</div>}
+          <div className={popupClasses.Title}>{toast.title}</div>
         </div>
-        <div className={templateClasses.Body}>{toast.body}</div>
+        <div className={popupClasses.Body}>{toast.body}</div>
       </div>
     </div>
   );

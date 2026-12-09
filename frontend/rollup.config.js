@@ -25,6 +25,10 @@ export default defineConfig([
         react: 'SP_REACT',
         'react/jsx-runtime': 'SP_JSX',
         'react-dom': 'SP_REACTDOM',
+        // Loader code uses the @decky/ui that src/index.ts picks for this Steam build
+        '@decky/ui': 'DFL',
+        // Names that exist only in @decky/ui 5 (ES modules Steam); call them only when isEsmSteam()
+        '@decky/ui-esm': 'DFL',
         // hack to shut up react-markdown
         process: '{cwd: () => {}}',
         path: '{dirname: () => {}, join: () => {}, basename: () => {}, extname: () => {}}',

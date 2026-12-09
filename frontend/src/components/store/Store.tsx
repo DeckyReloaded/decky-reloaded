@@ -9,12 +9,14 @@ import {
   TextField,
   findModule,
 } from '@decky/ui';
+import { tabsClasses } from '@decky/ui-esm';
 import { Dispatch, FC, SetStateAction, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import logo from '../../../assets/plugin_store.png';
 import Logger from '../../logger';
 import { findSourcePlugin, sourceLabel } from '../../sources/sources';
+import { findInSteam } from '../../steam-ui';
 import { SortDirections, SortOptions, SourceLoadResult, SourcePlugin, loadSourcePlugins } from '../../store';
 import { useDeckyState } from '../DeckyState';
 import ExternalLink from '../ExternalLink';
@@ -25,10 +27,14 @@ const logger = new Logger('Store');
 const StorePage: FC<{}> = () => {
   const [currentTabRoute, setCurrentTabRoute] = useState<string>('browse');
   const [pluginCount, setPluginCount] = useState<number | null>(null);
-  const { TabCount } = findModule((m) => {
-    if (m?.TabCount && m?.TabTitle) return true;
-    return false;
-  });
+  const tabCountClass = useMemo(
+    () =>
+      findInSteam<string>('store tab counter class', [
+        () => tabsClasses.TabCount,
+        () => findModule((m) => m?.TabCount && m?.TabTitle)?.TabCount,
+      ]),
+    [],
+  );
 
   const { t } = useTranslation();
 
@@ -51,7 +57,7 @@ const StorePage: FC<{}> = () => {
               title: t('Store.store_tabs.title'),
               content: <BrowseTab setPluginCount={setPluginCount} />,
               id: 'browse',
-              renderTabAddon: () => <span className={TabCount}>{pluginCount}</span>,
+              renderTabAddon: () => <span className={tabCountClass}>{pluginCount}</span>,
             },
             {
               title: t('Store.store_tabs.about'),

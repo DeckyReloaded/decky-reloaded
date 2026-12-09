@@ -20,6 +20,9 @@ if TYPE_CHECKING:
 
 logger = getLogger("Updater")
 
+# systemd unit of this loader; the unit of Decky Loader is never touched.
+SERVICE_NAME = "decky-reloaded"
+
 class RemoteVerAsset(TypedDict):
     name: str
     size: int
@@ -80,19 +83,10 @@ class Updater:
     async def _get_branch(self, manager: SettingsManager):
         return self.get_branch(manager)
 
-    # retrieve relevant service file's url for each branch
+    # one service file for every branch
     def get_service_url(self):
         logger.debug("Getting service URL")
-        branch = self.get_branch(self.context.settings)
-        match branch:
-            case 0:
-                url = f"https://raw.githubusercontent.com/{self.repo}/{self.git_branch}/dist/plugin_loader-release.service"
-            case 1 | 2:
-                url = f"https://raw.githubusercontent.com/{self.repo}/{self.git_branch}/dist/plugin_loader-prerelease.service"
-            case _:
-                logger.error("You have an invalid branch set... Defaulting to prerelease service, please send the logs to the devs!")
-                url = f"https://raw.githubusercontent.com/{self.repo}/{self.git_branch}/dist/plugin_loader-prerelease.service"
-        return str(url)
+        return f"https://raw.githubusercontent.com/{self.repo}/{self.git_branch}/dist/{SERVICE_NAME}.service"
 
     async def get_version_info(self):
         return {
@@ -262,33 +256,33 @@ class Updater:
                     logger.debug("Downloading service file")
                     data = await res.content.read()
                 logger.debug(str(data))
-                service_file_path = path.join(getcwd(), "plugin_loader.service")
+                service_file_path = path.join(getcwd(), f"{SERVICE_NAME}.service")
                 try:
-                    with open(path.join(getcwd(), "plugin_loader.service"), "wb") as out:
+                    with open(path.join(getcwd(), f"{SERVICE_NAME}.service"), "wb") as out:
                         out.write(data)
                 except Exception as e:
                     logger.error(f"Error at %s", exc_info=e)
-                with open(path.join(getcwd(), "plugin_loader.service"), "r", encoding="utf-8") as service_file:
+                with open(path.join(getcwd(), f"{SERVICE_NAME}.service"), "r", encoding="utf-8") as service_file:
                     service_data = service_file.read()
                 service_data = service_data.replace("${HOMEBREW_FOLDER}", helpers.get_homebrew_path())
-                with open(path.join(getcwd(), "plugin_loader.service"), "w", encoding="utf-8") as service_file:
+                with open(path.join(getcwd(), f"{SERVICE_NAME}.service"), "w", encoding="utf-8") as service_file:
                         service_file.write(service_data)
                     
                 logger.debug("Saved service file")
                 logger.debug("Copying service file over current file.")
-                shutil.copy(service_file_path, "/etc/systemd/system/plugin_loader.service")
+                shutil.copy(service_file_path, f"/etc/systemd/system/{SERVICE_NAME}.service")
                 if not path.exists(path.join(getcwd(), ".systemd")):
                     mkdir(path.join(getcwd(), ".systemd"))
-                shutil.move(service_file_path, path.join(getcwd(), ".systemd")+"/plugin_loader.service")
+                shutil.move(service_file_path, path.join(getcwd(), ".systemd")+f"/{SERVICE_NAME}.service")
             
         await self.download_decky_binary(download_url, version, size_in_bytes=size_in_bytes)
 
     async def do_restart(self):
         logger.info("Restarting loader for update.")
-        await service_restart("plugin_loader", block=False)
+        await service_restart(SERVICE_NAME, block=False)
 
     async def do_shutdown(self):
-        await service_stop("plugin_loader")
+        await service_stop(SERVICE_NAME)
 
     async def get_testing_versions(self) -> List[TestingVersion]:
         result: List[TestingVersion] = []

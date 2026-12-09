@@ -33,3 +33,6 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🔧 Changed
 - **Store:** plugin sources replace the store channel setting; a custom store URL set before stays as a source.
+
+### 🐛 Fixed
+- Plugins could miss their `_unload` and be killed after 5 seconds when the loader stopped; they now stop cleanly.

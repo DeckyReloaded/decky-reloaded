@@ -245,7 +245,7 @@ async def main_async(args) -> dict:
         (backend / "decky_loader" / "static").mkdir(exist_ok=True)
         cmd = [sys.executable, str(backend / "main.py")]
     if args.core:
-        cmd = [str(args.core), "--", *cmd]
+        cmd = [str(args.core.resolve()), "--", *cmd]  # the loader runs with cwd=tmp
     log_path = tmp / "loader.log"
     with open(log_path, "wb") as log:
         proc = subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, cwd=tmp,

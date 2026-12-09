@@ -123,7 +123,12 @@ class UnixSocket:
                     asyncio.create_task(self._write_single_line(writer, res))
 
             line = await self._read_single_line(reader)
-            asyncio.create_task(self.on_new_message(line)).add_done_callback(_)
+            if line:
+                asyncio.create_task(self.on_new_message(line)).add_done_callback(_)
+            # At EOF reads return at once without yielding; looping on would block the plugin's event loop,
+            # so its SIGTERM handler (and _unload) never ran and the loader had to SIGKILL it.
+            if reader.at_eof():
+                break
             
 class PortSocket (UnixSocket):
     def __init__(self):

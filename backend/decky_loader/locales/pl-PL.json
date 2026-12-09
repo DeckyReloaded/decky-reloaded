@@ -103,6 +103,7 @@
         "plugin_overwrite": "Nadpisz",
         "plugin_reinstall": "Reinstaluj",
         "plugin_release_failed": "Nie znaleziono wydania do instalacji. Spróbuj później.",
+        "plugin_release_rate_limited": "GitHub pozwala tylko na kilka sprawdzeń na godzinę. Spróbuj ponownie po {{time}}.",
         "plugin_source": "Źródło: {{source}}",
         "plugin_update": "Zaktualizuj",
         "plugin_version_label": "Wersja pluginu"

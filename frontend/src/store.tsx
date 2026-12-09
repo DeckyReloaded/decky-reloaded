@@ -5,11 +5,11 @@ import {
   SourceEntry,
   SourcePlugin,
   StorePluginVersion,
+  fetchHubRelease,
   findSourcePlugin,
   mergePlugins,
   parseSource,
   resolveSources,
-  selectHubRelease,
   sortPlugins,
   sourcesToSetting,
   versionFromTag,
@@ -17,6 +17,7 @@ import {
 import { getSetting, setSetting } from './utils/settings';
 
 export type { SourceEntry, SourcePlugin, StorePlugin, StorePluginVersion } from './sources/sources';
+export { GithubRateLimitError } from './sources/sources';
 
 export enum SortOptions {
   name = 'name',
@@ -108,27 +109,24 @@ function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
-// shortcut: per-session memory cache of GitHub releases (unauthenticated API allows 60 requests/hour).
-const RELEASE_CACHE_MS = 60 * 60 * 1000;
-const releaseCache = new Map<string, { time: number; version: Promise<StorePluginVersion | null> }>();
+// Requests in flight, so several cards asking at once share one GitHub request.
+const releaseRequests = new Map<string, Promise<StorePluginVersion | null>>();
 
 // Newest installable version of a plugin; DeckyHub entries are resolved from GitHub on demand.
 export async function getLatestVersion(plugin: SourcePlugin): Promise<StorePluginVersion | null> {
   if (!plugin.hub) return plugin.versions[0] ?? null;
-  const hub = plugin.hub;
-  const key = JSON.stringify(hub);
-  const cached = releaseCache.get(key);
-  if (cached && Date.now() - cached.time < RELEASE_CACHE_MS) return cached.version;
-  const version = (async () => {
-    const response = await fetch(`https://api.github.com/repos/${hub.repo}/releases?per_page=30`, {
-      headers: { Accept: 'application/vnd.github+json' },
+  const key = JSON.stringify(plugin.hub);
+  let request = releaseRequests.get(key);
+  if (!request) {
+    request = fetchHubRelease(plugin.hub, {
+      fetch: (url, init) => fetch(url, init),
+      storage: localStorage,
+      now: Date.now,
     });
-    if (!response.ok) throw new StoreRequestError(response.status);
-    return selectHubRelease(await response.json(), hub);
-  })();
-  releaseCache.set(key, { time: Date.now(), version });
-  version.catch(() => releaseCache.delete(key));
-  return version;
+    releaseRequests.set(key, request);
+    request.finally(() => releaseRequests.delete(key)).catch(() => {});
+  }
+  return request;
 }
 
 // Name and version to send to the backend for a source plugin.

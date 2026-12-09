@@ -22,6 +22,8 @@ All notable changes to DeckyReloaded, newest first.
 **Store**
 - Plugin sources: DeckyReloaded's list and DeckyHub by default, any other source (also in Decky store format) by URL.
 - Plugin cards show the source, whether the author used AI, and a warning when a download has no checksum.
+- DeckyHub releases are remembered for an hour, also across restarts, so GitHub's limit of 60 checks per hour is
+  rarely reached; when it is, the store says when to try again.
 
 **Updates**
 - A banner above the plugin list when a new DeckyReloaded version is out; automatic checks and the banner can be

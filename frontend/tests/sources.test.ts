@@ -5,7 +5,10 @@ import { test } from 'node:test';
 import {
   DECKYHUB_URL,
   DECKY_RELOADED_LIST_URL,
+  GithubRateLimitError,
+  RELEASE_FRESH_MS,
   detectFormat,
+  fetchHubRelease,
   findSourcePlugin,
   mergePlugins,
   parseSource,
@@ -249,4 +252,53 @@ test('sources: defaults, saved order, legacy custom store URL', () => {
   assert.equal(resolveSources(null, 1, 'https://custom.example/plugins').length, 2);
   assert.equal(resolveSources(null, 2, 'not a url').length, 2);
   assert.equal(resolveSources(null, '2', 'https://custom.example/plugins').length, 3);
+});
+
+test('DeckyHub releases are kept across restarts, revalidated by ETag and survive the rate limit', async () => {
+  const hubAsset = { repo: 'author/plugin', include: ['.zip'], exclude: [] };
+  const release = [{ tag_name: 'v1.0.0', assets: [{ name: 'p.zip', browser_download_url: 'https://x/p.zip' }] }];
+  const store = new Map<string, string>();
+  const storage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+  };
+  let now = 1_000_000;
+  const calls: Record<string, string>[] = [];
+  let reply: () => Response = () => new Response(JSON.stringify(release), { status: 200, headers: { ETag: '"e1"' } });
+  const deps = {
+    fetch: async (_url: string, init: { headers: Record<string, string> }) => (calls.push(init.headers), reply()),
+    storage,
+    now: () => now,
+  };
+  const expected = { name: 'v1.0.0', hash: '', artifact: 'https://x/p.zip' };
+
+  assert.deepEqual(await fetchHubRelease(hubAsset, deps), expected);
+  // Fresh: answered from storage (as after a loader restart), no request.
+  assert.deepEqual(await fetchHubRelease(hubAsset, deps), expected);
+  assert.equal(calls.length, 1);
+
+  // Stale: conditional request; 304 keeps the stored release.
+  now += RELEASE_FRESH_MS + 1;
+  reply = () => new Response(null, { status: 304 });
+  assert.deepEqual(await fetchHubRelease(hubAsset, deps), expected);
+  assert.equal(calls[1]['If-None-Match'], '"e1"');
+
+  // Rate limited with a stored release: the stored one is used.
+  now += RELEASE_FRESH_MS + 1;
+  const limited = () =>
+    new Response('{}', { status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '2000000' } });
+  reply = limited;
+  assert.deepEqual(await fetchHubRelease(hubAsset, deps), expected);
+
+  // Rate limited with nothing stored: a clear error with the reset time.
+  await assert.rejects(fetchHubRelease({ ...hubAsset, repo: 'other/plugin' }, deps), (error: unknown) => {
+    assert.ok(error instanceof GithubRateLimitError);
+    assert.equal(error.resetAt?.getTime(), 2_000_000_000);
+    return true;
+  });
+
+  // Broken storage content is ignored, not fatal.
+  store.set('drl-hub-releases', 'not json');
+  reply = () => new Response(JSON.stringify(release), { status: 200 });
+  assert.deepEqual(await fetchHubRelease(hubAsset, deps), expected);
 });

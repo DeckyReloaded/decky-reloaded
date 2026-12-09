@@ -14,7 +14,14 @@ import { FaArrowDown, FaArrowUp, FaCheck, FaDownload, FaRecycle } from 'react-ic
 import logo from '../../../assets/plugin_store.png';
 import { DisabledPlugin, InstallType, Plugin } from '../../plugin';
 import { sourceLabel, versionFromTag } from '../../sources/sources';
-import { SourcePlugin, StorePluginVersion, getLatestVersion, installTarget, requestPluginInstall } from '../../store';
+import {
+  GithubRateLimitError,
+  SourcePlugin,
+  StorePluginVersion,
+  getLatestVersion,
+  installTarget,
+  requestPluginInstall,
+} from '../../store';
 import { useDeckyState } from '../DeckyState';
 import ExternalLink from '../ExternalLink';
 
@@ -28,7 +35,7 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
   // DeckyHub entries have no versions until the newest release is looked up on install.
   const [resolved, setResolved] = useState<StorePluginVersion | null>(null);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const { updates } = useDeckyState();
   const versions = resolved ? [resolved] : storePlugin.versions;
   const hubPending = !!storePlugin.hub && !resolved;
@@ -58,7 +65,7 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
   const { t } = useTranslation();
 
   const install = async () => {
-    setFailed(false);
+    setFailure(null);
     try {
       let version: StorePluginVersion | undefined = selectedVersion;
       if (!version) {
@@ -73,7 +80,13 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
     } catch (error) {
       console.error('Plugin install request failed', error);
       setBusy(false);
-      setFailed(true);
+      setFailure(
+        error instanceof GithubRateLimitError
+          ? t('PluginCard.plugin_release_rate_limited', {
+              time: error.resetAt?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) ?? '?',
+            })
+          : t('PluginCard.plugin_release_failed'),
+      );
     }
   };
 
@@ -146,9 +159,9 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
             {storePlugin.ai && ` · ${t(`PluginCard.plugin_ai.${storePlugin.ai}`)}`}
             {selectedVersion && !selectedVersion.hash && ` · ${t('PluginCard.plugin_no_checksum')}`}
           </span>
-          {failed && (
+          {failure && (
             <span role="alert" style={{ fontSize: '13px', color: '#ff6b6b' }}>
-              {t('PluginCard.plugin_release_failed')}
+              {failure}
             </span>
           )}
           <span

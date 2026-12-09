@@ -91,6 +91,7 @@
         "plugin_overwrite": "Overwrite",
         "plugin_reinstall": "Reinstall",
         "plugin_release_failed": "Could not find a release to install. Try again later.",
+        "plugin_release_rate_limited": "GitHub allows only a few checks per hour. Try again after {{time}}.",
         "plugin_source": "Source: {{source}}",
         "plugin_update": "Update",
         "plugin_version_label": "Plugin Version"

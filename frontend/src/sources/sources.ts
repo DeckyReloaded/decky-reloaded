@@ -289,3 +289,90 @@ export function selectHubRelease(releases: unknown, hub: HubAsset): StorePluginV
   candidates.sort((a, b) => Number(a.prerelease) - Number(b.prerelease) || b.date - a.date);
   return candidates[0]?.version ?? null;
 }
+
+// DeckyHub releases from the GitHub API, which allows 60 unauthenticated requests per hour per IP.
+// Results are kept across loader restarts; a stale one is revalidated with its ETag and used when the limit is hit.
+
+export const RELEASE_FRESH_MS = 60 * 60 * 1000;
+export const RELEASE_STORAGE_KEY = 'drl-hub-releases';
+
+interface CachedRelease {
+  time: number;
+  etag: string | null;
+  version: StorePluginVersion | null;
+}
+
+export class GithubRateLimitError extends Error {
+  readonly resetAt: Date | null;
+  constructor(resetAt: Date | null) {
+    super('GitHub API rate limit reached');
+    this.resetAt = resetAt;
+    this.name = 'GithubRateLimitError';
+  }
+}
+
+export class ReleaseRequestError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(`GitHub releases request failed (HTTP ${status})`);
+    this.status = status;
+    this.name = 'ReleaseRequestError';
+  }
+}
+
+export interface ReleaseDeps {
+  fetch: (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
+  storage: Pick<Storage, 'getItem' | 'setItem'>;
+  now: () => number;
+}
+
+function load(storage: ReleaseDeps['storage']): Record<string, CachedRelease> {
+  try {
+    const data = JSON.parse(storage.getItem(RELEASE_STORAGE_KEY) ?? '{}');
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+function save(storage: ReleaseDeps['storage'], key: string, entry: CachedRelease) {
+  const all = load(storage);
+  all[key] = entry;
+  try {
+    storage.setItem(RELEASE_STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // A full or unavailable storage only costs another request next time.
+  }
+}
+
+function isRateLimited(response: Response): boolean {
+  return response.status === 429 || (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0');
+}
+
+function resetTime(response: Response): Date | null {
+  const reset = Number(response.headers.get('x-ratelimit-reset'));
+  return reset > 0 ? new Date(reset * 1000) : null;
+}
+
+export async function fetchHubRelease(hub: HubAsset, deps: ReleaseDeps): Promise<StorePluginVersion | null> {
+  const key = JSON.stringify(hub);
+  const cached = load(deps.storage)[key];
+  if (cached && deps.now() - cached.time < RELEASE_FRESH_MS) return cached.version;
+
+  const headers: Record<string, string> = { Accept: 'application/vnd.github+json' };
+  if (cached?.etag) headers['If-None-Match'] = cached.etag;
+  const response = await deps.fetch(`https://api.github.com/repos/${hub.repo}/releases?per_page=30`, { headers });
+
+  if (response.status === 304 && cached) {
+    save(deps.storage, key, { ...cached, time: deps.now() });
+    return cached.version;
+  }
+  if (isRateLimited(response)) {
+    if (cached) return cached.version;
+    throw new GithubRateLimitError(resetTime(response));
+  }
+  if (!response.ok) throw new ReleaseRequestError(response.status);
+  const version = selectHubRelease(await response.json(), hub);
+  save(deps.storage, key, { time: deps.now(), etag: response.headers.get('etag'), version });
+  return version;
+}

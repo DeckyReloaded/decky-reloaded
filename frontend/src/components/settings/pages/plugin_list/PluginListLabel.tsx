@@ -1,6 +1,8 @@
 import { FC } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaBan, FaEyeSlash, FaLock, FaStore } from 'react-icons/fa';
+import { FaBan, FaExclamationTriangle, FaEyeSlash, FaLock, FaRedo, FaStore } from 'react-icons/fa';
+
+import { PluginState, useSecondsUntil } from './usePluginStates';
 
 interface PluginListLabelProps {
   frozen: boolean;
@@ -9,10 +11,12 @@ interface PluginListLabelProps {
   name: string;
   version?: string;
   source?: string;
+  state?: PluginState;
 }
 
-const PluginListLabel: FC<PluginListLabelProps> = ({ name, frozen, hidden, version, disabled, source }) => {
+const PluginListLabel: FC<PluginListLabelProps> = ({ name, frozen, hidden, version, disabled, source, state }) => {
   const { t } = useTranslation();
+  const seconds = useSecondsUntil(state?.state === 'restarting' ? state.at : undefined);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
       <div>
@@ -43,6 +47,24 @@ const PluginListLabel: FC<PluginListLabelProps> = ({ name, frozen, hidden, versi
         >
           <FaEyeSlash />
           {t('PluginListLabel.hidden')}
+        </div>
+      )}
+      {state && !disabled && (
+        <div
+          style={{
+            fontSize: '0.8rem',
+            color: state.state === 'stopped' ? '#ff8c69' : '#dcdedf',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+          }}
+        >
+          {state.state === 'stopped' ? <FaExclamationTriangle /> : <FaRedo />}
+          {state.state === 'stopped'
+            ? t('PluginListLabel.stopped', { count: state.crashes })
+            : seconds > 0
+              ? t('PluginListLabel.restarting_in', { seconds })
+              : t('PluginListLabel.restarting')}
         </div>
       )}
       {disabled && (

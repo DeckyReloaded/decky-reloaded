@@ -5,12 +5,14 @@ use std::path::PathBuf;
 
 use drl_settings::Settings;
 
+use crate::supervisor::PluginStates;
 use crate::{filepicker, host_user};
 use serde_json::Value;
 
 pub struct Routes {
     /// `$PRIVILEGED_PATH/settings` like the backend's `SettingsManager("loader")`; unknown: settings go to the backend.
     settings_dir: Option<PathBuf>,
+    plugins: PluginStates,
 }
 
 /// A route's failure, sent as the protocol's ERROR message.
@@ -21,7 +23,15 @@ pub struct RouteError {
 
 impl Routes {
     pub fn new(settings_dir: Option<PathBuf>) -> Self {
-        Self { settings_dir }
+        Self {
+            settings_dir,
+            plugins: PluginStates::default(),
+        }
+    }
+
+    /// Kept up to date by the supervisor (`host.rs`).
+    pub fn plugins(&self) -> PluginStates {
+        self.plugins.clone()
     }
 
     /// From the service environment, the way the backend finds its privileged path.
@@ -35,6 +45,7 @@ impl Routes {
     pub fn call(&self, route: &str, args: &[Value]) -> Option<Result<Value, RouteError>> {
         match (route, args) {
             ("utilities/ping", []) => Some(Ok(Value::from("pong"))),
+            ("drl/plugin_states", []) => Some(Ok(self.plugins.all())),
             ("utilities/get_user_info", []) => {
                 let user = host_user::name()?;
                 let home = host_user::home(&user)?;

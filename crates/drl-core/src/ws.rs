@@ -102,8 +102,16 @@ pub async fn bridge<F, B>(
     let back = WebSocketStream::from_raw_socket(backend, Role::Client, None).await;
     let (mut front_tx, mut front_rx) = front.split();
     let (mut back_tx, mut back_rx) = back.split();
+    let mut events = routes.plugins().subscribe();
     loop {
         tokio::select! {
+            event = events.recv() => {
+                match event {
+                    Ok(e) => if front_tx.send(Message::text(e)).await.is_err() { break },
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                    Err(_) => {} // closed: cannot happen while `routes` holds the sender
+                }
+            }
             msg = front_rx.next() => {
                 let Some(Ok(msg)) = msg else { break };
                 let outs = match &msg {

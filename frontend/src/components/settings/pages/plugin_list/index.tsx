@@ -29,6 +29,7 @@ import { useSetting } from '../../../../utils/hooks/useSetting';
 import { getPluginDisplayName } from '../../../../utils/pluginHelpers';
 import { useDeckyState } from '../../../DeckyState';
 import PluginListLabel from './PluginListLabel';
+import { usePluginStates } from './usePluginStates';
 
 async function reinstallPlugin(pluginName: string, currentVersion?: string) {
   const { plugins } = await loadSourcePlugins();
@@ -190,6 +191,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
     installedPlugins.map((plugin) => plugin.name),
   );
   const { t } = useTranslation();
+  const pluginStates = usePluginStates();
 
   useEffect(() => {
     DeckyPluginLoader.checkPluginUpdates();
@@ -228,6 +230,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
               version={version}
               disabled={disabledPlugins.find((p) => p.name == name) !== undefined}
               source={sourcePlugin && sourceLabel(sourcePlugin.source)}
+              state={pluginStates[name]}
             />
           ),
           position: sortPlugins ? sortedPlugins.findIndex((p) => p.name === name) : pluginOrder.indexOf(name),
@@ -247,7 +250,16 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
         };
       }),
     );
-  }, [installedPlugins, updates, hiddenPlugins, disabledPlugins, sortPlugins, sortedPlugins, sourcePlugins]);
+  }, [
+    installedPlugins,
+    updates,
+    hiddenPlugins,
+    disabledPlugins,
+    sortPlugins,
+    sortedPlugins,
+    sourcePlugins,
+    pluginStates,
+  ]);
 
   if (installedPlugins.length === 0) {
     return (

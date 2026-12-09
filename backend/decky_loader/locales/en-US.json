@@ -149,7 +149,10 @@
     },
     "PluginListLabel": {
         "disabled": "Plugin disabled",
-        "hidden": "Hidden from the quick access menu"
+        "hidden": "Hidden from the quick access menu",
+        "restarting": "Crashed, starting again…",
+        "restarting_in": "Crashed, starting again in {{seconds}} s",
+        "stopped": "Stopped after {{count}} crashes. Reload it from the … menu"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

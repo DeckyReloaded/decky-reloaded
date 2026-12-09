@@ -68,6 +68,15 @@ Core → backend:
 |---|---|---|
 | `restart_plugin` | `name` | reload the plugin's backend (the same path as `loader/reload_plugin`) |
 
+## Plugin state for the panel (step 2)
+
+- `drl/plugin_states` (WebSocket route answered by the core): `{name: state}` for plugins that are not running
+  normally; a running plugin has no entry. Without the core the route does not exist and the panel shows nothing.
+- `drl/plugin_state` (event, args `[name, state or null]`): sent by the core on every change.
+- States: `{"state": "restarting", "at": <ms since the epoch>}`, `{"state": "stopped", "crashes": <n>}`.
+- The plugin list in the settings shows one line under the plugin, like "disabled" or "hidden"; reloading stays in
+  the plugin's menu.
+
 ## Supervisor policy (step 1)
 
 - A plugin whose process ends unexpectedly is restarted after 2 s, then 10 s, then 30 s.

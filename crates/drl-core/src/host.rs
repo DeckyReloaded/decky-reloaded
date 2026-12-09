@@ -11,11 +11,11 @@ use tokio::net::UnixListener;
 use tokio::net::unix::OwnedWriteHalf;
 use tokio::sync::Mutex;
 
-use crate::supervisor::{Decision, Supervisor};
+use crate::supervisor::{DELAYS, Decision, PluginStates, Supervisor};
 
-#[derive(Default)]
 struct State {
     supervisor: Supervisor,
+    plugins: PluginStates,
     /// Restarts the core asked for: their `plugin_started` is not the user reloading the plugin.
     restarting: HashSet<String>,
     /// The backend connected now; a restart due after a reconnect goes to the new connection.
@@ -43,8 +43,13 @@ pub fn bind(dir: &Path) -> std::io::Result<(UnixListener, PathBuf)> {
 }
 
 /// Serves backend connections until the listener fails.
-pub async fn serve(listener: UnixListener) -> std::io::Result<()> {
-    let state = Arc::new(Mutex::new(State::default()));
+pub async fn serve(listener: UnixListener, plugins: PluginStates) -> std::io::Result<()> {
+    let state = Arc::new(Mutex::new(State {
+        supervisor: Supervisor::default(),
+        plugins,
+        restarting: HashSet::new(),
+        backend: None,
+    }));
     loop {
         let (stream, _) = listener.accept().await?;
         let (read, write) = stream.into_split();
@@ -70,21 +75,24 @@ async fn on_message(state: &Arc<Mutex<State>>, msg: &Value) {
             if !s.restarting.remove(&name) {
                 s.supervisor.forget(&name); // loaded by the user or at start: count crashes from zero
             }
+            s.plugins.running(&name);
         }
         Some("plugin_exited") if !name.is_empty() => {
             let expected = msg["expected"].as_bool().unwrap_or(true);
-            let decision = state
-                .lock()
-                .await
-                .supervisor
-                .on_exit(&name, expected, Instant::now());
+            let mut s = state.lock().await;
+            let decision = s.supervisor.on_exit(&name, expected, Instant::now());
             match decision {
                 None => {}
-                Some(Decision::GiveUp) => eprintln!(
-                    "core: plugin {name} crashed (exit {}) too often, it stays stopped until it is reloaded",
-                    msg["code"]
-                ),
+                Some(Decision::GiveUp) => {
+                    s.plugins.stopped(&name, DELAYS.len() + 1);
+                    eprintln!(
+                        "core: plugin {name} crashed (exit {}) too often, it stays stopped until it is reloaded",
+                        msg["code"]
+                    );
+                }
                 Some(Decision::RestartAfter(delay)) => {
+                    s.plugins.restarting(&name, delay);
+                    drop(s);
                     eprintln!(
                         "core: plugin {name} crashed (exit {}), restarting it in {delay:?}",
                         msg["code"]

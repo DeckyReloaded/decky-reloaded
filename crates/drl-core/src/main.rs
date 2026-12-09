@@ -43,6 +43,7 @@ async fn main() -> ExitCode {
         Err(e) => return fail(&format!("no free local port for the backend: {e}")),
     };
 
+    let routes = drl_core::routes::Routes::from_env();
     // The backend sees the same environment as under Decky, except its own port (and the core channel, which it
     // takes out before plugins start).
     let mut cmd = Command::new(program);
@@ -59,7 +60,7 @@ async fn main() -> ExitCode {
     match drl_core::host::bind(&channel_dir) {
         Ok((listener, path)) => {
             cmd.env("DRL_HOST_SOCKET", path);
-            tokio::spawn(drl_core::host::serve(listener));
+            tokio::spawn(drl_core::host::serve(listener, routes.plugins()));
         }
         Err(e) => return fail(&format!("cannot open the backend channel: {e}")),
     }
@@ -79,7 +80,7 @@ async fn main() -> ExitCode {
     let backend_pid = child.id().map(|id| nix::unistd::Pid::from_raw(id as i32));
 
     let code = tokio::select! {
-        res = drl_core::serve(listener, backend) => {
+        res = drl_core::serve_with(listener, backend, routes) => {
             stop(&mut child).await;
             fail(&format!("server stopped: {}", res.err().map_or_else(String::new, |e| e.to_string())))
         }

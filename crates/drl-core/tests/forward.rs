@@ -80,6 +80,10 @@ async fn fake_backend(mut req: Request<Incoming>) -> Result<Response<Full<Bytes>
 
 /// Starts the fake backend and the core; returns the core's address.
 async fn start() -> SocketAddr {
+    start_with(drl_core::routes::Routes::new(None)).await
+}
+
+async fn start_with(routes: drl_core::routes::Routes) -> SocketAddr {
     let backend = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let backend_addr = backend.local_addr().unwrap();
     tokio::spawn(async move {
@@ -94,11 +98,7 @@ async fn start() -> SocketAddr {
     });
     let core = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let core_addr = core.local_addr().unwrap();
-    tokio::spawn(drl_core::serve_with(
-        core,
-        backend_addr,
-        drl_core::routes::Routes::new(None),
-    ));
+    tokio::spawn(drl_core::serve_with(core, backend_addr, routes));
     core_addr
 }
 
@@ -215,6 +215,44 @@ async fn frontend_websocket_core_answers_its_routes_and_passes_the_rest() {
     );
     let other = r#"{"type":0,"id":2,"route":"loader/get_plugins","args":[]}"#;
     assert_eq!(ask(other).await, format!("backend:{other} ext=false"));
+}
+
+#[tokio::test]
+async fn plugin_state_changes_reach_the_frontend_as_events() {
+    let routes = drl_core::routes::Routes::new(None);
+    let plugins = routes.plugins();
+    let core = start_with(routes).await;
+    let s = upgrade(
+        core,
+        b"GET /ws?auth=good HTTP/1.1
+Host: x
+Upgrade: websocket
+Connection: Upgrade
+
+",
+    )
+    .await;
+    let mut ws = WebSocketStream::from_raw_socket(s, Role::Client, None).await;
+    // the bridge subscribes when it starts: make sure it runs before the change
+    ws.send(Message::text(
+        r#"{"type":0,"id":1,"route":"drl/plugin_states","args":[]}"#,
+    ))
+    .await
+    .unwrap();
+    let Some(Ok(Message::Text(t))) = ws.next().await else {
+        panic!()
+    };
+    let reply: serde_json::Value = serde_json::from_str(&t).unwrap();
+    assert_eq!(reply, serde_json::json!({"type": 1, "id": 1, "result": {}}));
+    plugins.stopped("A", 4);
+    let Some(Ok(Message::Text(t))) = ws.next().await else {
+        panic!()
+    };
+    let event: serde_json::Value = serde_json::from_str(&t).unwrap();
+    assert_eq!(
+        event,
+        serde_json::json!({"type": 5, "event": "drl/plugin_state", "args": ["A", {"state": "stopped", "crashes": 4}]})
+    );
 }
 
 #[tokio::test]

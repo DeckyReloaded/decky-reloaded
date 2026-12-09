@@ -14,7 +14,8 @@ async fn crashed_plugin_is_restarted_and_expected_exits_are_left_alone() {
     let dir = std::env::temp_dir().join(format!("drl-host-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let (listener, path) = drl_core::host::bind(&dir).unwrap();
-    tokio::spawn(drl_core::host::serve(listener));
+    let plugins = drl_core::supervisor::PluginStates::default();
+    tokio::spawn(drl_core::host::serve(listener, plugins.clone()));
 
     let (read, mut write) = UnixStream::connect(&path).await.unwrap().into_split();
     let mut lines = BufReader::new(read).lines();
@@ -43,11 +44,21 @@ async fn crashed_plugin_is_restarted_and_expected_exits_are_left_alone() {
         serde_json::from_str::<Value>(&line).unwrap(),
         json!({"type": "restart_plugin", "name": "A"})
     );
+    assert_eq!(plugins.all()["A"]["state"], "restarting");
+    assert!(plugins.all().get("B").is_none());
+    write
+        .write_all(
+            b"{\"type\": \"plugin_started\", \"name\": \"A\", \"pid\": 11}
+",
+        )
+        .await
+        .unwrap();
     // nothing for B
     assert!(
         timeout(Duration::from_millis(500), lines.next_line())
             .await
             .is_err()
     );
+    assert_eq!(plugins.all(), json!({})); // A runs again
     let _ = std::fs::remove_dir_all(&dir);
 }

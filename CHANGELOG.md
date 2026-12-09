@@ -22,7 +22,8 @@ All notable changes to DeckyReloaded, newest first.
   only says what to look for, never runs code; entries that do not follow the format are ignored.
 - A plugin whose backend crashes starts again on its own after 2 s, then 10 s, then 30 s; after a fourth crash
   within 10 minutes it stays stopped until it is reloaded. Before, a crashed backend stayed down until a reload,
-  and one that died before its first call was not noticed at all.
+  and one that died before its first call was not noticed at all. The plugin list in the settings shows when a
+  plugin crashed and when it starts again, or that it was stopped after repeated crashes.
 
 ### 🔧 Changed
 

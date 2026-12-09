@@ -163,7 +163,10 @@
     },
     "PluginListLabel": {
         "disabled": "Plugin wyłączony",
-        "hidden": "Ukryty w menu szybkiego dostępu"
+        "hidden": "Ukryty w menu szybkiego dostępu",
+        "restarting": "Padł, uruchamiam ponownie…",
+        "restarting_in": "Padł, uruchamiam ponownie za {{seconds}} s",
+        "stopped": "Zatrzymany po {{count}} awariach. Przeładuj w menu „…”"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

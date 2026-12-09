@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 bytes = "1"
+caseless = "0.2.2"
 drl-settings = { version = "0.1.0", path = "../drl-settings" }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink"] }
 http-body-util = "0.1"
@@ -19,7 +20,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-uti
 tokio-tungstenite = { version = "0.30.0", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.30", default-features = false, features = ["signal"] }
+nix = { version = "0.30", default-features = false, features = ["signal", "user"] }
 
 [lints]
 workspace = true

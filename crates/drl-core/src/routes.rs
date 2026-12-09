@@ -4,6 +4,8 @@
 use std::path::PathBuf;
 
 use drl_settings::Settings;
+
+use crate::{filepicker, host_user};
 use serde_json::Value;
 
 pub struct Routes {
@@ -33,6 +35,15 @@ impl Routes {
     pub fn call(&self, route: &str, args: &[Value]) -> Option<Result<Value, RouteError>> {
         match (route, args) {
             ("utilities/ping", []) => Some(Ok(Value::from("pong"))),
+            ("utilities/get_user_info", []) => {
+                let user = host_user::name()?;
+                let home = host_user::home(&user)?;
+                Some(Ok(serde_json::json!({"username": user, "path": home})))
+            }
+            ("utilities/filepicker_ls", args) => {
+                let query = filepicker::parse(args)?;
+                filepicker::list(&query, || host_user::home(&host_user::name()?)).map(Ok)
+            }
             ("utilities/settings/get", [Value::String(key), default]) => {
                 let settings = self.settings()?;
                 Some(Ok(settings

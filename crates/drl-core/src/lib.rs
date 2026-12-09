@@ -5,6 +5,8 @@
 //! the core's own routes (`routes.rs`) are answered here, everything else passes through (`ws.rs`). Other upgrades
 //! become a byte-for-byte tunnel. Auth (`X-Decky-Auth`, `/ws?auth=`) is still checked by the backend.
 
+mod filepicker;
+mod host_user;
 pub mod routes;
 pub mod ws;
 

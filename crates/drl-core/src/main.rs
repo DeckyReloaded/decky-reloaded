@@ -44,13 +44,16 @@ async fn main() -> ExitCode {
     };
 
     // The backend sees the same environment as under Decky, except its own port.
-    let mut child = match Command::new(program)
-        .args(program_args)
+    let mut cmd = Command::new(program);
+    cmd.args(program_args)
         .env("SERVER_HOST", "127.0.0.1")
         .env("SERVER_PORT", backend.port().to_string())
-        .kill_on_drop(true)
-        .spawn()
-    {
+        .kill_on_drop(true);
+    // Its own process group: the packaged backend is a launcher with Python as its child, so killing only the
+    // launcher would leave a stuck Python running after the service stops.
+    #[cfg(unix)]
+    cmd.process_group(0);
+    let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => return fail(&format!("cannot start the backend {program}: {e}")),
     };
@@ -58,6 +61,8 @@ async fn main() -> ExitCode {
         "core: listening on {public}, backend {backend} (pid {:?})",
         child.id()
     );
+    #[cfg(unix)]
+    let backend_pid = child.id().map(|id| nix::unistd::Pid::from_raw(id as i32));
 
     tokio::select! {
         res = drl_core::serve(listener, backend) => {
@@ -67,6 +72,11 @@ async fn main() -> ExitCode {
         status = child.wait() => {
             let code = status.ok().and_then(|s| s.code()).unwrap_or(1);
             eprintln!("core: backend exited with {code}");
+            // Its plugin processes would outlive it and run twice after systemd restarts the service.
+            #[cfg(unix)]
+            if let Some(pid) = backend_pid {
+                end_group(pid).await;
+            }
             ExitCode::from(u8::try_from(code).unwrap_or(1))
         }
         _ = shutdown_signal() => {
@@ -82,14 +92,13 @@ fn free_local_port() -> std::io::Result<SocketAddr> {
     std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()
 }
 
-/// SIGTERM to the backend, then SIGKILL after the timeout.
+/// SIGTERM to the backend, then SIGKILL to its whole process group after the timeout.
 async fn stop(child: &mut Child) {
     #[cfg(unix)]
-    if let Some(pid) = child.id() {
-        let _ = nix::sys::signal::kill(
-            nix::unistd::Pid::from_raw(pid as i32),
-            nix::sys::signal::Signal::SIGTERM,
-        );
+    let pid = child.id().map(|id| nix::unistd::Pid::from_raw(id as i32));
+    #[cfg(unix)]
+    if let Some(pid) = pid {
+        let _ = nix::sys::signal::kill(pid, nix::sys::signal::Signal::SIGTERM);
     }
     #[cfg(not(unix))]
     let _ = child.start_kill();
@@ -98,8 +107,30 @@ async fn stop(child: &mut Child) {
         .is_err()
     {
         eprintln!("core: backend did not stop in {BACKEND_STOP_TIMEOUT:?}, killing it");
+        #[cfg(unix)]
+        if let Some(pid) = pid {
+            let _ = nix::sys::signal::killpg(pid, nix::sys::signal::Signal::SIGKILL);
+        }
         let _ = child.kill().await;
     }
+}
+
+/// What is left in the backend's process group: SIGTERM (plugins run their `_unload`), SIGKILL after 5 s.
+#[cfg(unix)]
+async fn end_group(pgid: nix::unistd::Pid) {
+    use nix::sys::signal::{Signal, killpg};
+    if killpg(pgid, Signal::SIGTERM).is_err() {
+        return; // nothing left
+    }
+    let end = tokio::time::Instant::now() + Duration::from_secs(5);
+    while tokio::time::Instant::now() < end {
+        if killpg(pgid, None).is_err() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    eprintln!("core: backend's processes still running 5 s after it exited, killing them");
+    let _ = killpg(pgid, Signal::SIGKILL);
 }
 
 async fn shutdown_signal() {

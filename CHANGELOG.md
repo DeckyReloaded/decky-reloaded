@@ -30,6 +30,14 @@ All notable changes to DeckyReloaded, newest first.
 - Plugins share one host process for the loader's own code, so each plugin's process uses about 20 MiB less memory
   (397 instead of 664 MiB with 18 plugins on a Legion Go 2). Plugins still run in their own processes.
 
+### 🐛 Fixed
+
+- When a plugin's backend process ends unexpectedly, the loader no longer keeps a CPU core busy until it restarts,
+  and calls from the plugin's panel fail at once with an error instead of never returning.
+- A backend that hangs while the service stops no longer keeps running in the background after the stop.
+- After the backend crashes, its plugin processes are stopped too, so the restarted service does not run every plugin
+  twice.
+
 ## [0.1.0] - 2026-12-09
 
 ### ✨ Added

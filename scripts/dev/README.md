@@ -1,0 +1,28 @@
+# Developer scripts
+
+For a Windows machine with WSL (Ubuntu, `python3.14` installed) and the Rust toolchain on Windows with the
+`x86_64-unknown-linux-musl` target. Cargo runs on Windows; Linux binaries and tests are built for musl there and
+run in WSL. Python always runs in WSL (Python 3.14 only).
+
+| Script | Where | What |
+|---|---|---|
+| `check-rust.sh` | Git Bash | `cargo fmt`, `clippy -D warnings` for Windows and Linux, `cargo test` on Windows, Linux tests in WSL, `cargo deny` |
+| `test-backend.sh` | WSL | backend and installer unit tests (`-W error`), pyright error count must not grow over `HEAD` |
+| `compat.sh` | WSL | the contract test (`tests/compat`, user mode) against the Decky baseline, Python backend alone and behind the core |
+| `build-loader.sh` | WSL | `PluginLoader` like CI (PyInstaller, CPython 3.14.8), copied to `target/dev/PluginLoader` |
+
+Each script ends with `ALL OK` or `FAIL: ...` and a matching exit code.
+
+`compat.sh` needs `target/x86_64-unknown-linux-musl/release/drl-core`
+(`cargo build --release -p drl-core --target x86_64-unknown-linux-musl`); `build-loader.sh` packs the frontend that
+`pnpm run build` in `frontend/` last wrote to `backend/decky_loader/static`.
+
+From Git Bash, a WSL script runs as `MSYS_NO_PATHCONV=1 wsl.exe -e bash "$(wslpath ...)"`, or simply from
+PowerShell: `wsl -e bash scripts/dev/<script>` in the repository folder.
+
+## Setting up a new machine
+
+- Rust: `rustup` picks the toolchain from `rust-toolchain.toml` (with the musl targets); `cargo install cargo-deny`.
+- WSL Ubuntu with `python3.14` (e.g. the deadsnakes PPA) and `python3-pip-whl` (for `/usr/share/python-wheels`);
+  the scripts create their own venvs under `~/.cache/`.
+- Node 26 (as CI) and pnpm 10 (`npx -y pnpm@10 install` in `frontend/`).

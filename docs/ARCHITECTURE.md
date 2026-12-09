@@ -1,0 +1,58 @@
+# Architecture
+
+DeckyReloaded runs every Decky Loader plugin unchanged (the contract: [compat/CONTRACT.md](compat/CONTRACT.md)).
+The loader's backend is moving from Python to Rust piece by piece; until a piece has moved, the Python backend
+inherited from Decky still does it. This page says what runs where today. Keep it current: a change that moves
+or adds a piece updates this page in the same commit.
+
+## Processes
+
+```
+systemd (decky-reloaded.service, root)
+└─ drl-core (Rust)                public port 127.0.0.1:1337, WebSocket router, supervisor
+   └─ PluginLoader                the PyInstaller launcher
+      └─ backend (Python 3.14)    the backend from Decky, on a private local port
+         ├─ forkserver            the plugin-side code preloaded once (plugin/host.py)
+         │  └─ one process per plugin (setuid to the user unless the plugin has the root flag)
+         └─ resource tracker
+```
+
+- The core starts the backend in its own process group and stops the whole group when the backend hangs on stop
+  or crashes, so plugins never run twice (`crates/drl-core/src/main.rs`).
+- Core and backend talk over a Unix socket in `/tmp/drl-core-<pid>/` (mode 0700, the service runs as root;
+  `DRL_HOST_SOCKET`, removed from the environment before plugins start): [design/plugin-host.md](design/plugin-host.md).
+- The frontend (`frontend/`, TypeScript) is injected into Steam's UI over CDP by the backend and talks to the
+  loader over `ws://127.0.0.1:1337/ws` (protocol in CONTRACT.md §3.2).
+
+## What is in Rust
+
+| Piece | Where | Notes |
+|---|---|---|
+| Public port, HTTP forwarding to the backend | `crates/drl-core/src/lib.rs` | everything not listed here is forwarded unchanged |
+| `/ws` read message by message | `ws.rs` | handshake and auth still checked by the backend; no permessage-deflate |
+| `utilities/ping` | `routes.rs` | |
+| `utilities/settings/get`, `utilities/settings/set` | `routes.rs`, crate `drl-settings` | `loader.json` is also written by the backend, so both re-read it before every use |
+| `utilities/filepicker_ls` | `filepicker.rs` | regex filters, odd argument types and non-UTF-8 names go to the backend |
+| `utilities/get_user_info` | `host_user.rs` | the user is guessed from `/etc/passwd` like the backend |
+| `drl/plugin_states`, event `drl/plugin_state` | `supervisor.rs` | new API, DRL only |
+| Restart of crashed plugin backends (2 s, 10 s, 30 s, then stop) | `supervisor.rs`, `host.rs` | the backend reports exits and restarts when told |
+| Process group handling of the backend | `main.rs` | |
+
+A call the core does not answer goes to the backend unchanged; calls whose arguments the backend would reject also
+go there, so its error messages stay the reference. Next steps: the table in [design/plugin-host.md](design/plugin-host.md).
+
+## Still in Python (backend)
+
+Plugin loading and calls (`loader.py`, `plugin/`), installer and sources (`browser.py`), CDP injection
+(`injector.py`), loader updater (`updater.py`), the remaining `utilities/*` routes, auth and the frontend's HTTP
+files (`main.py`, `helpers.py`). At the end only the plugin host stays in Python, on an embedded CPython 3.14.
+
+## Tests
+
+| What | Where | Run |
+|---|---|---|
+| Contract with plugins (6 minimal plugins against a Decky `main@374ac9b` baseline; user mode only, root mode has no baseline yet) | `tests/compat/` | `scripts/dev/compat.sh`, CI |
+| Backend and installer unit tests | `tests/backend/`, `tests/installer/` | `scripts/dev/test-backend.sh`, CI |
+| Core unit and integration tests | `crates/*/src`, `crates/drl-core/tests/` | `scripts/dev/check-rust.sh`, CI |
+| Frontend | `frontend/tests/` | `pnpm test` (not in CI yet) |
+| Startup measurements | `scripts/measure-loader.py`, results in `docs/measurements/` | on a device |

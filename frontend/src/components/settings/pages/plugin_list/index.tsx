@@ -16,9 +16,12 @@ import { useTranslation } from 'react-i18next';
 import { FaDownload, FaEllipsisH, FaRecycle } from 'react-icons/fa';
 
 import { InstallType, enablePlugin } from '../../../../plugin';
+import { findSourcePlugin, sourceLabel, versionFromTag } from '../../../../sources/sources';
 import {
+  SourcePlugin,
   StorePluginVersion,
-  getPluginList,
+  getLatestVersion,
+  loadSourcePlugins,
   requestMultiplePluginInstalls,
   requestPluginInstall,
 } from '../../../../store';
@@ -28,12 +31,13 @@ import { useDeckyState } from '../../../DeckyState';
 import PluginListLabel from './PluginListLabel';
 
 async function reinstallPlugin(pluginName: string, currentVersion?: string) {
-  const serverData = await getPluginList();
-  const remotePlugin = serverData?.find((x) => x.name == pluginName);
-  if (remotePlugin && remotePlugin.versions?.length > 0) {
-    const currentVersionData = remotePlugin.versions.find((version) => version.name == currentVersion);
-    if (currentVersionData) requestPluginInstall(pluginName, currentVersionData, InstallType.REINSTALL);
-  }
+  const { plugins } = await loadSourcePlugins();
+  const remotePlugin = findSourcePlugin(plugins, pluginName);
+  if (!remotePlugin) return;
+  const latest = remotePlugin.hub ? await getLatestVersion(remotePlugin) : null;
+  const versions = latest ? [latest] : remotePlugin.versions;
+  const currentVersionData = versions.find((version) => versionFromTag(version.name) == currentVersion);
+  if (currentVersionData) requestPluginInstall(pluginName, currentVersionData, InstallType.REINSTALL);
 }
 
 type PluginTableData = PluginData & {
@@ -191,6 +195,13 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
     DeckyPluginLoader.checkPluginUpdates();
   }, [installedPlugins, frozenPlugins]);
 
+  const [sourcePlugins, setSourcePlugins] = useState<SourcePlugin[]>([]);
+  useEffect(() => {
+    loadSourcePlugins()
+      .then((res) => setSourcePlugins(res.plugins))
+      .catch((error) => console.error('Failed to load plugin sources', error));
+  }, [installedPlugins]);
+
   const [pluginEntries, setPluginEntries] = useState<ReorderableEntry<PluginTableData>[]>([]);
   const hiddenPluginsService = DeckyPluginLoader.hiddenPluginsService;
   const frozenPluginsService = DeckyPluginLoader.frozenPluginsService;
@@ -206,6 +217,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
       installedPlugins.map(({ name, version }) => {
         const frozen = frozenPlugins.includes(name);
         const hidden = hiddenPlugins.includes(name);
+        const sourcePlugin = findSourcePlugin(sourcePlugins, name);
 
         return {
           label: (
@@ -215,6 +227,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
               hidden={hidden}
               version={version}
               disabled={disabledPlugins.find((p) => p.name == name) !== undefined}
+              source={sourcePlugin && sourceLabel(sourcePlugin.source)}
             />
           ),
           position: sortPlugins ? sortedPlugins.findIndex((p) => p.name === name) : pluginOrder.indexOf(name),
@@ -234,7 +247,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
         };
       }),
     );
-  }, [installedPlugins, updates, hiddenPlugins, disabledPlugins, sortPlugins, sortedPlugins]);
+  }, [installedPlugins, updates, hiddenPlugins, disabledPlugins, sortPlugins, sortedPlugins, sourcePlugins]);
 
   if (installedPlugins.length === 0) {
     return (

@@ -5,6 +5,7 @@ import {
   Focusable,
   ProgressBarWithInfo,
   Spinner,
+  ToggleField,
   findSP,
   gamepadDialogClasses,
   showModal,
@@ -14,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { FaExclamation } from 'react-icons/fa';
 
 import { VerInfo, checkForUpdates, doUpdate } from '../../../../updater';
+import { useSetting } from '../../../../utils/hooks/useSetting';
 import { useDeckyState } from '../../../DeckyState';
 import InlinePatchNotes from '../../../patchnotes/InlinePatchNotes';
 import WithSuspense from '../../../WithSuspense';
@@ -97,6 +99,8 @@ export default function UpdaterSettings() {
   const [reloading, setReloading] = useState<boolean>(false);
 
   const { t } = useTranslation();
+  const [autoCheck, setAutoCheck] = useSetting<boolean>('updateAutoCheck', true);
+  const [bannerHidden, setBannerHidden] = useSetting<boolean>('updateBannerHidden', false);
 
   useEffect(() => {
     const a = DeckyBackend.addEventListener('updater/update_download_percentage', (percentage) => {
@@ -197,6 +201,18 @@ export default function UpdaterSettings() {
           </Suspense>
         </InlinePatchNotes>
       )}
+      <ToggleField
+        label={t('Updater.auto_check.label')}
+        description={t('Updater.auto_check.desc')}
+        checked={autoCheck}
+        onChange={setAutoCheck}
+      />
+      <ToggleField
+        label={t('Updater.hide_banner.label')}
+        description={t('Updater.hide_banner.desc')}
+        checked={bannerHidden}
+        onChange={setBannerHidden}
+      />
     </>
   );
 }

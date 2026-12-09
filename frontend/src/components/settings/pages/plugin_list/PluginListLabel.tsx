@@ -1,6 +1,6 @@
 import { FC } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaBan, FaEyeSlash, FaLock } from 'react-icons/fa';
+import { FaBan, FaEyeSlash, FaLock, FaStore } from 'react-icons/fa';
 
 interface PluginListLabelProps {
   frozen: boolean;
@@ -8,9 +8,10 @@ interface PluginListLabelProps {
   disabled: boolean;
   name: string;
   version?: string;
+  source?: string;
 }
 
-const PluginListLabel: FC<PluginListLabelProps> = ({ name, frozen, hidden, version, disabled }) => {
+const PluginListLabel: FC<PluginListLabelProps> = ({ name, frozen, hidden, version, disabled, source }) => {
   const { t } = useTranslation();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -56,6 +57,20 @@ const PluginListLabel: FC<PluginListLabelProps> = ({ name, frozen, hidden, versi
         >
           <FaBan />
           {t('PluginListLabel.disabled')}
+        </div>
+      )}
+      {source && (
+        <div
+          style={{
+            fontSize: '0.8rem',
+            color: '#dcdedf',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+          }}
+        >
+          <FaStore />
+          {t('PluginCard.plugin_source', { source })}
         </div>
       )}
     </div>

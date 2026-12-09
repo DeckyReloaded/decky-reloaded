@@ -1,13 +1,22 @@
 import { compare, validate } from 'compare-versions';
 
 import { DisabledPlugin, InstallType, Plugin, installPlugin, installPlugins } from './plugin';
+import {
+  SourceEntry,
+  SourcePlugin,
+  StorePluginVersion,
+  findSourcePlugin,
+  mergePlugins,
+  parseSource,
+  resolveSources,
+  selectHubRelease,
+  sortPlugins,
+  sourcesToSetting,
+  versionFromTag,
+} from './sources/sources';
 import { getSetting, setSetting } from './utils/settings';
 
-export enum Store {
-  Default,
-  Testing,
-  Custom,
-}
+export type { SourceEntry, SourcePlugin, StorePlugin, StorePluginVersion } from './sources/sources';
 
 export enum SortOptions {
   name = 'name',
@@ -18,24 +27,6 @@ export enum SortOptions {
 export enum SortDirections {
   ascending = 'asc',
   descending = 'desc',
-}
-
-export interface StorePluginVersion {
-  name: string;
-  hash: string;
-  artifact: string | undefined | null;
-}
-
-export type UpdateEndpointVersions = { [name: string]: [version: string, hash: string, artifact?: string] };
-
-export interface StorePlugin {
-  id: number;
-  name: string;
-  versions: StorePluginVersion[];
-  author: string;
-  description: string;
-  tags: string[];
-  image_url: string;
 }
 
 export interface PluginInstallRequest {
@@ -54,72 +45,102 @@ export class StoreRequestError extends Error {
   }
 }
 
-export async function getStore(): Promise<Store> {
-  return await getSetting<Store>('store', Store.Default);
+export interface SourceLoadResult {
+  plugins: SourcePlugin[];
+  errors: { source: SourceEntry; error: Error }[];
 }
 
-export async function getStoreBaseURL(): Promise<string> {
-  let store = await getSetting<Store | null>('store', null);
-  let customURL = await getSetting<string>('store-url', 'https://plugins.deckbrew.xyz/plugins');
-  let storeURL;
-  if (store === null) {
-    console.log('Could not get store, using Default.');
-    await setSetting('store', Store.Default);
-    store = Store.Default;
-  }
-  switch (+store) {
-    case Store.Default:
-      storeURL = 'https://plugins.deckbrew.xyz/plugins';
-      break;
-    case Store.Testing:
-      storeURL = 'https://testing.deckbrew.xyz/plugins';
-      break;
-    case Store.Custom:
-      storeURL = customURL;
-      break;
-    default:
-      console.error('Somehow you ended up without a standard URL, using the default URL.');
-      storeURL = 'https://plugins.deckbrew.xyz/plugins';
-      break;
-  }
-  return storeURL;
+export async function getSources(): Promise<SourceEntry[]> {
+  const [stored, store, storeURL] = await Promise.all([
+    getSetting<unknown>('sources', null),
+    getSetting<unknown>('store', null),
+    getSetting<unknown>('store-url', null),
+  ]);
+  return resolveSources(stored, store, storeURL);
 }
 
-export async function getPluginList(
+export async function saveSources(list: SourceEntry[]): Promise<void> {
+  await setSetting('sources', sourcesToSetting(list));
+}
+
+const LIST_CACHE_MS = 5 * 60 * 1000;
+const listCache = new Map<string, { time: number; list: Promise<SourcePlugin[]> }>();
+
+async function fetchSource(source: SourceEntry, query: string, force: boolean) {
+  // Static lists (*.json) are fetched as is; anything else is treated like the Decky store API.
+  const deckyApi = !new URL(source.url).pathname.endsWith('.json');
+  const url = deckyApi && query ? source.url + (source.url.includes('?') ? '&' : '?') + query : source.url;
+  const cached = listCache.get(url);
+  if (!force && cached && Date.now() - cached.time < LIST_CACHE_MS) return cached.list;
+  const list = (async () => {
+    const headers: Record<string, string> = {};
+    if (deckyApi) headers['X-Decky-Version'] = (await window.DeckyPluginLoader.updateVersion()).current;
+    const response = await fetch(url, { method: 'GET', headers });
+    if (!response.ok) throw new StoreRequestError(response.status);
+    return parseSource(await response.json(), source.url);
+  })();
+  listCache.set(url, { time: Date.now(), list });
+  list.catch(() => listCache.delete(url));
+  return list;
+}
+
+// Plugins of all enabled sources, merged in the user's order. A failing source only adds an error.
+export async function loadSourcePlugins(
   sort_by: SortOptions | null = null,
   sort_direction: SortDirections | null = null,
-  signal?: AbortSignal,
-): Promise<StorePlugin[]> {
-  let query: URLSearchParams | string = new URLSearchParams();
+  force = false,
+): Promise<SourceLoadResult> {
+  const query = new URLSearchParams();
   sort_by && query.set('sort_by', sort_by);
   sort_direction && query.set('sort_direction', sort_direction);
-  query = '?' + String(query);
-
-  const data = await getStoreData(query, signal);
-  if (!Array.isArray(data)) throw new Error('Plugin store returned an invalid plugin list');
-  return data;
-}
-
-export async function getVersionList(): Promise<UpdateEndpointVersions> {
-  const data = await getStoreData('/versions');
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    throw new Error('Plugin store returned an invalid version list');
-  }
-  return data as UpdateEndpointVersions;
-}
-
-async function getStoreData(path: string, signal?: AbortSignal): Promise<unknown> {
-  const version = await window.DeckyPluginLoader.updateVersion();
-  const storeURL = await getStoreBaseURL();
-  const response = await fetch(storeURL + path, {
-    method: 'GET',
-    signal,
-    headers: {
-      'X-Decky-Version': version.current,
-    },
+  const sources = (await getSources()).filter((s) => s.enabled);
+  const results = await Promise.allSettled(sources.map((s) => fetchSource(s, String(query), force)));
+  const lists: SourcePlugin[][] = [];
+  const errors: SourceLoadResult['errors'] = [];
+  results.forEach((result, i) => {
+    if (result.status === 'fulfilled') lists.push(result.value);
+    else errors.push({ source: sources[i], error: toError(result.reason) });
   });
-  if (!response.ok) throw new StoreRequestError(response.status);
-  return response.json();
+  return { plugins: sortPlugins(mergePlugins(lists), sort_by, sort_direction), errors };
+}
+
+function toError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error));
+}
+
+// shortcut: per-session memory cache of GitHub releases (unauthenticated API allows 60 requests/hour).
+const RELEASE_CACHE_MS = 60 * 60 * 1000;
+const releaseCache = new Map<string, { time: number; version: Promise<StorePluginVersion | null> }>();
+
+// Newest installable version of a plugin; DeckyHub entries are resolved from GitHub on demand.
+export async function getLatestVersion(plugin: SourcePlugin): Promise<StorePluginVersion | null> {
+  if (!plugin.hub) return plugin.versions[0] ?? null;
+  const hub = plugin.hub;
+  const key = JSON.stringify(hub);
+  const cached = releaseCache.get(key);
+  if (cached && Date.now() - cached.time < RELEASE_CACHE_MS) return cached.version;
+  const version = (async () => {
+    const response = await fetch(`https://api.github.com/repos/${hub.repo}/releases?per_page=30`, {
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (!response.ok) throw new StoreRequestError(response.status);
+    return selectHubRelease(await response.json(), hub);
+  })();
+  releaseCache.set(key, { time: Date.now(), version });
+  version.catch(() => releaseCache.delete(key));
+  return version;
+}
+
+// Name and version to send to the backend for a source plugin.
+export function installTarget(
+  plugin: SourcePlugin,
+  version: StorePluginVersion,
+  installedName?: string,
+): { name: string; versionName: string } {
+  if (installedName) return { name: installedName, versionName: version.name };
+  // Several possible plugin.json names: version "dev" makes the backend take the name from the ZIP.
+  if (plugin.hub && plugin.aliases.length > 1) return { name: plugin.name, versionName: 'dev' };
+  return { name: plugin.name, versionName: version.name };
 }
 
 export async function installFromURL(url: string) {
@@ -127,9 +148,14 @@ export async function installFromURL(url: string) {
   await installPlugin(url, splitURL[splitURL.length - 1].replace('.zip', ''));
 }
 
-export async function requestPluginInstall(plugin: string, selectedVer: StorePluginVersion, installType: InstallType) {
+export async function requestPluginInstall(
+  plugin: string,
+  selectedVer: StorePluginVersion,
+  installType: InstallType,
+  versionName = selectedVer.name,
+) {
   const artifactUrl = selectedVer.artifact ?? pluginUrl(selectedVer.hash);
-  await installPlugin(artifactUrl, plugin, selectedVer.name, selectedVer.hash, installType);
+  await installPlugin(artifactUrl, plugin, versionName, selectedVer.hash, installType);
 }
 
 export async function requestMultiplePluginInstalls(requests: PluginInstallRequest[]) {
@@ -145,26 +171,32 @@ export async function requestMultiplePluginInstalls(requests: PluginInstallReque
 }
 
 export async function checkForPluginUpdates(plugins: (Plugin | DisabledPlugin)[]): Promise<PluginUpdateMapping> {
-  const serverData = await getVersionList();
+  const { plugins: available, errors } = await loadSourcePlugins();
+  if (available.length === 0 && errors.length > 0) throw errors[0].error;
   const updateMap = new Map<string, StorePluginVersion>();
   for (let plugin of plugins) {
-    const remotePlugin = serverData?.[plugin.name];
+    const sourcePlugin = findSourcePlugin(available, plugin.name);
+    if (!sourcePlugin) continue;
+    let remote: StorePluginVersion | null;
+    try {
+      remote = await getLatestVersion(sourcePlugin);
+    } catch (error) {
+      console.warn(`Could not check ${plugin.name} for updates`, error);
+      continue;
+    }
     //FIXME: Ugly hack since plugin.version might be null during evaluation,
     //so this will set the older version possible
     const curVer = plugin.version ? plugin.version : '0.0.0';
+    const remoteVer = remote ? versionFromTag(remote.name) : '';
 
     if (
-      remotePlugin &&
-      plugin.version != remotePlugin[0] &&
-      validate(remotePlugin[0]) &&
+      remote &&
+      plugin.version != remote.name &&
+      validate(remoteVer) &&
       validate(curVer) &&
-      compare(remotePlugin[0], curVer, '>')
+      compare(remoteVer, curVer, '>')
     ) {
-      updateMap.set(plugin.name, {
-        name: remotePlugin[0],
-        hash: remotePlugin[1],
-        artifact: remotePlugin[2],
-      });
+      updateMap.set(plugin.name, { name: remote.name, hash: remote.hash, artifact: remote.artifact });
     }
   }
   return updateMap;

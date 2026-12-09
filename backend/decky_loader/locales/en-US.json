@@ -78,12 +78,20 @@
         }
     },
     "PluginCard": {
+        "plugin_ai": {
+            "no": "AI: no",
+            "partly": "AI: partly",
+            "yes": "AI: yes"
+        },
         "plugin_downgrade": "Downgrade",
         "plugin_full_access": "This plugin has full access to your Steam Deck.",
         "plugin_install": "Install",
+        "plugin_no_checksum": "No checksum",
         "plugin_no_desc": "No description provided.",
         "plugin_overwrite": "Overwrite",
         "plugin_reinstall": "Reinstall",
+        "plugin_release_failed": "Could not find a release to install. Try again later.",
+        "plugin_source": "Source: {{source}}",
         "plugin_update": "Update",
         "plugin_version_label": "Plugin Version"
     },
@@ -143,7 +151,7 @@
         "hidden": "Hidden from the quick access menu"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "decky_unsupported": "Unsupported Installation!",
         "decky_unsupported_body": "No official support will be provided.",
         "decky_update_available": "Update to {{tag_name}} available!",
@@ -157,7 +165,7 @@
         "plugin_enable": {
             "error": "Error enabling {{name}}"
         },
-        "plugin_error_uninstall": "Loading {{name}} caused an exception as shown above. This usually means that the plugin requires an update for the new version of SteamUI. Check if an update is present or evaluate its removal in the Decky settings, in the Plugins section.",
+        "plugin_error_uninstall": "Loading {{name}} caused an exception as shown above. This usually means that the plugin requires an update for the new version of SteamUI. Check if an update is present or evaluate its removal in the DeckyReloaded settings, in the Plugins section.",
         "plugin_load_error": {
             "message": "Error loading plugin {{name}}",
             "toast": "Error loading {{name}}"
@@ -210,7 +218,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Decky Version",
+            "decky_version": "DeckyReloaded Version",
             "header": "About"
         },
         "beta": {
@@ -220,7 +228,7 @@
             "label": "Developer mode"
         },
         "notifications": {
-            "decky_updates_label": "Decky update available",
+            "decky_updates_label": "DeckyReloaded update available",
             "header": "Notifications",
             "plugin_updates_label": "Plugin updates available"
         },
@@ -240,6 +248,13 @@
         "plugins_title": "Plugins",
         "testing_title": "Testing"
     },
+    "SourcesSettings": {
+        "add_button": "Add",
+        "add_label": "Add a source",
+        "header": "Plugin sources",
+        "legacy": "from the old custom store setting",
+        "url_label": "List URL"
+    },
     "Store": {
         "download_progress_info": {
             "download_remote": "Downloading any external binaries",
@@ -253,11 +268,12 @@
         },
         "errors": {
             "load_failed": "Unable to load the plugin store. Please try again.",
-            "update_required": "Update Decky Loader to use the plugin store."
+            "source_failed": "Could not load {{source}}.",
+            "update_required": "Update DeckyReloaded to use the plugin store."
         },
         "retry": "Retry",
         "store_contrib": {
-            "desc": "If you would like to contribute to the Decky Plugin Store, check the SteamDeckHomebrew/decky-plugin-template repository on GitHub. Information on development and distribution is available in the README.",
+            "desc": "If you would like to contribute to the DeckyReloaded Plugin Store, check the SteamDeckHomebrew/decky-plugin-template repository on GitHub. Information on development and distribution is available in the README.",
             "label": "Contributing"
         },
         "store_filter": {
@@ -285,7 +301,7 @@
             "downloads_desc": "Most Downloaded First",
             "title": "Browse"
         },
-        "store_testing_cta": "Please consider testing new plugins to help the Decky Loader team!",
+        "store_testing_cta": "Please consider testing new plugins to help the DeckyReloaded team!",
         "store_testing_warning": {
             "desc": "You can use this store channel to test bleeding-edge plugin versions. Be sure to leave feedback on GitHub so the plugin can be updated for all users.",
             "label": "Welcome to the Testing Store Channel"
@@ -306,18 +322,18 @@
     "Testing": {
         "download": "Download",
         "error": "Error Installing PR",
-        "header": "The following versions of Decky Loader are built from open third-party Pull Requests. The Decky Loader team has not verified their functionality or security, and they may be outdated.",
+        "header": "The following versions of DeckyReloaded are built from open third-party Pull Requests. The DeckyReloaded team has not verified their functionality or security, and they may be outdated.",
         "loading": "Loading open Pull Requests...",
         "start_download_toast": "Downloading PR #{{id}}"
     },
     "TitleView": {
-        "decky_store_desc": "Open Decky Store",
-        "settings_desc": "Open Decky Settings"
+        "decky_store_desc": "Open DeckyReloaded Store",
+        "settings_desc": "Open DeckyReloaded Settings"
     },
     "undefined_repo": "",
     "undefined_zip": "",
     "Updater": {
-        "decky_updates": "Decky Updates",
+        "decky_updates": "DeckyReloaded Updates",
         "no_patch_notes_desc": "no patch notes for this version",
         "patch_notes_desc": "Patch Notes",
         "updates": {
@@ -329,14 +345,26 @@
             "lat_version": "Up to date: running {{ver}}",
             "reloading": "Reloading",
             "updating": "Updating"
+        },
+        "auto_check": {
+            "label": "Check for updates automatically",
+            "desc": "Looks for a new DeckyReloaded version every 6 hours."
+        },
+        "hide_banner": {
+            "label": "Hide the update banner",
+            "desc": "Do not show the banner above the plugin list when an update is available."
         }
     },
     "WarnThirdParty": {
         "button_idle": "Continue",
         "button_processing": "Please wait {{timer}} seconds",
-        "desc_repo": "The Decky Loader team does not maintain this plugin store. It and its plugins may contain malware, such as software to steal your Steam account or harm your device. By adding this store, you agree you have assumed all risks to your device.",
-        "desc_zip": "The Decky Loader team has not reviewed this plugin. It may contain malware, such as software to steal your Steam account or harm your device. By installing this plugin, you agree you have assumed all risks to your device.",
+        "desc_repo": "The DeckyReloaded team does not maintain this plugin store. It and its plugins may contain malware, such as software to steal your Steam account or harm your device. By adding this store, you agree you have assumed all risks to your device.",
+        "desc_zip": "The DeckyReloaded team has not reviewed this plugin. It may contain malware, such as software to steal your Steam account or harm your device. By installing this plugin, you agree you have assumed all risks to your device.",
         "title_repo": "Third-Party Store Selection",
         "title_zip": "Third-Party Plugin Installation"
+    },
+    "UpdateBanner": {
+        "title": "DeckyReloaded update available",
+        "desc": "Version {{ver}} is ready. Open settings to install it."
     }
 }

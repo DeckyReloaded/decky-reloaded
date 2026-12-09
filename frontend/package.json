@@ -9,6 +9,7 @@
     "watch": "rollup -c -w",
     "lint": "prettier -c src",
     "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
     "format": "prettier -c src -w",
     "localize": "i18next"
   },

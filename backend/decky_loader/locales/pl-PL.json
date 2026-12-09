@@ -52,7 +52,9 @@
     "MultiplePluginsInstallModal": {
         "confirm": "Czy na pewno chcesz wprowadzić następujące modyfikacje?",
         "description": {
+            "downgrade": "Przywróć {{name}} do wersji {{version}}",
             "install": "Zainstaluj {{name}} {{version}}",
+            "overwrite": "Nadpisz {{name}} wersją {{version}}",
             "reinstall": "Reinstaluj {{name}} {{version}}",
             "update": "Zaktualizuj {{name}} do {{version}}"
         },
@@ -61,27 +63,58 @@
             "loading": "W toku"
         },
         "title": {
+            "downgrade_few": "Przywróć starszą wersję {{count}} pluginów",
+            "downgrade_many": "Przywróć starszą wersję {{count}} pluginów",
+            "downgrade_one": "Przywróć starszą wersję 1 pluginu",
+            "downgrade_other": "Przywróć starszą wersję {{count}} pluginów",
             "install_few": "Zainstaluj {{count}} pluginy",
             "install_many": "Zainstaluj {{count}} pluginów",
             "install_one": "Zainstaluj 1 plugin",
+            "install_other": "Zainstaluj {{count}} pluginów",
             "mixed_few": "Zmodyfikuj {{count}} pluginy",
             "mixed_many": "Zmodyfikuj {{count}} pluginów",
             "mixed_one": "Zmodyfikuj {{count}} plugin",
+            "mixed_other": "Zmodyfikuj {{count}} pluginów",
+            "overwrite_few": "Nadpisz {{count}} pluginy",
+            "overwrite_many": "Nadpisz {{count}} pluginów",
+            "overwrite_one": "Nadpisz 1 plugin",
+            "overwrite_other": "Nadpisz {{count}} pluginów",
             "reinstall_few": "Reinstaluj {{count}} pluginy",
             "reinstall_many": "Reinstaluj {{count}} pluginów",
             "reinstall_one": "Reinstaluj 1 plugin",
+            "reinstall_other": "Reinstaluj {{count}} pluginów",
             "update_few": "Zaktualizuj {{count}} pluginy",
             "update_many": "Zaktualizuj {{count}} pluginów",
-            "update_one": "Zaktualizuj 1 plugin"
+            "update_one": "Zaktualizuj 1 plugin",
+            "update_other": "Zaktualizuj {{count}} pluginów"
         }
     },
     "PluginCard": {
+        "plugin_ai": {
+            "no": "AI: nie",
+            "partly": "AI: częściowo",
+            "yes": "AI: tak"
+        },
+        "plugin_downgrade": "Przywróć starszą",
         "plugin_full_access": "Ten plugin ma pełny dostęp do twojego Steam Decka.",
         "plugin_install": "Zainstaluj",
+        "plugin_no_checksum": "Brak sumy kontrolnej",
         "plugin_no_desc": "Brak opisu.",
+        "plugin_overwrite": "Nadpisz",
+        "plugin_reinstall": "Reinstaluj",
+        "plugin_release_failed": "Nie znaleziono wydania do instalacji. Spróbuj później.",
+        "plugin_source": "Źródło: {{source}}",
+        "plugin_update": "Zaktualizuj",
         "plugin_version_label": "Wersja pluginu"
     },
     "PluginInstallModal": {
+        "disabled": "Plugin zostanie ponownie włączony po instalacji",
+        "downgrade": {
+            "button_idle": "Przywróć starszą",
+            "button_processing": "Przywracanie",
+            "desc": "Czy na pewno chcesz przywrócić {{artifact}} do wersji {{version}}?",
+            "title": "Przywróć starszą wersję {{artifact}}"
+        },
         "install": {
             "button_idle": "Zainstaluj",
             "button_processing": "Instalowanie",
@@ -89,6 +122,13 @@
             "title": "Zainstaluj {{artifact}}"
         },
         "no_hash": "Ten plugin nie ma hasha, instalujesz go na własne ryzyko.",
+        "not_installed": "(nie zainstalowano)",
+        "overwrite": {
+            "button_idle": "Nadpisz",
+            "button_processing": "Nadpisywanie",
+            "desc": "Czy na pewno chcesz nadpisać {{artifact}} wersją {{version}}?",
+            "title": "Nadpisz {{artifact}}"
+        },
         "reinstall": {
             "button_idle": "Reinstaluj",
             "button_processing": "Reinstalowanie",
@@ -103,6 +143,8 @@
         }
     },
     "PluginListIndex": {
+        "disable": "Wyłącz",
+        "enable": "Włącz",
         "freeze": "Zablokuj aktualizacje",
         "hide": "Szybki dostęp: Ukryj",
         "no_plugin": "Brak zainstalowanych pluginów!",
@@ -115,16 +157,29 @@
         "update_all_few": "Zaktualizuj {{count}} pluginy",
         "update_all_many": "Zaktualizuj {{count}} pluginów",
         "update_all_one": "Zaktualizuj 1 plugin",
+        "update_all_other": "Zaktualizuj {{count}} pluginów",
         "update_to": "Zaktualizuj do {{name}}"
     },
     "PluginListLabel": {
+        "disabled": "Plugin wyłączony",
         "hidden": "Ukryty w menu szybkiego dostępu"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
+        "decky_unsupported": "Nieobsługiwana instalacja!",
+        "decky_unsupported_body": "Ta instalacja nie dostanie oficjalnego wsparcia.",
         "decky_update_available": "Aktualizacja do {{tag_name}} jest dostępna!",
         "error": "Błąd",
-        "plugin_error_uninstall": "Ładowanie {{name}} spowodowało wyjątek, jak pokazano powyżej. Zwykle oznacza to, że plugin wymaga aktualizacji do nowej wersji SteamUI. Sprawdź, czy aktualizacja jest obecna lub rozważ usunięcie go w ustawieniach Decky, w sekcji Pluginy.",
+        "plugin_disable": {
+            "button": "Wyłącz",
+            "desc": "Czy na pewno chcesz wyłączyć {{name}}?",
+            "error": "Błąd przy wyłączaniu {{name}}",
+            "title": "Wyłącz {{name}}"
+        },
+        "plugin_enable": {
+            "error": "Błąd przy włączaniu {{name}}"
+        },
+        "plugin_error_uninstall": "Ładowanie {{name}} spowodowało wyjątek, jak pokazano powyżej. Zwykle oznacza to, że plugin wymaga aktualizacji do nowej wersji SteamUI. Sprawdź, czy aktualizacja jest obecna lub rozważ usunięcie go w ustawieniach DeckyReloaded, w sekcji Pluginy.",
         "plugin_load_error": {
             "message": "Błąd ładowania pluginu {{name}}",
             "toast": "Błąd ładowania {{name}}"
@@ -136,12 +191,18 @@
         },
         "plugin_update_few": "Aktualizacje dostępne dla {{count}} pluginów!",
         "plugin_update_many": "Aktualizacje dostępne dla {{count}} pluginów!",
-        "plugin_update_one": "Aktualizacje dostępne dla 1 pluginu!"
+        "plugin_update_one": "Aktualizacje dostępne dla 1 pluginu!",
+        "plugin_update_other": "Aktualizacje dostępne dla {{count}} pluginów!"
     },
     "PluginView": {
-        "hidden_few": "{{count}} pluginy jest ukryty na tej liście",
-        "hidden_many": "{{count}} pluginów jest ukryty na tej liście",
-        "hidden_one": "1 plugin jest ukryty na tej liście"
+        "disabled_few": "{{count}} pluginy są wyłączone",
+        "disabled_many": "{{count}} pluginów jest wyłączonych",
+        "disabled_one": "1 plugin jest wyłączony",
+        "disabled_other": "{{count}} pluginów jest wyłączonych",
+        "hidden_few": "{{count}} pluginy są ukryte na tej liście",
+        "hidden_many": "{{count}} pluginów jest ukrytych na tej liście",
+        "hidden_one": "1 plugin jest ukryty na tej liście",
+        "hidden_other": "{{count}} pluginów jest ukrytych na tej liście"
     },
     "RemoteDebugging": {
         "remote_cef": {
@@ -177,7 +238,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Wersja Decky",
+            "decky_version": "Wersja DeckyReloaded",
             "header": "Informacje"
         },
         "beta": {
@@ -187,12 +248,15 @@
             "label": "Tryb dewelopera"
         },
         "notifications": {
-            "decky_updates_label": "Dostępna aktualizacja Decky",
+            "decky_updates_label": "Dostępna aktualizacja DeckyReloaded",
             "header": "Powiadomienia",
             "plugin_updates_label": "Dostępne aktualizacje pluginów"
         },
         "other": {
             "header": "Inne"
+        },
+        "sort_plugins": {
+            "label": "Sortuj pluginy alfabetycznie"
         },
         "updates": {
             "header": "Aktualizacje"
@@ -204,8 +268,16 @@
         "plugins_title": "Pluginy",
         "testing_title": "Testowanie"
     },
+    "SourcesSettings": {
+        "add_button": "Dodaj",
+        "add_label": "Dodaj źródło",
+        "header": "Źródła pluginów",
+        "legacy": "ze starego ustawienia własnego sklepu",
+        "url_label": "Adres listy"
+    },
     "Store": {
         "download_progress_info": {
+            "download_remote": "Pobieranie dodatkowych plików binarnych",
             "download_zip": "Pobieranie pluginu",
             "increment_count": "Zwiększanie liczby pobrań",
             "installing_plugin": "Instalowanie pluginu",
@@ -214,8 +286,14 @@
             "start": "Inicjalizacja",
             "uninstalling_previous": "Odinstalowywanie poprzednich kopii"
         },
+        "errors": {
+            "load_failed": "Nie udało się wczytać listy pluginów. Spróbuj ponownie.",
+            "source_failed": "Nie udało się wczytać: {{source}}.",
+            "update_required": "Zaktualizuj DeckyReloaded, żeby korzystać z listy pluginów."
+        },
+        "retry": "Spróbuj ponownie",
         "store_contrib": {
-            "desc": "Jeśli chcesz przyczynić się do rozwoju Decky Plugin Store, sprawdź repozytorium SteamDeckHomebrew/decky-plugin-template na GitHub. Informacje na temat rozwoju i dystrybucji są dostępne w pliku README.",
+            "desc": "Jeśli chcesz przyczynić się do rozwoju DeckyReloaded Plugin Store, sprawdź repozytorium SteamDeckHomebrew/decky-plugin-template na GitHub. Informacje na temat rozwoju i dystrybucji są dostępne w pliku README.",
             "label": "Współtworzenie"
         },
         "store_filter": {
@@ -243,7 +321,7 @@
             "downloads_desc": "Najwięcej pobrań",
             "title": "Przeglądaj"
         },
-        "store_testing_cta": "Rozważ przetestowanie nowych pluginów, aby pomóc zespołowi Decky Loader!",
+        "store_testing_cta": "Rozważ przetestowanie nowych pluginów, aby pomóc zespołowi DeckyReloaded!",
         "store_testing_warning": {
             "desc": "Możesz użyć tego kanału sklepu do testowania najnowszych wersji pluginów. Pamiętaj, aby zostawić opinię na GitHub, aby plugin mógł zostać zaktualizowany dla wszystkich użytkowników.",
             "label": "Witamy w Testowym Kanale Sklepu"
@@ -264,16 +342,28 @@
     "Testing": {
         "download": "Pobierz",
         "error": "Błąd instalowania PR",
-        "header": "Następujące wersje Decky Loader są zrobione z open third-party Pull Requests. Zespół Decky Loader nie zweryfikował ich działania czy bezpieczeństwa, mogą też być nie aktualne.",
+        "header": "Następujące wersje DeckyReloaded są zrobione z open third-party Pull Requests. Zespół DeckyReloaded nie zweryfikował ich działania czy bezpieczeństwa, mogą też być nie aktualne.",
         "loading": "Ładowanie open Pull Requests...",
         "start_download_toast": "Pobieranie PR #{{id}}"
     },
     "TitleView": {
-        "decky_store_desc": "Otwórz sklep Decky",
-        "settings_desc": "Otwórz ustawienia Decky"
+        "decky_store_desc": "Otwórz sklep DeckyReloaded",
+        "settings_desc": "Otwórz ustawienia DeckyReloaded"
+    },
+    "UpdateBanner": {
+        "desc": "Wersja {{ver}} jest gotowa. Otwórz ustawienia, żeby ją zainstalować.",
+        "title": "Dostępna aktualizacja DeckyReloaded"
     },
     "Updater": {
-        "decky_updates": "Aktualizacje Decky",
+        "auto_check": {
+            "desc": "Szuka nowej wersji DeckyReloaded co 6 godzin.",
+            "label": "Sprawdzaj aktualizacje automatycznie"
+        },
+        "decky_updates": "Aktualizacje DeckyReloaded",
+        "hide_banner": {
+            "desc": "Nie pokazuj banera nad listą pluginów, gdy jest aktualizacja.",
+            "label": "Ukryj baner aktualizacji"
+        },
         "no_patch_notes_desc": "Brak informacji o poprawkach dla tej wersji",
         "patch_notes_desc": "Opis zmian",
         "updates": {
@@ -286,5 +376,13 @@
             "reloading": "Ponowne ładowanie",
             "updating": "Aktualizowanie"
         }
+    },
+    "WarnThirdParty": {
+        "button_idle": "Dalej",
+        "button_processing": "Poczekaj {{timer}} s",
+        "desc_repo": "Zespół DeckyReloaded nie prowadzi tego źródła pluginów. Ono i jego pluginy mogą zawierać złośliwe oprogramowanie, np. kradnące konto Steam albo szkodzące urządzeniu. Dodając je, przyjmujesz całe ryzyko na siebie.",
+        "desc_zip": "Zespół DeckyReloaded nie sprawdził tego pluginu. Może zawierać złośliwe oprogramowanie, np. kradnące konto Steam albo szkodzące urządzeniu. Instalując go, przyjmujesz całe ryzyko na siebie.",
+        "title_repo": "Źródło pluginów innej firmy",
+        "title_zip": "Instalacja pluginu z nieznanego źródła"
     }
 }

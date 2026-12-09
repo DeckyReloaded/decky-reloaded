@@ -15,6 +15,7 @@ import { useDeckyState } from './DeckyState';
 import NotificationBadge from './NotificationBadge';
 import { useQuickAccessVisible } from './QuickAccessVisibleState';
 import TitleView from './TitleView';
+import UpdateBanner from './UpdateBanner';
 
 const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
   const {
@@ -82,6 +83,7 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
           overflowY: vr ? 'auto' : undefined,
         }}
       >
+        <UpdateBanner />
         <PanelSection>
           {pluginList.map(({ name, icon }) => (
             <PanelSectionRow key={name}>

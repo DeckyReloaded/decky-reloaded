@@ -14,15 +14,8 @@ import { useTranslation } from 'react-i18next';
 
 import logo from '../../../assets/plugin_store.png';
 import Logger from '../../logger';
-import {
-  SortDirections,
-  SortOptions,
-  Store,
-  StorePlugin,
-  StoreRequestError,
-  getPluginList,
-  getStore,
-} from '../../store';
+import { findSourcePlugin, sourceLabel } from '../../sources/sources';
+import { SortDirections, SortOptions, SourceLoadResult, SourcePlugin, loadSourcePlugins } from '../../store';
 import { useDeckyState } from '../DeckyState';
 import ExternalLink from '../ExternalLink';
 import PluginCard from './PluginCard';
@@ -90,43 +83,35 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
   const [selectedSort, setSort] = useState<[SortOptions, SortDirections]>(dropdownSortOptions[0].data);
   // const [selectedFilter, setFilter] = useState<number>(filterOptions[0].data);
   const [searchFieldValue, setSearchValue] = useState<string>('');
-  const [pluginList, setPluginList] = useState<StorePlugin[] | null>(null);
-  const [loadError, setLoadError] = useState<Error | null>(null);
+  const [pluginList, setPluginList] = useState<SourcePlugin[] | null>(null);
+  const [loadErrors, setLoadErrors] = useState<SourceLoadResult['errors']>([]);
   const [retryCount, setRetryCount] = useState(0);
-  const [isTesting, setIsTesting] = useState<boolean>(false);
 
   useEffect(() => {
     const controller = new AbortController();
     setPluginList(null);
     setPluginCount(null);
-    setLoadError(null);
+    setLoadErrors([]);
     (async () => {
       try {
-        const res = await getPluginList(selectedSort[0], selectedSort[1], controller.signal);
+        const res = await loadSourcePlugins(selectedSort[0], selectedSort[1], retryCount > 0);
         if (controller.signal.aborted) return;
         logger.debug('got data!', res);
-        setPluginList(res);
-        setPluginCount(res.length);
+        res.errors.forEach(({ source, error }) => logger.error(`Failed to load plugin source ${source.url}`, error));
+        setLoadErrors(res.errors);
+        setPluginList(res.plugins);
+        setPluginCount(res.plugins.length);
       } catch (error) {
         if (controller.signal.aborted) return;
-        logger.error('Failed to load the plugin store', error);
-        setLoadError(error instanceof Error ? error : new Error(String(error)));
+        logger.error('Failed to load the plugin sources', error);
+        setLoadErrors([
+          { source: { url: '', enabled: true }, error: error instanceof Error ? error : new Error(String(error)) },
+        ]);
+        setPluginList([]);
       }
     })();
     return () => controller.abort();
   }, [selectedSort, retryCount, setPluginCount]);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const storeRes = await getStore();
-        logger.debug(`store is ${storeRes}, isTesting is ${storeRes === Store.Testing}`);
-        setIsTesting(storeRes === Store.Testing);
-      } catch (error) {
-        logger.error('Failed to read the store channel', error);
-      }
-    })();
-  }, []);
 
   const { installedPlugins } = useDeckyState();
 
@@ -216,53 +201,26 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
           </div>
         </Focusable>
       </div>
-      {isTesting && (
-        <div
-          style={{
-            alignItems: 'center',
-            display: 'flex',
-            flexDirection: 'column',
-            marginLeft: '20px',
-            marginRight: '20px',
-            marginBottom: '20px',
-            padding: '8px 36px',
-            background: 'rgba(255, 255, 0, 0.067)',
-            textAlign: 'center',
-            border: '2px solid rgba(255, 255, 0, 0.467)',
-          }}
-        >
-          <h2 style={{ margin: 0 }}>{t('Store.store_testing_warning.label')}</h2>
-          <span>
-            {`${t('Store.store_testing_warning.desc')} `}
-            <ExternalLink
-              href="https://decky.xyz/testing"
-              target="_blank"
-              style={{
-                textDecoration: 'none',
-              }}
-            >
-              decky.xyz/testing
-            </ExternalLink>
-          </span>
-        </div>
-      )}
       <div>
-        {loadError ? (
+        {loadErrors.length > 0 && (
           <div role="alert" style={{ padding: '20px', textAlign: 'center' }}>
-            <p>
-              {loadError instanceof StoreRequestError && loadError.status === 426
-                ? t('Store.errors.update_required')
-                : t('Store.errors.load_failed')}
-            </p>
+            {loadErrors.map(({ source }) => (
+              <p key={source.url} style={{ margin: '0 0 10px' }}>
+                {source.url
+                  ? t('Store.errors.source_failed', { source: sourceLabel(source.url) })
+                  : t('Store.errors.load_failed')}
+              </p>
+            ))}
             <DialogButton onClick={() => setRetryCount((count) => count + 1)}>{t('Store.retry')}</DialogButton>
           </div>
-        ) : !pluginList ? (
+        )}
+        {!pluginList ? (
           <div style={{ height: '100%' }}>
             <SteamSpinner background="transparent" />
           </div>
         ) : (
           pluginList
-            .filter((plugin: StorePlugin) => {
+            .filter((plugin: SourcePlugin) => {
               return (
                 plugin.name.toLowerCase().includes(searchFieldValue.toLowerCase()) ||
                 plugin.description.toLowerCase().includes(searchFieldValue.toLowerCase()) ||
@@ -270,11 +228,13 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
                 plugin.tags.some((tag: string) => tag.toLowerCase().includes(searchFieldValue.toLowerCase()))
               );
             })
-            .map((plugin: StorePlugin) => (
+            .map((plugin: SourcePlugin) => (
               <PluginCard
-                key={`${plugin.id}_${plugin.name}`}
+                key={`${plugin.source}_${plugin.id}_${plugin.name}`}
                 storePlugin={plugin}
-                installedPlugin={installedPlugins.find((installedPlugin) => installedPlugin.name === plugin.name)}
+                installedPlugin={installedPlugins.find((installedPlugin) =>
+                  findSourcePlugin([plugin], installedPlugin.name),
+                )}
               />
             ))
         )}

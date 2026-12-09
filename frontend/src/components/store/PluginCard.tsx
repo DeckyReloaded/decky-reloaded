@@ -11,20 +11,38 @@ import { CSSProperties, FC, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaArrowDown, FaArrowUp, FaCheck, FaDownload, FaRecycle } from 'react-icons/fa';
 
+import logo from '../../../assets/plugin_store.png';
 import { DisabledPlugin, InstallType, Plugin } from '../../plugin';
-import { StorePlugin, requestPluginInstall } from '../../store';
+import { sourceLabel, versionFromTag } from '../../sources/sources';
+import { SourcePlugin, StorePluginVersion, getLatestVersion, installTarget, requestPluginInstall } from '../../store';
+import { useDeckyState } from '../DeckyState';
 import ExternalLink from '../ExternalLink';
 
 interface PluginCardProps {
-  storePlugin: StorePlugin;
+  storePlugin: SourcePlugin;
   installedPlugin: Plugin | DisabledPlugin | undefined;
 }
 
 const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
   const [selectedOption, setSelectedOption] = useState<number>(0);
-  const installedVersionIndex = storePlugin.versions.findIndex((version) => version.name === installedPlugin?.version);
-  const installType = // This assumes index in options is inverse to update order (i.e. newer updates are first)
-    installedPlugin && selectedOption < installedVersionIndex
+  // DeckyHub entries have no versions until the newest release is looked up on install.
+  const [resolved, setResolved] = useState<StorePluginVersion | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const { updates } = useDeckyState();
+  const versions = resolved ? [resolved] : storePlugin.versions;
+  const hubPending = !!storePlugin.hub && !resolved;
+  const installedVersionIndex = versions.findIndex(
+    (version) => versionFromTag(version.name) === installedPlugin?.version,
+  );
+  const installType = hubPending
+    ? installedPlugin
+      ? updates?.has(installedPlugin.name)
+        ? InstallType.UPDATE
+        : InstallType.REINSTALL
+      : InstallType.INSTALL
+    : // This assumes index in options is inverse to update order (i.e. newer updates are first)
+      installedPlugin && selectedOption < installedVersionIndex
       ? InstallType.UPDATE
       : installedPlugin && selectedOption === installedVersionIndex
         ? InstallType.REINSTALL
@@ -34,9 +52,30 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
             ? InstallType.OVERWRITE
             : InstallType.INSTALL;
 
-  const root = storePlugin.tags.some((tag) => tag === 'root');
+  const root = storePlugin.root;
+  const selectedVersion: StorePluginVersion | undefined = versions[selectedOption];
 
   const { t } = useTranslation();
+
+  const install = async () => {
+    setFailed(false);
+    try {
+      let version: StorePluginVersion | undefined = selectedVersion;
+      if (!version) {
+        setBusy(true);
+        version = (await getLatestVersion(storePlugin)) ?? undefined;
+        setBusy(false);
+        if (!version) throw new Error(`No release found for ${storePlugin.name}`);
+        setResolved(version);
+      }
+      const target = installTarget(storePlugin, version, installedPlugin?.name);
+      await requestPluginInstall(target.name, version, installType, target.versionName);
+    } catch (error) {
+      console.error('Plugin install request failed', error);
+      setBusy(false);
+      setFailed(true);
+    }
+  };
 
   return (
     <div
@@ -65,7 +104,7 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
             height: '200px',
             objectFit: 'cover',
           }}
-          src={storePlugin.image_url}
+          src={storePlugin.image_url || logo}
         />
       </div>
       <div
@@ -102,6 +141,16 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
           >
             {storePlugin.author}
           </span>
+          <span className="deckyStoreCardSource" style={{ fontSize: '13px', color: '#969696' }}>
+            {t('PluginCard.plugin_source', { source: sourceLabel(storePlugin.source) })}
+            {storePlugin.ai && ` · ${t(`PluginCard.plugin_ai.${storePlugin.ai}`)}`}
+            {selectedVersion && !selectedVersion.hash && ` · ${t('PluginCard.plugin_no_checksum')}`}
+          </span>
+          {failed && (
+            <span role="alert" style={{ fontSize: '13px', color: '#ff6b6b' }}>
+              {t('PluginCard.plugin_release_failed')}
+            </span>
+          )}
           <span
             className="deckyStoreCardDescription"
             style={{
@@ -162,11 +211,7 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
                   } as CSSProperties
                 }
               >
-                <DialogButton
-                  onClick={() =>
-                    requestPluginInstall(storePlugin.name, storePlugin.versions[selectedOption], installType)
-                  }
-                >
+                <DialogButton disabled={busy} onClick={install}>
                   <span
                     className="deckyStoreCardInstallText"
                     style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '5px' }}
@@ -196,24 +241,26 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
                   </span>
                 </DialogButton>
               </div>
-              <div className="deckyStoreCardVersionContainer" style={{ minWidth: '130px' }}>
-                <Dropdown
-                  rgOptions={
-                    storePlugin.versions.map((version, index) => ({
-                      data: index,
-                      label: (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                          {version.name}
-                          {installedPlugin && installedVersionIndex === index ? <FaCheck /> : null}
-                        </div>
-                      ),
-                    })) as SingleDropdownOption[]
-                  }
-                  menuLabel={t('PluginCard.plugin_version_label') as string}
-                  selectedOption={selectedOption}
-                  onChange={({ data }) => setSelectedOption(data)}
-                />
-              </div>
+              {versions.length > 0 && (
+                <div className="deckyStoreCardVersionContainer" style={{ minWidth: '130px' }}>
+                  <Dropdown
+                    rgOptions={
+                      versions.map((version, index) => ({
+                        data: index,
+                        label: (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                            {version.name}
+                            {installedPlugin && installedVersionIndex === index ? <FaCheck /> : null}
+                          </div>
+                        ),
+                      })) as SingleDropdownOption[]
+                    }
+                    menuLabel={t('PluginCard.plugin_version_label') as string}
+                    selectedOption={selectedOption}
+                    onChange={({ data }) => setSelectedOption(data)}
+                  />
+                </div>
+              )}
             </Focusable>
           </PanelSectionRow>
         </div>

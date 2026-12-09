@@ -134,7 +134,8 @@ class Updater:
         await sleep(30)
         while True:
             try:
-                await self.check_for_updates()
+                if self.settings.getSetting("updateAutoCheck", True):
+                    await self.check_for_updates()
             except:
                 pass
             await sleep(60 * 60 * 6) # 6 hours

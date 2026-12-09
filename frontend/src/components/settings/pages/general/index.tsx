@@ -5,7 +5,7 @@ import { useSetting } from '../../../../utils/hooks/useSetting';
 import { useDeckyState } from '../../../DeckyState';
 import BranchSelect from './BranchSelect';
 import NotificationSettings from './NotificationSettings';
-import StoreSelect from './StoreSelect';
+import SourcesSettings from './SourcesSettings';
 import UpdaterSettings from './Updater';
 
 export default function GeneralSettings({
@@ -28,7 +28,10 @@ export default function GeneralSettings({
       <DialogControlsSection>
         <DialogControlsSectionHeader>{t('SettingsGeneralIndex.beta.header')}</DialogControlsSectionHeader>
         <BranchSelect />
-        <StoreSelect />
+      </DialogControlsSection>
+      <DialogControlsSection>
+        <DialogControlsSectionHeader>{t('SourcesSettings.header')}</DialogControlsSectionHeader>
+        <SourcesSettings />
       </DialogControlsSection>
       <DialogControlsSection>
         <DialogControlsSectionHeader>{t('SettingsGeneralIndex.notifications.header')}</DialogControlsSectionHeader>

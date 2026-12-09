@@ -38,6 +38,7 @@ All notable changes to DeckyReloaded, newest first.
 
 - When a plugin's backend process ends unexpectedly, the loader no longer keeps a CPU core busy until it restarts,
   and calls from the plugin's panel fail at once with an error instead of never returning.
+- A plugin that was turned off no longer comes back, with nothing in it working, when Steam's interface reloads.
 - A backend that hangs while the service stops no longer keeps running in the background after the stop.
 - After the backend crashes, its plugin processes are stopped too, so the restarted service does not run every plugin
   twice.

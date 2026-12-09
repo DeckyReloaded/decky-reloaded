@@ -38,3 +38,7 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🐛 Fixed
 - Plugins could miss their `_unload` and be killed after 5 seconds when the loader stopped; they now stop cleanly.
+- A failed download of the service file during an update no longer replaces the unit with an error page, which kept
+  the loader from starting after the next reboot; nothing is replaced until every file is checked.
+- The updated loader binary is no longer writable by every user (it runs as root).
+- The updater settings page no longer breaks on a release without a date, and shows the date in the panel's language.

@@ -67,6 +67,95 @@ class DoUpdate(unittest.TestCase):
         asyncio.run(u.do_update())
         self.assertEqual(order, ["drl-core-arm64", ("loader", GOOD)])
 
+    @mock.patch.object(updater, "ON_LINUX", True)
+    @mock.patch.object(updater, "ON_ARM64", False)
+    @mock.patch.object(updater, "get_keep_systemd_service", lambda: False)
+    def test_failed_service_download_changes_nothing(self):
+        u = self.make([self.asset("PluginLoader"), self.asset("drl-core")])
+        with mock.patch.object(updater, "ClientSession", fake_session(404, b"404: Not Found")):
+            with self.assertRaisesRegex(Exception, "service file could not be downloaded"):
+                asyncio.run(u.do_update())
+        u.download_core.assert_not_awaited()
+        u.download_decky_binary.assert_not_awaited()
+
+
+class DownloadLoader(unittest.TestCase):
+    @mock.patch.object(updater, "ON_LINUX", True)
+    @mock.patch.object(updater, "get_selinux", lambda: False)
+    def test_new_loader_is_not_writable_by_others(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "PluginLoader").write_bytes(b"old")
+            u = updater.Updater.__new__(updater.Updater)
+            # progress events are fire-and-forget tasks; close them instead of scheduling
+            u.context = mock.Mock(ws=mock.Mock(emit=mock.AsyncMock()), loop=mock.Mock(create_task=lambda c: c.close()))
+            u.do_restart = mock.AsyncMock()
+            modes = []
+            with mock.patch.object(updater, "getcwd", lambda: folder), \
+                 mock.patch.object(updater, "chmod", lambda p, m, r: modes.append((Path(p).name, m))), \
+                 mock.patch.object(updater, "ClientSession", fake_session(200, DATA)):
+                asyncio.run(u.download_decky_binary("https://example.invalid/PluginLoader", "v0.1.1", digest=GOOD))
+            self.assertEqual((Path(folder) / "PluginLoader").read_bytes(), DATA)
+            self.assertEqual(modes, [("PluginLoader", 755)])
+
+
+def fake_session(status, body):
+    class Content:
+        async def read(self):
+            return body
+
+        async def iter_chunked(self, size):
+            yield body
+
+    class Response:
+        def __init__(self):
+            self.status = status
+            self.headers = {"content-length": str(len(body))}
+            self.content = Content()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+    class Session:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        def request(self, *a, **k):
+            return Response()
+
+    return Session
+
+
+class ServiceFile(unittest.TestCase):
+    UNIT = (Path(__file__).resolve().parents[2] / "dist" / "decky-reloaded.service").read_bytes()
+
+    def test_the_real_unit_passes(self):
+        self.assertIn("ExecStart=", updater.check_service_file(self.UNIT, 200))
+
+    def test_error_pages_are_refused(self):
+        for status, body in ((404, b"404: Not Found"), (200, b"<html>rate limited</html>"), (500, self.UNIT)):
+            with self.assertRaises(Exception):
+                updater.check_service_file(body, status)
+
+
+class TestUrl(unittest.TestCase):
+    def test_github_by_default_and_one_test_server_when_set(self):
+        with mock.patch.object(updater, "GITHUB_TEST_URL", None):
+            self.assertEqual(updater.github_api_url(), "https://api.github.com")
+            self.assertEqual(updater.github_raw_url(), "https://raw.githubusercontent.com")
+        with mock.patch.object(updater, "GITHUB_TEST_URL", "http://127.0.0.1:8765"):
+            self.assertEqual(updater.github_api_url(), "http://127.0.0.1:8765")
+            self.assertEqual(updater.github_raw_url(), "http://127.0.0.1:8765")
+
 
 if __name__ == "__main__":
     unittest.main()

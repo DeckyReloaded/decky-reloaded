@@ -24,6 +24,24 @@ logger = getLogger("Updater")
 SERVICE_NAME = "decky-reloaded"
 # Rust core started by the unit; it runs this backend (PluginLoader) behind it.
 CORE_NAME = "drl-core"
+# Tests only: one server standing in for api.github.com and raw.githubusercontent.com.
+GITHUB_TEST_URL = getenv("DRL_GITHUB_TEST_URL")
+
+
+def github_api_url() -> str:
+    return GITHUB_TEST_URL or "https://api.github.com"
+
+
+def github_raw_url() -> str:
+    return GITHUB_TEST_URL or "https://raw.githubusercontent.com"
+
+
+def check_service_file(data: bytes, status: int) -> str:
+    """The downloaded unit as text; raises when the download failed, so an error page never replaces the unit."""
+    text = data.decode("utf-8", errors="replace")
+    if status != 200 or "[Service]" not in text or "ExecStart=" not in text:
+        raise Exception(f"The service file could not be downloaded (HTTP {status})")
+    return text
 
 class RemoteVerAsset(TypedDict):
     name: str
@@ -100,7 +118,7 @@ class Updater:
     # one service file for every branch
     def get_service_url(self):
         logger.debug("Getting service URL")
-        return f"https://raw.githubusercontent.com/{self.repo}/{self.git_branch}/dist/{SERVICE_NAME}.service"
+        return f"{github_raw_url()}/{self.repo}/{self.git_branch}/dist/{SERVICE_NAME}.service"
 
     async def get_version_info(self):
         return {
@@ -117,7 +135,7 @@ class Updater:
         logger.debug("checking for updates")
         selectedBranch = self.get_branch(self.context.settings)
         async with ClientSession() as web:
-            async with web.request("GET", f"https://api.github.com/repos/{self.repo}/releases", headers={'X-GitHub-Api-Version': '2022-11-28'}, ssl=helpers.get_ssl_context()) as res:
+            async with web.request("GET", f"{github_api_url()}/repos/{self.repo}/releases", headers={'X-GitHub-Api-Version': '2022-11-28'}, ssl=helpers.get_ssl_context()) as res:
                 remoteVersions: List[RemoteVer] = await res.json()
                 if selectedBranch == 0:
                     logger.debug("release type: release")
@@ -257,7 +275,8 @@ class Updater:
             else:
                 shutil.move(path.join(getcwd(), download_temp_filename), path.join(getcwd(), download_filename))
             
-            chmod(path.join(getcwd(), download_filename), 777, False)
+            # 755: the unit runs this file as root, so nobody else may change it (Decky Loader used 777).
+            chmod(path.join(getcwd(), download_filename), 755, False)
             if get_selinux():
                 from asyncio.subprocess import create_subprocess_exec
                 process = await create_subprocess_exec("chcon", "-t", "bin_t", path.join(getcwd(), download_filename))
@@ -291,44 +310,35 @@ class Updater:
         if download_url == None:
             raise Exception("Download url not found")
 
+        core = None
         if ON_LINUX:
-            # The new unit starts the core, so the core comes first: a failed download changes nothing.
             core_name = self.get_remote_core_name()
             core = next((x for x in self.remoteVer["assets"] if x["name"] == core_name), None)
             if core is None:
                 raise Exception(f"{core_name} not found in release {version}")
+
+        service_data = None
+        if ON_LINUX and not get_keep_systemd_service():
+            # Fetched and checked before anything is replaced: a failed download changes nothing.
+            async with ClientSession() as web:
+                async with web.request("GET", self.get_service_url(), ssl=helpers.get_ssl_context(), allow_redirects=True) as res:
+                    service_data = check_service_file(await res.content.read(), res.status)
+            service_data = service_data.replace("${HOMEBREW_FOLDER}", helpers.get_homebrew_path())
+
+        if core is not None:
+            # The new unit starts the core, so the core comes before the unit and the loader.
             await self.download_core(core)
 
-        service_url = self.get_service_url()
-        logger.debug("Retrieved service URL")
+        if service_data is not None:
+            service_file_path = path.join(getcwd(), f"{SERVICE_NAME}.service")
+            with open(service_file_path, "w", encoding="utf-8") as service_file:
+                service_file.write(service_data)
+            logger.debug("Copying service file over current file.")
+            shutil.copy(service_file_path, f"/etc/systemd/system/{SERVICE_NAME}.service")
+            if not path.exists(path.join(getcwd(), ".systemd")):
+                mkdir(path.join(getcwd(), ".systemd"))
+            shutil.move(service_file_path, path.join(getcwd(), ".systemd")+f"/{SERVICE_NAME}.service")
 
-        async with ClientSession() as web:
-            if ON_LINUX and not get_keep_systemd_service():
-                logger.debug("Downloading systemd service")
-                # download the relevant systemd service depending upon branch
-                async with web.request("GET", service_url, ssl=helpers.get_ssl_context(), allow_redirects=True) as res:
-                    logger.debug("Downloading service file")
-                    data = await res.content.read()
-                logger.debug(str(data))
-                service_file_path = path.join(getcwd(), f"{SERVICE_NAME}.service")
-                try:
-                    with open(path.join(getcwd(), f"{SERVICE_NAME}.service"), "wb") as out:
-                        out.write(data)
-                except Exception as e:
-                    logger.error(f"Error at %s", exc_info=e)
-                with open(path.join(getcwd(), f"{SERVICE_NAME}.service"), "r", encoding="utf-8") as service_file:
-                    service_data = service_file.read()
-                service_data = service_data.replace("${HOMEBREW_FOLDER}", helpers.get_homebrew_path())
-                with open(path.join(getcwd(), f"{SERVICE_NAME}.service"), "w", encoding="utf-8") as service_file:
-                        service_file.write(service_data)
-                    
-                logger.debug("Saved service file")
-                logger.debug("Copying service file over current file.")
-                shutil.copy(service_file_path, f"/etc/systemd/system/{SERVICE_NAME}.service")
-                if not path.exists(path.join(getcwd(), ".systemd")):
-                    mkdir(path.join(getcwd(), ".systemd"))
-                shutil.move(service_file_path, path.join(getcwd(), ".systemd")+f"/{SERVICE_NAME}.service")
-            
         await self.download_decky_binary(download_url, version, size_in_bytes=size_in_bytes, digest=digest)
 
     async def do_restart(self):

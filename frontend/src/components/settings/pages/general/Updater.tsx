@@ -98,7 +98,7 @@ export default function UpdaterSettings() {
   const [updateProgress, setUpdateProgress] = useState<number>(-1);
   const [reloading, setReloading] = useState<boolean>(false);
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [autoCheck, setAutoCheck] = useSetting<boolean>('updateAutoCheck', true);
   const [bannerHidden, setBannerHidden] = useSetting<boolean>('updateBannerHidden', false);
 
@@ -188,12 +188,7 @@ export default function UpdaterSettings() {
       {versionInfo?.remote && versionInfo?.remote?.tag_name != versionInfo?.current && (
         <InlinePatchNotes
           title={versionInfo?.remote.name}
-          date={new Intl.RelativeTimeFormat('en-US', {
-            numeric: 'auto',
-          }).format(
-            Math.ceil((new Date(versionInfo.remote.published_at).getTime() - new Date().getTime()) / 86400000),
-            'day',
-          )}
+          date={releaseAge(versionInfo.remote.published_at, i18n.language)}
           onClick={showPatchNotes}
         >
           <Suspense fallback={<Spinner style={{ width: '24', height: '24' }} />}>
@@ -215,4 +210,15 @@ export default function UpdaterSettings() {
       />
     </>
   );
+}
+
+// "2 days ago"; empty when the release has no valid date, which would make Intl throw and break the page.
+function releaseAge(publishedAt: string | undefined, language: string): string {
+  const days = Math.ceil((new Date(publishedAt ?? '').getTime() - Date.now()) / 86400000);
+  if (!Number.isFinite(days)) return '';
+  try {
+    return new Intl.RelativeTimeFormat(language, { numeric: 'auto' }).format(days, 'day');
+  } catch {
+    return new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' }).format(days, 'day');
+  }
 }

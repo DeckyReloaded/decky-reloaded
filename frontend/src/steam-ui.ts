@@ -1,6 +1,7 @@
 // Steam ships its UI in two builds: webpack (stable client) and Vite ES modules (beta client).
 // src/index.ts loads @decky/ui 4 or 5 to match. Lookups into Steam go through findInSteam, so a Steam update that
 // breaks one of them costs one feature, not the whole loader, and the fix is one more entry in its list.
+// steam-watch/needles.json (DeckyReloaded/steam-watch) checks these lookups on every Steam update: keep it in step.
 import Logger from './logger';
 
 const logger = new Logger('SteamUI');

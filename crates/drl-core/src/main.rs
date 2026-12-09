@@ -43,12 +43,26 @@ async fn main() -> ExitCode {
         Err(e) => return fail(&format!("no free local port for the backend: {e}")),
     };
 
-    // The backend sees the same environment as under Decky, except its own port.
+    // The backend sees the same environment as under Decky, except its own port (and the core channel, which it
+    // takes out before plugins start).
     let mut cmd = Command::new(program);
     cmd.args(program_args)
         .env("SERVER_HOST", "127.0.0.1")
         .env("SERVER_PORT", backend.port().to_string())
         .kill_on_drop(true);
+    #[cfg(unix)]
+    let channel_dir = match drl_core::host::socket_dir() {
+        Ok(dir) => dir,
+        Err(e) => return fail(&format!("no folder for the backend channel: {e}")),
+    };
+    #[cfg(unix)]
+    match drl_core::host::bind(&channel_dir) {
+        Ok((listener, path)) => {
+            cmd.env("DRL_HOST_SOCKET", path);
+            tokio::spawn(drl_core::host::serve(listener));
+        }
+        Err(e) => return fail(&format!("cannot open the backend channel: {e}")),
+    }
     // Its own process group: the packaged backend is a launcher with Python as its child, so killing only the
     // launcher would leave a stuck Python running after the service stops.
     #[cfg(unix)]
@@ -64,7 +78,7 @@ async fn main() -> ExitCode {
     #[cfg(unix)]
     let backend_pid = child.id().map(|id| nix::unistd::Pid::from_raw(id as i32));
 
-    tokio::select! {
+    let code = tokio::select! {
         res = drl_core::serve(listener, backend) => {
             stop(&mut child).await;
             fail(&format!("server stopped: {}", res.err().map_or_else(String::new, |e| e.to_string())))
@@ -83,7 +97,12 @@ async fn main() -> ExitCode {
             stop(&mut child).await;
             ExitCode::SUCCESS
         }
+    };
+    #[cfg(unix)]
+    if std::env::var_os("RUNTIME_DIRECTORY").is_none() {
+        let _ = std::fs::remove_dir_all(&channel_dir);
     }
+    code
 }
 
 /// A port nobody listens on right now. shortcut: another process could take it before the backend binds it;

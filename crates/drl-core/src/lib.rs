@@ -6,8 +6,11 @@
 //! become a byte-for-byte tunnel. Auth (`X-Decky-Auth`, `/ws?auth=`) is still checked by the backend.
 
 mod filepicker;
+#[cfg(unix)]
+pub mod host;
 mod host_user;
 pub mod routes;
+pub mod supervisor;
 pub mod ws;
 
 use std::convert::Infallible;

@@ -232,6 +232,14 @@ class Loader:
             raise e # throw again to pass the error to the frontend
         return result
 
+    async def restart_crashed_plugin(self, plugin_name: str):
+        """Asked by the DeckyReloaded core's supervisor (host_channel) some seconds after the plugin crashed."""
+        plugin = self.plugins.get(plugin_name)
+        if plugin is None or not plugin.crashed:  # removed, stopped or reloaded meanwhile
+            return
+        self.logger.info(f"Restarting {plugin.get_display_name()} after a crash")
+        await self.reload_queue.put((plugin.file, plugin.plugin_directory))
+
     async def handle_plugin_backend_reload(self, plugin_name: str):
         plugin = self.plugins[plugin_name]
 

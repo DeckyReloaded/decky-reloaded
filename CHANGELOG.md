@@ -20,6 +20,9 @@ All notable changes to DeckyReloaded, newest first.
 - Fixes for Steam updates can arrive as data: the loader downloads extra ways to find Steam's parts
   (`lookups.json` in DeckyReloaded/steam-watch) at most every 6 hours and uses them from its next start. The file
   only says what to look for, never runs code; entries that do not follow the format are ignored.
+- A plugin whose backend crashes starts again on its own after 2 s, then 10 s, then 30 s; after a fourth crash
+  within 10 minutes it stays stopped until it is reloaded. Before, a crashed backend stayed down until a reload,
+  and one that died before its first call was not noticed at all.
 
 ### 🔧 Changed
 

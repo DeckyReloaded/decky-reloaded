@@ -1,4 +1,4 @@
-from asyncio import CancelledError, Task, create_task, sleep, wait
+from asyncio import CancelledError, Task, create_task, get_running_loop, sleep, wait
 from json import dumps, load, loads
 from logging import getLogger
 from os import path
@@ -13,6 +13,7 @@ from ..enums import PluginLoadType, UserType
 from ..localplatform.localplatform import file_owner, chown, chmod, get_chown_plugin_path
 from ..localplatform.localsocket import LocalSocket
 from ..helpers import get_homebrew_path, mkdir_as_user
+from .. import host_channel
 
 from typing import Any, Callable, Coroutine, Dict, List
 
@@ -125,10 +126,29 @@ class PluginWrapper:
             except:
                 pass
 
+    @property
+    def crashed(self) -> bool:
+        return self._exited and not self._stopping
+
+    def _watch_process(self):
+        """The process's end, also before the loader first connects to its socket (a plugin dying in `_main`)."""
+        if self.proc is None:
+            return
+        sentinel, loop = self.proc.sentinel, get_running_loop()
+        def ended():
+            loop.remove_reader(sentinel)  # stays readable once the process is gone
+            create_task(self._on_process_exit())
+        loop.add_reader(sentinel, ended)
+
     async def _on_process_exit(self):
+        if self._exited:  # seen both by the socket and the process watch
+            return
+        if self.proc is not None:
+            self.proc.join(0)  # reaps it, for its exit code
         if not self._stopping:
             self.log.error(f"Plugin {self.get_display_name()} {CRASHED}")
         self._exited = True
+        host_channel.report("plugin_exited", name=self.name, code=self.proc.exitcode if self.proc else None, expected=self._stopping)
         await self._socket.close_socket_connection()
         for request in self._method_call_requests.values():
             if self._stopping:
@@ -174,6 +194,8 @@ class PluginWrapper:
         self.proc = _processes.Process(target=self.sandboxed_plugin.initialize, args=[self._socket])
         self.proc.start()
         self._listener_task = create_task(self._response_listener())
+        self._watch_process()
+        host_channel.report("plugin_started", name=self.name, pid=self.proc.pid)
         return self
 
     async def stop(self, uninstall: bool = False):

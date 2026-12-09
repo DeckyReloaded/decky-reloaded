@@ -32,6 +32,7 @@ from .helpers import (REMOTE_DEBUGGER_UNIT, create_inject_script, csrf_middlewar
 from .injector import get_gamepadui_tab, Tab
 from .loader import Loader
 from .settings import SharedSettingsManager
+from . import host_channel
 from .updater import Updater
 from .utilities import Utilities
 from .enums import UserType
@@ -83,6 +84,7 @@ class PluginManager:
         self.inject_fallback: bool = False
 
         jinja_setup(self.web_app)
+        host_socket = host_channel.socket_path()  # before any plugin starts, so they never see it
 
         async def startup(_: Application):
             if self.settings.getSetting("cef_forward", False):
@@ -90,6 +92,8 @@ class PluginManager:
             else:
                 self.loop.create_task(service_stop(REMOTE_DEBUGGER_UNIT))
             self.loop.create_task(self.loader_reinjector())
+            if host_socket:
+                self.loop.create_task(host_channel.run(host_socket, self.plugin_loader.restart_crashed_plugin))
             self.loop.create_task(self.load_plugins())
 
         self.web_app.on_startup.append(startup)

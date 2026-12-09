@@ -5,6 +5,7 @@
 
 import asyncio
 import logging
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -73,6 +74,46 @@ class PluginExit(unittest.TestCase):
                 await asyncio.wait_for(request.wait_for_result(), 1)
 
         asyncio.run(run())
+
+    @unittest.skipIf(sys.platform == "win32", "add_reader needs a selector loop")
+    def test_a_process_that_dies_before_its_socket_is_used_is_seen(self):
+        async def run():
+            w = wrapper()
+            w._socket = NeverConnected()  # pyright: ignore[reportAttributeAccessIssue]
+            read_end, write_end = os.pipe()
+            w.proc = DeadProcess(read_end)  # pyright: ignore[reportAttributeAccessIssue]
+            listener = asyncio.create_task(w._response_listener())
+            w._watch_process()
+            with self.assertLogs("test-plugin", "ERROR"):
+                os.close(write_end)  # the process ends
+                await asyncio.wait_for(listener, 2)  # the socket is closed, so the listener ends too
+            self.assertTrue(w.crashed)
+            await w._on_process_exit()  # a second notice changes nothing
+            os.close(read_end)
+
+        asyncio.run(run())
+
+
+class NeverConnected:
+    """The loader's side of the socket before the first call: nothing to read."""
+
+    def __init__(self):
+        self.active = True
+
+    async def read_single_line(self):
+        await asyncio.sleep(0.01)
+        return None
+
+    async def close_socket_connection(self):
+        self.active = False
+
+
+class DeadProcess:
+    def __init__(self, sentinel: int):
+        self.sentinel, self.exitcode = sentinel, -9
+
+    def join(self, timeout: float | None = None):
+        pass
 
 
 if __name__ == "__main__":

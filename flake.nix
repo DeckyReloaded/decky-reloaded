@@ -46,16 +46,13 @@
                   echo "{\"python.defaultInterpreterPath\": \"$PYTHONPATH\"}" > "$FILE"
                 fi
               '';
+              UV_USE_IO_URING = 0; # work around node#48444
               nativeBuildInputs = with pkgs; [
-                (python3.withPackages (py: with py; [
-                  aiohttp
-                  aiohttp-jinja2
-                  aiohttp-cors
-                  watchdog
-                  certifi
-                ]))
-                pnpm
-                nodejs_26
+                python311Packages.setuptools
+              ];
+              buildInputs = with pkgs; [
+                nodejs_22
+                nodePackages.pnpm
                 poetry
                 jq
                 # fixes local pyright not being able to see the pythonpath properly.

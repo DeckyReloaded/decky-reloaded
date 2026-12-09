@@ -61,8 +61,7 @@ export default function GeneralSettings({
         <DialogControlsSectionHeader>{t('SettingsGeneralIndex.about.header')}</DialogControlsSectionHeader>
         <Field label={t('SettingsGeneralIndex.about.decky_version')} focusable={true}>
           <div style={{ color: 'var(--gpSystemLighterGrey)' }}>
-            {versionInfo?.current} ({versionInfo?.repo}#{versionInfo?.gitBranch}
-            {versionInfo?.gitPR ? ` (#${versionInfo.gitPR})` : ''})
+            {versionInfo?.current} ({versionInfo?.repo}#{versionInfo?.gitBranch})
           </div>
         </Field>
       </DialogControlsSection>

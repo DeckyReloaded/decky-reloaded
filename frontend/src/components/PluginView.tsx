@@ -1,12 +1,4 @@
-import {
-  ButtonItem,
-  ErrorBoundary,
-  Focusable,
-  PanelSection,
-  PanelSectionRow,
-  joinClassNames,
-  vrDashboardClasses,
-} from '@decky/ui';
+import { ButtonItem, ErrorBoundary, Focusable, PanelSection, PanelSectionRow } from '@decky/ui';
 import { FC, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaBan, FaEyeSlash } from 'react-icons/fa';
@@ -17,7 +9,7 @@ import { useQuickAccessVisible } from './QuickAccessVisibleState';
 import TitleView from './TitleView';
 import UpdateBanner from './UpdateBanner';
 
-const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
+const PluginView: FC = () => {
   const {
     plugins,
     disabledPlugins,
@@ -49,38 +41,20 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
 
   if (activePlugin) {
     return (
-      <Focusable
-        onCancelButton={closeActivePlugin}
-        className={
-          (vr && joinClassNames(vrDashboardClasses.QuickAccessPopupPanel, vrDashboardClasses.BottomFade)) || ''
-        }
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          paddingBottom: '20px', // override bottomfade, there is prolly a better way
-        }}
-      >
+      <Focusable onCancelButton={closeActivePlugin}>
         <TitleView />
-        <div style={{ paddingTop: '16px', overflowY: vr ? 'auto' : undefined }}>
+        <div style={{ height: '100%', paddingTop: '16px' }}>
           <ErrorBoundary>{(visible || activePlugin.alwaysRender) && activePlugin.content}</ErrorBoundary>
         </div>
       </Focusable>
     );
   }
   return (
-    <div
-      className={(vr && joinClassNames(vrDashboardClasses.QuickAccessPopupPanel, vrDashboardClasses.BottomFade)) || ''}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        paddingBottom: '20px', // override bottomfade, there is prolly a better way
-      }}
-    >
+    <>
       <TitleView />
       <div
         style={{
-          paddingTop: vr ? '16px' : '16px',
-          overflowY: vr ? 'auto' : undefined,
+          paddingTop: '16px',
         }}
       >
         <UpdateBanner />
@@ -120,7 +94,7 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
           </div>
         </PanelSection>
       </div>
-    </div>
+    </>
   );
 };
 

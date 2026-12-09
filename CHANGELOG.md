@@ -10,6 +10,7 @@ All notable changes to DeckyReloaded, newest first.
 
 **Loader**
 - Runs Decky Loader plugins unchanged, from the usual `~/homebrew` folders.
+- Built on Decky Loader 3.3.1 and works with the stable Steam client; Steam beta clients are not supported yet.
 
 **Install**
 - One-line installer and a desktop launcher. Without an admin password it offers a temporary one (`Decky!`) and

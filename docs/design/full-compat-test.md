@@ -1,7 +1,7 @@
 # Full compatibility test
 
-Status: part A is built (`tests/compat/full.py`, run with `scripts/dev/full-compat.sh`); B is written
-(`.github/workflows/full-compat.yml`) but has not run yet; C is not built.
+Status: part A is built (`tests/compat/full.py`, run with `scripts/dev/full-compat.sh`); so is B
+(`.github/workflows/full-compat.yml`, started by hand on GitHub); C is not.
 
 The contract test (`tests/compat/`, 6 minimal plugins) says whether the loader keeps its promises; this test says
 whether real plugins notice a difference. It runs before a stage checkpoint, not on every push.
@@ -46,6 +46,10 @@ dead and never answers, DeckyReloaded restarts it and answers with an error. Bot
 So is a plugin that only Decky has to kill on stop (a Decky bug fixed in DeckyReloaded); the report counts them and
 lists what else differs after the kill separately.
 
+Two differences DeckyReloaded makes on purpose are left out (`unintended` in `full.py`): events a plugin sends in its
+first 2 seconds, which Decky loses, and a plugin disabled while running, which Decky reports as enabled until it
+restarts.
+
 Compared: the answers, events, process state after each step, kinds of errors in the loader and plugin logs, files left
 in `settings`, `data`, `logs` and `plugins`, leftover processes. Times, paths, process ids and ports are normalized as
 in `tests/compat/run.py`. A difference is repeated twice on both loaders, with
@@ -67,6 +71,18 @@ The one difference is in DeckyReloaded's favour. SteamU ends its own process 1.5
 Decky is before `_unload` and `_uninstall` ever run, so its files stay behind; on DeckyReloaded both run.
 
 Plugins whose result differed, or whose process was seen as dead, were run again after corrections to the test itself.
+
+Part B, 2026-12-09, DeckyReloaded `e5f3692` (the code of commit `abc5502`), 401 plugins with real root: no regression
+found. 360 work on Decky, 17 need the network to install, 24 are broken at source. The run itself ended with 17
+differences and a red result. All but one were short programs (`curl`, `systemctl`) that one side happened to be seen
+running; the test now records only programs that run for a second or longer. The last one is a Decky fault fixed in
+DeckyReloaded: in Ally Companion's log, Decky reports an error for the empty line at the end of a plugin's socket.
+Decky had to kill 349 of the 401 plugins on stop and DeckyReloaded none of those, so how often it happens depends on
+the machine.
+
+Part A again, 2026-12-09, with plugin calls and events going through the core (step 3 of `plugin-host.md`): the same
+numbers, no regression. The 18 plugins that differed were run again with both corrections above, on the code that also
+keeps a disabled plugin disabled; only SteamU still differs, as before.
 
 ## What it does not prove
 

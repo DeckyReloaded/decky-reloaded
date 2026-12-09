@@ -48,25 +48,23 @@ def backends(plugins: Path) -> set[int]:
     return {pid for pid, parent in titled.items() if parent not in titled}
 
 
-def others(plugins: Path) -> list[str]:
-    """Programs the plugin started, by name."""
+def others(plugins: Path) -> dict[int, str]:
+    """{pid: name} of the programs the plugin started."""
     main = backends(plugins)
     title = f"({plugins}/"
-    found = set()
-    for pid, (_, cmd) in processes().items():
-        if pid not in main and pid != 1 and title not in cmd and not any(h in cmd for h in HELPERS):
-            found.add(os.path.basename(cmd.split()[0]))
-    return sorted(found)
+    return {pid: os.path.basename(cmd.split()[0]) for pid, (_, cmd) in processes().items()
+            if pid not in main and pid != 1 and title not in cmd and not any(h in cmd for h in HELPERS)}
 
 
 async def settle(plugins: Path, old: set[int]) -> tuple[str, list[str]]:
-    """Waits for the plugin's process, says whether it stayed and which programs it ran meanwhile (all of them, not
-    the ones at one moment: some end at once and are started again every second). About staying: DeckyReloaded restarts a crashed one, Decky does not,
-    so a process that ended once counts as dead on both."""
+    """Waits for the plugin's process, says whether it stayed and which of its programs ran for a second or longer
+    (whether a shorter one is seen at all is chance). About staying: DeckyReloaded restarts a crashed one,
+    Decky does not, so a process that ended once counts as dead on both."""
     end = time.monotonic() + 10
     while backends(plugins) & old and time.monotonic() < end:
         await asyncio.sleep(0.05)
     seen: set[int] = set()
+    started: dict[tuple[int, str], float] = {}
     programs: set[str] = set()
     end = time.monotonic() + SETTLE
     while time.monotonic() < end:
@@ -74,7 +72,9 @@ async def settle(plugins: Path, old: set[int]) -> tuple[str, list[str]]:
         if seen - now:
             return "dead", []
         seen |= now
-        programs.update(others(plugins))
+        running = others(plugins).items()
+        started = {program: started.get(program, time.monotonic()) for program in running}
+        programs.update(name for (_, name), since in started.items() if time.monotonic() - since >= 1)
         await asyncio.sleep(0.05)
     return "alive" if seen else "dead", sorted(programs)
 
@@ -136,7 +136,8 @@ async def exercise(base: str, token: str, plugins: Path, args) -> dict:
         await phase("enabled", set())
         r["uninstall"] = await c.call("utilities/uninstall_plugin", name, timeout=30)
         await asyncio.sleep(1)
-        r["uninstalled"] = {"plugins": await state(), "running": bool(backends(plugins)), "programs": others(plugins)}
+        r["uninstalled"] = {"plugins": await state(), "running": bool(backends(plugins)),
+                            "programs": sorted(set(others(plugins).values()))}
         # Which events, not how many: a plugin may emit on a timer.
         r["events"] = sorted({e["args"][0]["event"] if e["event"] == "loader/plugin_event" else "! " + e["event"]
                               for e in c.events if not e["event"].startswith("drl/")})
@@ -173,7 +174,7 @@ async def main() -> None:
         finally:
             stopped = stop(proc) if proc.poll() is None else {"crashed": proc.returncode}
     result["stop"] = stopped
-    result["after_stop"] = others(plugins)
+    result["after_stop"] = sorted(set(others(plugins).values()))
     text = log_path.read_text(errors="replace")
     result["errors"] = exceptions(text, str(plugins))
     result["failed"] = sorted(set(re.findall(r"Failed to (?:start|unload|uninstall)|Could not load|SHA-256 Mismatch"

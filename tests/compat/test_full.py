@@ -24,6 +24,18 @@ class Differences(unittest.TestCase):
         self.assertEqual(full.differences({"x": 1}, {}), {"x": [1, None]})
 
 
+class Intended(unittest.TestCase):
+    def test_only_the_intended_part_is_left_out(self):
+        plugin = {"name": "X", "disabled": False}
+        decky = {"events": ["a"], "disabled": {"plugins": [plugin], "running": False}}
+        drl = {"events": ["a", "early"], "disabled": {"plugins": [{**plugin, "disabled": True}], "running": False}}
+        self.assertEqual(full.unintended(decky, drl), {})
+        self.assertIn("events", full.unintended(drl, decky))  # lost by DeckyReloaded
+        self.assertIn("events", full.unintended(decky, {**drl, "events": ["a", "! loader/unload_plugin"]}))
+        gone = {**drl, "disabled": {"plugins": [], "running": False}}
+        self.assertIn("disabled.plugins", full.unintended(decky, gone))
+
+
 class Repeats(unittest.TestCase):
     def run_with(self, *drl_runs):
         """Decky always answers ALIVE, DeckyReloaded the given results in turn."""
@@ -44,6 +56,11 @@ class Repeats(unittest.TestCase):
 
     def test_a_difference_that_goes_away_does_not(self):
         result = self.run_with({**ALIVE, "files": ["a"]}, ALIVE)
+        self.assertEqual((result["different"], result["varies"]), ({}, ["files"]))
+
+    def test_names_that_change_between_runs_do_not_count(self):
+        result = self.run_with({**ALIVE, "files": ["a", "b", "c"]}, {**ALIVE, "files": ["a", "b", "d"]},
+                               {**ALIVE, "files": ["a", "b", "e"]})
         self.assertEqual((result["different"], result["varies"]), ({}, ["files"]))
 
     def test_only_decky_killing_the_plugin_is_an_improvement(self):

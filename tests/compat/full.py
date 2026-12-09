@@ -140,6 +140,36 @@ def differences(a, b, path: str = "") -> dict:
     return {path: [a, b]}
 
 
+def unintended(decky: dict, drl: dict) -> dict:
+    """`differences` without the two DeckyReloaded makes on purpose."""
+    diff = differences(decky, drl)
+    # What a plugin emits before Decky connects to it (up to 2 s) is lost there; "! ": the loader's own events.
+    lost, extra = diff.get("events", ([], []))
+    if extra and not lost and not any(e.startswith("! ") for e in extra):
+        del diff["events"]
+    # Decky reports a plugin disabled while it ran as enabled until the loader restarts.
+    plugins = decky.get("disabled", {}).get("plugins")
+    if "disabled.plugins" in diff and isinstance(plugins, list) and diff["disabled.plugins"][1] == [{**p, "disabled": True} for p in plugins]:
+        del diff["disabled.plugins"]
+    return diff
+
+
+def in_every_run(diffs: list[dict]) -> dict:
+    """What differs the same way in every run; of two lists of names only the names that do."""
+    out = {}
+    for key in diffs[-1]:
+        sides = [diff.get(key) for diff in diffs]
+        if None in sides:
+            continue
+        if all(isinstance(side, list) for pair in sides for side in pair):
+            both = [[x for x in sides[-1][i] if all(x in pair[i] for pair in sides)] for i in (0, 1)]
+            if both != [[], []]:
+                out[key] = both
+        else:
+            out[key] = sides[-1]
+    return out
+
+
 def verdict(decky: dict) -> str:
     if "probe_error" in decky:
         return "not testable"
@@ -154,7 +184,7 @@ def test_plugin(plugin: dict, stage: Path, work: Path, folder: Path, zips: Path)
     runs = []
     for settle in SETTLE:
         runs.append({loader: run_once(plugin, loader, stage, work, folder, settle) for loader in ("decky", "drl")})
-        diffs = [differences(run["decky"], run["drl"]) for run in runs]
+        diffs = [unintended(run["decky"], run["drl"]) for run in runs]
         after_kill = {}
         for diff in diffs:
             if diff.get("killed") == [True, False]:  # Decky blocks a plugin at the end of its socket and then has to
@@ -163,7 +193,7 @@ def test_plugin(plugin: dict, stage: Path, work: Path, folder: Path, zips: Path)
         if not diffs[-1]:
             break
     # Same on both in any run: the plugin itself is not repeatable there. Only what differs every time is ours.
-    stable = {k: diffs[-1][k] for k in diffs[-1] if all(k in d for d in diffs)}
+    stable = in_every_run(diffs)
     varies = sorted({k for d in diffs for k in d} - stable.keys())
     result = {"name": plugin["name"], "version": plugin["version"], "decky": verdict(runs[0]["decky"]),
               "killed_by_decky": all(r["decky"].get("killed") and not r["drl"].get("killed") for r in runs),

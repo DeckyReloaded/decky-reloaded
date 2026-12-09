@@ -1,6 +1,5 @@
 // TabsHook for versions after the Desktop merge
 import {
-  ErrorBoundary,
   Patch,
   QuickAccessTab,
   afterPatch,
@@ -20,6 +19,7 @@ import {
   TabPatch,
   useDeckyQAMState,
 } from '../components/DeckyQAMState';
+import PluginBoundary from '../components/PluginBoundary';
 import { QuickAccessVisibleStateProvider } from '../components/QuickAccessVisibleState';
 import Logger from '../logger';
 import { findInSteam } from '../steam-ui';
@@ -143,13 +143,21 @@ class TabsHook extends Logger {
         );
         patches.get(tab.key)?.forEach((patch) => {
           const oType = existingTabs[tabKey].panel.type;
-          existingTabs[tabKey].panel = patch({
-            ...existingTabs[tabKey].props,
-            panel: {
-              ...cloneElement(existingTabs[tabKey].panel),
-              type: existingTabs[tabKey].panel[isPatched] ? oType : (props) => createElement(oType, props),
-            },
-          }).panel;
+          let patched;
+          try {
+            patched = patch({
+              ...existingTabs[tabKey].props,
+              panel: {
+                ...cloneElement(existingTabs[tabKey].panel),
+                type: existingTabs[tabKey].panel[isPatched] ? oType : (props) => createElement(oType, props),
+              },
+            }).panel;
+          } catch (e) {
+            // a broken plugin patch keeps the tab as it was instead of breaking the Quick Access menu
+            this.error(`Tab patch for ${tab.key} failed`, e);
+            return;
+          }
+          existingTabs[tabKey].panel = patched;
           existingTabs[tabKey].panel[isPatched] = true;
         });
       }
@@ -157,7 +165,11 @@ class TabsHook extends Logger {
       if (patches.has(tab?.key)) {
         const patchList = patches.get(tab?.key)!;
         for (const patch of patchList) {
-          existingTabs[tabKey] = tab = patch(tab);
+          try {
+            existingTabs[tabKey] = tab = patch(tab);
+          } catch (e) {
+            this.error(`Tab patch for ${tab.key} failed`, e);
+          }
         }
       }
     }
@@ -184,9 +196,9 @@ class TabsHook extends Logger {
         panel: null,
       };
       tab.panel = (
-        <ErrorBoundary>
+        <PluginBoundary>
           <QuickAccessVisibleStateProvider tab={tab}>{content}</QuickAccessVisibleStateProvider>
-        </ErrorBoundary>
+        </PluginBoundary>
       );
       existingTabs.push(tab);
     }

@@ -1,8 +1,16 @@
-import { ErrorBoundary, Patch, callOriginal, findModuleExport, replacePatch } from '@decky/ui';
+import { ErrorBoundary, Navigation, Patch, callOriginal, findModuleExport, replacePatch, sleep } from '@decky/ui';
+import { FaExclamationTriangle } from 'react-icons/fa';
 
 import DeckyErrorBoundary from './components/DeckyErrorBoundary';
+import DeckyIcon from './components/DeckyIcon';
 import Logger from './logger';
-import { getLikelyErrorSourceFromValveError } from './utils/errors';
+import { CrashAction, CrashGuard } from './utils/crash-guard';
+import {
+  ValveReactErrorInfo,
+  getLikelyErrorSourceFromValveError,
+  getLikelyErrorSourceFromValveReactError,
+} from './utils/errors';
+import TranslationHelper, { TranslationClass } from './utils/TranslationHelper';
 
 declare global {
   interface Window {
@@ -15,6 +23,8 @@ class ErrorBoundaryHook extends Logger {
   private errorCheckPatch?: Patch;
   public doNotReportErrors: boolean = false;
   private disableReportingTimer: number = 0;
+  private crashGuard = new CrashGuard();
+  private crashActions = new WeakMap<ValveReactErrorInfo, CrashAction>();
 
   constructor() {
     super('ErrorBoundaryHook');
@@ -76,6 +86,7 @@ class ErrorBoundaryHook extends Logger {
       return;
     }
 
+    const hook = this;
     this.errorBoundaryPatch = replacePatch(ErrorBoundary.prototype, 'render', function (this: any) {
       if (this.state._deckyForceRerender) {
         const stateClone = { ...this.state, _deckyForceRerender: null };
@@ -84,6 +95,8 @@ class ErrorBoundaryHook extends Logger {
       }
       // yoinked from valve error boundary
       if (this.state.error && this.props.errorKey == this.state.lastErrorKey) {
+        if (this.props._deckyContained) hook.noteContainedCrash(this.state.error);
+        else if (hook.recoverFromPluginCrash(this)) return null;
         const store = Object.getPrototypeOf(this)?.constructor?.sm_ErrorReportingStore || errorReportingStore;
 
         return void 0 !== this.props.fallback ? (
@@ -107,6 +120,65 @@ class ErrorBoundaryHook extends Logger {
     ErrorBoundary.prototype._deckyForceRerender = function (this: any) {
       this.setState({ ...this.state, _deckyForceRerender: true });
     };
+  }
+
+  /**
+   * A plugin crashed Steam's interface (not UI it added through the loader, which has its own boundaries):
+   * retry once, then turn the plugin off. Returns true while recovering, so the boundary renders nothing.
+   */
+  private recoverFromPluginCrash(boundary: any): boolean {
+    const error: ValveReactErrorInfo = boundary.state.error;
+    const [plugin, wasPlugin] = getLikelyErrorSourceFromValveReactError(error);
+    if (!wasPlugin) return false;
+    // render runs more than once per crash; decide and act once
+    let action = this.crashActions.get(error);
+    if (!action) {
+      action = this.crashGuard.decide(plugin);
+      // only a loaded plugin can be turned off; otherwise show the crash screen and its options
+      if (action == 'disable' && !DeckyPluginLoader.hasPlugin(plugin)) action = 'show';
+      this.crashActions.set(error, action);
+      if (action != 'show') this.recover(action, plugin, boundary);
+    }
+    return action != 'show';
+  }
+
+  /** A crash inside UI a plugin added through the loader API: it stays there, the log says whose it was. */
+  private noteContainedCrash(error: ValveReactErrorInfo) {
+    if (this.crashActions.has(error)) return;
+    this.crashActions.set(error, 'show');
+    const [source] = getLikelyErrorSourceFromValveReactError(error);
+    this.warn(`UI added by ${source} crashed and was contained`, error?.error);
+  }
+
+  private async recover(action: CrashAction, plugin: string, boundary: any) {
+    await sleep(0); // not during render
+    if (action == 'disable') {
+      this.warn(`${plugin} crashed Steam's interface twice in a row, turning it off`);
+      try {
+        await DeckyBackend.call('utilities/disable_plugin', plugin);
+        await sleep(500); // let the frontend unload it before rendering again
+      } catch (e) {
+        this.error(`Could not turn off ${plugin}`, e);
+        boundary.Reset(); // a crash again shows the crash screen
+        return;
+      }
+      DeckyPluginLoader.toaster.toast({
+        title: (
+          <TranslationHelper
+            transClass={TranslationClass.PLUGIN_LOADER}
+            transText="plugin_auto_disabled.title"
+            i18nArgs={{ name: plugin }}
+          />
+        ),
+        body: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="plugin_auto_disabled.desc" />,
+        logo: <DeckyIcon />,
+        icon: <FaExclamationTriangle />,
+        onClick: () => Navigation.Navigate('/decky/settings/plugins'),
+      });
+    } else {
+      this.warn(`${plugin} crashed Steam's interface, retrying`);
+    }
+    boundary.Reset();
   }
 
   public temporarilyDisableReporting() {

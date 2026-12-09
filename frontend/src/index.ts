@@ -52,7 +52,17 @@ async function setupEsmModules(ws: import('./wsrouter').WSRouter): Promise<Modul
 
   // deliberate partial import
   const DFLModules = await import('@decky/ui-esm/dist/module-system');
-  await DFLModules.initModules(resolveModuleScope);
+  // When Steam reloads its context during startup, scope resolution fails and only a few modules load; React is
+  // then missing. Start over a few times before giving up.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await DFLModules.initModules(resolveModuleScope);
+    if (attempt == 3 || DFLModules.findModule((m) => m.Component && m.PureComponent && m.useLayoutEffect)) break;
+    console.warn(`[Decky:Boot] Steam modules incomplete (${DFLModules.modules.size} loaded), attempt ${attempt} of 3`);
+    DFLModules.modules.clear();
+    DFLModules.moduleScopes.clear();
+    DFLModules.processedModules.length = 0;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
   // @ts-ignore
   window.DFLModules = DFLModules;
   return DFLModules;

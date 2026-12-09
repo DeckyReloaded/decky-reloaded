@@ -1,7 +1,6 @@
 import type { ToastData, ToastNotification } from '@decky/api';
 import {
   ESteamNotificationAction,
-  ErrorBoundary,
   Patch,
   callOriginal,
   findModuleExport,
@@ -10,6 +9,7 @@ import {
 } from '@decky/ui';
 import { findVar } from '@decky/ui-esm';
 
+import PluginBoundary from '../components/PluginBoundary';
 import Toast from '../components/Toast';
 import Logger from '../logger';
 import { findInSteam } from '../steam-ui';
@@ -39,9 +39,9 @@ class Toaster extends Logger {
     this.toastPatch = replacePatch(patchedRenderer, 'component', (args: any[]) => {
       if (args?.[0]?.group?.decky || args?.[0]?.group?.notifications?.[0]?.decky) {
         return args[0].group.notifications.map((notification: any) => (
-          <ErrorBoundary>
+          <PluginBoundary quiet>
             <Toast toast={notification.data} newIndicator={notification.bNewIndicator} location={args?.[0]?.location} />
-          </ErrorBoundary>
+          </PluginBoundary>
         ));
       }
       return callOriginal;

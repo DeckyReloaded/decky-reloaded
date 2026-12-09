@@ -157,6 +157,10 @@
         "decky_unsupported_body": "No official support will be provided.",
         "decky_update_available": "Update to {{tag_name}} available!",
         "error": "Error",
+        "plugin_auto_disabled": {
+            "desc": "It crashed Steam's interface twice in a row. You can turn it back on in DeckyReloaded settings.",
+            "title": "{{name}} was turned off"
+        },
         "plugin_disable": {
             "button": "Disable",
             "desc": "Are you sure you want to disable {{name}}?",

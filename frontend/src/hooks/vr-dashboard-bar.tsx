@@ -1,8 +1,9 @@
 // Hook the SteamVR Hotbar
-import { ErrorBoundary, Patch, afterPatch, findInReactTree, getReactRoot } from '@decky/ui';
+import { Patch, afterPatch, findInReactTree, getReactRoot } from '@decky/ui';
 import { findVar } from '@decky/ui-esm';
 import { ReactNode, createElement } from 'react';
 
+import PluginBoundary from '../components/PluginBoundary';
 import Logger from '../logger';
 
 declare global {
@@ -92,9 +93,9 @@ class VRDashboardBarHook extends Logger {
       arr.push(
         createElement(this.barButton, {
           active: button.active,
-          children: <ErrorBoundary>{button.children}</ErrorBoundary>,
+          children: <PluginBoundary quiet>{button.children}</PluginBoundary>,
           tooltip: button.tooltip,
-          popupContents: <ErrorBoundary>{button.popupContents}</ErrorBoundary>,
+          popupContents: <PluginBoundary>{button.popupContents}</PluginBoundary>,
           onActivate: button.onActivate,
           refBarPopupHandle: button.refBarPopupHandle,
           onPopupVisibilityChanged: button.onPopupVisibilityChanged,

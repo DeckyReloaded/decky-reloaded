@@ -171,6 +171,10 @@
         "decky_unsupported_body": "Ta instalacja nie dostanie oficjalnego wsparcia.",
         "decky_update_available": "Aktualizacja do {{tag_name}} jest dostępna!",
         "error": "Błąd",
+        "plugin_auto_disabled": {
+            "desc": "Dwa razy z rzędu wywrócił interfejs Steama. Możesz go z powrotem włączyć w ustawieniach DeckyReloaded.",
+            "title": "Wyłączono {{name}}"
+        },
         "plugin_disable": {
             "button": "Wyłącz",
             "desc": "Czy na pewno chcesz wyłączyć {{name}}?",

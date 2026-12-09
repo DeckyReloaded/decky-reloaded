@@ -1,6 +1,5 @@
 import {
   EUIMode,
-  ErrorBoundary,
   Patch,
   afterPatch,
   findInReactTree,
@@ -25,6 +24,7 @@ import {
   RouterEntry,
   useDeckyRouterState,
 } from '../components/DeckyRouterState';
+import PluginBoundary from '../components/PluginBoundary';
 import Logger from '../logger';
 import { findInSteam } from '../steam-ui';
 
@@ -224,7 +224,11 @@ class RouterHook extends Logger {
     const { components } = useDeckyGlobalComponentsState();
     if (this.renderedComponents.length != components.size) {
       this.debug('Rerendering global components');
-      this.renderedComponents = Array.from(components.values()).map((GComponent) => <GComponent />);
+      this.renderedComponents = Array.from(components.entries()).map(([name, GComponent]) => (
+        <PluginBoundary key={name} quiet>
+          <GComponent />
+        </PluginBoundary>
+      ));
     }
     return <>{this.renderedComponents}</>;
   }
@@ -287,7 +291,7 @@ class RouterHook extends Logger {
         routes.forEach(({ component, props }, path) => {
           newRouterArray.push(
             <Route path={path} {...props}>
-              <ErrorBoundary>{createElement(component)}</ErrorBoundary>
+              <PluginBoundary>{createElement(component)}</PluginBoundary>
             </Route>,
           );
         });
@@ -308,13 +312,21 @@ class RouterHook extends Logger {
         );
         routePatches.get(route.props.path as string)?.forEach((patch) => {
           const oType = routeList[index].props.children.type;
-          routeList[index].props.children = patch({
-            ...routeList[index].props,
-            children: {
-              ...cloneElement(routeList[index].props.children),
-              type: routeList[index].props.children[isPatched] ? oType : (props) => createElement(oType, props),
-            },
-          }).children;
+          let patched;
+          try {
+            patched = patch({
+              ...routeList[index].props,
+              children: {
+                ...cloneElement(routeList[index].props.children),
+                type: routeList[index].props.children[isPatched] ? oType : (props) => createElement(oType, props),
+              },
+            }).children;
+          } catch (e) {
+            // a broken plugin patch keeps the route as it was instead of breaking the whole route list
+            this.error(`Route patch for ${route.props.path} failed`, e);
+            return;
+          }
+          routeList[index].props.children = patched;
           routeList[index].props.children[isPatched] = true;
         });
       }

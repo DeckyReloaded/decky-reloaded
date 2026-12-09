@@ -10,6 +10,13 @@ All notable changes to DeckyReloaded, newest first.
   the matching `@decky/ui` (4 for stable, 5 for beta).
 - Plugin API version 3 from Decky Loader 4.0: plugins can patch Quick Access tabs.
 - A DeckyReloaded button in the SteamVR dashboard bar (Steam beta).
+- A plugin that crashes Steam's interface no longer leaves the crash screen up: the loader retries once, and if the
+  same plugin crashes it again, turns that plugin off and says so in a notification. It can be turned back on in
+  the settings.
+- A broken plugin component, route patch or Quick Access tab patch now fails on its own instead of taking the
+  route list or the Quick Access menu with it. Plugin parts drawn over Steam's interface (global components,
+  notifications) disappear when they crash instead of covering the screen with the crash screen.
+- On the Steam beta, startup tries again when Steam reloads while the loader is reading its modules.
 
 ### 🔧 Changed
 

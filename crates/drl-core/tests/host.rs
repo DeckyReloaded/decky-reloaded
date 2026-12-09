@@ -15,10 +15,19 @@ async fn crashed_plugin_is_restarted_and_expected_exits_are_left_alone() {
     std::fs::create_dir_all(&dir).unwrap();
     let (listener, path) = drl_core::host::bind(&dir).unwrap();
     let plugins = drl_core::supervisor::PluginStates::default();
-    tokio::spawn(drl_core::host::serve(listener, plugins.clone()));
+    tokio::spawn(drl_core::host::serve(
+        listener,
+        plugins.clone(),
+        drl_core::plugins::Processes::default(),
+    ));
 
     let (read, mut write) = UnixStream::connect(&path).await.unwrap().into_split();
     let mut lines = BufReader::new(read).lines();
+    let hello = lines.next_line().await.unwrap().unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&hello).unwrap(),
+        json!({"type": "hello", "protocol": 2})
+    );
     for msg in [
         json!({"type": "hello", "protocol": 1}),
         json!({"type": "something_newer"}),

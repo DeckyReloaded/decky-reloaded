@@ -33,17 +33,34 @@ class HostChannel(unittest.TestCase):
                 task = asyncio.create_task(host_channel.run(sock, on_restart))
                 reader, writer = await asyncio.wait_for(connected.get(), 2)
                 read = lambda: asyncio.wait_for(reader.readline(), 2)  # noqa: E731
-                self.assertEqual(json.loads(await read()), {"type": "hello", "protocol": 1})
+                self.assertEqual(json.loads(await read()), {"type": "hello", "protocol": 2})
+                self.assertFalse(host_channel.core_takes_calls())
+                writer.write(json.dumps({"type": "hello", "protocol": 2}).encode() + b"\n")
+                await host_channel.wait_for_core(2)
+                self.assertTrue(host_channel.core_takes_calls())
 
                 w = wrapper()
                 with self.assertLogs("test-plugin", "ERROR"):
                     await asyncio.wait_for(w._response_listener(), 2)
-                self.assertEqual(json.loads(await read()), {"type": "plugin_exited", "name": "Test", "code": None, "expected": False})
+                self.assertEqual(json.loads(await read()), {"type": "plugin_exited", "name": "Test", "pid": None, "code": None, "expected": False})
                 self.assertTrue(w.crashed)
 
                 writer.write(b"not json\n" + json.dumps({"type": "something_newer"}).encode() + b"\n")
                 writer.write(json.dumps({"type": "restart_plugin", "name": "Test"}).encode() + b"\n")
                 self.assertEqual(await asyncio.wait_for(restarted.get(), 2), "Test")
+
+                # the channel is lost: the backend takes calls again, then reports the running plugins anew
+                host_channel.plugin_started("Test", 7, "/tmp/s", "Test (v1)")
+                started = {"type": "plugin_started", "name": "Test", "pid": 7, "socket": "/tmp/s", "label": "Test (v1)"}
+                self.assertEqual(json.loads(await read()), started)
+                writer.close()
+                reader, writer = await asyncio.wait_for(connected.get(), 3)
+                self.assertFalse(host_channel.core_takes_calls())
+                self.assertEqual(json.loads(await read())["type"], "hello")
+                self.assertEqual(json.loads(await read()), started)
+                host_channel.plugin_exited("Test", 7, 0, True)
+                self.assertEqual(json.loads(await read())["pid"], 7)
+                self.assertEqual(host_channel._running, {})
 
                 task.cancel()
                 writer.close()

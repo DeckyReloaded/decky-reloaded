@@ -36,9 +36,12 @@ async fn fake_backend(mut req: Request<Incoming>) -> Result<Response<Full<Bytes>
         tokio::spawn(async move {
             let io = TokioIo::new(on_upgrade.await.unwrap());
             if ws {
-                // echoes text messages, and says whether compression was offered to it
+                // echoes text messages but acknowledgements, and says whether compression was offered to it
                 let mut sock = WebSocketStream::from_raw_socket(io, Role::Server, None).await;
                 while let Some(Ok(Message::Text(t))) = sock.next().await {
+                    if t.contains("\"type\":3") {
+                        continue;
+                    }
                     let reply = format!("backend:{t} ext={extensions}");
                     sock.send(Message::text(reply)).await.unwrap();
                 }
@@ -215,6 +218,34 @@ async fn frontend_websocket_core_answers_its_routes_and_passes_the_rest() {
     );
     let other = r#"{"type":0,"id":2,"route":"loader/get_plugins","args":[]}"#;
     assert_eq!(ask(other).await, format!("backend:{other} ext=false"));
+}
+
+/// The frontend acknowledges a reply and calls again at once. Without TCP_NODELAY the call waits about 40 ms for the
+/// acknowledgement's delayed ACK.
+#[tokio::test]
+async fn small_messages_are_sent_at_once() {
+    let core = start().await;
+    let s = upgrade(
+        core,
+        b"GET /ws?auth=good HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n",
+    )
+    .await;
+    s.set_nodelay(true).unwrap();
+    let mut ws = WebSocketStream::from_raw_socket(s, Role::Client, None).await;
+    let start = std::time::Instant::now();
+    for id in 0..50 {
+        ws.send(Message::text(format!(r#"{{"type":3,"id":{id}}}"#)))
+            .await
+            .unwrap();
+        ws.send(Message::text(format!(
+            r#"{{"type":0,"id":{id},"route":"x","args":[]}}"#
+        )))
+        .await
+        .unwrap();
+        ws.next().await.unwrap().unwrap();
+    }
+    let took = start.elapsed();
+    assert!(took.as_millis() < 1000, "50 calls took {took:?}");
 }
 
 #[tokio::test]

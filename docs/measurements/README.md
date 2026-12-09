@@ -23,3 +23,18 @@ Three runs per case; the tables show medians and the JSON files every run. "No p
 loaders.
 
 Startup to a working Quick Access menu also depends on Steam and is not measured here.
+
+## Plugin calls
+
+`--calls N` measures calls instead of start and memory: it adds a small test plugin, restarts the loader, and times
+calls from Steam's own page over the panel's connection. Afterwards it removes the plugin and restarts the loader.
+
+| Value | How |
+|---|---|
+| `ping_ms` | N calls of `utilities/ping`, which no plugin takes part in |
+| `echo_ms` | N calls of a plugin method that returns its argument, each after the previous reply |
+| `echo_100kb_ms` | the same with 100 KB of text, N/10 calls |
+| `parallel_calls_per_s` | N calls sent at once, until the last reply |
+| `first_call_after_start_ms` | a call right after the plugin was reloaded, 5 times |
+
+Three runs take about 6 minutes: start it in the background (`systemd-run`) with its output in a file.

@@ -71,7 +71,7 @@ class PluginWrapper:
         self.sandboxed_plugin = SandboxedPlugin(self.name, self.passive, self.flags, self.file, self.plugin_directory, self.plugin_path, self.version, self.author, self.api_version)
         self.proc: BaseProcess | None = None
         self._socket = LocalSocket()
-        self._listener_task: Task[Any]
+        self._listener_task: Task[Any] | None = None
         self._method_call_requests: Dict[str, MethodCallRequest] = {}
         self._stopping = False
         self._exited = False  # the plugin process ended on its own; its calls fail until the plugin is reloaded
@@ -148,7 +148,7 @@ class PluginWrapper:
         if not self._stopping:
             self.log.error(f"Plugin {self.get_display_name()} {CRASHED}")
         self._exited = True
-        host_channel.report("plugin_exited", name=self.name, code=self.proc.exitcode if self.proc else None, expected=self._stopping)
+        host_channel.plugin_exited(self.name, self.proc.pid if self.proc else None, self.proc.exitcode if self.proc else None, self._stopping)
         await self._socket.close_socket_connection()
         for request in self._method_call_requests.values():
             if self._stopping:
@@ -160,10 +160,15 @@ class PluginWrapper:
     def _check_running(self):
         if self.passive:
             raise RuntimeError("This plugin is passive (aka does not implement main.py)")
+        if self._stopping:
+            raise PluginStopped("Plugin has been stopped")
         if self._exited:
-            if self._stopping:
-                raise PluginStopped("Plugin has been stopped")
             raise RuntimeError(CRASHED)  # the panel is still there and gets an error instead of waiting forever
+        self._listen()
+
+    def _listen(self):
+        if self._listener_task is None:
+            self._listener_task = create_task(self._response_listener())
 
     async def execute_legacy_method(self, method_name: str, kwargs: Dict[Any, Any]):
         if not self.legacy_method_warning:
@@ -193,9 +198,11 @@ class PluginWrapper:
             return self
         self.proc = _processes.Process(target=self.sandboxed_plugin.initialize, args=[self._socket])
         self.proc.start()
-        self._listener_task = create_task(self._response_listener())
+        if not host_channel.core_takes_calls():  # else only for a call the core could not take (_check_running)
+            self._listen()
         self._watch_process()
-        host_channel.report("plugin_started", name=self.name, pid=self.proc.pid)
+        if self.proc.pid is not None:
+            host_channel.plugin_started(self.name, self.proc.pid, self._socket.socket_addr, self.get_display_name())
         return self
 
     async def stop(self, uninstall: bool = False):
@@ -205,17 +212,18 @@ class PluginWrapper:
                 return
             self.log.info(f"Shutting down {self.get_display_name()}")
             self._stopping = True
+            host_channel.report("plugin_stopping", name=self.name, pid=self.proc.pid if self.proc else None)
 
             pending: set[Task[None]] | None = None;
 
             if uninstall:
                 _, pending = await wait([
-                    create_task(self._socket.write_single_line(dumps({ "uninstall": uninstall }, ensure_ascii=False)))
+                    create_task(self._announce_uninstall())
                 ], timeout=1)
 
             self.terminate() # the plugin process will handle SIGTERM and shut down cleanly without a socket message
 
-            if hasattr(self, "_listener_task"):
+            if self._listener_task is not None:
                 self._listener_task.cancel()
             
             await self.kill_if_still_running()
@@ -227,6 +235,14 @@ class PluginWrapper:
             self.log.info(f"Plugin {self.get_display_name()} has been stopped in {time() - start_time:.1f}s")
         except Exception as e:
             self.log.error(f"Error during shutdown for plugin {self.get_display_name()}: {str(e)}\n{format_exc()}")
+
+    async def _announce_uninstall(self):
+        # With the core on the calls this opens a new connection, which the plugin would only read after the SIGTERM,
+        # too late for `_uninstall`: so it has to answer first.
+        confirm = self._listener_task is None
+        await self._socket.write_single_line(dumps({ "uninstall": True, "confirm": confirm }, ensure_ascii=False))
+        if confirm:
+            await self._socket.read_single_line()
 
     async def kill_if_still_running(self):
         start_time = time()

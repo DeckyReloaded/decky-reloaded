@@ -2,13 +2,14 @@
 //!
 //! Routes are moved from Python to Rust piece by piece. Until a route has a Rust handler, the request goes to the
 //! backend unchanged: same method, path, headers and body. The `/ws` WebSocket is read message by message: calls to
-//! the core's own routes (`routes.rs`) are answered here, everything else passes through (`ws.rs`). Other upgrades
-//! become a byte-for-byte tunnel. Auth (`X-Decky-Auth`, `/ws?auth=`) is still checked by the backend.
+//! the core's own routes (`routes.rs`) are answered here, calls to running plugins go straight to the plugin's
+//! process (`plugins.rs`), everything else passes through (`ws.rs`). Other upgrades become a byte-for-byte tunnel. Auth (`X-Decky-Auth`, `/ws?auth=`) is still checked by the backend.
 
 mod filepicker;
 #[cfg(unix)]
 pub mod host;
 mod host_user;
+pub mod plugins;
 pub mod routes;
 pub mod supervisor;
 pub mod ws;
@@ -54,13 +55,18 @@ pub async fn serve_with(
     backend: SocketAddr,
     routes: routes::Routes,
 ) -> std::io::Result<()> {
-    let client: Backend = Client::builder(TokioExecutor::new()).build_http();
+    // TCP_NODELAY on both sides: most messages are small, and without it one sent right after another waits for the
+    // receiver's delayed ACK (about 40 ms).
+    let mut connector = HttpConnector::new();
+    connector.set_nodelay(true);
+    let client: Backend = Client::builder(TokioExecutor::new()).build(connector);
     let local = Local {
+        calls: routes.processes().frontend,
         routes: Arc::new(routes),
-        calls: Arc::default(),
     };
     loop {
         let (stream, _) = listener.accept().await?;
+        let _ = stream.set_nodelay(true);
         let client = client.clone();
         let local = local.clone();
         tokio::spawn(async move {

@@ -22,8 +22,9 @@ All notable changes to DeckyReloaded, newest first.
   only says what to look for, never runs code; entries that do not follow the format are ignored.
 - A plugin whose backend crashes starts again on its own after 2 s, then 10 s, then 30 s; after a fourth crash
   within 10 minutes it stays stopped until it is reloaded. Before, a crashed backend stayed down until a reload,
-  and one that died before its first call was not noticed at all. The plugin list in the settings shows when a
-  plugin crashed and when it starts again, or that it was stopped after repeated crashes.
+  and one that died in its first seconds, before the loader had connected to it, was not noticed at all. The plugin
+  list in the settings shows when a plugin crashed and when it starts again, or that it was stopped after repeated
+  crashes.
 
 ### 🔧 Changed
 
@@ -33,6 +34,8 @@ All notable changes to DeckyReloaded, newest first.
 - With React DevTools enabled, startup no longer shows a notice and waits 5 seconds.
 - Plugins share one host process for the loader's own code, so each plugin's process uses about 20 MiB less memory
   (397 instead of 664 MiB with 18 plugins on a Legion Go 2). Plugins still run in their own processes.
+- The first call to a plugin after its backend starts no longer waits 2 seconds (about 0.05 s on a Legion Go 2).
+- Events a plugin's backend sends right after its start reach its panel; before, those of the first 2 seconds were lost.
 
 ### 🐛 Fixed
 

@@ -5,6 +5,7 @@ import random
 from .localplatform import ON_WINDOWS
 
 BUFFER_LIMIT = 2 ** 20  # 1 MiB
+TAKE_EVENTS = '{"events": true}\n'  # from the DeckyReloaded core: the plugin's events go to this connection only
 
 class UnixSocket:
     def __init__(self):
@@ -19,6 +20,7 @@ class UnixSocket:
         self.reader = None
         self.writer = None
         self.server_writer = None
+        self.events_taken = False
         self.open_lock = asyncio.Lock()
         self.active = True
 
@@ -114,7 +116,8 @@ class UnixSocket:
         await self._write_single_line(self.server_writer, message)
 
     async def _listen_for_method_call(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
-        self.server_writer = writer
+        if not self.events_taken:
+            self.server_writer = writer
         while self.active and self.on_new_message:
 
             def _(task: asyncio.Task[str|None]):
@@ -123,7 +126,9 @@ class UnixSocket:
                     asyncio.create_task(self._write_single_line(writer, res))
 
             line = await self._read_single_line(reader)
-            if line:
+            if line == TAKE_EVENTS:
+                self.server_writer, self.events_taken = writer, True
+            elif line:
                 asyncio.create_task(self.on_new_message(line)).add_done_callback(_)
             # At EOF reads return at once without yielding; looping on would block the plugin's event loop,
             # so its SIGTERM handler (and _unload) never ran and the loader had to SIGKILL it.

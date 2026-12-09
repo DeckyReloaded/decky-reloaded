@@ -21,6 +21,8 @@ systemd (decky-reloaded.service, root)
   or crashes, so plugins never run twice (`crates/drl-core/src/main.rs`).
 - Core and backend talk over a Unix socket in `/tmp/drl-core-<pid>/` (mode 0700, the service runs as root;
   `DRL_HOST_SOCKET`, removed from the environment before plugins start): [design/plugin-host.md](design/plugin-host.md).
+- The backend starts and stops plugin processes and reports them to the core; calls and events then go between the
+  core and each plugin's own socket directly.
 - The frontend (`frontend/`, TypeScript) is injected into Steam's UI over CDP by the backend and talks to the
   loader over `ws://127.0.0.1:1337/ws` (protocol in CONTRACT.md §3.2).
 
@@ -35,6 +37,7 @@ systemd (decky-reloaded.service, root)
 | `utilities/filepicker_ls` | `filepicker.rs` | regex filters, odd argument types and non-UTF-8 names go to the backend |
 | `utilities/get_user_info` | `host_user.rs` | the user is guessed from `/etc/passwd` like the backend |
 | `drl/plugin_states`, event `drl/plugin_state` | `supervisor.rs` | new API, DRL only |
+| `loader/call_plugin_method`, `loader/call_legacy_plugin_method`, event `loader/plugin_event` | `plugins.rs`, `ws.rs` | for plugins that run; calls the backend refuses (unknown, passive or stopped plugin, private method) still go to it |
 | Restart of crashed plugin backends (2 s, 10 s, 30 s, then stop) | `supervisor.rs`, `host.rs` | the backend reports exits and restarts when told |
 | Process group handling of the backend | `main.rs` | |
 
@@ -43,7 +46,7 @@ go there, so its error messages stay the reference. Next steps: the table in [de
 
 ## Still in Python (backend)
 
-Plugin loading and calls (`loader.py`, `plugin/`), installer and sources (`browser.py`), CDP injection
+Plugin loading, starting and stopping (`loader.py`, `plugin/`), installer and sources (`browser.py`), CDP injection
 (`injector.py`), loader updater (`updater.py`), the remaining `utilities/*` routes, auth and the frontend's HTTP
 files (`main.py`, `helpers.py`). At the end only the plugin host stays in Python, on an embedded CPython 3.14.
 
@@ -56,4 +59,4 @@ files (`main.py`, `helpers.py`). At the end only the plugin host stays in Python
 | Backend and installer unit tests | `tests/backend/`, `tests/installer/` | `scripts/dev/test-backend.sh`, CI |
 | Core unit and integration tests | `crates/*/src`, `crates/drl-core/tests/` | `scripts/dev/check-rust.sh`, CI |
 | Frontend | `frontend/tests/` | `pnpm test` (not in CI yet) |
-| Startup measurements | `scripts/measure-loader.py`, results in `docs/measurements/` | on a device |
+| Startup, memory and call latency measurements | `scripts/measure-loader.py`, results in `docs/measurements/` | on a device |

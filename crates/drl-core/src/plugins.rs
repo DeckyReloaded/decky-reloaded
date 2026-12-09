@@ -1,0 +1,312 @@
+//! Calls and events between the frontend and the plugin processes (docs/design/plugin-host.md, "Step 3"). The core
+//! is connected to each plugin's own socket (CONTRACT.md §2.6); the backend only says which processes run (`host.rs`).
+//! Arguments, results and event data stay the JSON text they came in: nothing is rounded or reformatted.
+#![cfg_attr(not(unix), allow(dead_code))] // nothing starts plugins there
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+
+use serde_json::value::RawValue;
+use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
+
+use crate::ws::{Fields, LocalCalls};
+
+/// The backend's text (plugin.py).
+const CRASHED: &str = "backend stopped unexpectedly; reload the plugin to start it again";
+const STOPPED: &str = "Plugin has been stopped";
+/// How long the last replies of a crashed process may take to be read.
+const LAST_REPLIES: Duration = Duration::from_secs(1);
+
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// A call sent to a plugin and not answered yet. `id` is the frontend's, `token` tells apart two calls with the same
+/// id (a reloaded Steam page counts from 1 again).
+struct Call {
+    id: i64,
+    token: u64,
+    legacy: bool,
+    method: String,
+}
+
+type Pending = Arc<Mutex<HashMap<u64, Call>>>;
+
+struct Running {
+    label: String,
+    lines: mpsc::UnboundedSender<String>,
+    pending: Pending,
+    ended: Arc<AtomicBool>,
+    connection: JoinHandle<()>,
+    legacy_warned: bool,
+}
+
+/// The running plugins, and the frontend their replies and events go to.
+#[derive(Clone, Default)]
+pub struct Processes {
+    running: Arc<Mutex<HashMap<String, Running>>>,
+    pub(crate) frontend: Arc<Mutex<LocalCalls>>,
+}
+
+impl Processes {
+    /// Sends the call to its plugin. `false`: not a plugin call, or one the backend refuses (unknown, stopped or
+    /// passive plugin, private method, odd arguments) and answers itself. Called with `frontend` locked.
+    pub(crate) fn call(&self, route: &str, args: &[&RawValue], id: i64, token: u64) -> bool {
+        let legacy = match route {
+            "loader/call_plugin_method" => false,
+            "loader/call_legacy_plugin_method" => true,
+            _ => return false,
+        };
+        let [name, method, rest @ ..] = args else {
+            return false;
+        };
+        let (Ok(name), Ok(method_name)) = (
+            serde_json::from_str::<String>(name.get()),
+            serde_json::from_str::<String>(method.get()),
+        ) else {
+            return false;
+        };
+        let args = match (legacy, rest) {
+            (false, _) => {
+                let rest: Vec<&str> = rest.iter().map(|a| a.get()).collect();
+                format!("[{}]", rest.join(","))
+            }
+            (true, [kwargs]) if kwargs.get().starts_with('{') => kwargs.get().to_owned(),
+            _ => return false,
+        };
+        // a line break can only be formatting between values, but it would end the message on the plugin's socket
+        if method_name.starts_with('_') || args.contains('\n') {
+            return false;
+        }
+        let mut running = lock(&self.running);
+        let Some(plugin) = running.get_mut(&name) else {
+            return false;
+        };
+        if legacy && !plugin.legacy_warned {
+            plugin.legacy_warned = true;
+            eprintln!(
+                "core: plugin {} is using legacy method calls. This will be removed in a future release.",
+                plugin.label
+            );
+        }
+        let legacy_field = if legacy { r#","legacy":true"# } else { "" };
+        let line = format!(
+            "{{\"type\":0,\"method\":{},\"args\":{args},\"id\":{token}{legacy_field}}}\n",
+            method.get()
+        );
+        lock(&plugin.pending).insert(
+            token,
+            Call {
+                id,
+                token,
+                legacy,
+                method: method_name,
+            },
+        );
+        let _ = plugin.lines.send(line); // connection lost: the call waits for the report of the process's end
+        true
+    }
+
+    /// A plugin process started and will listen on `socket`.
+    #[cfg(unix)]
+    pub fn started(&self, name: &str, label: &str, socket: std::path::PathBuf) {
+        let (lines, to_plugin) = mpsc::unbounded_channel();
+        let pending = Pending::default();
+        let ended = Arc::new(AtomicBool::new(false));
+        let connection = tokio::spawn(connection(
+            socket,
+            to_plugin,
+            Reader {
+                name: name.to_owned(),
+                label: label.to_owned(),
+                pending: pending.clone(),
+                frontend: self.frontend.clone(),
+            },
+            ended.clone(),
+        ));
+        let old = lock(&self.running).insert(
+            name.to_owned(),
+            Running {
+                label: label.to_owned(),
+                lines,
+                pending,
+                ended,
+                connection,
+                legacy_warned: false,
+            },
+        );
+        if let Some(old) = old {
+            self.stop(old);
+        }
+    }
+
+    /// The plugin is being stopped, or its process ended as expected: its panel goes too, so calls are discarded.
+    pub fn stopped(&self, name: &str) {
+        let old = lock(&self.running).remove(name);
+        if let Some(old) = old {
+            self.stop(old);
+        }
+    }
+
+    fn stop(&self, plugin: Running) {
+        plugin.connection.abort();
+        fail_all(&self.frontend, &plugin.pending, &plugin.label, true);
+    }
+
+    /// The process ended on its own: what it still answered counts, the other calls fail.
+    pub fn crashed(&self, name: &str) {
+        let Some(plugin) = lock(&self.running).remove(name) else {
+            return;
+        };
+        let frontend = self.frontend.clone();
+        tokio::spawn(async move {
+            let Running {
+                label,
+                lines,
+                pending,
+                ended,
+                mut connection,
+                ..
+            } = plugin;
+            ended.store(true, Ordering::Relaxed);
+            drop(lines);
+            if tokio::time::timeout(LAST_REPLIES, &mut connection)
+                .await
+                .is_err()
+            {
+                connection.abort();
+            }
+            fail_all(&frontend, &pending, &label, false);
+        });
+    }
+}
+
+fn fail_all(frontend: &Mutex<LocalCalls>, pending: &Pending, label: &str, stopped: bool) {
+    let calls = std::mem::take(&mut *lock(pending));
+    for call in calls.into_values() {
+        if stopped && !call.legacy {
+            let text = format!(r#"{{"type":2,"id":{}}}"#, call.id); // DISCARD
+            lock(frontend).finish(call.id, call.token, text);
+        } else {
+            let message = json_string(if stopped { STOPPED } else { CRASHED });
+            answer(frontend, label, call, false, &message);
+        }
+    }
+}
+
+/// The plugin's answer as the message the frontend gets from the backend in Decky; `res` is JSON.
+fn answer(frontend: &Mutex<LocalCalls>, label: &str, call: Call, success: bool, res: &str) {
+    let id = call.id;
+    let text = if call.legacy {
+        format!(r#"{{"type":1,"id":{id},"result":{{"result":{res},"success":{success}}}}}"#)
+    } else if success {
+        format!(r#"{{"type":1,"id":{id},"result":{res}}}"#)
+    } else {
+        let message = serde_json::from_str::<String>(res).unwrap_or_else(|_| res.to_owned());
+        eprintln!(
+            "core: method {} of plugin {label} failed: {message}",
+            call.method
+        );
+        // the frontend shows the traceback; the message alone is not in what it reads
+        let traceback = json_string(&format!(
+            "Traceback (most recent call last):\nException: {message}\n"
+        ));
+        format!(
+            r#"{{"type":-1,"id":{id},"error":{{"name":"Exception","message":{res},"traceback":{traceback}}}}}"#
+        )
+    };
+    lock(frontend).finish(id, call.token, text);
+}
+
+fn json_string(text: &str) -> String {
+    serde_json::Value::from(text).to_string()
+}
+
+/// Handles what a plugin process writes.
+struct Reader {
+    name: String,
+    label: String,
+    pending: Pending,
+    frontend: Arc<Mutex<LocalCalls>>,
+}
+
+impl Reader {
+    fn on_line(&self, line: &[u8]) {
+        if self.message(line).is_none() {
+            // e.g. NaN, which Python writes and JSON does not have: the frontend could not read it either
+            eprintln!(
+                "core: a message from plugin {} is not valid, ignored ({} bytes)",
+                self.label,
+                line.len()
+            );
+        }
+    }
+
+    fn message(&self, line: &[u8]) -> Option<()> {
+        let msg: Fields = serde_json::from_slice(line).ok()?;
+        match msg.get("type")?.get() {
+            "1" => {
+                let token = msg.get("id")?.get().parse().ok()?;
+                let success = msg.get("success")?.get() == "true";
+                let res = msg.get("res")?.get();
+                let call = lock(&self.pending).remove(&token)?;
+                answer(&self.frontend, &self.label, call, success, res);
+            }
+            "2" => {
+                let text = format!(
+                    r#"{{"type":5,"event":"loader/plugin_event","args":[{{"plugin":{},"event":{},"args":{}}}]}}"#,
+                    json_string(&self.name),
+                    msg.get("event")?.get(),
+                    msg.get("args")?.get()
+                );
+                lock(&self.frontend).event(text);
+            }
+            _ => return None,
+        }
+        Some(())
+    }
+}
+
+/// One plugin's connection: opened as soon as the plugin listens (it runs `_migration` first), until the plugin's end.
+#[cfg(unix)]
+async fn connection(
+    socket: std::path::PathBuf,
+    mut to_plugin: mpsc::UnboundedReceiver<String>,
+    reader: Reader,
+    ended: Arc<AtomicBool>,
+) {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let stream = loop {
+        if let Ok(stream) = tokio::net::UnixStream::connect(&socket).await {
+            break stream;
+        }
+        if ended.load(Ordering::Relaxed) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    let (read, mut write) = stream.into_split();
+    let writing = async {
+        // this exact line: TAKE_EVENTS in localsocket.py
+        let mut line = "{\"events\": true}\n".to_owned();
+        while write.write_all(line.as_bytes()).await.is_ok() {
+            match to_plugin.recv().await {
+                Some(next) => line = next,
+                None => break,
+            }
+        }
+    };
+    let reading = async {
+        let mut read = BufReader::new(read);
+        let mut line = Vec::new();
+        while read.read_until(b'\n', &mut line).await.is_ok_and(|n| n > 0) {
+            reader.on_line(&line);
+            line.clear();
+        }
+    };
+    tokio::join!(writing, reading);
+}

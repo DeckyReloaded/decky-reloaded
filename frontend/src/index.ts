@@ -1,8 +1,10 @@
 // Sets up DFL, then loads start.ts which starts up the loader.
 // Two Steam UI builds exist: webpack (stable) and Vite ES modules (beta). Each needs its own @decky/ui major:
 // 4.x for webpack, 5.x for ES modules. The loader code itself reads @decky/ui from window.DFL (see rollup config).
-
-import { isEsmSteam } from './steam-ui';
+//
+// No static imports here: Steam loads this file as index.js?v=<version>. Code shared with other chunks would be
+// imported by them as ./index.js, a second module for the browser, and all of this would run twice.
+export {}; // still a module for TypeScript
 
 declare global {
   interface Window {
@@ -85,7 +87,7 @@ async function setupEsmModules(ws: import('./wsrouter').WSRouter): Promise<Modul
 
   console.timeEnd('[Decky:Boot] Waiting for SteamApp init stage 1 to finish...');
 
-  const esm = isEsmSteam();
+  const esm = (await import('./steam-ui')).isEsmSteam();
   console.debug(`[Decky:Boot] Steam UI build: ${esm ? 'ES modules' : 'webpack'}`);
 
   if (!window.SP_REACT) {

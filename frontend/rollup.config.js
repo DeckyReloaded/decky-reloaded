@@ -11,6 +11,17 @@ import { visualizer } from 'rollup-plugin-visualizer';
 
 const hiddenWarnings = ['THIS_IS_UNDEFINED', 'EVAL'];
 
+// Steam loads the entry as index.js?v=<version>; a chunk importing ./index.js would run it a second time.
+const entryNotImported = {
+  name: 'entry-not-imported',
+  generateBundle(_options, bundle) {
+    for (const chunk of Object.values(bundle)) {
+      if (chunk.type === 'chunk' && [...chunk.imports, ...chunk.dynamicImports].includes('index.js'))
+        this.error(`${chunk.fileName} imports index.js: keep static imports out of src/index.ts`);
+    }
+  },
+};
+
 export default defineConfig([
   // Main bundle
   {
@@ -42,6 +53,7 @@ export default defineConfig([
       }),
       image(),
       visualizer(),
+      entryNotImported,
     ],
     preserveEntrySignatures: false,
     treeshake: {

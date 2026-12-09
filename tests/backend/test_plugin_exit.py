@@ -37,7 +37,7 @@ def wrapper(stopping=False):
     w.log = logging.getLogger("test-plugin")
     w._socket = EndedSocket()  # pyright: ignore[reportAttributeAccessIssue]
     w._method_call_requests = {}
-    w._stopping, w._exited = stopping, False
+    w._stopping, w._exited, w._listener_task = stopping, False, None
     w.legacy_method_warning = True
     return w
 
@@ -110,7 +110,7 @@ class NeverConnected:
 
 class DeadProcess:
     def __init__(self, sentinel: int):
-        self.sentinel, self.exitcode = sentinel, -9
+        self.sentinel, self.exitcode, self.pid = sentinel, -9, 7
 
     def join(self, timeout: float | None = None):
         pass

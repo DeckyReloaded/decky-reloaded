@@ -1,0 +1,4 @@
+{"run": 1, "stop_s": 0.01, "ready_s": 1.87, "plugins_s": 1.88, "processes": 28, "pss_mib": 398.9, "rss_mib": 1021.3, "cgroup_mib": 606.9, "cpu_idle_pct": 0.95}
+{"run": 2, "stop_s": 0.51, "ready_s": 1.64, "plugins_s": 1.64, "processes": 28, "pss_mib": 401.6, "rss_mib": 1024.5, "cgroup_mib": 610.4, "cpu_idle_pct": 0.92}
+{"run": 3, "stop_s": 0.6, "ready_s": 1.62, "plugins_s": 1.63, "processes": 28, "pss_mib": 397.3, "rss_mib": 1022.3, "cgroup_mib": 607.0, "cpu_idle_pct": 0.93}
+{"label": "DRL step 3", "unit": "decky-reloaded", "plugins": 19, "runs": 3, "machine": "x86_64", "stop_s": 0.51, "ready_s": 1.64, "plugins_s": 1.64, "processes": 28, "pss_mib": 398.9, "rss_mib": 1022.3, "cgroup_mib": 607.0, "cpu_idle_pct": 0.93}

@@ -11,12 +11,20 @@ service's cgroup (PSS, so shared pages count once) and its CPU use over a quiet 
 plugin in ~/homebrew/settings/loader.json for the measurement and puts the list back afterwards; --disable NAME
 leaves out one more plugin (to compare the same plugin set on two loaders). One JSON line per run, then a summary
 with medians, go to stdout. Standard library only.
+
+--calls N measures plugin calls instead: it adds a small test plugin, restarts the loader, and times N calls one
+after another from Steam's own page (the panel's connection), through Chrome's debugging port. The plugin is removed
+and the loader restarted at the end.
 """
 
 import argparse
+import base64
 import json
 import os
+import shutil
+import socket
 import statistics
+import struct
 import subprocess
 import sys
 import time
@@ -129,6 +137,119 @@ def run_once(unit: str, expected: int, settle: int, window: int) -> dict:
     return {"stop_s": stop_s, "ready_s": ready_s, "plugins_s": plugins_s, **mem, "cpu_idle_pct": round(cpu, 2)}
 
 
+CALL_PLUGIN = "DRL Call Latency"
+CALL_PLUGIN_FILES = {
+    "plugin.json": json.dumps({"name": CALL_PLUGIN, "author": "DeckyReloaded", "flags": [], "api_version": 1}),
+    "package.json": json.dumps({"name": "drl-call-latency", "version": "1.0.0", "type": "module"}),
+    "main.py": "class Plugin:\n    async def echo(self, value):\n        return value\n",
+    "dist/index.js": f"export default () => ({{ name: {json.dumps(CALL_PLUGIN)}, content: null, icon: null }});\n",
+}
+CALL_JS = """(async () => {
+  const b = window.DeckyBackend, plugin = %(plugin)s, n = %(n)d;
+  const echo = (v) => b.call('loader/call_plugin_method', plugin, 'echo', v);
+  const stats = (t) => {
+    t.sort((x, y) => x - y);
+    const at = (p) => +t[Math.min(t.length - 1, Math.floor(t.length * p))].toFixed(2);
+    return { n: t.length, p50: at(0.5), p95: at(0.95), p99: at(0.99), mean: +(t.reduce((x, y) => x + y) / t.length).toFixed(3) };
+  };
+  const serial = async (count, call) => {
+    const t = [];
+    for (let i = 0; i < count; i++) { const s = performance.now(); await call(); t.push(performance.now() - s); }
+    return stats(t);
+  };
+  await serial(50, () => echo(1));
+  const out = { ping_ms: await serial(n, () => b.call('utilities/ping')), echo_ms: await serial(n, () => echo(1)) };
+  const big = 'x'.repeat(100000);
+  out.echo_100kb_ms = await serial(Math.ceil(n / 10), () => echo(big));
+  const s = performance.now();
+  await Promise.all(Array.from({ length: n }, (_, i) => echo(i)));
+  out.parallel_calls_per_s = Math.round(n / (performance.now() - s) * 1000);
+  const first = [];
+  for (let i = 0; i < 5; i++) {
+    const started = new Promise((r) => {
+      const l = b.addEventListener('loader/import_plugin', (name) => {
+        if (name === plugin) { b.removeEventListener('loader/import_plugin', l); r(); }
+      });
+    });
+    await b.call('loader/reload_plugin', plugin);
+    await started;
+    const t = performance.now(); await echo(1); first.push(performance.now() - t);
+  }
+  out.first_call_after_start_ms = stats(first);
+  return out;
+})()"""
+
+
+def evaluate(js: str, timeout: int = 300):
+    """Runs JS in Steam's SharedJSContext over the debugging port and returns its (awaited) value."""
+    with urllib.request.urlopen("http://127.0.0.1:8080/json", timeout=5) as res:
+        tab = next(t for t in json.load(res) if t["title"] == "SharedJSContext")
+    path = "/" + tab["webSocketDebuggerUrl"].split("/", 3)[3]
+    with socket.create_connection(("127.0.0.1", 8080), timeout=timeout) as s:
+        key = base64.b64encode(os.urandom(16)).decode()
+        s.sendall(f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                  f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n".encode())
+        f = s.makefile("rb")
+        if b"101" not in f.readline():
+            raise RuntimeError("the debugging port refused the connection")
+        while f.readline() not in (b"\r\n", b""):
+            pass
+        data = json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {
+            "expression": js, "awaitPromise": True, "returnByValue": True}}).encode()
+        mask = os.urandom(4)
+        s.sendall(struct.pack("!BBH", 0x81, 0x80 | 126, len(data)) + mask
+                  + bytes(c ^ mask[i % 4] for i, c in enumerate(data)))
+        text = b""
+        while True:
+            head, size = f.read(2)
+            size &= 0x7F
+            if size == 126:
+                size, = struct.unpack("!H", f.read(2))
+            elif size == 127:
+                size, = struct.unpack("!Q", f.read(8))
+            payload = f.read(size)
+            if head & 0x0F > 2:
+                continue  # ping or close
+            text += payload
+            if not head & 0x80:
+                continue
+            msg, text = json.loads(text), b""
+            if msg.get("id") == 1:
+                result = msg["result"]
+                if "exceptionDetails" in result:
+                    raise RuntimeError(json.dumps(result["exceptionDetails"])[:500])
+                return result["result"].get("value")
+
+
+def panel_ready() -> bool:
+    try:
+        return bool(evaluate(f"!!window.DeckyPluginLoader?.plugins?.some((p) => p.name === {json.dumps(CALL_PLUGIN)})", 5))
+    except (OSError, RuntimeError, StopIteration, KeyError, TypeError, ValueError):
+        return False  # Steam's page is reloading
+
+
+def measure_calls(unit: str, label: str, n: int, runs: int, settle: int) -> None:
+    folder = PLUGINS / "drl-call-latency"
+    if folder.exists():
+        sys.exit(f"{folder} already exists: left by an earlier run? Remove it first")
+    try:
+        for name, text in CALL_PLUGIN_FILES.items():
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_text(text, encoding="utf-8")
+        subprocess.run(["systemctl", "restart", unit], check=True)
+        if wait(panel_ready, time.monotonic()) is None:
+            sys.exit("the test plugin did not show up in Steam's page")
+        time.sleep(settle)
+        for i in range(runs):
+            result = evaluate(CALL_JS % {"plugin": json.dumps(CALL_PLUGIN), "n": n})
+            print(json.dumps({"label": label, "unit": unit, "run": i + 1, "machine": os.uname().machine, **result}), flush=True)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+        for leftover in ("settings", "data", "logs"):
+            shutil.rmtree(HOME / "homebrew" / leftover / folder.name, ignore_errors=True)
+        subprocess.run(["systemctl", "restart", unit], check=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--unit", required=True, help="plugin_loader or decky-reloaded")
@@ -138,11 +259,15 @@ def main() -> int:
     ap.add_argument("--window", type=int, default=60, help="seconds of idle CPU measurement")
     ap.add_argument("--no-plugins", action="store_true")
     ap.add_argument("--disable", action="append", default=[], help="plugin name to leave out")
+    ap.add_argument("--calls", type=int, default=0, metavar="N", help="measure the latency of N plugin calls instead")
     args = ap.parse_args()
     if os.geteuid() != 0:
         sys.exit("run as root")
     if sh("systemctl", "is-active", args.unit).strip() != "active":
         sys.exit(f"{args.unit} is not running")
+    if args.calls:
+        measure_calls(args.unit, args.label, args.calls, args.runs, args.settle)
+        return 0
 
     original = read_settings().get("disabled_plugins", [])
     names = plugin_names()

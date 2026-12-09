@@ -94,7 +94,7 @@ class PluginManager:
             self.loop.create_task(self.loader_reinjector())
             if host_socket:
                 self.loop.create_task(host_channel.run(host_socket, self.plugin_loader.restart_crashed_plugin))
-            self.loop.create_task(self.load_plugins())
+            self.loop.create_task(self.load_plugins(wait_for_core=host_socket is not None))
 
         self.web_app.on_startup.append(startup)
         self.web_app.on_shutdown.append(self.shutdown)
@@ -180,8 +180,10 @@ class PluginManager:
     async def get_auth_token(self, request: Request):
         return Response(text=get_csrf_token())
 
-    async def load_plugins(self):
+    async def load_plugins(self, wait_for_core: bool = False):
         # await self.wait_for_server()
+        if wait_for_core:
+            await host_channel.wait_for_core(2)
         logger.debug("Loading plugins")
         await self.plugin_loader.import_plugins()
         if self.settings.getSetting("pluginOrder", None) == None:

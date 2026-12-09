@@ -1,0 +1,24 @@
+DeckyReloaded
+Copyright (C) the DeckyReloaded contributors
+
+DeckyReloaded is an independent fork of Decky Loader and is not affiliated with SteamDeckHomebrew.
+
+This product includes software from these projects:
+
+Decky Loader
+  https://github.com/SteamDeckHomebrew/decky-loader
+  Copyright (C) the SteamDeckHomebrew team and Decky Loader contributors
+  (https://github.com/SteamDeckHomebrew/decky-loader/graphs/contributors)
+  License: GNU General Public License v2.0 (see LICENSE)
+  The full history of Decky Loader is kept in this repository.
+
+@decky/ui (decky-frontend-lib)
+  https://github.com/SteamDeckHomebrew/decky-frontend-lib
+  Copyright (C) the SteamDeckHomebrew team and contributors
+  License: GNU Lesser General Public License v2.1
+
+Steam Deck UI Inject, the original idea of the plugin loader
+  https://github.com/marios8543/steamdeck-ui-inject
+  by marios8543
+
+Translations in backend/decky_loader/locales come from the Decky Loader translators.

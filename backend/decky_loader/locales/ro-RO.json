@@ -146,10 +146,10 @@
         "hidden": "Ascuns din meniul de acces rapid"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "decky_update_available": "Actualizare disponibilă pentru {{tag_name}}!",
         "error": "Eroare",
-        "plugin_error_uninstall": "Încărcarea pluginului {{name}} a cauzat o excepție, așa cum se arată mai sus. Aceasta înseamnă de obicei că pluginul necesită o actualizare pentru noua versiune de SteamUI. Verificați dacă există o actualizare sau evaluați eliminarea acesteia în setările Decky, în secțiunea Plugin-uri.",
+        "plugin_error_uninstall": "Încărcarea pluginului {{name}} a cauzat o excepție, așa cum se arată mai sus. Aceasta înseamnă de obicei că pluginul necesită o actualizare pentru noua versiune de SteamUI. Verificați dacă există o actualizare sau evaluați eliminarea acesteia în setările DeckyReloaded, în secțiunea Plugin-uri.",
         "plugin_load_error": {
             "message": "Eroare la încărcarea pluginului {{name}}",
             "toast": "Eroare la încărcarea {{name}}"
@@ -202,7 +202,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Versiunea Decky",
+            "decky_version": "Versiunea DeckyReloaded",
             "header": "Despre"
         },
         "beta": {
@@ -212,7 +212,7 @@
             "label": "Mod dezvoltator"
         },
         "notifications": {
-            "decky_updates_label": "Actualizare Decky disponibilă",
+            "decky_updates_label": "Actualizare DeckyReloaded disponibilă",
             "header": "Notificări",
             "plugin_updates_label": "Actualizări de pluginuri disponibile"
         },
@@ -241,7 +241,7 @@
             "uninstalling_previous": "Se dezinstalează copia anterioară"
         },
         "store_contrib": {
-            "desc": "Dacă doriți să contribuiți la Magazinul de Pluginuri Decky, verificați depozitul SteamDeckHomebrew/decky-plugin-template de pe GitHub. Informații despre dezvoltare și distribuție sunt disponibile în fișierul README.",
+            "desc": "Dacă doriți să contribuiți la Magazinul de Pluginuri DeckyReloaded, verificați depozitul SteamDeckHomebrew/decky-plugin-template de pe GitHub. Informații despre dezvoltare și distribuție sunt disponibile în fișierul README.",
             "label": "Contribuţii"
         },
         "store_filter": {
@@ -269,7 +269,7 @@
             "downloads_desc": "Cele mai descărcate primele",
             "title": "Răsfoiți"
         },
-        "store_testing_cta": "Vă rugăm să luați în considerare testarea la noi plugin-uri pentru a ajuta echipa Decky Loader!",
+        "store_testing_cta": "Vă rugăm să luați în considerare testarea la noi plugin-uri pentru a ajuta echipa DeckyReloaded!",
         "store_testing_warning": {
             "desc": "Puteți folosi acest canal de magazin pentru a testa versiuni de pluginuri de ultimă generație. Asigură-te că lași feedback pe GitHub, astfel încât pluginul să poată fi actualizat pentru toți utilizatorii.",
             "label": "Bun venit la Canalul Magazinului de Testare"
@@ -290,16 +290,16 @@
     "Testing": {
         "download": "Descărcare",
         "error": "Eroare la instalarea PR-ului",
-        "header": "Următoarele versiuni de Decky Loader sunt construite pe baza unor solicitări de extragere (Pull Requests) deschise de la terți. Echipa Decky Loader nu a verificat funcționalitatea sau securitatea acestora și este posibil să fie învechite.",
+        "header": "Următoarele versiuni de DeckyReloaded sunt construite pe baza unor solicitări de extragere (Pull Requests) deschise de la terți. Echipa DeckyReloaded nu a verificat funcționalitatea sau securitatea acestora și este posibil să fie învechite.",
         "loading": "Se încarcă cererile de extragere deschise...",
         "start_download_toast": "Se descarcă PR #{{id}}"
     },
     "TitleView": {
-        "decky_store_desc": "Deschide Magazinul Decky",
-        "settings_desc": "Deschide Setările Decky"
+        "decky_store_desc": "Deschide Magazinul DeckyReloaded",
+        "settings_desc": "Deschide Setările DeckyReloaded"
     },
     "Updater": {
-        "decky_updates": "Actualizări Decky",
+        "decky_updates": "Actualizări DeckyReloaded",
         "no_patch_notes_desc": "Nu există note de patch pentru această versiune",
         "patch_notes_desc": "Note de patch",
         "updates": {

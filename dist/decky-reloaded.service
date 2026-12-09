@@ -1,5 +1,5 @@
 [Unit]
-Description=DeckyReLoaded plugin loader
+Description=DeckyReloaded plugin loader
 After=network.target
 Conflicts=plugin_loader.service
 [Service]

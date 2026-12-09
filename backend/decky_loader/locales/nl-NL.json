@@ -116,10 +116,10 @@
         "hidden": "Verborgen in snelle toegang"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "decky_update_available": "Update naar {{tag_name}} beschikbaar!",
         "error": "Fout",
-        "plugin_error_uninstall": "Het laden van {{name}} veroorzaakte een fout zoals hierboven weergegeven. Dit betekent meestal dat de plug-in moet worden bijgewerkt voor de nieuwe versie van SteamUI. Controleer of er een update aanwezig is of evalueer de verwijdering ervan in de Decky-instellingen, in het gedeelte Plug-ins.",
+        "plugin_error_uninstall": "Het laden van {{name}} veroorzaakte een fout zoals hierboven weergegeven. Dit betekent meestal dat de plug-in moet worden bijgewerkt voor de nieuwe versie van SteamUI. Controleer of er een update aanwezig is of evalueer de verwijdering ervan in de DeckyReloaded-instellingen, in het gedeelte Plug-ins.",
         "plugin_load_error": {
             "message": "Fout bij het laden van plug-in {{name}}",
             "toast": "Fout bij het laden van {{name}}"
@@ -170,7 +170,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Decky-versie",
+            "decky_version": "DeckyReloaded-versie",
             "header": "Over"
         },
         "beta": {
@@ -180,7 +180,7 @@
             "label": "Ontwikkelaarsmodus"
         },
         "notifications": {
-            "decky_updates_label": "Wanneer er een Decky-update beschikbaar is",
+            "decky_updates_label": "Wanneer er een DeckyReloaded-update beschikbaar is",
             "header": "Meldingen",
             "plugin_updates_label": "Wanneer er plug-in-updates beschikbaar zijn"
         },
@@ -208,7 +208,7 @@
             "uninstalling_previous": "Vorige kopie verwijderen"
         },
         "store_contrib": {
-            "desc": "Als je wilt bijdragen aan de Decky Plugin Store, kijk dan in de SteamDeckHomebrew/decky-plugin-template repository op GitHub. Informatie over ontwikkeling en distributie is beschikbaar in de README.",
+            "desc": "Als je wilt bijdragen aan de DeckyReloaded Plugin Store, kijk dan in de SteamDeckHomebrew/decky-plugin-template repository op GitHub. Informatie over ontwikkeling en distributie is beschikbaar in de README.",
             "label": "Bijdragen"
         },
         "store_filter": {
@@ -236,7 +236,7 @@
             "downloads_desc": "Meeste gedownload eerst",
             "title": "Bladeren"
         },
-        "store_testing_cta": "Overweeg om nieuwe plug-ins te testen om het Decky Loader-team te helpen!",
+        "store_testing_cta": "Overweeg om nieuwe plug-ins te testen om het DeckyReloaded-team te helpen!",
         "store_testing_warning": {
             "desc": "Je kunt dit winkelkanaal gebruiken om nog in ontwikkeling zijnde plug-inversies te testen. Zorg ervoor dat je feedback geeft op GitHub, zodat de plug-in voor alle gebruikers kan worden bijgewerkt.",
             "label": "Welkom bij het Testing-winkelkanaal"
@@ -257,16 +257,16 @@
     "Testing": {
         "download": "Downloaden",
         "error": "Fout bij installatie van PR",
-        "header": "De volgende versies van Decky Loader zijn gebouwd op basis van open Pull Requests van derden. Het Decky Loader-team heeft hun functionaliteit of veiligheid niet gecontroleerd en ze kunnen verouderd zijn.",
+        "header": "De volgende versies van DeckyReloaded zijn gebouwd op basis van open Pull Requests van derden. Het DeckyReloaded-team heeft hun functionaliteit of veiligheid niet gecontroleerd en ze kunnen verouderd zijn.",
         "loading": "Openstaande Pull Requests laden...",
         "start_download_toast": "PR #{{id}} downloaden"
     },
     "TitleView": {
-        "decky_store_desc": "Decky Store openen",
-        "settings_desc": "Decky-instellingen openen"
+        "decky_store_desc": "DeckyReloaded Store openen",
+        "settings_desc": "DeckyReloaded-instellingen openen"
     },
     "Updater": {
-        "decky_updates": "Decky-updates",
+        "decky_updates": "DeckyReloaded-updates",
         "no_patch_notes_desc": "geen patch-opmerkingen voor deze versie",
         "patch_notes_desc": "Patch-opmerkingen",
         "updates": {

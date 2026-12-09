@@ -134,7 +134,7 @@ class PluginLoader extends Logger {
 
     this.vrDashboardBarHook.addRightSideButton({
       id: 999,
-      tooltip: 'Decky',
+      tooltip: 'DeckyReloaded',
       popupContents: (
         <QuickAccessVisibleStateProvider initialVal={true}>
           {' '}

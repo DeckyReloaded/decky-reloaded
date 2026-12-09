@@ -243,7 +243,7 @@ class PluginManager:
         #         await self.inject_javascript(tab)
 
     async def inject_javascript(self, tab: Tab, first: bool=False, request: Request|None=None):
-        logger.info("Loading Decky frontend!")
+        logger.info("Loading DeckyReloaded frontend!")
         try:
             # if first:
             if ON_LINUX and await tab.has_global_var("deckyHasLoaded", False):
@@ -265,8 +265,8 @@ class PluginManager:
         run_app(self.web_app, host=get_server_host(), port=get_server_port(), loop=self.loop, access_log=None, handle_signals=True, shutdown_timeout=40)
 
 def main():
-    setproctitle(f"Decky Loader {get_loader_version()} ({getproctitle()})")
-    setthreadtitle("Decky Loader")
+    setproctitle(f"DeckyReloaded {get_loader_version()} ({getproctitle()})")
+    setthreadtitle("DeckyReloaded")
     if ON_WINDOWS:
         # Fix windows/flask not recognising that .js means 'application/javascript'
         import mimetypes
@@ -278,7 +278,7 @@ def main():
     # Append the system and user python paths
     sys.path.extend(get_system_pythonpaths())
 
-    logger.info(f"Starting Decky version {get_loader_version()}")
+    logger.info(f"Starting DeckyReloaded version {get_loader_version()}")
 
     loop = new_event_loop()
     set_event_loop(loop)

@@ -111,10 +111,10 @@
         "hidden": "在快速访问菜单中已隐藏"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "decky_update_available": "新版本 {{tag_name}} 可用！",
         "error": "错误",
-        "plugin_error_uninstall": "加载 {{name}} 时引起了上述异常。这通常意味着插件需要更新以适应 SteamUI 的新版本。请检查插件是否有更新，或在 Decky 设置中的插件部分将其移除。",
+        "plugin_error_uninstall": "加载 {{name}} 时引起了上述异常。这通常意味着插件需要更新以适应 SteamUI 的新版本。请检查插件是否有更新，或在 DeckyReloaded 设置中的插件部分将其移除。",
         "plugin_load_error": {
             "message": "加载插件 {{name}} 错误",
             "toast": "加载插件 {{name}} 发生了错误"
@@ -163,7 +163,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Decky 版本",
+            "decky_version": "DeckyReloaded 版本",
             "header": "关于"
         },
         "beta": {
@@ -173,7 +173,7 @@
             "label": "开发者模式"
         },
         "notifications": {
-            "decky_updates_label": "Decky 更新可用",
+            "decky_updates_label": "DeckyReloaded 更新可用",
             "header": "通知",
             "plugin_updates_label": "插件更新可用"
         },
@@ -201,7 +201,7 @@
             "uninstalling_previous": "正在卸载之前的版本"
         },
         "store_contrib": {
-            "desc": "如果你想要提交你的插件到 Decky 插件商店，请访问 GitHub 上的 SteamDeckHomebrew/decky-plugin-template 存储库。有关开发和分发插件的信息，请查看 README 文件。",
+            "desc": "如果你想要提交你的插件到 DeckyReloaded 插件商店，请访问 GitHub 上的 SteamDeckHomebrew/decky-plugin-template 存储库。有关开发和分发插件的信息，请查看 README 文件。",
             "label": "贡献"
         },
         "store_filter": {
@@ -229,7 +229,7 @@
             "downloads_desc": "下载量倒序",
             "title": "浏览"
         },
-        "store_testing_cta": "请考虑测试新插件以帮助 Decky Loader 团队！",
+        "store_testing_cta": "请考虑测试新插件以帮助 DeckyReloaded 团队！",
         "store_testing_warning": {
             "desc": "你可以使用该商店频道以体验最新版本的插件。 请在插件 Github 页面留言以使插件可以正式面向所有用户。",
             "label": "欢迎来到商店测试频道"
@@ -250,16 +250,16 @@
     "Testing": {
         "download": "下载",
         "error": "安装 PR 时出错",
-        "header": "以下版本的 Decky Loader 是根据开放的第三方 Pull Request 构建的。Decky Loader 团队尚未验证这些版本的功能或安全性，且它们可能已经过期。",
+        "header": "以下版本的 DeckyReloaded 是根据开放的第三方 Pull Request 构建的。DeckyReloaded 团队尚未验证这些版本的功能或安全性，且它们可能已经过期。",
         "loading": "正在加载尚未合并的 Pull Request ...",
         "start_download_toast": "正在下载 PR #{{id}}"
     },
     "TitleView": {
-        "decky_store_desc": "打开 Decky 商店",
-        "settings_desc": "打开 Decky 设置"
+        "decky_store_desc": "打开 DeckyReloaded 商店",
+        "settings_desc": "打开 DeckyReloaded 设置"
     },
     "Updater": {
-        "decky_updates": "Decky 更新",
+        "decky_updates": "DeckyReloaded 更新",
         "no_patch_notes_desc": "此版本没有补丁说明",
         "patch_notes_desc": "补丁说明",
         "updates": {

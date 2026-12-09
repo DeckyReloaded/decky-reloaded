@@ -53,9 +53,9 @@
         "update_all_other": ""
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "error": "Gabim",
-        "plugin_error_uninstall": "Ju lutem shko nga {{name}} në Decky menu nëse don ta çinstalojsh këtë shtese.",
+        "plugin_error_uninstall": "Ju lutem shko nga {{name}} në DeckyReloaded menu nëse don ta çinstalojsh këtë shtese.",
         "plugin_uninstall": {
             "button": "Çinstalo",
             "desc": "Je i sigurt që don ta çinstalojsh {{name}}?",
@@ -84,7 +84,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Versioni Decky"
+            "decky_version": "Versioni DeckyReloaded"
         },
         "other": {
             "header": "Të Tjera"

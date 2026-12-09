@@ -139,10 +139,10 @@
         "hidden": "Dold från snabbåtkomstmenyn"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "decky_update_available": "Uppdatering till {{tag_name}} finns!",
         "error": "Fel",
-        "plugin_error_uninstall": "Inläsning av {{name}} orsakade ett undantag som visas nedan. Detta betyder oftast att insticksmodulen kräver en uppdatering för den nya versionen av SteamUI. Kontrollera om en uppdatering finns eller fundera på att ta bort den i Decky-inställningarna, under insticksmoduler.",
+        "plugin_error_uninstall": "Inläsning av {{name}} orsakade ett undantag som visas nedan. Detta betyder oftast att insticksmodulen kräver en uppdatering för den nya versionen av SteamUI. Kontrollera om en uppdatering finns eller fundera på att ta bort den i DeckyReloaded-inställningarna, under insticksmoduler.",
         "plugin_load_error": {
             "message": "Fel vid inläsning av insticksmodulen {{name}}",
             "toast": "Fel vid inläsning {{name}}"
@@ -193,7 +193,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Decky-version",
+            "decky_version": "DeckyReloaded-version",
             "header": "Om"
         },
         "beta": {
@@ -203,7 +203,7 @@
             "label": "Utvecklarläge"
         },
         "notifications": {
-            "decky_updates_label": "Uppdatering till Decky finns tillgänglig",
+            "decky_updates_label": "Uppdatering till DeckyReloaded finns tillgänglig",
             "header": "Aviseringar",
             "plugin_updates_label": "Uppdateringar till insticksmoduler tillgängliga"
         },
@@ -260,7 +260,7 @@
             "downloads_desc": "Mest hämtade först",
             "title": "Bläddra"
         },
-        "store_testing_cta": "Överväg att testa nya insticksmoduler för att hjälpa Decky Loader-teamet!",
+        "store_testing_cta": "Överväg att testa nya insticksmoduler för att hjälpa DeckyReloaded-teamet!",
         "store_testing_warning": {
             "desc": "Du kan använda denna kanal för att testa de absolut senaste versionerna. Tänk på att ge återkoppling på GitHub så att insticksmodulen kan uppdateras för alla användare.",
             "label": "Välkommen till testkanalen"
@@ -281,16 +281,16 @@
     "Testing": {
         "download": "Hämta",
         "error": "Fel vid installation av PR",
-        "header": "Följande versioner av Decky Loader byggs från öppnade Pull Requests från tredjepart. Decky Loader-teamet har inte verifierat deras funktionalitet eller säkerhet och de kan vara utdaterade.",
+        "header": "Följande versioner av DeckyReloaded byggs från öppnade Pull Requests från tredjepart. DeckyReloaded-teamet har inte verifierat deras funktionalitet eller säkerhet och de kan vara utdaterade.",
         "loading": "Läser in öppnade Pull Requests...",
         "start_download_toast": "Hämtar PR #{{id}}"
     },
     "TitleView": {
-        "decky_store_desc": "Öppna Decky-affär",
-        "settings_desc": "Öppna Decky-inställningar"
+        "decky_store_desc": "Öppna DeckyReloaded-affär",
+        "settings_desc": "Öppna DeckyReloaded-inställningar"
     },
     "Updater": {
-        "decky_updates": "Decky-uppdateringar",
+        "decky_updates": "DeckyReloaded-uppdateringar",
         "no_patch_notes_desc": "inga patch-anteckningar för denna version",
         "patch_notes_desc": "Patch-anteckningar",
         "updates": {

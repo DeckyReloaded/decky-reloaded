@@ -169,7 +169,7 @@
     "result": {
       "decky": {
         "DECKY_HOME": "$HOMEBREW",
-        "DECKY_PLUGIN_AUTHOR": "DeckyReLoaded",
+        "DECKY_PLUGIN_AUTHOR": "DeckyReloaded",
         "DECKY_PLUGIN_DIR": "$HOMEBREW/plugins/compat-root",
         "DECKY_PLUGIN_LOG": "$HOMEBREW/logs/compat-root/<time>.log",
         "DECKY_PLUGIN_LOG_DIR": "$HOMEBREW/logs/compat-root",
@@ -195,7 +195,7 @@
       "decky_plugin_alias": true,
       "env": {
         "DECKY_HOME": "$HOMEBREW",
-        "DECKY_PLUGIN_AUTHOR": "DeckyReLoaded",
+        "DECKY_PLUGIN_AUTHOR": "DeckyReloaded",
         "DECKY_PLUGIN_DIR": "$HOMEBREW/plugins/compat-root",
         "DECKY_PLUGIN_LOG": null,
         "DECKY_PLUGIN_LOG_DIR": "$HOMEBREW/logs/compat-root",
@@ -302,7 +302,7 @@
       "result": {
         "decky": {
           "DECKY_HOME": "$HOMEBREW",
-          "DECKY_PLUGIN_AUTHOR": "DeckyReLoaded",
+          "DECKY_PLUGIN_AUTHOR": "DeckyReloaded",
           "DECKY_PLUGIN_DIR": "$HOMEBREW/plugins/compat-v0",
           "DECKY_PLUGIN_LOG": "$HOMEBREW/logs/compat-v0/<time>.log",
           "DECKY_PLUGIN_LOG_DIR": "$HOMEBREW/logs/compat-v0",
@@ -328,7 +328,7 @@
         "decky_plugin_alias": true,
         "env": {
           "DECKY_HOME": "$HOMEBREW",
-          "DECKY_PLUGIN_AUTHOR": "DeckyReLoaded",
+          "DECKY_PLUGIN_AUTHOR": "DeckyReloaded",
           "DECKY_PLUGIN_DIR": "$HOMEBREW/plugins/compat-v0",
           "DECKY_PLUGIN_LOG": null,
           "DECKY_PLUGIN_LOG_DIR": "$HOMEBREW/logs/compat-v0",
@@ -401,7 +401,7 @@
     "result": {
       "decky": {
         "DECKY_HOME": "$HOMEBREW",
-        "DECKY_PLUGIN_AUTHOR": "DeckyReLoaded",
+        "DECKY_PLUGIN_AUTHOR": "DeckyReloaded",
         "DECKY_PLUGIN_DIR": "$HOMEBREW/plugins/compat-v1",
         "DECKY_PLUGIN_LOG": "$HOMEBREW/logs/compat-v1/<time>.log",
         "DECKY_PLUGIN_LOG_DIR": "$HOMEBREW/logs/compat-v1",
@@ -427,7 +427,7 @@
       "decky_plugin_alias": true,
       "env": {
         "DECKY_HOME": "$HOMEBREW",
-        "DECKY_PLUGIN_AUTHOR": "DeckyReLoaded",
+        "DECKY_PLUGIN_AUTHOR": "DeckyReloaded",
         "DECKY_PLUGIN_DIR": "$HOMEBREW/plugins/compat-v1",
         "DECKY_PLUGIN_LOG": null,
         "DECKY_PLUGIN_LOG_DIR": "$HOMEBREW/logs/compat-v1",

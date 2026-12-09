@@ -132,7 +132,7 @@
         "hidden": "クイックアクセスメニューから表示されません"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "decky_update_available": "{{tag_name}} のアップデートが利用可能です!",
         "error": "エラー",
         "plugin_error_uninstall": "{{name}} プラグインを読み込む際に上記のような例外が発生しました。 これは通常、SteamUIの最新バージョンに合ったプラグインのアップデートが必要な場合に発生します。Decky設定のプラグインセクションでアップデートがあるかどうかを確認するか、アンインストールをお試しください。",
@@ -223,7 +223,7 @@
             "uninstalling_previous": "以前のコピーのアンインストール"
         },
         "store_contrib": {
-            "desc": "Decky Plugin Storeに貢献したい場合は、GitHubのSteamDeckHomebrew/decky-plugin-templateリポジトリを確認してください。 開発と配布に関する情報は README で入手できます。",
+            "desc": "DeckyReloaded Plugin Storeに貢献したい場合は、GitHubのSteamDeckHomebrew/decky-plugin-templateリポジトリを確認してください。 開発と配布に関する情報は README で入手できます。",
             "label": "貢献"
         },
         "store_filter": {
@@ -251,7 +251,7 @@
             "downloads_desc": "ダウンロード数が多い順",
             "title": "閲覧"
         },
-        "store_testing_cta": "Decky Loaderチームを支援するために、新しいプラグインのテストを検討してください!",
+        "store_testing_cta": "DeckyReloaded Loaderチームを支援するために、新しいプラグインのテストを検討してください!",
         "store_testing_warning": {
             "desc": "このストアチャンネルを使用して、最先端のプラグイン バージョンをテストできます。 すべてのユーザーがプラグインを更新できるように、必ずGitHubにフィードバックを残してください。",
             "label": "テストストア チャンネルへようこそ"
@@ -272,7 +272,7 @@
     "Testing": {
         "download": "ダウンロード",
         "error": "PRのインストールエラー",
-        "header": "Decky Loaderの以下のバージョンは、公開されているサードパーティのPull Requestからビルドされたものです。 Decky Loaderチームはその機能や安全性を検証しておらず、内容も古い可能性があります。",
+        "header": "DeckyReloaded Loaderの以下のバージョンは、公開されているサードパーティのPull Requestからビルドされたものです。 DeckyReloaded Loaderチームはその機能や安全性を検証しておらず、内容も古い可能性があります。",
         "loading": "Pull Requestの読み込み中...",
         "start_download_toast": "PR #{{id}}のダウンロード中"
     },

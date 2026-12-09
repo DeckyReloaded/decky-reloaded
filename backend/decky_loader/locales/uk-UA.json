@@ -146,10 +146,10 @@
         "hidden": "Приховано з меню швидкого доступу"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "decky_update_available": "Доступне оновлення до {{tag_name}}!",
         "error": "Помилка",
-        "plugin_error_uninstall": "Завантаження {{name}} спровокувало помилку показану вище. Зазвичай це означає, що плагін вимагає оновлення до нової версії SteamUI. Перевірте чи таке оновлення доступне або виконайте його видалення у налаштуваннях Decky, у секції Плагіни.",
+        "plugin_error_uninstall": "Завантаження {{name}} спровокувало помилку показану вище. Зазвичай це означає, що плагін вимагає оновлення до нової версії SteamUI. Перевірте чи таке оновлення доступне або виконайте його видалення у налаштуваннях DeckyReloaded, у секції Плагіни.",
         "plugin_load_error": {
             "message": "Помилка завантаження плагіна {{name}}",
             "toast": "Помилка завантаження {{name}}"
@@ -202,7 +202,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Версія Decky",
+            "decky_version": "Версія DeckyReloaded",
             "header": "Про нас"
         },
         "beta": {
@@ -212,7 +212,7 @@
             "label": "Розробницький режим"
         },
         "notifications": {
-            "decky_updates_label": "Доступне оновлення Decky",
+            "decky_updates_label": "Доступне оновлення DeckyReloaded",
             "header": "Сповіщення",
             "plugin_updates_label": "Доступні оновлення плагінів"
         },
@@ -241,7 +241,7 @@
             "uninstalling_previous": "Видалення попередньої копії"
         },
         "store_contrib": {
-            "desc": "Якщо ви бажаєте додати щось у Decky Plugin Store, завітайте у репозиторій SteamDeckHomebrew/decky-plugin-template на GitHub. Інформація про розробку та поширення доступна у README.",
+            "desc": "Якщо ви бажаєте додати щось у DeckyReloaded Plugin Store, завітайте у репозиторій SteamDeckHomebrew/decky-plugin-template на GitHub. Інформація про розробку та поширення доступна у README.",
             "label": "Зробити внесок"
         },
         "store_filter": {
@@ -269,7 +269,7 @@
             "downloads_desc": "Спочатку найчастіше завантажувані",
             "title": "Огляд"
         },
-        "store_testing_cta": "Розгляньте можливість тестування нових плагінів, щоб допомогти команді Decky Loader!",
+        "store_testing_cta": "Розгляньте можливість тестування нових плагінів, щоб допомогти команді DeckyReloaded!",
         "store_testing_warning": {
             "desc": "Ви можете використовувати цей канал магазину для тестування найновіших (експериментальних) версій плагінів. Обов’язково залишайте відгук на GitHub, щоб плагін можна було оновити для всіх користувачів.",
             "label": "Ласкаво просимо до каналу тестування магазину"
@@ -290,16 +290,16 @@
     "Testing": {
         "download": "Завантажити",
         "error": "Помилка встановлення PR",
-        "header": "Наведені нижче версії Decky Loader зібрані з відкритих сторонніх Pull Request. Команда Decky Loader не перевіряла їхню функціональність або безпеку, і вони можуть бути застарілими.",
+        "header": "Наведені нижче версії DeckyReloaded зібрані з відкритих сторонніх Pull Request. Команда DeckyReloaded не перевіряла їхню функціональність або безпеку, і вони можуть бути застарілими.",
         "loading": "Завантаження відкритих Pull Request...",
         "start_download_toast": "Завантаження PR #{{id}}"
     },
     "TitleView": {
-        "decky_store_desc": "Відкрити Decky Store",
-        "settings_desc": "Відкрити налаштування Decky"
+        "decky_store_desc": "Відкрити DeckyReloaded Store",
+        "settings_desc": "Відкрити налаштування DeckyReloaded"
     },
     "Updater": {
-        "decky_updates": "Оновлення Decky",
+        "decky_updates": "Оновлення DeckyReloaded",
         "no_patch_notes_desc": "Немає нотаток до цієї версії",
         "patch_notes_desc": "Перелік змін",
         "updates": {

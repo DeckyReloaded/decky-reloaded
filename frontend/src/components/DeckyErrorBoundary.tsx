@@ -222,7 +222,7 @@ const DeckyErrorBoundary: FunctionComponent<DeckyErrorBoundaryProps> = ({ error,
               <div className={classes.panelHeader}>Actions</div>
               <div style={{ fontSize: 'small', fontStyle: 'italic' }}>
                 Use the touch screen. Solutions are listed in the recommended order. If you are still experiencing
-                issues, please post in the #loader-support channel at decky.xyz/discord.
+                issues, please report them at github.com/DeckyReloaded/decky-reloaded/issues.
               </div>
             </div>
             <div className={classes.rowList}>

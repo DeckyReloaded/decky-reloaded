@@ -139,10 +139,10 @@
         "hidden": "Im Schnellzugriff-Menu ausgeblendet"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "decky_update_available": "Eine neue Version ({{tag_name}}) ist verfügbar!",
         "error": "Fehler",
-        "plugin_error_uninstall": "Das Laden von {{name}} hat einen Fehler verursacht. Dies bedeutet normalerweise, dass die Erweiterung ein Update für die neue Version von SteamUI benötigt. Prüfe in den Decky-Einstellungen im Bereich Erweiterungen, ob ein Update vorhanden ist.",
+        "plugin_error_uninstall": "Das Laden von {{name}} hat einen Fehler verursacht. Dies bedeutet normalerweise, dass die Erweiterung ein Update für die neue Version von SteamUI benötigt. Prüfe in den DeckyReloaded-Einstellungen im Bereich Erweiterungen, ob ein Update vorhanden ist.",
         "plugin_load_error": {
             "message": "Fehler beim Laden von {{name}}",
             "toast": "Fehler beim Laden von {{name}}"
@@ -193,7 +193,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Decky Version",
+            "decky_version": "DeckyReloaded Version",
             "header": "Über"
         },
         "beta": {
@@ -203,7 +203,7 @@
             "label": "Entwickleroptionen"
         },
         "notifications": {
-            "decky_updates_label": "Decky Update verfügbar",
+            "decky_updates_label": "DeckyReloaded Update verfügbar",
             "header": "Benachrichtigungen",
             "plugin_updates_label": "Plugin Updates verfügbar"
         },
@@ -232,7 +232,7 @@
             "uninstalling_previous": "Vorherige Kopie deinstallieren"
         },
         "store_contrib": {
-            "desc": "Wenn du Erweiterungen im Decky Store veröffentlichen willst, besuche die SteamDeckHomebrew/decky-plugin-template Repository auf GitHub. Informationen rund um Entwicklung und Veröffentlichung findest du in der README.",
+            "desc": "Wenn du Erweiterungen im DeckyReloaded Store veröffentlichen willst, besuche die SteamDeckHomebrew/decky-plugin-template Repository auf GitHub. Informationen rund um Entwicklung und Veröffentlichung findest du in der README.",
             "label": "Mitwirken"
         },
         "store_filter": {
@@ -260,7 +260,7 @@
             "downloads_desc": "Meiste Downloads Zuerst",
             "title": "Durchstöbern"
         },
-        "store_testing_cta": "Unterstütze das Decky Loader Team mit dem Testen von neuen Erweiterungen!",
+        "store_testing_cta": "Unterstütze das DeckyReloaded Team mit dem Testen von neuen Erweiterungen!",
         "store_testing_warning": {
             "desc": "Du kannst diesen Store Kanal nutzen, um brandneue Testversionen von Plugins auszuprobieren. Denk daran Feedback auf GitHub zu hinterlassen, sodass das Plugin für alle Nutzer verbessert werden kann.",
             "label": "Willkommen zum Test Store Kanal"
@@ -281,16 +281,16 @@
     "Testing": {
         "download": "Download",
         "error": "Fehler beim Installieren von PR",
-        "header": "Die folgenden Versionen von Decky Loader wurden aus offenen Pull Requests von Dritten erstellt. Das Decky Loader-Team hat ihre Funktionalität oder Sicherheit nicht überprüft, und sie können veraltet sein.",
+        "header": "Die folgenden Versionen von DeckyReloaded wurden aus offenen Pull Requests von Dritten erstellt. Das DeckyReloaded-Team hat ihre Funktionalität oder Sicherheit nicht überprüft, und sie können veraltet sein.",
         "loading": "Offene Pull Requests laden...",
         "start_download_toast": "Herunterladen von PR #{{id}}"
     },
     "TitleView": {
-        "decky_store_desc": "Decky Store Öffnen",
-        "settings_desc": "Decky Einstellungen Öffnen"
+        "decky_store_desc": "DeckyReloaded Store Öffnen",
+        "settings_desc": "DeckyReloaded Einstellungen Öffnen"
     },
     "Updater": {
-        "decky_updates": "Decky Aktualisierungen",
+        "decky_updates": "DeckyReloaded Aktualisierungen",
         "no_patch_notes_desc": "Für diese Version gibt es keine Patchnotizen",
         "patch_notes_desc": "Patchnotizen",
         "updates": {

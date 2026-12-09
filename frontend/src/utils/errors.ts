@@ -45,7 +45,7 @@ export function getLikelyErrorSource(error?: string): ErrorSource {
   }
 
   if (error?.includes('http://localhost:1337/') || error?.includes('http://127.0.0.1:1337/')) {
-    return ['the Decky frontend', false, false];
+    return ['the DeckyReloaded frontend', false, false];
   }
   return ['Steam', false, true];
 }

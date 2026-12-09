@@ -111,10 +111,10 @@
         "hidden": "빠른 액세스 메뉴에서 숨김"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "decky_update_available": "{{tag_name}} 업데이트를 설치할 수 있습니다!",
         "error": "오류",
-        "plugin_error_uninstall": "{{name}} 플러그인을 불러올 때 위와 같은 예외가 발생했습니다. 이는 보통 SteamUI 최신 버전에 맞는 플러그인 업데이트가 필요할 때 발생합니다. Decky 설정의 플러그인 섹션에서 업데이트가 있는지 확인하거나 설치 제거를 시도 해 보세요.",
+        "plugin_error_uninstall": "{{name}} 플러그인을 불러올 때 위와 같은 예외가 발생했습니다. 이는 보통 SteamUI 최신 버전에 맞는 플러그인 업데이트가 필요할 때 발생합니다. DeckyReloaded 설정의 플러그인 섹션에서 업데이트가 있는지 확인하거나 설치 제거를 시도 해 보세요.",
         "plugin_load_error": {
             "message": "{{name}} 플러그인 불러오기 오류",
             "toast": "{{name}} 불러오기 오류"
@@ -163,7 +163,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Decky 버전",
+            "decky_version": "DeckyReloaded 버전",
             "header": "정보"
         },
         "beta": {
@@ -173,7 +173,7 @@
             "label": "개발자 모드"
         },
         "notifications": {
-            "decky_updates_label": "Decky 업데이트 가능",
+            "decky_updates_label": "DeckyReloaded 업데이트 가능",
             "header": "알림",
             "plugin_updates_label": "플러그인 업데이트 가능"
         },
@@ -201,7 +201,7 @@
             "uninstalling_previous": "이전 복사본 설치 제거 중"
         },
         "store_contrib": {
-            "desc": "Decky 플러그인 스토어에 기여하고 싶다면 SteamDeckHomebrew/decky-plugin-template Github 저장소를 확인하세요. 개발 및 배포에 대한 정보는 README에서 확인할 수 있습니다.",
+            "desc": "DeckyReloaded 플러그인 스토어에 기여하고 싶다면 SteamDeckHomebrew/decky-plugin-template Github 저장소를 확인하세요. 개발 및 배포에 대한 정보는 README에서 확인할 수 있습니다.",
             "label": "기여하기"
         },
         "store_filter": {
@@ -229,7 +229,7 @@
             "downloads_desc": "다운로드 많은 순",
             "title": "검색"
         },
-        "store_testing_cta": "새로운 플러그인을 테스트하여 Decky Loader 팀을 도와주세요!",
+        "store_testing_cta": "새로운 플러그인을 테스트하여 DeckyReloaded 팀을 도와주세요!",
         "store_testing_warning": {
             "desc": "이 스토어 채널을 사용하여 가장 최신 버전의 플러그인을 테스트할 수 있습니다. GitHub에 피드백을 남겨서 모든 사용자가 업데이트 할 수 있게 해주세요.",
             "label": "테스트 스토어 채널에 오신 것을 환영합니다"
@@ -250,16 +250,16 @@
     "Testing": {
         "download": "다운로드",
         "error": "PR 설치 오류",
-        "header": "다음 버전의 Decky Loader는 서드 파티 PR를 사용하여 빌드 되엇습니다. Decky Loader 팀은 해당 버전의 작동 여부와 안전성을 확인하지 않았으며 최신 버전이 아닐 수 도 있습니다.",
+        "header": "다음 버전의 DeckyReloaded Loader는 서드 파티 PR를 사용하여 빌드 되엇습니다. DeckyReloaded 팀은 해당 버전의 작동 여부와 안전성을 확인하지 않았으며 최신 버전이 아닐 수 도 있습니다.",
         "loading": "열린 PR 로딩 중...",
         "start_download_toast": "PR #{{id}} 다운로드 중"
     },
     "TitleView": {
-        "decky_store_desc": "Decky 스토어 열기",
-        "settings_desc": "Decky 설정 열기"
+        "decky_store_desc": "DeckyReloaded 스토어 열기",
+        "settings_desc": "DeckyReloaded 설정 열기"
     },
     "Updater": {
-        "decky_updates": "Decky 업데이트",
+        "decky_updates": "DeckyReloaded 업데이트",
         "no_patch_notes_desc": "이 버전에는 패치 노트가 없습니다",
         "patch_notes_desc": "패치 노트",
         "updates": {

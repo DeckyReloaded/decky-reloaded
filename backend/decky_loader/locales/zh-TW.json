@@ -111,10 +111,10 @@
         "hidden": "已從快速存取選單中移除"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "decky_update_available": "可更新至版本 {{tag_name}}！",
         "error": "錯誤",
-        "plugin_error_uninstall": "載入 {{name}} 導致上述異常。這通常意味著該外掛程式需要針對新版本的 SteamUI 進行更新。在 Decky 設定中檢查是否存在更新，或評估刪除此外掛程式。",
+        "plugin_error_uninstall": "載入 {{name}} 導致上述異常。這通常意味著該外掛程式需要針對新版本的 SteamUI 進行更新。在 DeckyReloaded 設定中檢查是否存在更新，或評估刪除此外掛程式。",
         "plugin_load_error": {
             "message": "載入外掛程式 {{name}} 發生錯誤",
             "toast": "{{name}} 載入出錯"
@@ -163,7 +163,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Decky 版本",
+            "decky_version": "DeckyReloaded 版本",
             "header": "關於"
         },
         "beta": {
@@ -173,7 +173,7 @@
             "label": "開發人員模式"
         },
         "notifications": {
-            "decky_updates_label": "Decky 可更新",
+            "decky_updates_label": "DeckyReloaded 可更新",
             "header": "通知",
             "plugin_updates_label": "外掛程式有更新"
         },
@@ -192,7 +192,7 @@
     },
     "Store": {
         "store_contrib": {
-            "desc": "如果您想為 Decky 外掛程式商店做貢獻，請查看 GitHub 上的 SteamDeckHomebrew/decky-plugin-template 儲存庫。README 中提供了有關開發和發佈的資訊。",
+            "desc": "如果您想為 DeckyReloaded 外掛程式商店做貢獻，請查看 GitHub 上的 SteamDeckHomebrew/decky-plugin-template 儲存庫。README 中提供了有關開發和發佈的資訊。",
             "label": "貢獻"
         },
         "store_filter": {
@@ -220,7 +220,7 @@
             "downloads_desc": "下載量高到低",
             "title": "瀏覽"
         },
-        "store_testing_cta": "請考慮測試新的外掛程式來幫助 Decky Loader 團隊！",
+        "store_testing_cta": "請考慮測試新的外掛程式來幫助 DeckyReloaded 團隊！",
         "store_testing_warning": {
             "desc": "您可以使用此商店頻道來體驗測試外掛版本。請務必在 GitHub 上留下回饋，以便為所有用戶更新該外掛程式。",
             "label": "歡迎來到測試頻道"
@@ -242,11 +242,11 @@
         "download": "下載"
     },
     "TitleView": {
-        "decky_store_desc": "開啟 Decky 商店",
-        "settings_desc": "開啟 Decky 設定"
+        "decky_store_desc": "開啟 DeckyReloaded 商店",
+        "settings_desc": "開啟 DeckyReloaded 設定"
     },
     "Updater": {
-        "decky_updates": "Decky 更新",
+        "decky_updates": "DeckyReloaded 更新",
         "no_patch_notes_desc": "這個版本沒有更新日誌",
         "patch_notes_desc": "更新日誌",
         "updates": {

@@ -109,7 +109,7 @@
         "hidden": "Hızlı erişim menüsünden gizlenmiş"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "decky_update_available": "{{tag_name}} güncellemesi mevcut!",
         "error": "Hata",
         "plugin_load_error": {
@@ -147,7 +147,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Decky Versiyonu",
+            "decky_version": "DeckyReloaded Versiyonu",
             "header": "Hakkında"
         },
         "beta": {
@@ -157,7 +157,7 @@
             "label": "Geliştirici modu"
         },
         "notifications": {
-            "decky_updates_label": "Decky güncellemesi mevcut",
+            "decky_updates_label": "DeckyReloaded güncellemesi mevcut",
             "header": "Bildirimler",
             "plugin_updates_label": "Eklenti güncellemesi mevcut"
         },
@@ -215,11 +215,11 @@
         "download": "İndir"
     },
     "TitleView": {
-        "decky_store_desc": "Decky Mağazasını Aç",
-        "settings_desc": "Decky Ayarlarını Aç"
+        "decky_store_desc": "DeckyReloaded Mağazasını Aç",
+        "settings_desc": "DeckyReloaded Ayarlarını Aç"
     },
     "Updater": {
-        "decky_updates": "Decky Güncellemeleri",
+        "decky_updates": "DeckyReloaded Güncellemeleri",
         "no_patch_notes_desc": "bu sürüm için yama notları mevcut değil",
         "patch_notes_desc": "Yama Notları",
         "updates": {

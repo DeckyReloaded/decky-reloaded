@@ -146,10 +146,10 @@
         "hidden": "Nascosto dal menu di accesso rapido"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "decky_update_available": "Disponibile aggiornamento a {{tag_name}}!",
         "error": "Errore",
-        "plugin_error_uninstall": "Il plugin {{name}} ha causato un'eccezione che è descritta sopra. Questo tipicamente significa che il plugin deve essere aggiornato per funzionare sulla nuova versione di SteamUI. Controlla se è disponibile un aggiornamento o valutane la rimozione andando nelle impostazioni di Decky nella sezione Plugins.",
+        "plugin_error_uninstall": "Il plugin {{name}} ha causato un'eccezione che è descritta sopra. Questo tipicamente significa che il plugin deve essere aggiornato per funzionare sulla nuova versione di SteamUI. Controlla se è disponibile un aggiornamento o valutane la rimozione andando nelle impostazioni di DeckyReloaded nella sezione Plugins.",
         "plugin_load_error": {
             "message": "Errore caricando il plugin {{name}}",
             "toast": "Errore caricando {{name}}"
@@ -202,7 +202,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Versione di Decky",
+            "decky_version": "Versione di DeckyReloaded",
             "header": "Riguardo a"
         },
         "beta": {
@@ -212,7 +212,7 @@
             "label": "Modalità sviluppatore"
         },
         "notifications": {
-            "decky_updates_label": "Aggiornamenti di Decky",
+            "decky_updates_label": "Aggiornamenti di DeckyReloaded",
             "header": "Notifiche",
             "plugin_updates_label": "Aggiornamenti dei plugins"
         },
@@ -241,7 +241,7 @@
             "uninstalling_previous": "Rimuovo la copia precedente"
         },
         "store_contrib": {
-            "desc": "Se desideri contribuire allo store di Decky, puoi trovare un template caricato su GitHub all'indirizzo SteamDeckHomebrew/decky-plugin-template. Informazioni riguardo sviluppo e distribuzione sono disponibili nel README.",
+            "desc": "Se desideri contribuire allo store di DeckyReloaded, puoi trovare un template caricato su GitHub all'indirizzo SteamDeckHomebrew/decky-plugin-template. Informazioni riguardo sviluppo e distribuzione sono disponibili nel README.",
             "label": "Contribuisci"
         },
         "store_filter": {
@@ -269,7 +269,7 @@
             "downloads_desc": "Per più scaricato",
             "title": "Sfoglia"
         },
-        "store_testing_cta": "Valuta la possibilità di testare nuovi plugin per aiutare il team di Decky Loader!",
+        "store_testing_cta": "Valuta la possibilità di testare nuovi plugin per aiutare il team di DeckyReloaded!",
         "store_testing_warning": {
             "desc": "Puoi usare questo canale del negozio per testare versioni di plugin sperimentali. Assicurati di lasciare un feedback su Github dopo averlo testato in modo che il plugin possa essere promosso a stabile per tutti gli altri utenti o per permettere allo sviluppatore di plugin di correggere eventuali errori.",
             "label": "Benvenuto nel Negozio di Test dei Plugins"
@@ -290,16 +290,16 @@
     "Testing": {
         "download": "Scarica",
         "error": "Errore durante l'installazione della PR",
-        "header": "Le versioni mostrate di Decky Loader sono create da Pull Request aperte da terze parti. Il team di Decky Loader non ha verificato la loro funzionalita o sicurezza, e potrebbero essere vecchie.",
+        "header": "Le versioni mostrate di DeckyReloaded sono create da Pull Request aperte da terze parti. Il team di DeckyReloaded non ha verificato la loro funzionalita o sicurezza, e potrebbero essere vecchie.",
         "loading": "Carico Pull Request aperte...",
         "start_download_toast": "Scarico PR #{{id}}"
     },
     "TitleView": {
-        "decky_store_desc": "Apri lo store di Decky",
-        "settings_desc": "Apri le impostazioni di Decky"
+        "decky_store_desc": "Apri lo store di DeckyReloaded",
+        "settings_desc": "Apri le impostazioni di DeckyReloaded"
     },
     "Updater": {
-        "decky_updates": "Aggiornamento di Decky",
+        "decky_updates": "Aggiornamento di DeckyReloaded",
         "no_patch_notes_desc": "nessuna patch notes per questa versione",
         "patch_notes_desc": "Cambiamenti",
         "updates": {

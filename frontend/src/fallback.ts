@@ -102,7 +102,7 @@ interface Window {
       <style>${fallbackCSS}</style>
       ${fallbackIcon}
       <span class="fallbackText">
-        <b>A crash loop has been detected and Decky has been disabled for this boot.</b>
+        <b>A crash loop has been detected and DeckyReloaded has been disabled for this boot.</b>
         <br>
         <i>Steam will restart in 10 seconds...</i>
       </span>

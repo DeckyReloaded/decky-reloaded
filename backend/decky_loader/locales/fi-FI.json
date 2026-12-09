@@ -114,10 +114,10 @@
         "hidden": "Piilotettu pikavalikosta"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "decky_update_available": "Päivitys versioon {{tag_name}} on saatavilla!",
         "error": "Virhe",
-        "plugin_error_uninstall": "{{name}} lataaminen aiheutti yllä olevan poikkeuksen. Tämä tarkoittaa yleensä sitä, että laajennus vaatii päivityksen uudelle SteamUI-versiolle. Tarkista, onko päivitystä saatavilla, tai harkitse laajennuksen poistoa Decky-asetuksista, laajennukset-osiosta.",
+        "plugin_error_uninstall": "{{name}} lataaminen aiheutti yllä olevan poikkeuksen. Tämä tarkoittaa yleensä sitä, että laajennus vaatii päivityksen uudelle SteamUI-versiolle. Tarkista, onko päivitystä saatavilla, tai harkitse laajennuksen poistoa DeckyReloaded-asetuksista, laajennukset-osiosta.",
         "plugin_load_error": {
             "message": "Virhe ladattaessa {{name}}-laajennusta",
             "toast": "Virhe ladattaessa {{name}}"
@@ -168,7 +168,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Decky-versio",
+            "decky_version": "DeckyReloaded-versio",
             "header": "Tietoja"
         },
         "beta": {
@@ -178,7 +178,7 @@
             "label": "Kehittäjätila"
         },
         "notifications": {
-            "decky_updates_label": "Decky-päivitys saatavilla",
+            "decky_updates_label": "DeckyReloaded-päivitys saatavilla",
             "header": "Ilmoitukset",
             "plugin_updates_label": "Laajennuspäivityksiä saatavilla"
         },
@@ -196,7 +196,7 @@
     },
     "Store": {
         "store_contrib": {
-            "desc": "Mikäli haluat julkaista Decky Plugin Storeen, tarkista GitHubin SteamDeckHomebrew/decky-plugin-template -esimerkkitietovarasto. Tietoa kehityksestä ja jakelusta löytyy README:stä.",
+            "desc": "Mikäli haluat julkaista DeckyReloaded Plugin Storeen, tarkista GitHubin SteamDeckHomebrew/decky-plugin-template -esimerkkitietovarasto. Tietoa kehityksestä ja jakelusta löytyy README:stä.",
             "label": "Osallistuminen"
         },
         "store_filter": {
@@ -220,7 +220,7 @@
             "alph_desc": "Aakkosjärjestyksessä (A–Z)",
             "title": "Selaa"
         },
-        "store_testing_cta": "Harkitse uusien lisäosien testaamista auttaaksesi Decky Loader -tiimiä!",
+        "store_testing_cta": "Harkitse uusien lisäosien testaamista auttaaksesi DeckyReloaded -tiimiä!",
         "store_testing_warning": {
             "desc": "Voit käyttää tätä myymäläkanavaa testataksesi uusimpia laajennusversioita. Muista jättää palautetta GitHubissa, jotta laajennus voidaan päivittää kaikille käyttäjille.",
             "label": "Tervetuloa testausmyymälä-kanavalle"
@@ -239,11 +239,11 @@
         }
     },
     "TitleView": {
-        "decky_store_desc": "Avaa Decky-myymälä",
-        "settings_desc": "Avaa Decky-asetukset"
+        "decky_store_desc": "Avaa DeckyReloaded-myymälä",
+        "settings_desc": "Avaa DeckyReloaded-asetukset"
     },
     "Updater": {
-        "decky_updates": "Decky-päivitykset",
+        "decky_updates": "DeckyReloaded-päivitykset",
         "no_patch_notes_desc": "tälle versiolle ei ole korjausmerkintöjä",
         "patch_notes_desc": "Korjausmerkinnät",
         "updates": {

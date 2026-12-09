@@ -88,7 +88,7 @@ def get_loader_version() -> str:
         logger.warning(f"Failed to execute get_loader_version(): {str(e)}")
         return "unknown"
 
-user_agent = f"Decky/{get_loader_version()} (https://decky.xyz)"
+user_agent = f"DeckyReloaded/{get_loader_version()} (https://github.com/DeckyReloaded/decky-reloaded)"
 
 # returns the appropriate system python paths
 def get_system_pythonpaths() -> list[str]:

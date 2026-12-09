@@ -114,10 +114,10 @@
         "hidden": "Κρυφό στο μενού γρήγορης πρόσβασης"
     },
     "PluginLoader": {
-        "decky_title": "Decky",
+        "decky_title": "DeckyReloaded",
         "decky_update_available": "Ενημέρωση σε {{tag_name}} διαθέσιμη!",
         "error": "Σφάλμα",
-        "plugin_error_uninstall": "Η φόρτωση του {{name}} προκάλεσε το παραπάνω σφάλμα. Αυτό συνήθως σημαίνει ότι η επέκταση απαιτεί ενημέρωση για τη νέα έκδοση του SteamUI. Ελέγξτε εάν υπάρχει ενημέρωση ή αξιολογήστε την απεγκαταστήσετε της επέκτασης στις ρυθμίσεις του Decky, στην ενότητα Επεκτάσεις.",
+        "plugin_error_uninstall": "Η φόρτωση του {{name}} προκάλεσε το παραπάνω σφάλμα. Αυτό συνήθως σημαίνει ότι η επέκταση απαιτεί ενημέρωση για τη νέα έκδοση του SteamUI. Ελέγξτε εάν υπάρχει ενημέρωση ή αξιολογήστε την απεγκαταστήσετε της επέκτασης στις ρυθμίσεις του DeckyReloaded, στην ενότητα Επεκτάσεις.",
         "plugin_load_error": {
             "message": "Σφάλμα στη φόρτωση της επέκτασης {{name}}",
             "toast": "Σφάλμα φόρτωσης {{name}}"
@@ -168,7 +168,7 @@
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Έκδοση Decky",
+            "decky_version": "Έκδοση DeckyReloaded",
             "header": "Σχετικά"
         },
         "beta": {
@@ -178,7 +178,7 @@
             "label": "Λειτουργία προγραμματιστή"
         },
         "notifications": {
-            "decky_updates_label": "Διαθέσιμη ενημέρωση του Decky",
+            "decky_updates_label": "Διαθέσιμη ενημέρωση του DeckyReloaded",
             "header": "Ειδοποιήσεις",
             "plugin_updates_label": "Διαθέσιμες ενημερώσεις επεκτάσεων"
         },
@@ -196,7 +196,7 @@
     },
     "Store": {
         "store_contrib": {
-            "desc": "Αν θέλετε να συνεισφέρετε στο κατάστημα επεκτάσεων του Decky, τσεκάρετε το SteamDeckHomebrew/decky-plugin-template repository στο GitHub. Πληροφορίες σχετικά με τη δημιουργία και τη διανομή επεκτάσεων είναι διαθέσιμες στο README.",
+            "desc": "Αν θέλετε να συνεισφέρετε στο κατάστημα επεκτάσεων του DeckyReloaded, τσεκάρετε το SteamDeckHomebrew/decky-plugin-template repository στο GitHub. Πληροφορίες σχετικά με τη δημιουργία και τη διανομή επεκτάσεων είναι διαθέσιμες στο README.",
             "label": "Συνεισφέροντας"
         },
         "store_filter": {
@@ -220,7 +220,7 @@
             "alph_desc": "Αλφαβητικά (Α σε Ζ)",
             "title": "Περιήγηση"
         },
-        "store_testing_cta": "Παρακαλώ σκεφτείτε να τεστάρετε νέες επεκτάσεις για να βοηθήσετε την ομάδα του Decky Loader!",
+        "store_testing_cta": "Παρακαλώ σκεφτείτε να τεστάρετε νέες επεκτάσεις για να βοηθήσετε την ομάδα του DeckyReloaded!",
         "store_testing_warning": {
             "desc": "Μπορείτε να χρησιμοποιήσετε αυτό το κανάλι του καταστήματος για να δοκιμάσετε τις νεότερες εκδόσεις των επεκτάσεων. Φροντίστε να αφήσετε σχόλια στο GitHub, ώστε να βοηθήσετε στην ενημέρωση της εκάστοτε επέκταση για όλους τους χρήστες.",
             "label": "Καλώς ήρθατε στο Δοκιμαστικό Κανάλι τους Καταστήματος"
@@ -239,11 +239,11 @@
         }
     },
     "TitleView": {
-        "decky_store_desc": "Άνοιγμα Καταστήματος Decky",
-        "settings_desc": "Άνοιγμα Ρυθμίσεων Decky"
+        "decky_store_desc": "Άνοιγμα Καταστήματος DeckyReloaded",
+        "settings_desc": "Άνοιγμα Ρυθμίσεων DeckyReloaded"
     },
     "Updater": {
-        "decky_updates": "Ενημερώσεις Decky",
+        "decky_updates": "Ενημερώσεις DeckyReloaded",
         "no_patch_notes_desc": "Κανένα ενημερωτικό σημείωμα για αυτή την έκδοση",
         "patch_notes_desc": "Σημειώσεις ενημέρωσης",
         "updates": {

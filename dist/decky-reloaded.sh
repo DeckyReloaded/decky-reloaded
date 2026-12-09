@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DeckyReLoaded installer.
+# DeckyReloaded installer.
 #
 #   decky-reloaded.sh install [--prerelease] [--file PATH [--sha256 HASH]]
 #   decky-reloaded.sh uninstall [--keep-files]   go back to Decky Loader
@@ -9,12 +9,12 @@
 # One-line install:  curl -fsSL <release>/decky-reloaded.sh | sudo bash -s -- install
 #
 # The active loader always owns the real ~/homebrew, so plugins find their usual paths. Switching to
-# DeckyReLoaded parks Decky Loader's folder untouched as ~/homebrew-decky and gives DeckyReLoaded a copy;
-# going back parks DeckyReLoaded's folder as ~/homebrew-reloaded and puts Decky's back exactly as it was.
+# DeckyReloaded parks Decky Loader's folder untouched as ~/homebrew-decky and gives DeckyReloaded a copy;
+# going back parks DeckyReloaded's folder as ~/homebrew-reloaded and puts Decky's back exactly as it was.
 # The two services conflict in systemd, so they never run together.
 set -euo pipefail
 
-REPO="${DRL_REPO:-DeckyReLoaded/decky-reloaded}"
+REPO="${DRL_REPO:-DeckyReloaded/decky-reloaded}"
 SYSROOT="${DRL_SYSROOT:-}"  # tests only: prefix for system paths, skips ownership and SELinux changes
 SYSTEMCTL="${DRL_SYSTEMCTL:-systemctl}"
 PORT="${DRL_PORT:-1337}"
@@ -64,10 +64,10 @@ resolve_user() {
     HOMEBREW="$USER_HOME/homebrew"
     PARK_DECKY="$USER_HOME/homebrew-decky"
     PARK_DRL="$USER_HOME/homebrew-reloaded"
-    MARKER="$HOMEBREW/.decky-reloaded"  # present only in DeckyReLoaded's folder
+    MARKER="$HOMEBREW/.decky-reloaded"  # present only in DeckyReloaded's folder
 }
 
-# Checks that switching to DeckyReLoaded can finish, before anything is stopped or moved.
+# Checks that switching to DeckyReloaded can finish, before anything is stopped or moved.
 check_switch_to_drl() {
     [ -f "$MARKER" ] && return 0
     [ -e "$PARK_DECKY" ] && die "$PARK_DECKY already exists. Move it away and run this again; nothing was changed."
@@ -82,11 +82,11 @@ check_switch_to_drl() {
 switch_to_drl() {
     [ -f "$MARKER" ] && return 0
     if [ -d "$PARK_DRL" ]; then
-        say "Restoring DeckyReLoaded's plugins and settings"
+        say "Restoring DeckyReloaded's plugins and settings"
         [ -d "$HOMEBREW" ] && mv "$HOMEBREW" "$PARK_DECKY"
         mv "$PARK_DRL" "$HOMEBREW"
     elif [ -d "$HOMEBREW" ]; then
-        say "Copying ~/homebrew for DeckyReLoaded; Decky Loader keeps the original"
+        say "Copying ~/homebrew for DeckyReloaded; Decky Loader keeps the original"
         rm -rf "$HOMEBREW.drl-copy"
         if ! cp -a --reflink=auto "$HOMEBREW" "$HOMEBREW.drl-copy"; then
             rm -rf "$HOMEBREW.drl-copy"
@@ -139,7 +139,7 @@ write_unit() {
     mkdir -p "$UNIT_DIR"
     sed "s|\${HOMEBREW_FOLDER}|$HOMEBREW|g" >"$UNIT_DIR/$UNIT.tmp" <<'EOF'
 [Unit]
-Description=DeckyReLoaded plugin loader
+Description=DeckyReloaded plugin loader
 After=network.target
 Conflicts=plugin_loader.service
 [Service]
@@ -190,7 +190,7 @@ cmd_install() {
     else
         read -r tag url size sha < <(find_release "$prerelease") || true
         [ -n "${url:-}" ] || die "no release with a $(asset_name) build found in $REPO."
-        say "Downloading DeckyReLoaded $tag"
+        say "Downloading DeckyReloaded $tag"
         curl -fL --max-time 600 -o "$BIN.new" "$url" || die "download failed."
         [ "$(stat -c %s "$BIN.new")" = "$size" ] || { rm -f "$BIN.new"; die "download is incomplete."; }
         [ -n "$sha" ] || { rm -f "$BIN.new"; die "the release has no checksum."; }
@@ -231,15 +231,15 @@ cmd_install() {
 
     write_unit
     "$SYSTEMCTL" daemon-reload
-    say "Starting DeckyReLoaded"
+    say "Starting DeckyReloaded"
     "$SYSTEMCTL" enable --now "$UNIT" >/dev/null
 
     if ! healthy; then
-        printf 'DeckyReLoaded did not start. Going back to Decky Loader.\n' >&2
+        printf 'DeckyReloaded did not start. Going back to Decky Loader.\n' >&2
         cmd_uninstall --keep-files
         exit 1
     fi
-    say "DeckyReLoaded $tag is running."
+    say "DeckyReloaded $tag is running."
     [ -d "$PARK_DECKY" ] && say "Decky Loader's folder is kept unchanged in $PARK_DECKY."
     true
 }
@@ -251,7 +251,7 @@ cmd_uninstall() {
     if [ -f "$MARKER" ] && [ -e "$PARK_DRL" ]; then
         die "$PARK_DRL already exists. Move it away and run this again; nothing was changed."
     fi
-    say "Stopping DeckyReLoaded"
+    say "Stopping DeckyReloaded"
     "$SYSTEMCTL" disable --now "$UNIT" >/dev/null 2>&1 || true
     rm -f "$UNIT_DIR/$UNIT"
     "$SYSTEMCTL" daemon-reload
@@ -260,7 +260,7 @@ cmd_uninstall() {
     if [ "$keep" = false ]; then
         rm -rf "$DRL_DIR"
     fi
-    [ -d "$PARK_DRL" ] && say "DeckyReLoaded's plugins and settings are kept in $PARK_DRL."
+    [ -d "$PARK_DRL" ] && say "DeckyReloaded's plugins and settings are kept in $PARK_DRL."
     say "Done."
 }
 
@@ -285,20 +285,20 @@ start_decky_if_it_was_on() {
 }
 
 cmd_status() {
-    "$SYSTEMCTL" is-active --quiet "$UNIT" && echo "DeckyReLoaded: running" || echo "DeckyReLoaded: not running"
+    "$SYSTEMCTL" is-active --quiet "$UNIT" && echo "DeckyReloaded: running" || echo "DeckyReloaded: not running"
     "$SYSTEMCTL" is-active --quiet "$DECKY_UNIT" && echo "Decky Loader: running" || echo "Decky Loader: not running"
 }
 
 cmd_menu() {
     local choice
     if [ -f "$UNIT_DIR/$UNIT" ]; then
-        printf '1) Update DeckyReLoaded\n2) Update to the latest prerelease\n3) Go back to Decky Loader\n4) Cancel\n'
+        printf '1) Update DeckyReloaded\n2) Update to the latest prerelease\n3) Go back to Decky Loader\n4) Cancel\n'
         read -rp 'Choose: ' choice
         case "$choice" in
             1) cmd_install ;; 2) cmd_install --prerelease ;; 3) cmd_uninstall ;; *) exit 0 ;;
         esac
     else
-        printf '1) Install DeckyReLoaded\n2) Install the latest prerelease\n3) Cancel\n'
+        printf '1) Install DeckyReloaded\n2) Install the latest prerelease\n3) Cancel\n'
         read -rp 'Choose: ' choice
         case "$choice" in
             1) cmd_install ;; 2) cmd_install --prerelease ;; *) exit 0 ;;

@@ -1,0 +1,9 @@
+# Backend dependencies pinned to backend/poetry.lock (main group).
+aiohttp==3.14.5
+aiohttp-cors==0.7.0
+aiohttp-jinja2==1.6
+certifi==2026.10.19
+multidict==6.9.1
+packaging==24.2
+setproctitle==1.3.8
+watchdog==4.0.2

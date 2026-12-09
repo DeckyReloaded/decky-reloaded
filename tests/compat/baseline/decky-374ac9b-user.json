@@ -1,0 +1,466 @@
+{
+  "events": [
+    {
+      "args": [
+        {
+          "args": [
+            "hello",
+            2
+          ],
+          "event": "compat_event",
+          "plugin": "DRL Compat V1"
+        }
+      ],
+      "event": "loader/plugin_event"
+    },
+    {
+      "args": [
+        "DRL Compat V1",
+        "1.2.3",
+        1,
+        true,
+        15000
+      ],
+      "event": "loader/import_plugin"
+    },
+    {
+      "args": [
+        "DRL Compat V1"
+      ],
+      "event": "loader/unload_plugin"
+    }
+  ],
+  "http": {
+    "bundle_auth": {
+      "body": "(function () { return function (serverAPI) { return { title: null, content: null, icon: null }; }; })()\n",
+      "status": 200,
+      "type": "application/javascript"
+    },
+    "bundle_no_auth": {
+      "body": null,
+      "status": 403,
+      "type": "text/plain"
+    },
+    "esm_dist": {
+      "body": "export default function () { return { name: \"DRL Compat V1\", content: null, icon: null }; }\n",
+      "status": 200,
+      "type": "text/javascript"
+    },
+    "locale_no_auth": {
+      "body": null,
+      "status": 403,
+      "type": "text/plain"
+    },
+    "ws_bad_token": {
+      "body": null,
+      "status": 403,
+      "type": "text/plain"
+    }
+  },
+  "iife_add": {
+    "result": 2
+  },
+  "legacy_utility": {
+    "result": {
+      "result": "pong",
+      "success": true
+    }
+  },
+  "lifecycle": {
+    "compat-iife": [
+      "main",
+      "unload"
+    ],
+    "compat-root": [
+      "main",
+      "unload"
+    ],
+    "compat-v0": [
+      "main",
+      "unload"
+    ],
+    "compat-v1": [
+      "migration",
+      "main",
+      "unload",
+      "migration",
+      "main",
+      "unload",
+      "uninstall"
+    ]
+  },
+  "loader_settings": {
+    "branch": 0,
+    "drlCompatKey": {
+      "a": [
+        1,
+        2
+      ]
+    },
+    "pluginOrder": [
+      "DRL Compat IIFE",
+      "DRL Compat Passive",
+      "DRL Compat Root",
+      "DRL Compat V0"
+    ]
+  },
+  "log": {
+    "could_not_load": 1,
+    "failed_to_start": [],
+    "killed_after_5s": 0
+  },
+  "mode": "user",
+  "passive_call": {
+    "error": {
+      "error": null,
+      "message": "This plugin is passive (aka does not implement main.py)",
+      "name": "RuntimeError"
+    }
+  },
+  "ping": {
+    "result": "pong"
+  },
+  "plugin_folders": [
+    "compat-iife",
+    "compat-noversion",
+    "compat-passive",
+    "compat-root",
+    "compat-v0"
+  ],
+  "plugins": [
+    {
+      "disabled": false,
+      "load_type": 0,
+      "name": "DRL Compat IIFE",
+      "version": "0.1.0"
+    },
+    {
+      "disabled": false,
+      "load_type": 1,
+      "name": "DRL Compat Passive",
+      "version": "2.0.0"
+    },
+    {
+      "disabled": false,
+      "load_type": 1,
+      "name": "DRL Compat Root",
+      "version": "1.0.0"
+    },
+    {
+      "disabled": false,
+      "load_type": 0,
+      "name": "DRL Compat V0",
+      "version": null
+    },
+    {
+      "disabled": false,
+      "load_type": 1,
+      "name": "DRL Compat V1",
+      "version": "1.2.3"
+    }
+  ],
+  "plugins_after_uninstall": [
+    "DRL Compat IIFE",
+    "DRL Compat Passive",
+    "DRL Compat Root",
+    "DRL Compat V0"
+  ],
+  "root_probe": {
+    "result": {
+      "decky": {
+        "DECKY_HOME": "$HOMEBREW",
+        "DECKY_PLUGIN_AUTHOR": "DeckyReLoaded",
+        "DECKY_PLUGIN_DIR": "$HOMEBREW/plugins/compat-root",
+        "DECKY_PLUGIN_LOG": "$HOMEBREW/logs/compat-root/<time>.log",
+        "DECKY_PLUGIN_LOG_DIR": "$HOMEBREW/logs/compat-root",
+        "DECKY_PLUGIN_NAME": "DRL Compat Root",
+        "DECKY_PLUGIN_RUNTIME_DIR": "$HOMEBREW/data/compat-root",
+        "DECKY_PLUGIN_SETTINGS_DIR": "$HOMEBREW/settings/compat-root",
+        "DECKY_PLUGIN_VERSION": "1.0.0",
+        "DECKY_USER": "$USER",
+        "DECKY_USER_HOME": "$USER_HOME",
+        "DECKY_VERSION": "<loader version>",
+        "HOME": "$USER_HOME",
+        "USER": "root",
+        "__version__": "1.0.0"
+      },
+      "decky_functions": [
+        "emit",
+        "migrate_any",
+        "migrate_logs",
+        "migrate_runtime",
+        "migrate_settings"
+      ],
+      "decky_logger": "RootLogger",
+      "decky_plugin_alias": true,
+      "env": {
+        "DECKY_HOME": "$HOMEBREW",
+        "DECKY_PLUGIN_AUTHOR": "DeckyReLoaded",
+        "DECKY_PLUGIN_DIR": "$HOMEBREW/plugins/compat-root",
+        "DECKY_PLUGIN_LOG": null,
+        "DECKY_PLUGIN_LOG_DIR": "$HOMEBREW/logs/compat-root",
+        "DECKY_PLUGIN_NAME": "DRL Compat Root",
+        "DECKY_PLUGIN_RUNTIME_DIR": "$HOMEBREW/data/compat-root",
+        "DECKY_PLUGIN_SETTINGS_DIR": "$HOMEBREW/settings/compat-root",
+        "DECKY_PLUGIN_VERSION": "1.0.0",
+        "DECKY_USER": "$USER",
+        "DECKY_USER_HOME": "$USER_HOME",
+        "DECKY_VERSION": "<loader version>",
+        "HOME": "$USER_HOME",
+        "USER": "root"
+      },
+      "is_root": false,
+      "legacy_imports": {
+        "helpers": true,
+        "localplatform": true,
+        "settings": true
+      },
+      "module_name": "_",
+      "plugin_dir_on_path": false,
+      "py_modules_on_path": true,
+      "python": [
+        3,
+        14
+      ],
+      "start_method": "forkserver"
+    }
+  },
+  "settings_default": {
+    "result": "fallback"
+  },
+  "settings_get": {
+    "result": {
+      "a": [
+        1,
+        2
+      ]
+    }
+  },
+  "settings_set": {
+    "result": null
+  },
+  "stop": {
+    "exited": true,
+    "under_10s": true
+  },
+  "tree": [
+    "data",
+    "data/compat-iife",
+    "data/compat-passive",
+    "data/compat-root",
+    "data/compat-v0",
+    "data/compat-v1",
+    "logs",
+    "logs/compat-iife",
+    "logs/compat-passive",
+    "logs/compat-root",
+    "logs/compat-v0",
+    "logs/compat-v1",
+    "settings",
+    "settings/compat-iife",
+    "settings/compat-passive",
+    "settings/compat-root",
+    "settings/compat-v0",
+    "settings/compat-v1",
+    "settings/loader.json"
+  ],
+  "unknown_plugin": {
+    "error": {
+      "error": null,
+      "message": "'DRL Compat Missing'",
+      "name": "KeyError"
+    }
+  },
+  "unknown_route": {
+    "error": {
+      "error": "Route no/such_route does not exist.",
+      "message": null,
+      "name": "RouteNotFoundError"
+    }
+  },
+  "v0_add": {
+    "result": {
+      "result": 5,
+      "success": true
+    }
+  },
+  "v0_fail": {
+    "result": {
+      "result": "compat failure",
+      "success": false
+    }
+  },
+  "v0_modern_call": {
+    "error": {
+      "error": null,
+      "message": "api_version 1 or newer is required to call methods with index-based arguments",
+      "name": "Exception"
+    }
+  },
+  "v0_probe": {
+    "result": {
+      "result": {
+        "decky": {
+          "DECKY_HOME": "$HOMEBREW",
+          "DECKY_PLUGIN_AUTHOR": "DeckyReLoaded",
+          "DECKY_PLUGIN_DIR": "$HOMEBREW/plugins/compat-v0",
+          "DECKY_PLUGIN_LOG": "$HOMEBREW/logs/compat-v0/<time>.log",
+          "DECKY_PLUGIN_LOG_DIR": "$HOMEBREW/logs/compat-v0",
+          "DECKY_PLUGIN_NAME": "DRL Compat V0",
+          "DECKY_PLUGIN_RUNTIME_DIR": "$HOMEBREW/data/compat-v0",
+          "DECKY_PLUGIN_SETTINGS_DIR": "$HOMEBREW/settings/compat-v0",
+          "DECKY_PLUGIN_VERSION": "",
+          "DECKY_USER": "$USER",
+          "DECKY_USER_HOME": "$USER_HOME",
+          "DECKY_VERSION": "<loader version>",
+          "HOME": "$USER_HOME",
+          "USER": "$USER",
+          "__version__": "1.0.0"
+        },
+        "decky_functions": [
+          "emit",
+          "migrate_any",
+          "migrate_logs",
+          "migrate_runtime",
+          "migrate_settings"
+        ],
+        "decky_logger": "RootLogger",
+        "decky_plugin_alias": true,
+        "env": {
+          "DECKY_HOME": "$HOMEBREW",
+          "DECKY_PLUGIN_AUTHOR": "DeckyReLoaded",
+          "DECKY_PLUGIN_DIR": "$HOMEBREW/plugins/compat-v0",
+          "DECKY_PLUGIN_LOG": null,
+          "DECKY_PLUGIN_LOG_DIR": "$HOMEBREW/logs/compat-v0",
+          "DECKY_PLUGIN_NAME": "DRL Compat V0",
+          "DECKY_PLUGIN_RUNTIME_DIR": "$HOMEBREW/data/compat-v0",
+          "DECKY_PLUGIN_SETTINGS_DIR": "$HOMEBREW/settings/compat-v0",
+          "DECKY_PLUGIN_VERSION": null,
+          "DECKY_USER": "$USER",
+          "DECKY_USER_HOME": "$USER_HOME",
+          "DECKY_VERSION": "<loader version>",
+          "HOME": "$USER_HOME",
+          "USER": "$USER"
+        },
+        "is_root": false,
+        "legacy_imports": {
+          "helpers": true,
+          "localplatform": true,
+          "settings": true
+        },
+        "module_name": "_",
+        "plugin_dir_on_path": false,
+        "py_modules_on_path": true,
+        "python": [
+          3,
+          14
+        ],
+        "self_is_class": true,
+        "start_method": "forkserver"
+      },
+      "success": true
+    }
+  },
+  "v1_add": {
+    "result": 5
+  },
+  "v1_after_reload": {
+    "result": 9
+  },
+  "v1_emit": {
+    "result": true
+  },
+  "v1_fail": {
+    "error": {
+      "error": null,
+      "message": "compat failure",
+      "name": "Exception"
+    }
+  },
+  "v1_legacy_call": {
+    "result": {
+      "result": "Legacy methods may not be used on api_version > 0",
+      "success": false
+    }
+  },
+  "v1_missing": {
+    "error": {
+      "error": null,
+      "message": "'Plugin' object has no attribute 'nope'",
+      "name": "Exception"
+    }
+  },
+  "v1_private": {
+    "error": {
+      "error": null,
+      "message": "Plugin DRL Compat V1 (v1.2.3) tried to call private method _main",
+      "name": "RuntimeError"
+    }
+  },
+  "v1_probe": {
+    "result": {
+      "decky": {
+        "DECKY_HOME": "$HOMEBREW",
+        "DECKY_PLUGIN_AUTHOR": "DeckyReLoaded",
+        "DECKY_PLUGIN_DIR": "$HOMEBREW/plugins/compat-v1",
+        "DECKY_PLUGIN_LOG": "$HOMEBREW/logs/compat-v1/<time>.log",
+        "DECKY_PLUGIN_LOG_DIR": "$HOMEBREW/logs/compat-v1",
+        "DECKY_PLUGIN_NAME": "DRL Compat V1",
+        "DECKY_PLUGIN_RUNTIME_DIR": "$HOMEBREW/data/compat-v1",
+        "DECKY_PLUGIN_SETTINGS_DIR": "$HOMEBREW/settings/compat-v1",
+        "DECKY_PLUGIN_VERSION": "1.2.3",
+        "DECKY_USER": "$USER",
+        "DECKY_USER_HOME": "$USER_HOME",
+        "DECKY_VERSION": "<loader version>",
+        "HOME": "$USER_HOME",
+        "USER": "$USER",
+        "__version__": "1.0.0"
+      },
+      "decky_functions": [
+        "emit",
+        "migrate_any",
+        "migrate_logs",
+        "migrate_runtime",
+        "migrate_settings"
+      ],
+      "decky_logger": "RootLogger",
+      "decky_plugin_alias": true,
+      "env": {
+        "DECKY_HOME": "$HOMEBREW",
+        "DECKY_PLUGIN_AUTHOR": "DeckyReLoaded",
+        "DECKY_PLUGIN_DIR": "$HOMEBREW/plugins/compat-v1",
+        "DECKY_PLUGIN_LOG": null,
+        "DECKY_PLUGIN_LOG_DIR": "$HOMEBREW/logs/compat-v1",
+        "DECKY_PLUGIN_NAME": "DRL Compat V1",
+        "DECKY_PLUGIN_RUNTIME_DIR": "$HOMEBREW/data/compat-v1",
+        "DECKY_PLUGIN_SETTINGS_DIR": "$HOMEBREW/settings/compat-v1",
+        "DECKY_PLUGIN_VERSION": "1.2.3",
+        "DECKY_USER": "$USER",
+        "DECKY_USER_HOME": "$USER_HOME",
+        "DECKY_VERSION": "<loader version>",
+        "HOME": "$USER_HOME",
+        "USER": "$USER"
+      },
+      "is_root": false,
+      "legacy_imports": {
+        "helpers": true,
+        "localplatform": true,
+        "settings": true
+      },
+      "module_name": "_",
+      "plugin_dir_on_path": false,
+      "py_modules_on_path": true,
+      "python": [
+        3,
+        14
+      ],
+      "start_method": "forkserver"
+    }
+  },
+  "v1_reload": {
+    "result": null
+  },
+  "v1_uninstall": {
+    "result": null
+  }
+}

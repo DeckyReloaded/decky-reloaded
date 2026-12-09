@@ -8,7 +8,7 @@ from time import time
 from traceback import format_exc
 
 from .sandboxed_plugin import SandboxedPlugin
-from .messages import MethodCallRequest, SocketMessageType
+from .messages import MethodCallRequest, PluginStopped, SocketMessageType
 from ..enums import PluginLoadType, UserType
 from ..localplatform.localplatform import file_owner, chown, chmod, get_chown_plugin_path
 from ..localplatform.localsocket import LocalSocket
@@ -17,6 +17,7 @@ from ..helpers import get_homebrew_path, mkdir_as_user
 from typing import Any, Callable, Coroutine, Dict, List
 
 EmittedEventCallbackType = Callable[[str, Any], Coroutine[Any, Any, Any]]
+CRASHED = "backend stopped unexpectedly; reload the plugin to start it again"
 
 # Plugins start from the forkserver (Python's default on Linux since 3.14) with the shared host preloaded: host.py.
 if "forkserver" in multiprocessing.get_all_start_methods():
@@ -71,6 +72,8 @@ class PluginWrapper:
         self._socket = LocalSocket()
         self._listener_task: Task[Any]
         self._method_call_requests: Dict[str, MethodCallRequest] = {}
+        self._stopping = False
+        self._exited = False  # the plugin process ended on its own; its calls fail until the plugin is reloaded
 
         self.emitted_event_callback: EmittedEventCallbackType = emit_callback
 
@@ -100,6 +103,9 @@ class PluginWrapper:
         while self._socket.active:
             try:
                 line = await self._socket.read_single_line()
+                if line == "":  # end of stream: the plugin process is gone; reading on would spin a core forever
+                    await self._on_process_exit()
+                    return
                 if line != None:
                     res = loads(line)
                     if res["type"] == SocketMessageType.EVENT.value:
@@ -119,28 +125,46 @@ class PluginWrapper:
             except:
                 pass
 
+    async def _on_process_exit(self):
+        if not self._stopping:
+            self.log.error(f"Plugin {self.get_display_name()} {CRASHED}")
+        self._exited = True
+        await self._socket.close_socket_connection()
+        for request in self._method_call_requests.values():
+            if self._stopping:
+                request.cancel()  # the plugin is being unloaded: its panel goes too, the call is discarded
+            else:
+                request.set_result({"type": SocketMessageType.RESPONSE, "id": request.id, "success": False, "res": CRASHED})
+        self._method_call_requests = {}
+
+    def _check_running(self):
+        if self.passive:
+            raise RuntimeError("This plugin is passive (aka does not implement main.py)")
+        if self._exited:
+            if self._stopping:
+                raise PluginStopped("Plugin has been stopped")
+            raise RuntimeError(CRASHED)  # the panel is still there and gets an error instead of waiting forever
+
     async def execute_legacy_method(self, method_name: str, kwargs: Dict[Any, Any]):
         if not self.legacy_method_warning:
             self.legacy_method_warning = True
             self.log.warning(f"Plugin {self.get_display_name()} is using legacy method calls. This will be removed in a future release.")
-        if self.passive:
-            raise RuntimeError("This plugin is passive (aka does not implement main.py)")
-        
+        self._check_running()
+
         request = MethodCallRequest()
+        self._method_call_requests[request.id] = request  # before writing, so a crash meanwhile cancels it too
         await self._socket.get_socket_connection()
         await self._socket.write_single_line(dumps({ "type": SocketMessageType.CALL, "method": method_name, "args": kwargs, "id": request.id, "legacy": True }, ensure_ascii=False))
-        self._method_call_requests[request.id] = request
 
         return await request.wait_for_result()
 
     async def execute_method(self, method_name: str, *args: List[Any]):
-        if self.passive:
-            raise RuntimeError("This plugin is passive (aka does not implement main.py)")
-        
+        self._check_running()
+
         request = MethodCallRequest()
+        self._method_call_requests[request.id] = request  # before writing, so a crash meanwhile cancels it too
         await self._socket.get_socket_connection()
         await self._socket.write_single_line(dumps({ "type": SocketMessageType.CALL, "method": method_name, "args": args, "id": request.id }, ensure_ascii=False))
-        self._method_call_requests[request.id] = request
 
         return await request.wait_for_result()
     
@@ -158,6 +182,7 @@ class PluginWrapper:
             if self.passive:
                 return
             self.log.info(f"Shutting down {self.get_display_name()}")
+            self._stopping = True
 
             pending: set[Task[None]] | None = None;
 

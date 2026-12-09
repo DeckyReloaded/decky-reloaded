@@ -1,0 +1,25 @@
+# Measurements
+
+Start, stop, memory and idle CPU of the loader, compared with an unchanged Decky Loader on the same device. Taken at
+the start and at the end of stage 1 (the Rust core), on the Legion Go 2 (x86_64) and on the AYN Odin (aarch64).
+
+## Method
+
+[scripts/measure-loader.py](../../scripts/measure-loader.py) runs on the device as root, against the loader that is
+installed and running (`plugin_loader` for Decky Loader, `decky-reloaded` for DeckyReloaded). Each run:
+
+| Value | How |
+|---|---|
+| `stop_s` | time of `systemctl stop`, plugins' `_unload` included |
+| `ready_s` | from `systemctl start` until `127.0.0.1:1337/auth/token` answers (the Python backend is up) |
+| `plugins_s` | from `systemctl start` until every enabled plugin is logged as `Loaded` |
+| `processes` | processes in the service's cgroup after 60 s |
+| `pss_mib` | sum of PSS of those processes (shared pages counted once): the main memory figure |
+| `rss_mib`, `cgroup_mib` | RSS sum and the cgroup's `memory.current` (includes page cache), for reference |
+| `cpu_idle_pct` | the cgroup's CPU time over the next 60 s, in % of one core, with the device idle in Game Mode |
+
+Three runs per case; the tables show medians and the JSON files every run. "No plugins" disables every plugin in
+`loader.json` for the measurement (the list is put back afterwards); "with plugins" uses the same plugin set on both
+loaders.
+
+Startup to a working Quick Access menu also depends on Steam and is not measured here.

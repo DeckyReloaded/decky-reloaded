@@ -1,0 +1,4 @@
+{"run": 1, "stop_s": 0.51, "ready_s": 1.75, "plugins_s": 1.76, "processes": 27, "pss_mib": 657.8, "rss_mib": 1087.5, "cgroup_mib": 703.8, "cpu_idle_pct": 1.04}
+{"run": 2, "stop_s": 0.71, "ready_s": 1.64, "plugins_s": 1.65, "processes": 27, "pss_mib": 667.6, "rss_mib": 1085.8, "cgroup_mib": 713.9, "cpu_idle_pct": 1.0}
+{"run": 3, "stop_s": 0.5, "ready_s": 1.54, "plugins_s": 1.55, "processes": 27, "pss_mib": 664.2, "rss_mib": 1087.4, "cgroup_mib": 710.2, "cpu_idle_pct": 0.99}
+{"label": "DRL 0.1.0+ (fd654a8..34b070c), 18 plugins", "unit": "decky-reloaded", "plugins": 18, "runs": 3, "machine": "x86_64", "stop_s": 0.51, "ready_s": 1.64, "plugins_s": 1.65, "processes": 27, "pss_mib": 664.2, "rss_mib": 1087.4, "cgroup_mib": 710.2, "cpu_idle_pct": 1.0}

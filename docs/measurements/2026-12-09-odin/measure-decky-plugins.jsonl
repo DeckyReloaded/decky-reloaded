@@ -1,0 +1,4 @@
+{"run": 1, "stop_s": 5.18, "ready_s": 0.73, "plugins_s": 0.74, "processes": 16, "pss_mib": 479.1, "rss_mib": 737.2, "cgroup_mib": 591.8, "cpu_idle_pct": 0.22}
+{"run": 2, "stop_s": 5.19, "ready_s": 0.71, "plugins_s": 0.72, "processes": 16, "pss_mib": 472.8, "rss_mib": 732.2, "cgroup_mib": 605.5, "cpu_idle_pct": 0.22}
+{"run": 3, "stop_s": 5.3, "ready_s": 0.71, "plugins_s": 0.71, "processes": 16, "pss_mib": 471.6, "rss_mib": 724.8, "cgroup_mib": 676.8, "cpu_idle_pct": 0.19}
+{"label": "Decky 3.3.1, Odin", "unit": "plugin_loader", "plugins": 12, "runs": 3, "machine": "aarch64", "stop_s": 5.19, "ready_s": 0.71, "plugins_s": 0.72, "processes": 16, "pss_mib": 472.8, "rss_mib": 732.2, "cgroup_mib": 605.5, "cpu_idle_pct": 0.22}

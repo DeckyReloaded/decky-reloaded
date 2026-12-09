@@ -1,0 +1,4 @@
+{"run": 1, "stop_s": 0.17, "ready_s": 0.73, "plugins_s": 0.73, "processes": 17, "pss_mib": 481.4, "rss_mib": 732.2, "cgroup_mib": 550.4, "cpu_idle_pct": 0.22}
+{"run": 2, "stop_s": 0.15, "ready_s": 0.72, "plugins_s": 0.72, "processes": 17, "pss_mib": 485.4, "rss_mib": 735.1, "cgroup_mib": 554.7, "cpu_idle_pct": 0.22}
+{"run": 3, "stop_s": 0.18, "ready_s": 0.72, "plugins_s": 0.73, "processes": 17, "pss_mib": 470.3, "rss_mib": 728.5, "cgroup_mib": 544.5, "cpu_idle_pct": 0.23}
+{"label": "DRL 6a0d6f8, Odin", "unit": "decky-reloaded", "plugins": 12, "runs": 3, "machine": "aarch64", "stop_s": 0.17, "ready_s": 0.72, "plugins_s": 0.73, "processes": 17, "pss_mib": 481.4, "rss_mib": 732.2, "cgroup_mib": 550.4, "cpu_idle_pct": 0.22}

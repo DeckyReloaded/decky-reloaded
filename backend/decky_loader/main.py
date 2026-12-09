@@ -31,7 +31,7 @@ from .helpers import (REMOTE_DEBUGGER_UNIT, create_inject_script, csrf_middlewar
                      
 from .injector import get_gamepadui_tab, Tab
 from .loader import Loader
-from .settings import SettingsManager
+from .settings import SharedSettingsManager
 from .updater import Updater
 from .utilities import Utilities
 from .enums import UserType
@@ -73,7 +73,7 @@ class PluginManager:
         })
         self.ws = WSRouter(self.loop, self.web_app)
         self.plugin_loader = Loader(self, self.ws, plugin_path, self.loop, get_live_reload())
-        self.settings = SettingsManager("loader", path.join(get_privileged_path(), "settings"))
+        self.settings = SharedSettingsManager("loader", path.join(get_privileged_path(), "settings"))
         self.plugin_browser = PluginBrowser(plugin_path, self.plugin_loader.plugins, self.plugin_loader, self.settings) 
         self.utilities = Utilities(self)
         self.updater = Updater(self)

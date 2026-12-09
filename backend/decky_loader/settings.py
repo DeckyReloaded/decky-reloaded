@@ -58,3 +58,20 @@ class SettingsManager:
     def setSetting(self, key: str, value: Any) -> Any:
         self.settings[key] = value
         self.commit()
+
+
+class SharedSettingsManager(SettingsManager):
+    """loader.json, which the DeckyReloaded core also writes (utilities/settings/*): the file is read before every
+    use, so neither side overwrites the other's change with an old copy."""
+
+    def read(self):
+        if not path.isfile(self.path) or path.getsize(self.path) > 0:  # a new, empty file: nothing to read (and no error printed on every use)
+            super().read()
+
+    def getSetting(self, key: str, default: Any = None) -> Any:
+        self.read()
+        return super().getSetting(key, default)
+
+    def setSetting(self, key: str, value: Any) -> Any:
+        self.read()
+        return super().setSetting(key, value)

@@ -1,11 +1,16 @@
 //! The DeckyReloaded core owns the loader's public port (1337) and sits in front of the Python backend.
 //!
 //! Routes are moved from Python to Rust piece by piece. Until a route has a Rust handler, the request goes to the
-//! backend unchanged: same method, path, headers and body, and upgrades (the `/ws` WebSocket) become a byte-for-byte
-//! tunnel. Auth (`X-Decky-Auth`, `/ws?auth=`) is still checked by the backend.
+//! backend unchanged: same method, path, headers and body. The `/ws` WebSocket is read message by message: calls to
+//! the core's own routes (`routes.rs`) are answered here, everything else passes through (`ws.rs`). Other upgrades
+//! become a byte-for-byte tunnel. Auth (`X-Decky-Auth`, `/ws?auth=`) is still checked by the backend.
+
+pub mod routes;
+pub mod ws;
 
 use std::convert::Infallible;
 use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
 
 use bytes::Bytes;
 use http_body_util::combinators::BoxBody;
@@ -35,12 +40,27 @@ const HOP_BY_HOP: [HeaderName; 6] = [
 
 /// Serves connections from `listener` until the task is dropped, forwarding them to `backend`.
 pub async fn serve(listener: TcpListener, backend: SocketAddr) -> std::io::Result<()> {
+    serve_with(listener, backend, routes::Routes::from_env()).await
+}
+
+/// `serve` with the core's own routes given (tests).
+pub async fn serve_with(
+    listener: TcpListener,
+    backend: SocketAddr,
+    routes: routes::Routes,
+) -> std::io::Result<()> {
     let client: Backend = Client::builder(TokioExecutor::new()).build_http();
+    let local = Local {
+        routes: Arc::new(routes),
+        calls: Arc::default(),
+    };
     loop {
         let (stream, _) = listener.accept().await?;
         let client = client.clone();
+        let local = local.clone();
         tokio::spawn(async move {
-            let service = service_fn(move |req| forward(client.clone(), backend, req));
+            let service =
+                service_fn(move |req| forward(client.clone(), backend, local.clone(), req));
             if let Err(e) = http1::Builder::new()
                 .serve_connection(TokioIo::new(stream), service)
                 .with_upgrades()
@@ -53,12 +73,25 @@ pub async fn serve(listener: TcpListener, backend: SocketAddr) -> std::io::Resul
     }
 }
 
+#[derive(Clone)]
+struct Local {
+    routes: Arc<routes::Routes>,
+    /// Shared by all connections: the frontend reconnects and asks again (FULL_SYNC).
+    calls: Arc<Mutex<ws::LocalCalls>>,
+}
+
 async fn forward(
     client: Backend,
     backend: SocketAddr,
+    local: Local,
     mut req: Request<Incoming>,
 ) -> Result<Response<Body>, Infallible> {
     let upgrade = req.headers().contains_key(header::UPGRADE);
+    let frontend_ws = upgrade && req.uri().path() == "/ws";
+    if frontend_ws {
+        // The core reads these messages and cannot decompress them; on loopback compression gains nothing.
+        req.headers_mut().remove(header::SEC_WEBSOCKET_EXTENSIONS);
+    }
     let downstream = upgrade.then(|| hyper::upgrade::on(&mut req));
     let path = req.uri().path_and_query().map_or("/", |p| p.as_str());
     *req.uri_mut() = match format!("http://{backend}{path}").parse::<Uri>() {
@@ -82,11 +115,13 @@ async fn forward(
             let upstream = hyper::upgrade::on(&mut resp);
             tokio::spawn(async move {
                 if let (Ok(down), Ok(up)) = (downstream.await, upstream.await) {
-                    let _ = tokio::io::copy_bidirectional(
-                        &mut TokioIo::new(down),
-                        &mut TokioIo::new(up),
-                    )
-                    .await;
+                    let (down, up) = (TokioIo::new(down), TokioIo::new(up));
+                    if frontend_ws {
+                        ws::bridge(down, up, local.routes, local.calls).await;
+                    } else {
+                        let (mut down, mut up) = (down, up);
+                        let _ = tokio::io::copy_bidirectional(&mut down, &mut up).await;
+                    }
                 }
             });
         }

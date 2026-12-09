@@ -1,9 +1,11 @@
-//! The core in front of a fake backend: requests and upgrades must arrive unchanged.
+//! The core in front of a fake backend: requests and upgrades must arrive unchanged, except calls to the core's own
+//! WebSocket routes.
 
 use std::convert::Infallible;
 use std::net::SocketAddr;
 
 use bytes::Bytes;
+use futures_util::{SinkExt, StreamExt};
 use http_body_util::{BodyExt, Full};
 use hyper::body::Incoming;
 use hyper::server::conn::http1;
@@ -12,6 +14,9 @@ use hyper::{Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use tokio_tungstenite::WebSocketStream;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::protocol::Role;
 
 async fn fake_backend(mut req: Request<Incoming>) -> Result<Response<Full<Bytes>>, Infallible> {
     let auth = req
@@ -19,15 +24,27 @@ async fn fake_backend(mut req: Request<Incoming>) -> Result<Response<Full<Bytes>
         .get("x-decky-auth")
         .map(|v| v.to_str().unwrap().to_owned());
     let target = req.uri().path_and_query().unwrap().to_string();
-    if req.uri().path() == "/ws" {
+    if matches!(req.uri().path(), "/ws" | "/tunnel") {
         if req.uri().query() != Some("auth=good") {
             let mut resp = Response::new(Full::from("Forbidden"));
             *resp.status_mut() = StatusCode::FORBIDDEN;
             return Ok(resp);
         }
+        let extensions = req.headers().contains_key("sec-websocket-extensions");
+        let ws = req.uri().path() == "/ws";
         let on_upgrade = hyper::upgrade::on(&mut req);
         tokio::spawn(async move {
-            let mut io = TokioIo::new(on_upgrade.await.unwrap());
+            let io = TokioIo::new(on_upgrade.await.unwrap());
+            if ws {
+                // echoes text messages, and says whether compression was offered to it
+                let mut sock = WebSocketStream::from_raw_socket(io, Role::Server, None).await;
+                while let Some(Ok(Message::Text(t))) = sock.next().await {
+                    let reply = format!("backend:{t} ext={extensions}");
+                    sock.send(Message::text(reply)).await.unwrap();
+                }
+                return;
+            }
+            let mut io = io;
             let mut buf = [0u8; 64];
             loop {
                 let n = io.read(&mut buf).await.unwrap();
@@ -77,7 +94,11 @@ async fn start() -> SocketAddr {
     });
     let core = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let core_addr = core.local_addr().unwrap();
-    tokio::spawn(drl_core::serve(core, backend_addr));
+    tokio::spawn(drl_core::serve_with(
+        core,
+        backend_addr,
+        drl_core::routes::Routes::new(None),
+    ));
     core_addr
 }
 
@@ -154,13 +175,10 @@ async fn backend_refusal_reaches_the_client() {
     assert!(resp.ends_with("Forbidden"), "{resp}");
 }
 
-#[tokio::test]
-async fn upgrades_become_a_byte_tunnel() {
-    let core = start().await;
+/// Sends an upgrade request and reads the response head.
+async fn upgrade(core: SocketAddr, request: &[u8]) -> TcpStream {
     let mut s = TcpStream::connect(core).await.unwrap();
-    s.write_all(b"GET /ws?auth=good HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
-        .await
-        .unwrap();
+    s.write_all(request).await.unwrap();
     let mut head = Vec::new();
     while !head.ends_with(b"\r\n\r\n") {
         head.push(s.read_u8().await.unwrap());
@@ -170,6 +188,43 @@ async fn upgrades_become_a_byte_tunnel() {
         head.starts_with("HTTP/1.1 101 Switching Protocols\r\n"),
         "{head}"
     );
+    s
+}
+
+#[tokio::test]
+async fn frontend_websocket_core_answers_its_routes_and_passes_the_rest() {
+    let core = start().await;
+    let s = upgrade(
+        core,
+        b"GET /ws?auth=good HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Extensions: permessage-deflate\r\n\r\n",
+    )
+    .await;
+    let mut ws = WebSocketStream::from_raw_socket(s, Role::Client, None).await;
+    let mut ask = async |text: &str| {
+        ws.send(Message::text(text)).await.unwrap();
+        match ws.next().await {
+            Some(Ok(Message::Text(t))) => t.to_string(),
+            other => panic!("{other:?}"),
+        }
+    };
+    let pong = ask(r#"{"type":0,"id":1,"route":"utilities/ping","args":[]}"#).await;
+    let pong: serde_json::Value = serde_json::from_str(&pong).unwrap();
+    assert_eq!(
+        pong,
+        serde_json::json!({"type": 1, "id": 1, "result": "pong"})
+    );
+    let other = r#"{"type":0,"id":2,"route":"loader/get_plugins","args":[]}"#;
+    assert_eq!(ask(other).await, format!("backend:{other} ext=false"));
+}
+
+#[tokio::test]
+async fn other_upgrades_become_a_byte_tunnel() {
+    let core = start().await;
+    let mut s = upgrade(
+        core,
+        b"GET /tunnel?auth=good HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n",
+    )
+    .await;
     for msg in [&b"\x81\x05hello"[..], &[0u8, 255, 10, 13][..]] {
         s.write_all(msg).await.unwrap();
         let mut back = vec![0u8; msg.len()];

@@ -52,6 +52,7 @@ files (`main.py`, `helpers.py`). At the end only the plugin host stays in Python
 | What | Where | Run |
 |---|---|---|
 | Contract with plugins (6 minimal plugins against a Decky `main@374ac9b` baseline; user mode only, root mode has no baseline yet) | `tests/compat/` | `scripts/dev/compat.sh`, CI |
+| Real plugins on Decky and on DeckyReloaded, sandboxed ([design/full-compat-test.md](design/full-compat-test.md)) | `tests/compat/full.py` | `scripts/dev/full-compat.sh`, before a stage checkpoint |
 | Backend and installer unit tests | `tests/backend/`, `tests/installer/` | `scripts/dev/test-backend.sh`, CI |
 | Core unit and integration tests | `crates/*/src`, `crates/drl-core/tests/` | `scripts/dev/check-rust.sh`, CI |
 | Frontend | `frontend/tests/` | `pnpm test` (not in CI yet) |

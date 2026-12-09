@@ -1,0 +1,224 @@
+"""Full compatibility test: real plugins on unmodified Decky Loader and on DeckyReloaded (docs/design/full-compat-test.md).
+
+Linux only, Python 3.14 with requirements.txt. Every run of a plugin gets its own sandbox: no network, no home folder,
+no other mounts or processes. The plugins are other people's programs, never run them outside it.
+
+    python full.py --out <folder> [--zips <folder>] [--part-b] [--jobs 8] [--only NAME]… [--limit N] [--redo]
+
+full-plugins.json pins the plugins: release, address and SHA-256. ZIPs are kept in --zips and downloaded when missing.
+Results are kept per plugin in --out, so an interrupted run continues where it stopped; report.json has the verdicts.
+Run as root (sudo -E) only on a disposable machine: root plugins then really run as root.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import pwd
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+DECKY = "374ac9b"
+CORE = REPO / "target/x86_64-unknown-linux-musl/release/drl-core"
+TIMEOUT = 300
+LIST = HERE / "full-plugins.json"
+# Seconds a plugin gets after each start. A difference counts only when every repeat shows it; the repeats wait longer,
+# because DeckyReloaded starts plugins faster and something a plugin does after 5 s is then seen on one side only.
+SETTLE = (5, 8, 12)
+# After Decky killed a plugin in the middle of `_unload`, these differ because DeckyReloaded let it finish.
+AFTER_KILL = {"errors", "failed", "plugin_log_errors", "files", "home_files", "after_stop", "uninstalled"}
+
+# Everything the loader needs is copied or bound under /media, then every place with the owner's data is covered by an
+# empty tmpfs. The inner user namespace maps the process back to the normal user, so it cannot undo the mounts.
+SANDBOX = r"""
+set -e
+stage=$1; out=$2; venv=$3; shift 3
+mount --make-rprivate /
+mount -t tmpfs -o size=64m t /media
+mkdir /media/stage /media/out /media/venv
+mount --bind "$stage" /media/stage; mount -o remount,bind,ro /media/stage
+mount --bind "$venv" /media/venv; mount -o remount,bind,ro /media/venv
+mount --bind "$out" /media/out
+for dir in /mnt /run /home /root /tmp /var/tmp /dev/shm; do
+    if [ -d $dir ]; then mount -t tmpfs -o size=3g,mode=1777 t $dir; fi
+done
+mount -t proc proc /proc
+ip link set lo up
+mkdir "/home/$DRL_FULL_USER"
+cd /tmp
+exec "$@"
+"""
+
+
+def sandboxed(stage: Path, out: Path, venv: Path, command: list[str]) -> list[str]:
+    root = os.geteuid() == 0
+    outer = ["unshare", "--mount", "--pid", "--fork", "--net", "--uts", "--ipc", "--kill-child"]
+    if not root:
+        outer[1:1] = ["--user", "--map-root-user"]
+        command = ["unshare", "--user", f"--map-user={os.getuid()}", f"--map-group={os.getgid()}", *command]
+    return [*outer, "bash", "-c", SANDBOX, "sandbox", str(stage), str(out), str(venv), *command]
+
+
+def prepare_stage(stage: Path) -> None:
+    """The two loaders and the probe; compiled once, because the sandbox sees them read-only."""
+    for name, ref in (("decky", DECKY), ("drl", None)):
+        target = stage / name
+        if ref:
+            target.mkdir()
+            archive = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(REPO), "archive", ref, "backend"],
+                                     check=True, stdout=subprocess.PIPE).stdout
+            subprocess.run(["tar", "-x", "-C", str(target)], input=archive, check=True)
+        else:
+            shutil.copytree(REPO / "backend", target / "backend", ignore=shutil.ignore_patterns("__pycache__", "*.log"))
+        (target / "backend/decky_loader/static").mkdir(exist_ok=True)
+    shutil.copy(CORE, stage / "drl-core")
+    (stage / "drl-core").chmod(0o755)
+    for script in ("run.py", "full_probe.py"):
+        shutil.copy(HERE / script, stage)
+    subprocess.run([sys.executable, "-m", "compileall", "-q", str(stage)], check=True)
+
+
+def fetch(plugin: dict, zips: Path) -> None:
+    """Puts the pinned ZIP into the cache unless it is there; any other content is refused."""
+    path = zips / f"{plugin['sha256']}.zip"
+    if not path.is_file():
+        request = urllib.request.Request(plugin["url"], headers={"User-Agent": "full-compat-test"})
+        with urllib.request.urlopen(request, timeout=120) as response:
+            data = response.read()
+        if hashlib.sha256(data).hexdigest() != plugin["sha256"]:
+            raise ValueError("the release changed: SHA-256 differs from full-plugins.json")
+        part = path.with_suffix(f".{plugin['sha256'][:6]}.part")
+        part.write_bytes(data)
+        part.replace(path)
+    plugin["zip"] = str(path)
+
+
+def run_once(plugin: dict, loader: str, stage: Path, work: Path, logs: Path, settle: int) -> dict:
+    python = "/media/venv/bin/python"
+    command = [python, f"/media/stage/{loader}/backend/main.py"]
+    if loader == "drl":
+        command = ["/media/stage/drl-core", "--", *command]
+    with tempfile.TemporaryDirectory(dir=work) as tmp:
+        out = Path(tmp)
+        shutil.copy(plugin["zip"], out / "plugin.zip")
+        probe = [python, "-I", "/media/stage/full_probe.py", "/media/out/plugin.zip", plugin["name"],
+                 plugin["version"] or "0.0.0", "/media/out/result.json", "/media/out/loader.log", "--", *command]
+        user = os.environ.get("SUDO_USER") or pwd.getpwuid(os.getuid()).pw_name
+        env = {"PATH": "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C.UTF-8", "DRL_FULL_USER": user,
+               "DRL_FULL_SETTLE": str(settle)}
+        try:
+            done = subprocess.run(sandboxed(stage, out, Path(sys.prefix), probe), env=env, timeout=TIMEOUT,
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            error = done.stdout.decode(errors="replace")[-3000:] if done.returncode else None
+        except subprocess.TimeoutExpired:
+            error = f"the run took over {TIMEOUT} s"
+        if (out / "loader.log").is_file():
+            shutil.copy(out / "loader.log", logs / f"{loader}.log")
+        if error is None and (out / "result.json").is_file():
+            return json.loads((out / "result.json").read_text(encoding="utf-8"))
+        return {"probe_error": error or "no result"}
+
+
+def differences(a, b, path: str = "") -> dict:
+    """{path: [decky, drl]} for every place where two results differ."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        out = {}
+        for key in sorted(a.keys() | b.keys()):
+            out |= differences(a.get(key), b.get(key), f"{path}.{key}" if path else key)
+        return out
+    if a == b:
+        return {}
+    if isinstance(a, list) and isinstance(b, list) and all(isinstance(x, str) for x in a + b):
+        return {path: [sorted(set(a) - set(b)), sorted(set(b) - set(a))]}
+    return {path: [a, b]}
+
+
+def verdict(decky: dict) -> str:
+    if "probe_error" in decky:
+        return "not testable"
+    if "Could not download remote binaries" in decky.get("failed", []):  # the sandbox has no network
+        return "needs the network to install"
+    return "broken at source" if decky["loaded"]["backend"] == "dead" or not decky["loaded"]["plugins"] else "works"
+
+
+def test_plugin(plugin: dict, stage: Path, work: Path, folder: Path, zips: Path) -> dict:
+    fetch(plugin, zips)
+    folder.mkdir(parents=True, exist_ok=True)
+    runs = []
+    for settle in SETTLE:
+        runs.append({loader: run_once(plugin, loader, stage, work, folder, settle) for loader in ("decky", "drl")})
+        diffs = [differences(run["decky"], run["drl"]) for run in runs]
+        after_kill = {}
+        for diff in diffs:
+            if diff.get("killed") == [True, False]:  # Decky blocks a plugin at the end of its socket and then has to
+                del diff["killed"]  # kill it in the middle of `_unload`; fixed in DeckyReloaded
+                after_kill |= {k: diff.pop(k) for k in list(diff) if k.split(".")[0] in AFTER_KILL}
+        if not diffs[-1]:
+            break
+    # Same on both in any run: the plugin itself is not repeatable there. Only what differs every time is ours.
+    stable = {k: diffs[-1][k] for k in diffs[-1] if all(k in d for d in diffs)}
+    varies = sorted({k for d in diffs for k in d} - stable.keys())
+    result = {"name": plugin["name"], "version": plugin["version"], "decky": verdict(runs[0]["decky"]),
+              "killed_by_decky": all(r["decky"].get("killed") and not r["drl"].get("killed") for r in runs),
+              "after_kill": after_kill, "different": stable, "varies": varies, "runs": runs}
+    (folder / "result.json").write_text(json.dumps(result, indent=1, sort_keys=True), encoding="utf-8")
+    return result
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--zips", type=Path, default=Path.home() / ".cache/drl-full-zips")
+    ap.add_argument("--part-b", action="store_true", help="only root plugins and the official store")
+    ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--only", action="append", default=[], metavar="NAME")
+    ap.add_argument("--limit", type=int)
+    ap.add_argument("--redo", action="store_true", help="run plugins that already have a result again")
+    args = ap.parse_args()
+    if not CORE.is_file():
+        sys.exit(f"build {CORE} first (scripts/dev/README.md)")
+    plugins = [p for p in json.loads(LIST.read_text(encoding="utf-8"))
+               if (not args.only or p["name"] in args.only)
+               and (not args.part_b or p["root"] or p["source"] == "official")][:args.limit]
+    args.out.mkdir(parents=True, exist_ok=True)
+    args.zips.mkdir(parents=True, exist_ok=True)
+    results = []
+    with tempfile.TemporaryDirectory(prefix="drl-full-") as tmp, ThreadPoolExecutor(args.jobs) as pool:
+        stage, work = Path(tmp, "stage"), Path(tmp, "work")
+        stage.mkdir()
+        work.mkdir()
+        prepare_stage(stage)
+        todo = {}
+        for p in plugins:
+            folder = args.out / hashlib.sha256(p["name"].encode()).hexdigest()[:12]
+            if (folder / "result.json").is_file() and not args.redo:
+                results.append(json.loads((folder / "result.json").read_text(encoding="utf-8")))
+            else:
+                todo[pool.submit(test_plugin, p, stage, work, folder, args.zips)] = p["name"]
+        for n, future in enumerate(as_completed(todo), 1):
+            try:
+                result = future.result()
+            except Exception as e:  # one unreadable plugin must not end an hour of work
+                result = {"name": todo[future], "decky": "not testable", "different": {"test": str(e)}, "varies": []}
+            results.append(result)
+            mark = "DIFFERENT " + ", ".join(result["different"]) if result["different"] else result["decky"]
+            print(f"[{n}/{len(todo)}] {result['name']}: {mark}", flush=True)
+    report = sorted(({k: v for k, v in r.items() if k != "runs"} for r in results), key=lambda r: r["name"])
+    (args.out / "report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
+    different = [r for r in report if r["different"]]
+    for state in ("works", "needs the network to install", "broken at source", "not testable"):
+        print(f"{state}: {sum(r['decky'] == state for r in report)}")
+    print(f"killed by Decky on stop, not by DeckyReloaded: {sum(r.get('killed_by_decky', False) for r in report)}")
+    print(f"DIFFERENT: {len(different)}" if different else f"IDENTICAL ({len(report)} plugins)")
+    return bool(different)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

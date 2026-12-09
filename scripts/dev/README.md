@@ -9,11 +9,12 @@ run in WSL. Python always runs in WSL (Python 3.14 only).
 | `check-rust.sh` | Git Bash | `cargo fmt`, `clippy -D warnings` for Windows and Linux, `cargo test` on Windows, Linux tests in WSL, `cargo deny` |
 | `test-backend.sh` | WSL | backend and installer unit tests (`-W error`), pyright error count must not grow over `HEAD` |
 | `compat.sh` | WSL | the contract test (`tests/compat`, user mode) against the Decky baseline, Python backend alone and behind the core |
+| `full-compat.sh` | WSL | the full compatibility test: real plugins, sandboxed, on Decky and on DeckyReloaded (about 40 minutes); ends with `IDENTICAL` or `DIFFERENT` |
 | `build-loader.sh` | WSL | `PluginLoader` like CI (PyInstaller, CPython 3.14.8), copied to `target/dev/PluginLoader` |
 
-Each script ends with `ALL OK` or `FAIL: ...` and a matching exit code.
+Each of the others ends with `ALL OK` or `FAIL: ...` and a matching exit code.
 
-`compat.sh` needs `target/x86_64-unknown-linux-musl/release/drl-core`
+`compat.sh` and `full-compat.sh` need `target/x86_64-unknown-linux-musl/release/drl-core`
 (`cargo build --release -p drl-core --target x86_64-unknown-linux-musl`); `build-loader.sh` packs the frontend that
 `pnpm run build` in `frontend/` last wrote to `backend/decky_loader/static`.
 

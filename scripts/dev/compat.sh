@@ -4,10 +4,7 @@
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 cd "$REPO"
-core=target/x86_64-unknown-linux-musl/release/drl-core
-[ -f "$core" ] || { echo "build $core first: cargo build --release -p drl-core --target x86_64-unknown-linux-musl"; exit 1; }
-newer=$(find crates Cargo.toml Cargo.lock -newer "$core" -type f | head -1)
-[ -z "$newer" ] || { echo "$core is older than $newer: build it again (cargo build --release ...)"; exit 1; }
+fresh_core
 tmp=$(mktemp -d); cp "$core" "$tmp/drl-core"; chmod +x "$tmp/drl-core"
 failed=()
 for front in python core; do

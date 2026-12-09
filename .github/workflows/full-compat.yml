@@ -1,0 +1,40 @@
+# Part B of the full compatibility test (docs/design/full-compat-test.md): root plugins and the official store, with
+# real root. Started by hand, before a stage checkpoint. The plugins run without a network in a throwaway machine.
+name: Full compatibility test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  root:
+    name: Root mode
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # the Decky baseline is taken from the history
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install backend dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -r tests/compat/requirements.txt
+      - name: Build the Rust core
+        run: |
+          rustup target add x86_64-unknown-linux-musl
+          cargo build --locked --release -p drl-core --target x86_64-unknown-linux-musl
+      - name: Run
+        run: >
+          sudo -E "$RUNNER_TEMP/venv/bin/python" -I tests/compat/full.py --part-b --jobs 12
+          --zips "$RUNNER_TEMP/zips" --out "$RUNNER_TEMP/full"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: full-compat-root
+          path: ${{ runner.temp }}/full

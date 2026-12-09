@@ -6,7 +6,7 @@ set -uo pipefail
 dev_venv
 cd "$REPO"
 failed=()
-for dir in tests/backend tests/installer; do
+for dir in tests/backend tests/installer tests/compat; do
     out=$("$VENV/bin/python" -W error -m unittest discover -s "$dir" 2>&1) || failed+=("$dir")
     echo "$dir: $(echo "$out" | tail -3 | tr '\n' ' ')"
 done

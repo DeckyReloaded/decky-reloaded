@@ -5,8 +5,8 @@ produce an identical normalized result.
 
     python run.py [--out result.json] [--compare baseline/<file>.json] [--core <drl-core>] [--] [loader command…]
 
-With --core the Rust core listens on the public port and the loader runs behind it on another port, so the
-whole run goes through the core.
+With --core the Rust core is the loader process: it starts the loader command behind it on another port,
+so the whole run, including the stop, goes through the core.
 
 Default loader command: `<this python> <repo>/backend/main.py` (needs the backend dependencies,
 see requirements.txt). Run as root (sudo -E) to cover the root/non-root split; as a normal user
@@ -234,10 +234,9 @@ async def main_async(args) -> dict:
     home = tmp / "homebrew"
     prepare(home, user)
     port = free_port()
-    backend_port = free_port() if args.core else port
     env = {k: v for k, v in os.environ.items() if not k.startswith(("DECKY_", "LIVE_RELOAD"))}
     env.update(UNPRIVILEGED_PATH=str(home), PRIVILEGED_PATH=str(home), UNPRIVILEGED_USER=user.pw_name,
-               SERVER_PORT=str(backend_port), LOG_LEVEL="INFO")
+               SERVER_PORT=str(port), LOG_LEVEL="INFO")
     cmd = args.command
     if not cmd:
         # Private copy of the backend; `static/` (the built frontend) is not needed here.
@@ -245,15 +244,12 @@ async def main_async(args) -> dict:
                                   ignore=shutil.ignore_patterns("__pycache__"))
         (backend / "decky_loader" / "static").mkdir(exist_ok=True)
         cmd = [sys.executable, str(backend / "main.py")]
+    if args.core:
+        cmd = [str(args.core), "--", *cmd]
     log_path = tmp / "loader.log"
     with open(log_path, "wb") as log:
         proc = subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, cwd=tmp,
                                 start_new_session=True)
-        core = None
-        if args.core:
-            core = subprocess.Popen([str(args.core)], env={**env, "SERVER_PORT": str(port),
-                                                           "DRL_BACKEND_PORT": str(backend_port)},
-                                    stdout=log, stderr=subprocess.STDOUT, cwd=tmp)
         base = f"http://127.0.0.1:{port}"
         try:
             token = await wait_http(base, proc)
@@ -264,10 +260,6 @@ async def main_async(args) -> dict:
             raise
         finally:
             result_stop = stop(proc) if proc.poll() is None else {"exited": True, "crashed": proc.returncode}
-            if core is not None:
-                core_stop = stop(core) if core.poll() is None else {"exited": True, "crashed": core.returncode}
-                if core_stop != {"exited": True, "under_10s": True}:
-                    result_stop["core"] = core_stop
             try:
                 os.killpg(proc.pid, signal.SIGKILL)  # leftovers of the loader's process group
             except ProcessLookupError:

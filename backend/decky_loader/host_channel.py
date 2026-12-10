@@ -91,14 +91,15 @@ def socket_path() -> str | None:
     return environ.pop("DRL_HOST_SOCKET", None)
 
 
-async def run(path: str, on_load: LoadCallback, on_stop: StopCallback) -> None:
-    """Connects to the core and serves it until cancelled; reconnects after a lost connection."""
+async def run(path: str, on_load: LoadCallback, on_stop: StopCallback, **identity: str) -> None:
+    """Connects to the core and serves it until cancelled; reconnects after a lost connection. `identity`: what the
+    core needs to answer requests in the backend's place (`token`, `user_agent`)."""
     global _writer, _core_protocol
     while True:
         try:
             reader, writer = await open_unix_connection(path)
             _writer = writer
-            report("hello", protocol=PROTOCOL)
+            report("hello", protocol=PROTOCOL, **identity)
             for plugin in _running.values():
                 report("plugin_started", **plugin)
             logger.info("connected to the core")

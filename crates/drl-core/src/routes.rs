@@ -4,13 +4,16 @@
 use std::path::PathBuf;
 
 use crate::manager::Manager;
-use crate::plugins::Processes;
+use crate::plugins::{Processes, lock};
 use crate::supervisor::PluginStates;
-use crate::{filepicker, host_user};
+use crate::ws::reply;
+use crate::{filepicker, host_user, net, requests};
 use serde_json::Value;
 
 pub struct Routes {
     manager: Manager,
+    /// `None`: the backend makes the requests to the internet.
+    client: Option<net::Client>,
 }
 
 /// The folder with `plugins` and `settings` from the service environment, found like the backend finds it.
@@ -40,7 +43,32 @@ impl Routes {
     pub fn new(root: Option<PathBuf>) -> Self {
         Self {
             manager: Manager::new(root),
+            client: net::Client::new(),
         }
+    }
+
+    /// What a request to the internet needs; `None` leaves it to the backend.
+    pub(crate) fn network(&self) -> Option<(net::Client, requests::Identity)> {
+        Some((self.client.clone()?, self.manager.identity()?))
+    }
+
+    /// Starts a call that is answered later; `false`: not one, or the backend's.
+    pub(crate) fn start_call(&self, route: &str, args: &[Value], id: i64, token: u64) -> bool {
+        if route != "utilities/http_request" {
+            return self.manager.start_call(route, args, id, token);
+        }
+        let Some((client, identity)) = self.network() else {
+            return false;
+        };
+        let Some(call) = requests::Call::parse(args, &identity.user_agent) else {
+            return false;
+        };
+        let frontend = self.processes().frontend;
+        tokio::spawn(async move {
+            let text = reply(id, call.run(&client).await);
+            lock(&frontend).finish(id, token, text);
+        });
+        true
     }
 
     pub fn manager(&self) -> Manager {

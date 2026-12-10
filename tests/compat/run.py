@@ -31,6 +31,9 @@ from pathlib import Path
 import aiohttp
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))  # not there with python -I
+import network  # noqa: E402
+
 REPO = HERE.parents[1]
 V1, V0, ROOT, IIFE, PASSIVE, NOVER = (
     "DRL Compat V1", "DRL Compat V0", "DRL Compat Root", "DRL Compat IIFE", "DRL Compat Passive",
@@ -169,6 +172,7 @@ async def exercise(base: str, token: str) -> dict:
         r["passive_call"] = await m(PASSIVE, "anything")
         r["unknown_plugin"] = await m("DRL Compat Missing", "probe")
         r["legacy_utility"] = await call("utilities/_call_legacy_utility", "ping", {})
+        r["network"] = await network.exercise(call, base, token)
         r["v1_reload"] = await call("loader/reload_plugin", V1)
         await asyncio.sleep(4)
         r["v1_after_reload"] = await m(V1, "add", 4, 5)

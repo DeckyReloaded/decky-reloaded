@@ -33,7 +33,7 @@ is only the host.
 | 2 | plugin state in the panel (`drl/*` routes, events) | – | done |
 | 3 | plugin calls and events go core ↔ plugin process directly | tells the core where each plugin listens | done |
 | 4 | plugin list and load order, enable/disable, `loader/*` | starts/stops plugins when told | done |
-| 5 | installer, updater, sources, remaining `utilities/*` (incl. `http_request`/`/fetch`) | – | next |
+| 5 | installer, updater, sources, remaining `utilities/*` (incl. `http_request`/`/fetch`): [installer.md](installer.md) | – | network done, installer next |
 | 6 | CDP injection into Steam, WebSocket auth, HTTP files of the frontend | – | |
 | 7 | starts the host itself (embedded CPython), no PyInstaller | host only | |
 
@@ -61,7 +61,7 @@ Backend → core:
 
 | type | fields | when |
 |---|---|---|
-| `hello` | `protocol: 3` | first message after connecting |
+| `hello` | `protocol: 3`, `token`, `user_agent` | first message after connecting; the last two are for `/fetch` |
 | `plugin_started` | `name`, `pid`, `socket` (path), `label` (name with version, for logs) | a plugin process started; after a reconnect again for every running one, which does not reset its crash count |
 | `plugin_stopping` | `name`, `pid` | before the plugin gets SIGTERM |
 | `plugin_exited` | `name`, `pid`, `code` (number or null), `expected` (bool) | a plugin process ended; `expected` when it was being stopped or reloaded |

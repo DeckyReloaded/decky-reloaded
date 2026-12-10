@@ -14,6 +14,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use crate::installed::{self, Plugin};
 use crate::plugins::{Processes, lock};
+use crate::requests::Identity;
 use crate::routes::RouteError;
 use crate::supervisor::{DELAYS, Decision, PluginStates, Supervisor};
 use crate::ws::reply;
@@ -80,6 +81,7 @@ struct State {
     crashes: u64,
     /// The backend connected now.
     backend: Option<Arc<Backend>>,
+    identity: Option<Identity>,
     /// Loaded plugins in Decky's order, a plugin loaded again last, and whether each is disabled.
     list: Vec<(Plugin, bool)>,
     /// Every plugin was started: the list is complete. Never with a backend that keeps the list itself.
@@ -132,6 +134,10 @@ impl Manager {
                 None
             }
         }
+    }
+
+    pub(crate) fn identity(&self) -> Option<Identity> {
+        lock(&self.state).identity.clone()
     }
 
     fn is_disabled(&self, name: &str) -> bool {
@@ -403,6 +409,14 @@ impl Manager {
         match msg["type"].as_str() {
             Some("hello") => {
                 eprintln!("core: backend connected (protocol {})", msg["protocol"]);
+                if let (Some(token), Some(agent)) =
+                    (msg["token"].as_str(), msg["user_agent"].as_str())
+                {
+                    lock(&self.state).identity = Some(Identity {
+                        token: token.to_owned(),
+                        user_agent: agent.to_owned(),
+                    });
+                }
                 if msg["protocol"].as_u64().unwrap_or(0) >= 3 {
                     tokio::spawn(self.clone().start_plugins(backend.clone()));
                 }

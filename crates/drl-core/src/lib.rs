@@ -11,7 +11,9 @@ pub mod host;
 mod host_user;
 pub mod installed;
 pub mod manager;
+pub mod net;
 pub mod plugins;
+pub mod requests;
 pub mod routes;
 pub mod supervisor;
 pub mod ws;
@@ -33,7 +35,7 @@ use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use tokio::net::TcpListener;
 
-type Body = BoxBody<Bytes, hyper::Error>;
+pub(crate) type Body = BoxBody<Bytes, hyper::Error>;
 type Backend = Client<HttpConnector, Incoming>;
 
 /// Hop-by-hop headers belong to one connection and are not forwarded (RFC 9110 §7.6.1), except on upgrades.
@@ -100,6 +102,15 @@ async fn forward(
     mut req: Request<Incoming>,
 ) -> Result<Response<Body>, Infallible> {
     let upgrade = req.headers().contains_key(header::UPGRADE);
+    if !upgrade
+        && req.uri().path() == "/fetch"
+        && let Some((client, identity)) = local.routes.network()
+    {
+        req = match requests::fetch(&client, &identity, req).await {
+            Ok(resp) => return Ok(resp),
+            Err(req) => req,
+        };
+    }
     let frontend_ws = upgrade && req.uri().path() == "/ws";
     if frontend_ws {
         // The core reads these messages and cannot decompress them; on loopback compression gains nothing.

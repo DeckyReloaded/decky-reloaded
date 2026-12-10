@@ -158,7 +158,7 @@ impl LocalCalls {
         }
     }
 
-    /// `None`: the backend's call. `Some(None)`: answered later, by a plugin or when one has started or stopped.
+    /// `None`: the backend's call. `Some(None)`: answered later.
     fn start(routes: &Routes, msg: &Fields, id: i64, token: u64) -> Option<Option<String>> {
         let route: String = serde_json::from_str(msg.get("route")?.get()).ok()?;
         let args = msg.get("args")?.get();
@@ -167,7 +167,7 @@ impl LocalCalls {
             return Some(None);
         }
         let args: Vec<Value> = serde_json::from_str(args).ok()?;
-        if routes.manager().start_call(&route, &args, id, token) {
+        if routes.start_call(&route, &args, id, token) {
             return Some(None);
         }
         Some(Some(reply(id, routes.call(&route, &args)?)))

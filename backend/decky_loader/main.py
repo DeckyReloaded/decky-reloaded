@@ -27,7 +27,7 @@ from setproctitle import getproctitle, setproctitle, setthreadtitle
 # local modules
 from .browser import PluginBrowser
 from .helpers import (REMOTE_DEBUGGER_UNIT, create_inject_script, csrf_middleware, get_csrf_token, get_loader_version,
-                     mkdir_as_user, get_system_pythonpaths, get_effective_user_id)
+                     mkdir_as_user, get_system_pythonpaths, get_effective_user_id, user_agent)
                      
 from .injector import get_gamepadui_tab, Tab
 from .loader import Loader
@@ -92,7 +92,8 @@ class PluginManager:
             else:
                 self.loop.create_task(service_stop(REMOTE_DEBUGGER_UNIT))
             if host_socket:
-                self.loop.create_task(host_channel.run(host_socket, self.plugin_loader.load_plugin, self.plugin_loader.stop_plugin))
+                self.loop.create_task(host_channel.run(host_socket, self.plugin_loader.load_plugin, self.plugin_loader.stop_plugin,
+                                                           token=get_csrf_token(), user_agent=user_agent))
                 await self.load_plugins(has_core=True)  # the port opens after this: nobody sees half of the plugins
             else:
                 self.loop.create_task(self.load_plugins())

@@ -110,6 +110,1003 @@
     "killed_after_5s": 0
   },
   "mode": "user",
+  "network": {
+    "fetch": {
+      "bad_token": {
+        "body": "Forbidden",
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 403,
+        "type": "text/plain; charset=utf-8"
+      },
+      "binary": {
+        "body": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\u007f\u0080\u0081\u0082\u0083\u0084\u0085\u0086\u0087\u0088\u0089\u008a\u008b\u008c\u008d\u008e\u008f\u0090\u0091\u0092\u0093\u0094\u0095\u0096\u0097\u0098\u0099\u009a\u009b\u009c\u009d\u009e\u009f\u00a0\u00a1\u00a2\u00a3\u00a4\u00a5\u00a6\u00a7\u00a8\u00a9\u00aa\u00ab\u00ac\u00ad\u00ae\u00af\u00b0\u00b1\u00b2\u00b3\u00b4\u00b5\u00b6\u00b7\u00b8\u00b9\u00ba\u00bb\u00bc\u00bd\u00be\u00bf\u00c0\u00c1\u00c2\u00c3\u00c4\u00c5\u00c6\u00c7\u00c8\u00c9\u00ca\u00cb\u00cc\u00cd\u00ce\u00cf\u00d0\u00d1\u00d2\u00d3\u00d4\u00d5\u00d6\u00d7\u00d8\u00d9\u00da\u00db\u00dc\u00dd\u00de\u00df\u00e0\u00e1\u00e2\u00e3\u00e4\u00e5\u00e6\u00e7\u00e8\u00e9\u00ea\u00eb\u00ec\u00ed\u00ee\u00ef\u00f0\u00f1\u00f2\u00f3\u00f4\u00f5\u00f6\u00f7\u00f8\u00f9\u00fa\u00fb\u00fc\u00fd\u00fe\u00ff",
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "image/png"
+      },
+      "delete": {
+        "body": {
+          "body": "",
+          "headers": {
+            "accept": [
+              "*/*"
+            ],
+            "accept-encoding": [
+              "gzip, br"
+            ],
+            "content-type": [
+              "application/octet-stream"
+            ],
+            "host": [
+              "<server>"
+            ],
+            "referer": [
+              "https://steamloopback.host/"
+            ],
+            "user-agent": "<default>"
+          },
+          "method": "DELETE",
+          "target": "/echo"
+        },
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server",
+          "x-mixed-case"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "empty": {
+        "body": "",
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "date",
+          "server"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 204,
+        "type": null
+      },
+      "empty_post": {
+        "body": {
+          "body": "",
+          "headers": {
+            "accept": [
+              "*/*"
+            ],
+            "accept-encoding": [
+              "gzip, br"
+            ],
+            "content-type": [
+              "application/octet-stream"
+            ],
+            "host": [
+              "<server>"
+            ],
+            "referer": [
+              "https://steamloopback.host/"
+            ],
+            "user-agent": "<default>"
+          },
+          "method": "POST",
+          "target": "/echo"
+        },
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server",
+          "x-mixed-case"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "gzip": {
+        "body": "\u001f\u008b\b\u0000\u0000\u0000\u0000\u0000\u0002\u00ff\u00abJ<\u00ba\u00e7\u00f0\u00e6\u00a3MG\u00da\u0015\u00d2\u008f\u00cc<:;\u00e7H\u00abBV\u00e2\u00d1]G[\u0000Z\u00c1\u00d0\u008a\u001a\u0000\u0000\u0000",
+        "credentials": [
+          "true"
+        ],
+        "encoding": "gzip",
+        "exposed": [
+          "content-encoding",
+          "content-length",
+          "date",
+          "server"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "text/plain"
+      },
+      "headers": {
+        "body": {
+          "body": "",
+          "headers": {
+            "accept": [
+              "*/*"
+            ],
+            "accept-encoding": [
+              "gzip, br"
+            ],
+            "content-type": [
+              "application/octet-stream"
+            ],
+            "cookie": [
+              "a=1"
+            ],
+            "host": [
+              "<server>"
+            ],
+            "origin": [
+              "https://a.b"
+            ],
+            "user-agent": [
+              "mine"
+            ],
+            "x-key": [
+              "1"
+            ],
+            "x-own": [
+              "2"
+            ]
+          },
+          "method": "GET",
+          "target": "/echo"
+        },
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server",
+          "x-mixed-case"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "latin2": {
+        "body": "za\u00bf\u00f3\u00b3\u00e6 g\u00ea\u00b6l\u00b1 ja\u00bc\u00f1",
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "text/html; charset=ISO-8859-2"
+      },
+      "no_address": 500,
+      "no_token": 500,
+      "nobody_there": 500,
+      "not_an_address": 500,
+      "odd_address": {
+        "body": {
+          "body": "",
+          "headers": {
+            "accept": [
+              "*/*"
+            ],
+            "accept-encoding": [
+              "gzip, br"
+            ],
+            "content-type": [
+              "application/octet-stream"
+            ],
+            "host": [
+              "<server>"
+            ],
+            "referer": [
+              "https://steamloopback.host/"
+            ],
+            "user-agent": "<default>"
+          },
+          "method": "GET",
+          "target": "/echo/a%20b///%C5%BC?q=a+b&w=&&x=%2B"
+        },
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server",
+          "x-mixed-case"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "other_origin": {
+        "body": {
+          "body": "",
+          "headers": {
+            "accept": [
+              "*/*"
+            ],
+            "accept-encoding": [
+              "gzip, br"
+            ],
+            "content-type": [
+              "application/octet-stream"
+            ],
+            "host": [
+              "<server>"
+            ],
+            "referer": [
+              "https://steamloopback.host/"
+            ],
+            "user-agent": "<default>"
+          },
+          "method": "GET",
+          "target": "/echo"
+        },
+        "credentials": [],
+        "encoding": null,
+        "exposed": null,
+        "origin": [],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "plain": {
+        "body": {
+          "body": "",
+          "headers": {
+            "accept": [
+              "*/*"
+            ],
+            "accept-encoding": [
+              "gzip, br"
+            ],
+            "content-type": [
+              "application/octet-stream"
+            ],
+            "host": [
+              "<server>"
+            ],
+            "referer": [
+              "https://steamloopback.host/"
+            ],
+            "user-agent": "<default>"
+          },
+          "method": "GET",
+          "target": "/echo"
+        },
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server",
+          "x-mixed-case"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "post": {
+        "body": {
+          "body": "za\u017c\u00f3\u0142\u0107",
+          "headers": {
+            "accept": [
+              "*/*"
+            ],
+            "accept-encoding": [
+              "gzip, br"
+            ],
+            "content-length": [
+              "10"
+            ],
+            "content-type": [
+              "text/x"
+            ],
+            "host": [
+              "<server>"
+            ],
+            "referer": [
+              "https://steamloopback.host/"
+            ],
+            "user-agent": "<default>"
+          },
+          "method": "POST",
+          "target": "/echo"
+        },
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server",
+          "x-mixed-case"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "put": {
+        "body": {
+          "body": "1",
+          "headers": {
+            "accept": [
+              "*/*"
+            ],
+            "accept-encoding": [
+              "gzip, br"
+            ],
+            "content-length": [
+              "1"
+            ],
+            "content-type": [
+              "text/plain; charset=utf-8"
+            ],
+            "host": [
+              "<server>"
+            ],
+            "referer": [
+              "https://steamloopback.host/"
+            ],
+            "user-agent": "<default>"
+          },
+          "method": "PUT",
+          "target": "/echo"
+        },
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server",
+          "x-mixed-case"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "redirect": {
+        "body": {
+          "body": "",
+          "headers": {
+            "accept": [
+              "*/*"
+            ],
+            "accept-encoding": [
+              "gzip, br"
+            ],
+            "authorization": [
+              "k"
+            ],
+            "content-type": [
+              "application/octet-stream"
+            ],
+            "cookie": [
+              "a=1; hop=1"
+            ],
+            "host": [
+              "<server>"
+            ],
+            "referer": [
+              "https://steamloopback.host/"
+            ],
+            "user-agent": "<default>"
+          },
+          "method": "GET",
+          "target": "/echo?x"
+        },
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server",
+          "x-mixed-case"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "redirect_303": {
+        "body": {
+          "body": "",
+          "headers": {
+            "accept": [
+              "*/*"
+            ],
+            "accept-encoding": [
+              "gzip, br"
+            ],
+            "content-type": [
+              "text/plain; charset=utf-8"
+            ],
+            "cookie": [
+              "hop=1"
+            ],
+            "host": [
+              "<server>"
+            ],
+            "referer": [
+              "https://steamloopback.host/"
+            ],
+            "user-agent": "<default>"
+          },
+          "method": "GET",
+          "target": "/echo"
+        },
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server",
+          "x-mixed-case"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "redirect_307": {
+        "body": {
+          "body": "1",
+          "headers": {
+            "accept": [
+              "*/*"
+            ],
+            "accept-encoding": [
+              "gzip, br"
+            ],
+            "content-length": [
+              "1"
+            ],
+            "content-type": [
+              "text/plain; charset=utf-8"
+            ],
+            "cookie": [
+              "hop=1"
+            ],
+            "host": [
+              "<server>"
+            ],
+            "referer": [
+              "https://steamloopback.host/"
+            ],
+            "user-agent": "<default>"
+          },
+          "method": "POST",
+          "target": "/echo"
+        },
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server",
+          "x-mixed-case"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "redirect_loop": {
+        "body": null,
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": null,
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 500,
+        "type": "text/plain; charset=utf-8"
+      },
+      "redirect_post": {
+        "body": {
+          "body": "",
+          "headers": {
+            "accept": [
+              "*/*"
+            ],
+            "accept-encoding": [
+              "gzip, br"
+            ],
+            "content-type": [
+              "text/plain; charset=utf-8"
+            ],
+            "cookie": [
+              "hop=1"
+            ],
+            "host": [
+              "<server>"
+            ],
+            "referer": [
+              "https://steamloopback.host/"
+            ],
+            "user-agent": "<default>"
+          },
+          "method": "GET",
+          "target": "/echo2"
+        },
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server",
+          "x-mixed-case"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "status": {
+        "body": "short and stout",
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "content-length",
+          "date",
+          "server"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 418,
+        "type": "text/plain; charset=utf-8"
+      },
+      "stream": {
+        "body": "part 0;part 1;part 2;",
+        "credentials": [
+          "true"
+        ],
+        "encoding": null,
+        "exposed": [
+          "date",
+          "server"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/octet-stream"
+      }
+    },
+    "http_request": {
+      "deflate": {
+        "result": {
+          "body": "za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144",
+          "headers": {
+            "Content-Encoding": "deflate",
+            "Content-Type": "text/plain"
+          },
+          "status": 200
+        }
+      },
+      "empty": {
+        "result": {
+          "body": "",
+          "headers": {},
+          "status": 204
+        }
+      },
+      "form": {
+        "result": {
+          "body": {
+            "body": "a=%C5%BC",
+            "headers": {
+              "accept": [
+                "*/*"
+              ],
+              "accept-encoding": [
+                "gzip, deflate"
+              ],
+              "content-length": [
+                "8"
+              ],
+              "content-type": [
+                "application/x-www-form-urlencoded"
+              ],
+              "host": [
+                "<server>"
+              ],
+              "user-agent": "<default>"
+            },
+            "method": "POST",
+            "target": "/echo"
+          },
+          "headers": {
+            "Access-Control-Allow-Origin": "*",
+            "Content-Type": "application/json; charset=utf-8",
+            "X-MiXed-Case": "kept"
+          },
+          "status": 200
+        }
+      },
+      "get": {
+        "result": {
+          "body": {
+            "body": "",
+            "headers": {
+              "accept": [
+                "*/*"
+              ],
+              "accept-encoding": [
+                "gzip, deflate"
+              ],
+              "host": [
+                "<server>"
+              ],
+              "user-agent": "<default>"
+            },
+            "method": "GET",
+            "target": "/echo?x=%C5%BC"
+          },
+          "headers": {
+            "Access-Control-Allow-Origin": "*",
+            "Content-Type": "application/json; charset=utf-8",
+            "X-MiXed-Case": "kept"
+          },
+          "status": 200
+        }
+      },
+      "gzip": {
+        "result": {
+          "body": "za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144",
+          "headers": {
+            "Content-Encoding": "gzip",
+            "Content-Type": "text/plain"
+          },
+          "status": 200
+        }
+      },
+      "json": {
+        "result": {
+          "body": {
+            "body": "[1]",
+            "headers": {
+              "accept": [
+                "*/*"
+              ],
+              "accept-encoding": [
+                "gzip, deflate"
+              ],
+              "content-length": [
+                "3"
+              ],
+              "content-type": [
+                "application/json"
+              ],
+              "host": [
+                "<server>"
+              ],
+              "user-agent": "<default>"
+            },
+            "method": "POST",
+            "target": "/echo"
+          },
+          "headers": {
+            "Access-Control-Allow-Origin": "*",
+            "Content-Type": "application/json; charset=utf-8",
+            "X-MiXed-Case": "kept"
+          },
+          "status": 200
+        }
+      },
+      "latin2": {
+        "result": {
+          "body": "za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144",
+          "headers": {
+            "Content-Type": "text/html; charset=ISO-8859-2"
+          },
+          "status": 200
+        }
+      },
+      "legacy_fetch": {
+        "result": {
+          "body": {
+            "body": "",
+            "headers": {
+              "accept": [
+                "*/*"
+              ],
+              "accept-encoding": [
+                "gzip, deflate"
+              ],
+              "host": [
+                "<server>"
+              ],
+              "user-agent": "<default>"
+            },
+            "method": "GET",
+            "target": "/echo"
+          },
+          "headers": {
+            "Access-Control-Allow-Origin": "*",
+            "Content-Type": "application/json; charset=utf-8",
+            "X-MiXed-Case": "kept"
+          },
+          "status": 200
+        }
+      },
+      "nobody_there": "ClientConnectorError",
+      "not_text": {
+        "error": "UnicodeDecodeError"
+      },
+      "params": {
+        "result": {
+          "body": {
+            "body": "",
+            "headers": {
+              "accept": [
+                "*/*"
+              ],
+              "accept-encoding": [
+                "gzip, deflate"
+              ],
+              "host": [
+                "<server>"
+              ],
+              "user-agent": "<default>"
+            },
+            "method": "GET",
+            "target": "/echo?a=1"
+          },
+          "headers": {
+            "Access-Control-Allow-Origin": "*",
+            "Content-Type": "application/json; charset=utf-8",
+            "X-MiXed-Case": "kept"
+          },
+          "status": 200
+        }
+      },
+      "post": {
+        "result": {
+          "body": {
+            "body": "za\u017c\u00f3\u0142\u0107",
+            "headers": {
+              "accept": [
+                "*/*"
+              ],
+              "accept-encoding": [
+                "gzip, deflate"
+              ],
+              "content-length": [
+                "10"
+              ],
+              "content-type": [
+                "text/plain; charset=utf-8"
+              ],
+              "host": [
+                "<server>"
+              ],
+              "user-agent": [
+                "mine"
+              ],
+              "x-key": [
+                "1"
+              ]
+            },
+            "method": "POST",
+            "target": "/echo"
+          },
+          "headers": {
+            "Access-Control-Allow-Origin": "*",
+            "Content-Type": "application/json; charset=utf-8",
+            "X-MiXed-Case": "kept"
+          },
+          "status": 200
+        }
+      },
+      "post_type": {
+        "result": {
+          "body": {
+            "body": "{}",
+            "headers": {
+              "accept": [
+                "*/*"
+              ],
+              "accept-encoding": [
+                "gzip, deflate"
+              ],
+              "content-length": [
+                "2"
+              ],
+              "content-type": [
+                "a/b"
+              ],
+              "host": [
+                "<server>"
+              ],
+              "user-agent": "<default>"
+            },
+            "method": "POST",
+            "target": "/echo"
+          },
+          "headers": {
+            "Access-Control-Allow-Origin": "*",
+            "Content-Type": "application/json; charset=utf-8",
+            "X-MiXed-Case": "kept"
+          },
+          "status": 200
+        }
+      },
+      "raw-deflate": {
+        "result": {
+          "body": "za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144",
+          "headers": {
+            "Content-Encoding": "deflate",
+            "Content-Type": "text/plain"
+          },
+          "status": 200
+        }
+      },
+      "redirect": {
+        "result": {
+          "body": {
+            "body": "",
+            "headers": {
+              "accept": [
+                "*/*"
+              ],
+              "accept-encoding": [
+                "gzip, deflate"
+              ],
+              "cookie": [
+                "hop=1"
+              ],
+              "host": [
+                "<server>"
+              ],
+              "user-agent": "<default>"
+            },
+            "method": "GET",
+            "target": "/echo"
+          },
+          "headers": {
+            "Access-Control-Allow-Origin": "*",
+            "Content-Type": "application/json; charset=utf-8",
+            "X-MiXed-Case": "kept"
+          },
+          "status": 200
+        }
+      },
+      "redirect_loop": {
+        "error": "TooManyRedirects"
+      },
+      "status": {
+        "result": {
+          "body": "short and stout",
+          "headers": {
+            "Content-Type": "text/plain; charset=utf-8"
+          },
+          "status": 418
+        }
+      },
+      "stream": {
+        "result": {
+          "body": "part 0;part 1;part 2;",
+          "headers": {
+            "Content-Type": "application/octet-stream",
+            "Transfer-Encoding": "chunked"
+          },
+          "status": 200
+        }
+      },
+      "timeout_null": {
+        "result": {
+          "body": {
+            "body": "",
+            "headers": {
+              "accept": [
+                "*/*"
+              ],
+              "accept-encoding": [
+                "gzip, deflate"
+              ],
+              "host": [
+                "<server>"
+              ],
+              "user-agent": "<default>"
+            },
+            "method": "GET",
+            "target": "/echo"
+          },
+          "headers": {
+            "Access-Control-Allow-Origin": "*",
+            "Content-Type": "application/json; charset=utf-8",
+            "X-MiXed-Case": "kept"
+          },
+          "status": 200
+        }
+      },
+      "unknown_option": {
+        "error": "TypeError"
+      }
+    }
+  },
   "passive_call": {
     "error": {
       "error": null,

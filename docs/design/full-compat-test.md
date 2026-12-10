@@ -91,7 +91,8 @@ seconds, and Decky kills the plugin before `_unload` gets that far. The last 317
 changing file owners itself instead of starting `chown`.
 
 Part A again, 2026-12-10, with the list of plugins and the operations in the core (step 4, second half): the same
-numbers, no regression; SteamU and Legion Go 2 Controller differ as before.
+numbers, no regression; SteamU and Legion Go 2 Controller differ as before. Part B on the same code (commit `4972614`):
+359 work, 17 need the network to install, 24 are broken at source, and only Legion Go 2 Controller differs.
 
 ## What it does not prove
 

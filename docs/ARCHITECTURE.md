@@ -40,6 +40,7 @@ systemd (decky-reloaded.service, root)
 | `loader/call_plugin_method`, `loader/call_legacy_plugin_method`, event `loader/plugin_event` | `plugins.rs`, `ws.rs` | for plugins that run; calls the backend refuses (unknown, passive or stopped plugin, private method) still go to it |
 | Restart of crashed plugin backends (2 s, 10 s, 30 s, then stop) | `supervisor.rs`, `manager.rs` | the backend reports exits and loads the plugin again when told |
 | The list of plugins, what starts at launch, default `pluginOrder`; `loader/get_plugins`, `loader/reload_plugin`, `utilities/enable_plugin`, `disable_plugin`, `set_all_plugins_disabled`; events `loader/import_plugin`, `loader/disable_plugin` | `installed.rs`, `manager.rs` | the core says what starts and stops, the backend creates and ends the process; the installer and the file watcher ask the core to load a plugin. Unknown plugins go to the backend |
+| `/fetch`, `utilities/http_request` | `requests.rs`, `net.rs` | HTTPS with `rustls` and `graviola`; what stays in the backend: [design/installer.md](design/installer.md). On a CPU without AVX2 or ADX everything does |
 | Process group handling of the backend | `main.rs` | |
 
 A call the core does not answer goes to the backend unchanged; calls whose arguments the backend would reject also

@@ -1,7 +1,6 @@
 from re import compile
 from asyncio import Lock, create_subprocess_exec
 from asyncio.subprocess import PIPE, DEVNULL, STDOUT, Process
-from subprocess import call as call_sync
 import os, pwd, grp, sys, logging
 from typing import IO, Any, Mapping
 from ..enums import UserType
@@ -56,7 +55,7 @@ def _get_effective_user_group_id() -> int:
     return os.getegid()
 
 # Get the effective user group of the running process
-def _get_effective_user_group() -> str:
+def _get_effective_user_group() -> str: # pyright: ignore [reportUnusedFunction] (helpers.py, which plugins import)
     return grp.getgrgid(_get_effective_user_group_id()).gr_name
 
 # Get the user owner of the given file path.
@@ -64,7 +63,7 @@ def _get_user_owner(file_path: str) -> str:
     return pwd.getpwuid(os.stat(file_path).st_uid).pw_name
 
 # Get the user group of the given file path, or the user group hosting the plugin loader
-def _get_user_group(file_path: str | None = None) -> str:
+def _get_user_group(file_path: str | None = None) -> str: # pyright: ignore [reportUnusedFunction] (helpers.py, which plugins import)
     return grp.getgrgid(os.stat(file_path).st_gid if file_path is not None else _get_user_group_id()).gr_name
 
 # Get the group id of the user hosting the plugin loader
@@ -72,17 +71,35 @@ def _get_user_group_id() -> int:
     return pwd.getpwuid(_get_user_id()).pw_gid
 
 def chown(path : str,  user : UserType = UserType.HOST_USER, recursive : bool = True) -> bool:
-    user_str = ""
-
     if user == UserType.HOST_USER:
-        user_str = _get_user()+":"+_get_user_group()
+        uid, gid = _get_user_id(), _get_user_group_id()
     elif user == UserType.EFFECTIVE_USER:
-        user_str = _get_effective_user()+":"+_get_effective_user_group()
+        uid, gid = _get_effective_user_id(), _get_effective_user_group_id()
     else:
         raise Exception("Unknown User Type")
 
-    result = call_sync(["chown", "-R", user_str, path] if recursive else ["chown", user_str, path])
-    return result == 0
+    errors: list[OSError] = []
+    try:
+        os.chown(path, uid, gid, follow_symlinks=not recursive)
+    except OSError as e:
+        errors.append(e)
+    if recursive:
+        # Like `chown -R`: links are changed, never followed. By folder descriptor, because the loader is root and the
+        # folders belong to the user, who could replace one with a link meanwhile.
+        try:
+            for _, dirs, files, folder in os.fwalk(path, onerror=errors.append):
+                for name in dirs + files:
+                    try:
+                        os.chown(name, uid, gid, dir_fd=folder, follow_symlinks=False)
+                    except FileNotFoundError:
+                        pass  # a running plugin removed it
+                    except OSError as e:
+                        errors.append(e)
+        except OSError as e:  # the folder itself is missing
+            errors.append(e)
+    if errors:
+        logger.warning(f"chown {path}: {len(errors)} failed, first: {errors[0]}")
+    return not errors
 
 def chmod(path : str, permissions : int, recursive : bool = True) -> bool:
     if _get_effective_user_id() != 0:

@@ -61,10 +61,10 @@ def get_homebrew_path() -> str:
     return localplatform.get_unprivileged_path()
 
 # Recursively create path and chown as user
-def mkdir_as_user(path: str):
+def mkdir_as_user(path: str, recursive: bool = True):
     path = os.path.realpath(path)
     os.makedirs(path, exist_ok=True)
-    localplatform.chown(path)
+    localplatform.chown(path, recursive=recursive)
 
 # Fetches the version of loader
 def get_loader_version() -> str:

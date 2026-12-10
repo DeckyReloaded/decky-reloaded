@@ -82,7 +82,13 @@ the machine.
 
 Part A again, 2026-12-09, with plugin calls and events going through the core (step 3 of `plugin-host.md`): the same
 numbers, no regression. The 18 plugins that differed were run again with both corrections above, on the code that also
-keeps a disabled plugin disabled; only SteamU still differs, as before.
+keeps a disabled plugin disabled; only SteamU still differs, as before. Part B on the same code (commit `e299b65`): the
+same numbers as above, with Ally Companion and Legion Go 2 Controller different.
+
+Part A again, 2026-12-10, with the core starting the plugins (step 4, first half): the same numbers, no regression.
+SteamU differs as before, and Legion Go 2 Controller: its `_unload` starts a clean-up program that runs for some
+seconds, and Decky kills the plugin before `_unload` gets that far. The last 317 plugins also ran with the loader
+changing file owners itself instead of starting `chown`.
 
 ## What it does not prove
 

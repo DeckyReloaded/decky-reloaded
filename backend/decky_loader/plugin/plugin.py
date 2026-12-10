@@ -27,6 +27,13 @@ if "forkserver" in multiprocessing.get_all_start_methods():
 else:
     _processes = multiprocessing.get_context()
 
+_shared_folders_done: set[str] = set()
+
+def _make_shared_folder(folder: str) -> None:
+    """`data` or `logs`: everything in it goes to the user once per loader start, not again for every plugin."""
+    mkdir_as_user(folder, recursive=folder not in _shared_folders_done)
+    _shared_folders_done.add(folder)
+
 class PluginWrapper:
     def __init__(self, file: str, plugin_directory: str, plugin_path: str, emit_callback: EmittedEventCallbackType) -> None:
         self.file = file
@@ -84,10 +91,10 @@ class PluginWrapper:
         home = get_homebrew_path()
         mkdir_as_user(path.join(home, "settings", self.plugin_directory))
         # TODO maybe dont chown this?
-        mkdir_as_user(path.join(home, "data"))
+        _make_shared_folder(path.join(home, "data"))
         mkdir_as_user(path.join(home, "data", self.plugin_directory))
         # TODO maybe dont chown this?
-        mkdir_as_user(path.join(home, "logs"))
+        _make_shared_folder(path.join(home, "logs"))
         mkdir_as_user(path.join(home, "logs", self.plugin_directory))
 
     def __str__(self) -> str:

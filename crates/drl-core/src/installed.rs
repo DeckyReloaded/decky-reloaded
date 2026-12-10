@@ -6,6 +6,8 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
+use crate::owners::has_flag;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Plugin {
     pub folder: String,
@@ -18,6 +20,20 @@ pub struct Plugin {
     pub debug: bool,
     /// No `main.py`, so no process.
     pub passive: bool,
+    /// What else the plugin's process is told, from `plugin.json`.
+    pub flags: Value,
+    pub author: Value,
+    pub api_version: Value,
+}
+
+impl Plugin {
+    /// Name and version, as the log and some errors have it.
+    pub(crate) fn label(&self) -> String {
+        match self.version.as_str() {
+            Some(version) if !version.is_empty() => format!("{} (v{version})", self.name),
+            _ => self.name.clone(),
+        }
+    }
 }
 
 /// Reads the plugin in `<dir>/<folder>`; the error says what is wrong with it.
@@ -32,12 +48,11 @@ pub fn read(dir: &Path, folder: &str) -> Result<Plugin, String> {
     let name = field("name")?
         .as_str()
         .ok_or("\"name\" in plugin.json is not a text")?;
-    field("author")?;
-    let debug = match field("flags")? {
-        Value::Array(flags) => flags.iter().any(|f| f == "debug"),
-        Value::String(flags) => flags.contains("debug"), // what Python's `in` does with a text
-        _ => return Err("\"flags\" in plugin.json is not a list".into()),
-    };
+    let author = field("author")?.clone();
+    let flags = field("flags")?.clone();
+    if !flags.is_array() && !flags.is_string() {
+        return Err("\"flags\" in plugin.json is not a list".into());
+    }
     let package = root.join("package.json");
     let (version, load_type) = if package.is_file() {
         let package = object(&package)?;
@@ -54,8 +69,11 @@ pub fn read(dir: &Path, folder: &str) -> Result<Plugin, String> {
         name: name.to_owned(),
         version,
         load_type,
-        debug,
+        debug: has_flag(&flags, "debug"),
         passive: !root.join("main.py").is_file(),
+        flags,
+        author,
+        api_version: plugin.get("api_version").cloned().unwrap_or(0.into()),
     })
 }
 
@@ -153,6 +171,9 @@ mod tests {
                 load_type: 1,
                 debug: true,
                 passive: false,
+                flags: json!(["root", "debug"]),
+                author: json!("a"),
+                api_version: json!(1),
             }
         );
         let old = read(&dir, "old").unwrap();

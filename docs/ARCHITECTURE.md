@@ -34,7 +34,7 @@ systemd (decky-reloaded.service, root)
 | The panel's connection `/ws` and `/auth/token` | `ws.rs`, `lib.rs` | connects to the backend only when something has to go there; no permessage-deflate: [design/steam.md](design/steam.md) |
 | `utilities/ping` | `routes.rs` | |
 | `utilities/settings/get`, `utilities/settings/set` | `routes.rs`, crate `drl-settings` | `loader.json` is also written by the backend, so both re-read it before every use |
-| `utilities/filepicker_ls` | `filepicker.rs` | regex filters, odd argument types and non-UTF-8 names go to the backend |
+| `utilities/filepicker_ls` | `filepicker.rs` | odd argument types go to the backend; a name that is not UTF-8 is listed but cannot be picked |
 | `utilities/get_user_info` | `host_user.rs` | the user is guessed from `/etc/passwd` like the backend |
 | `drl/plugin_states`, event `drl/plugin_state` | `supervisor.rs` | new API, DRL only |
 | `loader/call_plugin_method`, `loader/call_legacy_plugin_method`, event `loader/plugin_event` | `plugins.rs`, `ws.rs` | for plugins that run; calls the backend refuses (unknown, passive or stopped plugin, private method) still go to it |
@@ -51,6 +51,10 @@ systemd (decky-reloaded.service, root)
 
 A call the core does not answer goes to the backend unchanged; calls whose arguments the backend would reject also
 go there, so its error messages stay the reference. Next steps: the table in [design/plugin-host.md](design/plugin-host.md).
+
+**With the Python host** ([design/python-host.md](design/python-host.md)) in the backend's place, `drl-core -- python3.14 backend/host.py`,
+there is nobody to hand anything to. The core then also prepares plugin files and folders (`owners.rs`), has the host start and
+end the processes (`manager.rs`) and refuses calls itself, in Decky's words (`refusals.rs`). Not the default yet.
 
 ## Still in Python (backend)
 

@@ -76,7 +76,7 @@ impl Routes {
         if let ("utilities/_call_legacy_utility", [Value::String(name), Value::Object(named)]) =
             (route, args)
         {
-            let Some((route, args)) = legacy::call(name, named) else {
+            let Ok((route, args)) = legacy::call(name, named) else {
                 return false;
             };
             let Some(answer) = self.waiting(route, &args) else {
@@ -134,7 +134,10 @@ impl Routes {
         name: &str,
         named: &Map<String, Value>,
     ) -> Option<Value> {
-        let (route, args) = legacy::call(name, named)?;
+        let (route, args) = match legacy::call(name, named) {
+            Ok(call) => call,
+            Err(message) => return Some(legacy::failed(&message)),
+        };
         let result = match self.waiting(route, &args) {
             Some(answer) => answer.await,
             None => self.call(route, &args)?,
@@ -220,7 +223,7 @@ impl Routes {
             }
             ("utilities/filepicker_ls", args) => {
                 let query = filepicker::parse(args)?;
-                filepicker::list(&query, || host_user::home(&host_user::name()?)).map(Ok)
+                filepicker::list(&query, || host_user::home(&host_user::name()?))
             }
             ("utilities/settings/get", [Value::String(key), default]) => self
                 .manager
@@ -230,8 +233,10 @@ impl Routes {
                 Some(written.map(|()| Value::Null).map_err(RouteError::io))
             }
             ("utilities/_call_legacy_utility", [Value::String(name), Value::Object(named)]) => {
-                let (route, args) = legacy::call(name, named)?;
-                Some(Ok(legacy::answer(self.call(route, &args)?)))
+                Some(Ok(match legacy::call(name, named) {
+                    Ok((route, args)) => legacy::answer(self.call(route, &args)?),
+                    Err(message) => legacy::failed(&message),
+                }))
             }
             _ => self
                 .manager

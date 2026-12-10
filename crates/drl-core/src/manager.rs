@@ -1,5 +1,5 @@
 //! The installed plugins: which exist, which run, and everything that changes that (docs/design/plugin-host.md,
-//! "Step 4"). The backend makes and stops the processes when told; `host.rs` is the connection to it.
+//! "Step 4"). The backend, or the Python host, makes and stops the processes when told; `host.rs` is the connection to it.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -12,9 +12,11 @@ use drl_settings::Settings;
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::host_user;
 use crate::installed::{self, Plugin};
 use crate::installer;
-use crate::plugins::{Processes, lock};
+use crate::owners;
+use crate::plugins::{CRASHED, Processes, STOPPED, lock};
 use crate::requests::Identity;
 use crate::routes::RouteError;
 use crate::supervisor::{DELAYS, Decision, PluginStates, Supervisor};
@@ -82,6 +84,11 @@ struct State {
     crashes: u64,
     /// The backend connected now.
     backend: Option<Arc<Backend>>,
+    /// The backend is only the Python host (docs/design/python-host.md): it makes and ends processes, the core does the
+    /// rest.
+    host: bool,
+    /// Processes the host was asked to end, and who waits for that.
+    ending: HashMap<i64, oneshot::Sender<()>>,
     identity: Option<Identity>,
     /// Loaded plugins in Decky's order, a plugin loaded again last, and whether each is disabled.
     list: Vec<(Plugin, bool)>,
@@ -362,10 +369,122 @@ impl Manager {
     pub(crate) async fn ask(&self, msg: Value) -> Result<(), String> {
         let backend = lock(&self.state).backend.clone();
         let result = match backend {
-            Some(backend) => backend.request(msg).await,
+            Some(backend) => self.request(&backend, msg).await,
             None => None,
         };
         result.unwrap_or_else(|| Err("no connection to the backend".into()))
+    }
+
+    /// `None`: the connection was lost first.
+    async fn request(&self, backend: &Arc<Backend>, msg: Value) -> Option<Result<(), String>> {
+        if !lock(&self.state).host {
+            return backend.request(msg).await;
+        }
+        let name = msg["name"].as_str().unwrap_or_default();
+        match (msg["type"].as_str(), msg["folder"].as_str()) {
+            (Some("load_plugin"), Some(folder)) => {
+                return self.run(backend, folder, msg["start"] == true).await;
+            }
+            #[cfg(unix)]
+            (Some("remove_plugin"), _) => self.processes.announce_uninstall(name).await,
+            _ => {} // stop_plugin
+        }
+        self.end(backend, name).await.map(Ok)
+    }
+
+    /// Has the host run the plugin in `folder` instead of its process from before; without `start` only that one ends.
+    async fn run(
+        &self,
+        backend: &Arc<Backend>,
+        folder: &str,
+        start: bool,
+    ) -> Option<Result<(), String>> {
+        let Some(plugins) = self.plugins_dir() else {
+            return Some(Err("no plugins folder".into()));
+        };
+        let plugin = match installed::read(&plugins, folder) {
+            Ok(plugin) => plugin,
+            Err(e) => return Some(Err(e)),
+        };
+        let home = host_user::unprivileged_path().or_else(|| self.root());
+        let (dir, name) = (plugins.clone(), folder.to_owned());
+        let prepared = tokio::task::spawn_blocking(move || {
+            owners::prepare(&dir, &name, &home.unwrap_or_default())
+        });
+        match prepared.await {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => return Some(Err(e.to_string())),
+            Err(e) => return Some(Err(e.to_string())),
+        }
+        self.end(backend, &plugin.name).await?;
+        if !start {
+            return Some(Ok(()));
+        }
+        let label = plugin.label();
+        if plugin.passive {
+            eprintln!("core: Plugin {label} is passive");
+        } else {
+            let msg = json!({
+                "type": "start", "name": plugin.name, "flags": plugin.flags, "file": plugins.join(folder).join("main.py"),
+                "folder": folder, "plugins": plugins, "version": plugin.version, "author": plugin.author,
+                "api_version": plugin.api_version,
+            });
+            if let Err(e) = backend.request(msg).await? {
+                return Some(Err(e));
+            }
+        }
+        eprintln!("core: Loaded {label}");
+        Some(Ok(()))
+    }
+
+    /// Ends the plugin's process, if it has one, and waits for that; the host kills it after 5 s.
+    async fn end(&self, backend: &Arc<Backend>, name: &str) -> Option<()> {
+        let (tx, ended) = oneshot::channel();
+        let pid = {
+            let mut state = lock(&self.state);
+            let Some(pid) = state.pids.get(name).copied() else {
+                return Some(());
+            };
+            state.ending.insert(pid, tx);
+            pid
+        };
+        self.processes.stopped(name);
+        backend.send(&json!({"type": "stop", "pid": pid}));
+        ended.await.ok()
+    }
+
+    /// Only the Python host is there: nobody answers what the core does not.
+    pub(crate) fn hosted(&self) -> bool {
+        lock(&self.state).host
+    }
+
+    /// Why the plugin cannot take a call, in Decky's words; `None`: there is no such plugin.
+    pub(crate) fn refused_call(&self, name: &str, method: &str) -> Option<String> {
+        let state = lock(&self.state);
+        let (plugin, disabled) = state.list.iter().find(|(p, _)| p.name == name)?;
+        Some(if method.starts_with('_') {
+            let label = plugin.label();
+            format!("Plugin {label} tried to call private method {method}")
+        } else if plugin.passive {
+            "This plugin is passive (aka does not implement main.py)".into()
+        } else if *disabled {
+            STOPPED.into()
+        } else {
+            CRASHED.into()
+        })
+    }
+
+    /// Whatever the core leaves to the backend is answered. The host answers nothing, so then it is enough that the
+    /// plugins are started.
+    pub(crate) async fn answers(&self, backend: std::net::SocketAddr) -> bool {
+        let (host, ready) = {
+            let state = lock(&self.state);
+            (state.host, state.ready)
+        };
+        match host {
+            true => ready,
+            false => tokio::net::TcpStream::connect(backend).await.is_ok(),
+        }
     }
 
     pub(crate) fn event(&self, event: &str, args: Value) {
@@ -402,13 +521,20 @@ impl Manager {
         backend.send(
             &json!({"type": "hello", "protocol": protocol, "updates": updates, "steam": steam}),
         );
-        lock(&self.state).backend = Some(backend.clone());
+        let mut state = lock(&self.state);
+        state.backend = Some(backend.clone());
+        state.ending.clear();
     }
 
     /// Starts the installed plugins one after another, in the order the folder lists them. A disabled one is only
     /// made known to the backend, which serves its files.
     async fn start_plugins(self, backend: Arc<Backend>) {
         let Some(root) = &self.root else { return };
+        if lock(&self.state).host
+            && let Err(e) = owners::plugins_folder(&root.join("plugins"))
+        {
+            eprintln!("core: cannot prepare the plugins folder: {e}");
+        }
         loop {
             let next = lock(&self.state)
                 .to_start
@@ -421,7 +547,7 @@ impl Manager {
             let Some(plugin) = next else { break };
             let disabled = self.is_disabled(&plugin.name);
             let msg = json!({"type": "load_plugin", "folder": plugin.folder, "start": !disabled});
-            let Some(result) = backend.request(msg).await else {
+            let Some(result) = self.request(&backend, msg).await else {
                 return; // the next connection goes on with this plugin
             };
             if let Some(left) = &mut lock(&self.state).to_start {
@@ -444,6 +570,11 @@ impl Manager {
         });
         if let Some(Err(e)) = written {
             eprintln!("core: cannot write the plugin order: {e}");
+        }
+        if self.hosted()
+            && let Some(identity) = self.identity()
+        {
+            crate::updater::channel(&self, &identity.version);
         }
         // the backend opens its port now, so nobody sees half of the plugins
         backend.send(&json!({"type": "plugins_started"}));
@@ -469,11 +600,13 @@ impl Manager {
                         files: msg["files"].as_str().map(PathBuf::from),
                     });
                 }
-                if msg["protocol"].as_u64().unwrap_or(0) >= 3 {
+                let protocol = msg["protocol"].as_u64().unwrap_or(0);
+                lock(&self.state).host = protocol >= 4;
+                if protocol >= 3 {
                     tokio::spawn(self.clone().start_plugins(backend.clone()));
                 }
             }
-            Some("done") => backend.done(msg),
+            Some("done" | "start_failed") => backend.done(msg),
             Some("import_plugin") => self.import(backend.clone(), msg),
             Some("plugin_removed") => self.forget(name),
             Some("plugin_started") if !name.is_empty() => {
@@ -488,6 +621,7 @@ impl Manager {
                     self.processes.started(name, label, socket.into());
                 }
                 self.states.running(name);
+                backend.done(msg); // the host's answer to `start`
             }
             Some("plugin_stopping") if !name.is_empty() => {
                 if pid.is_some() && lock(&self.state).pids.get(name).copied() == pid {
@@ -495,12 +629,13 @@ impl Manager {
                 }
             }
             Some("plugin_exited") if !name.is_empty() => {
-                self.exited(
-                    name,
-                    pid,
-                    msg["expected"].as_bool().unwrap_or(true),
-                    &msg["code"],
-                );
+                // it may have ended on its own just before the host was asked to end it
+                let waiting = pid.and_then(|pid| lock(&self.state).ending.remove(&pid));
+                let expected = waiting.is_some() || msg["expected"].as_bool().unwrap_or(true);
+                self.exited(name, pid, expected, &msg["code"]);
+                if let Some(waiting) = waiting {
+                    let _ = waiting.send(());
+                }
             }
             _ => {} // unknown types: the backend may be newer
         }

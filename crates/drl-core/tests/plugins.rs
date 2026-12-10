@@ -947,7 +947,7 @@ async fn old_utilities_with_named_arguments() {
     assert_eq!(front.message().await["result"], set);
     let unknown = json!(["execute_in_tab", {}]);
     front.route(2, route, unknown).await;
-    assert_eq!(front.message().await, json!({"to_backend": 2}));
+    assert_eq!(front.message().await["result"]["success"], false);
 
     let mut s = TcpStream::connect(core.addr).await.unwrap();
     let body = r#"{"key": "a", "default": 0}"#;

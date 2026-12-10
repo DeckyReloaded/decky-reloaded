@@ -10,7 +10,7 @@ for dir in tests/backend tests/installer tests/compat; do
     out=$("$VENV/bin/python" -W error -m unittest discover -s "$dir" 2>&1) || failed+=("$dir")
     echo "$dir: $(echo "$out" | tail -3 | tr '\n' ' ')"
 done
-count() { (cd "$1" && "$VENV/bin/pyright" 2>&1 | tail -1 | grep -o '^[0-9]*'); }
+count() { (cd "$1" && "$VENV/bin/pyright" --pythonpath "$VENV/bin/python" 2>&1 | tail -1 | grep -o '^[0-9]*'); }
 now=$(count backend)
 head_dir=$(mktemp -d)
 git archive HEAD backend | tar -x -C "$head_dir"

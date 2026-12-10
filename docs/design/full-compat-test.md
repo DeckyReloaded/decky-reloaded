@@ -110,6 +110,10 @@ core sent old-style panels with the line ends of the file, Decky always with `
 The core left only refusals to the Python backend: reloading, disabling, enabling or uninstalling a plugin that is not
 loaded, and calls to one that is not loaded or has no `main.py`.
 
+A sample of part A with the Python host in the backend's place (`--host --every 8`, step 7, piece a), 2026-12-10: 143 plugins,
+the same as with the backend; only SteamU differs, as before. The other known ones were run by name with the same result:
+AI Deck and Legion Go 2 Controller.
+
 ## What it does not prove
 
 - Plugin functions that need the network, a game, SteamOS services or hardware are only started, not exercised.

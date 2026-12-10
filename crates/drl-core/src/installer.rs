@@ -18,6 +18,7 @@ use crate::host_user;
 use crate::installed::{self, Plugin};
 use crate::manager::Manager;
 use crate::net::{Client, Url};
+use crate::owners;
 use crate::plugins::lock;
 use crate::requests::{Call, Identity};
 use crate::routes::RouteError;
@@ -278,7 +279,7 @@ impl Installer {
         remote_binaries(client, agent, &dir)
             .await
             .map_err(|e| format!("Could not download remote binaries: {e}"))?;
-        let owned = tokio::task::spawn_blocking(move || give_to_user(&dir));
+        let owned = tokio::task::spawn_blocking(move || owners::give_plugin(&dir));
         let owned = owned.await.map_err(|e| e.to_string())?;
         owned.map_err(|e| format!("cannot set its owner: {e}"))?;
 
@@ -582,58 +583,6 @@ fn unpack(zip: &[u8], dir: &Path) -> io::Result<()> {
         let mut file = fs::File::create(&path).map_err(context)?;
         io::copy(&mut entry, &mut file).map_err(context)?;
     }
-    Ok(())
-}
-
-/// Owners and modes as Decky sets them: the plugin's own folder and its plugin.json belong to the loader, so the user
-/// cannot turn the plugin into a root one, the rest to the user the plugin runs as.
-#[cfg(unix)]
-fn give_to_user(plugin: &Path) -> io::Result<()> {
-    use std::os::unix::fs::{PermissionsExt, lchown};
-    if std::env::var("CHOWN_PLUGIN_PATH").is_ok_and(|v| v != "1") {
-        return Ok(());
-    }
-    let (uid, gid) = (nix::unistd::geteuid(), nix::unistd::getegid());
-    let own = (uid.as_raw(), gid.as_raw());
-    let json = plugin.join("plugin.json");
-    let root = match installed::object(&json)
-        .map_err(io::Error::other)?
-        .get("flags")
-    {
-        Some(Value::Array(flags)) => flags.iter().any(|f| f == "root"),
-        Some(Value::String(flags)) => flags.contains("root"),
-        _ => false,
-    };
-    let user = match root || !uid.is_root() {
-        true => own, // only root can give files away
-        false => host_user::ids().ok_or_else(|| io::Error::other("the Steam user is unknown"))?,
-    };
-    let mut files = vec![];
-    let mut folders = vec![plugin.to_owned()];
-    while let Some(folder) = folders.pop() {
-        for entry in fs::read_dir(&folder)? {
-            let entry = entry?;
-            files.push(entry.path());
-            if entry.file_type()?.is_dir() {
-                folders.push(entry.path());
-            }
-        }
-    }
-    // Modes first, while nobody but the loader can reach the files: `chmod` follows links.
-    if uid.is_root() {
-        for path in files.iter().chain([&plugin.to_owned()]) {
-            fs::set_permissions(path, fs::Permissions::from_mode(0o755))?;
-        }
-    }
-    for path in files.iter().filter(|path| **path != json) {
-        lchown(path, Some(user.0), Some(user.1))?;
-    }
-    lchown(&json, Some(own.0), Some(own.1))?;
-    lchown(plugin, Some(own.0), Some(own.1))
-}
-
-#[cfg(not(unix))]
-fn give_to_user(_plugin: &Path) -> io::Result<()> {
     Ok(())
 }
 

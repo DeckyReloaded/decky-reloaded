@@ -49,10 +49,6 @@ pub(crate) async fn answer<B>(routes: &Routes, request: &Request<B>) -> Option<R
         return None;
     }
     let headers = request.headers();
-    let rare = [header::IF_MATCH, header::IF_UNMODIFIED_SINCE];
-    if rare.iter().any(|name| headers.contains_key(name)) {
-        return None;
-    }
     let wanted = wanted(routes, request.uri().path(), headers)?;
     let (method, headers) = (request.method().clone(), headers.clone());
     let origin = headers.get(header::ORIGIN).cloned();
@@ -189,6 +185,9 @@ fn respond(wanted: &Wanted, method: &Method, headers: &HeaderMap) -> Option<Resp
     };
     let size = meta.len();
     let (etag, modified) = version(&meta);
+    if changed(headers, &etag, modified) {
+        return status(StatusCode::PRECONDITION_FAILED);
+    }
     let mut response = Response::new(full(Bytes::new()));
     let out = response.headers_mut();
     out.insert(header::ETAG, HeaderValue::from_str(&etag).ok()?);
@@ -272,6 +271,16 @@ fn version(meta: &Metadata) -> (String, SystemTime) {
 
 fn text(headers: &HeaderMap, name: header::HeaderName) -> Option<&str> {
     headers.get(name)?.to_str().ok()
+}
+
+/// Not the version the request was made for.
+fn changed(headers: &HeaderMap, etag: &str, modified: SystemTime) -> bool {
+    if let Some(known) = text(headers, header::IF_MATCH) {
+        return !known.split(',').any(|e| ["*", etag].contains(&e.trim()));
+    }
+    let since = text(headers, header::IF_UNMODIFIED_SINCE);
+    let since = since.and_then(|date| httpdate::parse_http_date(date).ok());
+    since.is_some_and(|since| modified > since)
 }
 
 fn unchanged(headers: &HeaderMap, etag: &str, modified: SystemTime) -> bool {

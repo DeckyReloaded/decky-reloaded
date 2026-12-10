@@ -16,7 +16,7 @@ use crate::{Body, plain, strip_hop_by_hop};
 
 const TOTAL: Duration = Duration::from_secs(5 * 60);
 /// The only origin Decky lets read replies (`main.py`).
-const STEAM_ORIGIN: &str = "https://steamloopback.host";
+pub(crate) const STEAM_ORIGIN: &str = "https://steamloopback.host";
 
 /// What the backend tells about itself in its `hello`.
 #[derive(Clone)]
@@ -235,7 +235,7 @@ impl Call {
         let options = options.map_or(Some(&none), Value::as_object)?;
         if options
             .keys()
-            .any(|k| !["headers", "data", "json"].contains(&k.as_str()))
+            .any(|k| !["headers", "data", "json", "params"].contains(&k.as_str()))
         {
             return None;
         }
@@ -263,6 +263,10 @@ impl Call {
             (Some(Value::String(text)), None) => {
                 (text.clone().into(), Some("text/plain; charset=utf-8"))
             }
+            (Some(Value::Object(form)), None) => (
+                form_text(form)?.into(),
+                Some("application/x-www-form-urlencoded"),
+            ),
             (None, Some(json)) => (json.to_string().into(), Some("application/json")),
             _ => return None,
         };
@@ -270,11 +274,19 @@ impl Call {
             let kind = HeaderValue::from_static(kind);
             headers.entry(header::CONTENT_TYPE).or_insert(kind);
         }
+        let url = match given("params") {
+            None => url.clone(),
+            Some(params) => {
+                let url = url.split('#').next().unwrap_or_default();
+                let sign = if url.contains('?') { '&' } else { '?' };
+                format!("{url}{sign}{}", form_text(params.as_object()?)?)
+            }
+        };
         let agent = HeaderValue::from_str(user_agent).ok()?;
         headers.entry(header::USER_AGENT).or_insert(agent);
         Some(Self {
             method: method.to_ascii_uppercase().parse().ok()?,
-            url: Url::parse(url).filter(|url| !url.needs_system_resolver())?,
+            url: Url::parse(&url).filter(|url| !url.needs_system_resolver())?,
             headers: with_defaults(headers),
             body,
             total,
@@ -303,6 +315,30 @@ impl Call {
         let headers: Map<String, Value> = named.collect();
         Ok(json!({"status": reply.status.as_u16(), "headers": headers, "body": text}))
     }
+}
+
+/// Names and values as in a form or behind the `?` of an address. `None`: a value that is not a text or whole number.
+fn form_text(fields: &Map<String, Value>) -> Option<String> {
+    let escaped = |text: &str| {
+        let mut out = String::new();
+        for b in text.bytes() {
+            match b {
+                b if b.is_ascii_alphanumeric() || b"-._~".contains(&b) => out.push(b as char),
+                b' ' => out.push('+'),
+                b => out.push_str(&format!("%{b:02X}")),
+            }
+        }
+        out
+    };
+    let pairs = fields.iter().map(|(name, value)| {
+        let value = match value {
+            Value::String(text) => text.clone(),
+            Value::Number(n) if !n.is_f64() => n.to_string(),
+            _ => return None,
+        };
+        Some(format!("{}={}", escaped(name), escaped(&value)))
+    });
+    Some(pairs.collect::<Option<Vec<_>>>()?.join("&"))
 }
 
 fn text_header(headers: &HeaderMap, name: HeaderName) -> Option<&str> {
@@ -377,11 +413,21 @@ mod tests {
         let options = json!({"json": {"a": 1}, "data": null});
         let ok = parse(json!(["GET", "https://a.b/", options])).unwrap();
         assert_eq!(ok.headers["content-type"], "application/json");
+        let options = json!({"params": {"a b": 1, "c": "ż&%"}, "data": {"d": "1 2", "e": "="}});
+        let ok = parse(json!(["POST", "https://a.b/x?y=1#z", options])).unwrap();
+        let url = Url::parse("https://a.b/x?y=1&a+b=1&c=%C5%BC%26%25");
+        assert_eq!(Some(ok.url), url);
+        assert_eq!(ok.body, "d=1+2&e=%3D");
+        assert_eq!(
+            ok.headers["content-type"],
+            "application/x-www-form-urlencoded"
+        );
         for options in [
-            json!({"params": {"a": 1}}),
+            json!({"params": {"a": true}}),
+            json!({"credentials": "include"}),
             json!({"headers": {"X-A": 1}}),
             json!({"headers": {"Accept-Encoding": "br"}}),
-            json!({"data": {"a": "1"}}),
+            json!({"data": ["1"]}),
             json!({"data": "1", "json": 1}),
         ] {
             assert!(

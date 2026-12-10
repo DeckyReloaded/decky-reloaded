@@ -1,12 +1,13 @@
 """The Python host (docs/design/python-host.md): forks a process for every plugin the core asks for, and ends it.
 
-    DRL_HOST_SOCKET=<the core's socket> python3.14 -m decky_loader.forkhost
+    drl-core -- python3.14 backend/host.py
 
 One thread without asyncio: a process can only be forked safely from one. Logging stays unconfigured, because plugins
 would inherit the configuration. The core sends `start` and `stop`, one JSON object per line."""
 
 import atexit
 import gc
+import multiprocessing
 import os
 import selectors
 import signal
@@ -18,7 +19,9 @@ from time import monotonic
 from traceback import print_exc
 from typing import Any, NoReturn
 
-from .helpers import get_system_pythonpaths
+from setproctitle import setproctitle
+
+from .helpers import get_csrf_token, get_loader_version, get_system_pythonpaths, user_agent
 from .localplatform.localsocket import LocalSocket
 from .plugin.sandboxed_plugin import SandboxedPlugin
 
@@ -156,6 +159,7 @@ def handle(host: Host, msg: dict[str, Any]) -> None:
 
 
 def main() -> None:
+    setproctitle(f"DeckyReloaded {get_loader_version()} (plugin host)")  # before any change of the environment: it looks there
     core = socket.socket(socket.AF_UNIX)
     # taken out, so plugins see the same environment as under Decky
     core.connect(os.environ.pop("DRL_HOST_SOCKET"))
@@ -163,12 +167,13 @@ def main() -> None:
     for name in ("LD_LIBRARY_PATH", "LD_LIBRARY_PATH_ORIG"):
         os.environ.setdefault(name, "")
     sys.path.extend(get_system_pythonpaths())
+    multiprocessing.set_start_method("forkserver")  # as a plugin finds it in Decky
     host = Host(core)
-    host.report("hello", protocol=PROTOCOL, python=sys.version.split()[0])
+    # until the core has these built in, the host tells them in the old backend's place
+    host.report("hello", protocol=PROTOCOL, python=sys.version.split()[0], token=get_csrf_token(), user_agent=user_agent,
+                files=os.path.dirname(__file__), version=get_loader_version(),
+                repo=os.getenv("DECKY_REPO", "SteamDeckHomebrew/decky-loader"), branch=os.getenv("DECKY_BRANCH", "dirty"),
+                pr=os.getenv("DECKY_PR", ""))
     gc.collect()
     gc.freeze()  # what plugins share stays out of garbage collection, so they do not copy its memory pages
     serve(host)
-
-
-if __name__ == "__main__":  # not when a plugin's `multiprocessing` imports the main module again
-    main()

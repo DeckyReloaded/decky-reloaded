@@ -216,13 +216,15 @@ def main() -> int:
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--only", action="append", default=[], metavar="NAME")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--every", type=int, default=1, metavar="N", help="a sample: every Nth plugin of the list")
+    ap.add_argument("--host", action="store_true", help="DeckyReloaded with the Python host instead of the backend")
     ap.add_argument("--redo", action="store_true", help="run plugins that already have a result again")
     args = ap.parse_args()
     if not CORE.is_file():
         sys.exit(f"build {CORE} first (scripts/dev/README.md)")
     plugins = [p for p in json.loads(LIST.read_text(encoding="utf-8"))
                if (not args.only or p["name"] in args.only)
-               and (not args.part_b or p["root"] or p["source"] == "official")][:args.limit]
+               and (not args.part_b or p["root"] or p["source"] == "official")][:args.limit:args.every]
     args.out.mkdir(parents=True, exist_ok=True)
     args.zips.mkdir(parents=True, exist_ok=True)
     results = []
@@ -231,6 +233,8 @@ def main() -> int:
         stage.mkdir()
         work.mkdir()
         prepare_stage(stage)
+        if args.host:
+            shutil.copy(stage / "drl/backend/host.py", stage / "drl/backend/main.py")
         todo = {}
         for p in plugins:
             folder = args.out / hashlib.sha256(p["name"].encode()).hexdigest()[:12]

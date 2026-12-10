@@ -14,7 +14,9 @@ pub mod installer;
 mod legacy;
 pub mod manager;
 pub mod net;
+mod owners;
 pub mod plugins;
+mod refusals;
 pub mod requests;
 pub mod routes;
 pub mod steam;
@@ -143,6 +145,10 @@ async fn forward(
         }
         _ => req.map(BodyExt::boxed),
     };
+    if local.routes.manager().hosted() {
+        let refused = refusals::http(&local.routes, req.method(), req.uri(), req.headers());
+        return Ok(refused);
+    }
     let downstream = upgrade.then(|| hyper::upgrade::on(&mut req));
     let path = req.uri().path_and_query().map_or("/", |p| p.as_str());
     *req.uri_mut() = match format!("http://{backend}{path}").parse::<Uri>() {
@@ -185,7 +191,9 @@ async fn auth_token(
     headers: &HeaderMap,
 ) -> Option<Response<Body>> {
     let token = routes.token().filter(|_| routes.manager().ready())?;
-    tokio::net::TcpStream::connect(backend).await.ok()?;
+    if !routes.manager().answers(backend).await {
+        return None;
+    }
     let mut resp = plain(StatusCode::OK, "");
     *resp.body_mut() = full(token.into());
     requests::allow_steam(resp.headers_mut(), headers.get(header::ORIGIN).cloned());
@@ -205,13 +213,12 @@ async fn legacy_method(
         return Ok(plain(StatusCode::BAD_REQUEST, "Bad Request"));
     };
     let body = body.to_bytes();
-    let named = match body.is_empty() {
-        true => Ok(Default::default()),
-        false => serde_json::from_slice(&body),
+    let answer = match serde_json::from_slice(&body) {
+        Ok(serde_json::Value::Object(named)) => routes.legacy_method(name, &named).await,
+        Ok(other) => Some(legacy::failed(&legacy::not_named(name, &other))),
+        Err(_) => routes.legacy_method(name, &Default::default()).await, // also without a body
     };
-    if let Ok(named) = named
-        && let Some(answer) = routes.legacy_method(name, &named).await
-    {
+    if let Some(answer) = answer {
         let mut resp = Response::new(full(answer.to_string().into()));
         let json = header::HeaderValue::from_static("application/json; charset=utf-8");
         resp.headers_mut().insert(header::CONTENT_TYPE, json);

@@ -94,3 +94,70 @@ async fn core_starts_the_installed_plugins() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// With the Python host (protocol 4) the core itself prepares, starts, replaces and ends the plugins.
+#[tokio::test]
+async fn core_runs_plugins_through_the_host() {
+    let root = std::env::temp_dir().join(format!("drl-host-run-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    for (folder, name, backend) in [("a", "A", true), ("b", "B", false)] {
+        let dir = root.join("plugins").join(folder);
+        std::fs::create_dir_all(&dir).unwrap();
+        let text = json!({"name": name, "author": "x", "flags": ["debug"], "api_version": 1});
+        std::fs::write(dir.join("plugin.json"), text.to_string()).unwrap();
+        if backend {
+            std::fs::write(dir.join("main.py"), "").unwrap();
+        }
+    }
+    let (listener, path) = drl_core::host::bind(&root).unwrap();
+    let manager = drl_core::manager::Manager::new(Some(root.clone()));
+    tokio::spawn(drl_core::host::serve(listener, manager.clone()));
+    let (reader, mut write) = UnixStream::connect(&path).await.unwrap().into_split();
+    let mut lines = BufReader::new(reader).lines();
+    let mut send = async |msg: Value| {
+        let line = format!("{msg}\n");
+        write.write_all(line.as_bytes()).await.unwrap();
+    };
+    assert_eq!(read(&mut lines).await["type"], "hello");
+    send(json!({"type": "hello", "protocol": 4, "token": "t", "user_agent": "u", "version": "v1.0.0-pre2"})).await;
+
+    // only the one with a main.py gets a process
+    let start = read(&mut lines).await;
+    let plugins = root.join("plugins");
+    assert_eq!(
+        start,
+        json!({
+            "type": "start", "id": start["id"], "name": "A", "flags": ["debug"], "file": plugins.join("a/main.py"),
+            "folder": "a", "plugins": plugins, "version": null, "author": "x", "api_version": 1,
+        })
+    );
+    let started = |start: &Value, pid: i64| json!({"type": "plugin_started", "id": start["id"], "name": "A", "pid": pid, "socket": "/nothing", "label": "A"});
+    send(started(&start, 7)).await;
+    assert_eq!(read(&mut lines).await, json!({"type": "plugins_started"}));
+    for kind in ["settings", "data", "logs"] {
+        assert!(root.join(kind).join("b").is_dir());
+    }
+    let settings = std::fs::read(root.join("settings/loader.json")).unwrap();
+    let settings: Value = serde_json::from_slice(&settings).unwrap();
+    assert_eq!(settings["branch"], 1); // a test version
+
+    // reloaded: the new process only after the old one ended, also when that one crashed just then
+    let _ = manager.call("loader/reload_plugin", &[json!("A")]);
+    assert_eq!(read(&mut lines).await, json!({"type": "stop", "pid": 7}));
+    send(json!({"type": "plugin_exited", "name": "A", "pid": 7, "code": 1, "expected": false}))
+        .await;
+    let start = read(&mut lines).await;
+    assert_eq!(start["type"], "start");
+    assert_eq!(manager.states.all(), json!({}));
+    send(started(&start, 8)).await;
+
+    // a crash is restarted
+    send(json!({"type": "plugin_exited", "name": "A", "pid": 8, "code": 1, "expected": false}))
+        .await;
+    let line = timeout(Duration::from_secs(5), lines.next_line()).await;
+    let start: Value = serde_json::from_str(&line.unwrap().unwrap().unwrap()).unwrap();
+    assert_eq!(start["type"], "start");
+    send(json!({"type": "start_failed", "id": start["id"], "name": "A", "error": "OSError: no"}))
+        .await;
+    let _ = std::fs::remove_dir_all(&root);
+}

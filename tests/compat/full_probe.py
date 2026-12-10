@@ -22,7 +22,7 @@ from run import Client, free_port, normalize, stop, wait_http  # noqa: E402
 
 MISSING = "drl_compat_missing_method"  # no plugin has it, so the plugin's own process must answer with an error
 SETTLE = float(os.environ.get("DRL_FULL_SETTLE", "5"))  # seconds a plugin gets for `_main`
-HELPERS = ("multiprocessing", "full_probe.py", "/media/")  # loader and test processes, not the plugin's
+HELPERS = ("multiprocessing", "(plugin host)", "full_probe.py", "/media/")  # loader and test processes, not the plugin's
 
 
 def processes() -> dict[int, tuple[int, str]]:

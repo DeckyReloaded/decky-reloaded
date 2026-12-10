@@ -282,7 +282,7 @@ async def main_async(args) -> dict:
         backend = shutil.copytree(REPO / "backend", tmp / "backend",
                                   ignore=shutil.ignore_patterns("__pycache__"))
         (backend / "decky_loader" / "static").mkdir(exist_ok=True)
-        cmd = [sys.executable, str(backend / "main.py")]
+        cmd = [sys.executable, str(backend / ("host.py" if args.host else "main.py"))]
     if args.core:
         cmd = [str(args.core.resolve()), "--", *cmd]  # the loader runs with cwd=tmp
     window = steam.FakeSteam()
@@ -336,6 +336,7 @@ def main() -> int:
     ap.add_argument("--compare", type=Path)
     ap.add_argument("--keep", action="store_true", help="keep the temporary homebrew and loader log")
     ap.add_argument("--core", type=Path, help="run the Rust core (drl-core binary) in front of the loader")
+    ap.add_argument("--host", action="store_true", help="with --core: the Python host instead of the backend")
     ap.add_argument("command", nargs="*")
     args = ap.parse_args()
     result = asyncio.run(main_async(args))

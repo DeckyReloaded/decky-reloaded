@@ -60,10 +60,11 @@ class ForkHost(unittest.TestCase):
         path = str(Path(self.tmp.name) / "core.sock")
         listener.bind(path)
         listener.listen()
-        env = {**os.environ, "DRL_HOST_SOCKET": path, "UNPRIVILEGED_PATH": str(self.home), "PRIVILEGED_PATH": str(self.home),
-               "PYTHONPATH": str(BACKEND), "UNPRIVILEGED_USER": pwd.getpwuid(os.getuid()).pw_name}
+        # the socket first, as under the core: setproctitle looks for the process title next to the first variable
+        env = {"DRL_HOST_SOCKET": path, **os.environ, "UNPRIVILEGED_PATH": str(self.home), "PRIVILEGED_PATH": str(self.home),
+               "UNPRIVILEGED_USER": pwd.getpwuid(os.getuid()).pw_name}
         env.pop("LD_LIBRARY_PATH", None)
-        self.host = subprocess.Popen([sys.executable, "-m", "decky_loader.forkhost"], env=env)
+        self.host = subprocess.Popen([sys.executable, str(BACKEND / "host.py")], env=env)
         self.addCleanup(self.host.wait)
         self.addCleanup(self.host.terminate)  # not killed: that would leave the plugins running
         listener.settimeout(20)
@@ -72,7 +73,8 @@ class ForkHost(unittest.TestCase):
         self.core.settimeout(20)
         self.lines = self.core.makefile("r", encoding="utf-8")
         self.addCleanup(self.lines.close)
-        self.assertEqual(self.read(), {"type": "hello", "protocol": 4, "python": sys.version.split()[0]})
+        hello = self.read()
+        self.assertEqual((hello["type"], hello["protocol"], hello["python"]), ("hello", 4, sys.version.split()[0]))
 
     def read(self):
         return json.loads(self.lines.readline())
@@ -113,6 +115,7 @@ class ForkHost(unittest.TestCase):
         self.assertEqual(self.call(a, "probe"), {
             "name": "_", "executable": os.path.basename(sys.executable), "argv": [], "library_path": ["", ""], "channel": None,
             "plugin": "A", "handlers": True, "program": 0, "settings": "SettingsManager"})
+        self.assertTrue(Path(f"/proc/{a['pid']}/cmdline").read_text().startswith(f"A ({self.home}/plugins/A/main.py)\0"))
         self.assertEqual(self.call(a, "child"), 0)
         self.send(type="something newer")
         self.send(type="stop", pid=a["pid"])

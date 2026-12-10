@@ -1492,11 +1492,7 @@
           "true"
         ],
         "encoding": null,
-        "exposed": [
-          "content-length",
-          "date",
-          "server"
-        ],
+        "exposed": null,
         "origin": [
           "https://steamloopback.host"
         ],

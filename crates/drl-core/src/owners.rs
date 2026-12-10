@@ -1,0 +1,270 @@
+//! Who owns a plugin's files and folders, as Decky sets it (`plugin.py`, `main.py`, `helpers.py`: `mkdir_as_user`).
+//! Only root can give files away; without it nothing but missing folders is made.
+
+use std::fs;
+use std::io;
+use std::path::Path;
+use std::sync::OnceLock;
+
+/// The folder of all plugins belongs to the loader, so the user cannot put another one in a plugin's place.
+pub fn plugins_folder(plugins: &Path) -> io::Result<()> {
+    fs::create_dir_all(plugins)?;
+    #[cfg(unix)]
+    if changes_plugins() && is_root() {
+        std::os::unix::fs::chown(plugins, Some(0), Some(nix::unistd::getegid().as_raw()))?;
+        set_mode(plugins)?;
+    }
+    Ok(())
+}
+
+/// Before a plugin is loaded: its files get their owners if its folder has the wrong one, and its folders in
+/// `settings`, `data` and `logs` are made and given to the user.
+pub fn prepare(plugins: &Path, folder: &str, home: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let plugin = plugins.join(folder);
+        let given = |path: &Path| fs::symlink_metadata(path).is_ok_and(|m| m.uid() == 0);
+        if is_root()
+            && !(given(&plugin) && given(&plugin.join("plugin.json")))
+            && let Err(e) = give_plugin(&plugin)
+        {
+            eprintln!("core: cannot set the owners of {}: {e}", plugin.display());
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = plugins;
+    // everything in these once per start, not again for every plugin
+    static SHARED: OnceLock<()> = OnceLock::new();
+    let first = SHARED.set(()).is_ok();
+    for shared in ["data", "logs"] {
+        folder_of_user(&home.join(shared), first)?;
+    }
+    for kind in ["settings", "data", "logs"] {
+        folder_of_user(&home.join(kind).join(folder), true)?;
+    }
+    Ok(())
+}
+
+/// Owners and modes of a plugin's files: its own folder and its plugin.json belong to the loader, so the user cannot
+/// turn the plugin into a root one, the rest to the user the plugin runs as.
+#[cfg(unix)]
+pub fn give_plugin(plugin: &Path) -> io::Result<()> {
+    use std::os::unix::fs::lchown;
+    if !changes_plugins() || !is_root() {
+        return Ok(());
+    }
+    let own = (Some(0), Some(nix::unistd::getegid().as_raw()));
+    let json = plugin.join("plugin.json");
+    let data = crate::installed::object(&json).map_err(io::Error::other)?;
+    let (uid, gid) = match data.get("flags").is_some_and(|f| has_flag(f, "root")) {
+        true => own,
+        false => user()?,
+    };
+    // First everything is taken, from the top: then the user can no longer put a link in the place of a file.
+    let mut files = vec![];
+    let mut folders = vec![plugin.to_owned()];
+    while let Some(folder) = folders.pop() {
+        lchown(&folder, own.0, own.1)?;
+        set_mode(&folder)?;
+        for entry in fs::read_dir(&folder)? {
+            let path = entry?.path();
+            let kind = fs::symlink_metadata(&path)?.file_type();
+            if kind.is_dir() {
+                folders.push(path.clone());
+            } else if !kind.is_symlink() {
+                lchown(&path, own.0, own.1)?;
+                set_mode(&path)?;
+            }
+            files.push(path);
+        }
+    }
+    // Then given away, from the bottom.
+    for path in files.iter().rev().filter(|path| **path != json) {
+        lchown(path, uid, gid)?;
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+pub fn give_plugin(_plugin: &Path) -> io::Result<()> {
+    Ok(())
+}
+
+/// Whether `flags` of a plugin.json has `flag`; Python's `in` also finds it in a text.
+pub(crate) fn has_flag(flags: &serde_json::Value, flag: &str) -> bool {
+    match flags {
+        serde_json::Value::Array(flags) => flags.iter().any(|f| f == flag),
+        serde_json::Value::String(flags) => flags.contains(flag),
+        _ => false,
+    }
+}
+
+/// Makes the folder, also where a link points to, and gives it to the user, with everything in it when `all`.
+fn folder_of_user(path: &Path, all: bool) -> io::Result<()> {
+    let real = fs::canonicalize(path)
+        .or_else(|_| fs::read_link(path).map(|to| path.parent().unwrap_or(path).join(to)))
+        .unwrap_or_else(|_| path.to_owned());
+    let context = |e| io::Error::other(format!("{}: {e}", path.display()));
+    fs::create_dir_all(&real).map_err(context)?;
+    #[cfg(unix)]
+    if is_root() {
+        let (uid, gid) = user()?;
+        let given = std::os::unix::fs::chown(&real, uid, gid).and_then(|()| match all {
+            true => give_contents(&real, uid, gid),
+            false => Ok(()),
+        });
+        if let Err(e) = given {
+            eprintln!("core: cannot set the owners in {}: {e}", real.display());
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = all;
+    Ok(())
+}
+
+/// Everything below a folder the user can write to, so by descriptors of its folders: a path could lead elsewhere a
+/// moment later. Links are changed, not followed. Goes on after an error and returns the first.
+#[cfg(unix)]
+fn give_contents(folder: &Path, uid: Option<u32>, gid: Option<u32>) -> io::Result<()> {
+    use nix::dir::Dir;
+    use nix::fcntl::{AtFlags, OFlag};
+    use nix::sys::stat::Mode;
+    use nix::unistd::{Gid, Uid, fchownat};
+
+    fn walk(folder: &mut Dir, uid: Option<Uid>, gid: Option<Gid>, first: &mut Option<nix::Error>) {
+        let names: Vec<_> = folder
+            .iter()
+            .flatten()
+            .map(|e| (e.file_name().to_owned(), e.file_type()))
+            .collect();
+        for (name, kind) in names {
+            if matches!(name.to_bytes(), b"." | b"..") {
+                continue;
+            }
+            // a running plugin may have removed it
+            let mut note = |e: nix::Error| {
+                if e != nix::Error::ENOENT {
+                    first.get_or_insert(e);
+                }
+            };
+            if let Err(e) = fchownat(
+                &*folder,
+                name.as_c_str(),
+                uid,
+                gid,
+                AtFlags::AT_SYMLINK_NOFOLLOW,
+            ) {
+                note(e);
+            }
+            if matches!(kind, Some(nix::dir::Type::Directory) | None) {
+                let flags = OFlag::O_DIRECTORY | OFlag::O_NOFOLLOW | OFlag::O_CLOEXEC;
+                match Dir::openat(&*folder, name.as_c_str(), flags, Mode::empty()) {
+                    Ok(mut below) => walk(&mut below, uid, gid, first),
+                    Err(nix::Error::ENOTDIR | nix::Error::ELOOP) => {} // of a kind the file system did not tell
+                    Err(e) => note(e),
+                }
+            }
+        }
+    }
+    let flags = OFlag::O_DIRECTORY | OFlag::O_CLOEXEC;
+    let mut first = None;
+    let mut top = Dir::open(folder, flags, Mode::empty())?;
+    walk(
+        &mut top,
+        uid.map(Uid::from_raw),
+        gid.map(Gid::from_raw),
+        &mut first,
+    );
+    first.map_or(Ok(()), |e| Err(e.into()))
+}
+
+#[cfg(unix)]
+fn is_root() -> bool {
+    nix::unistd::geteuid().is_root()
+}
+
+#[cfg(unix)]
+fn changes_plugins() -> bool {
+    std::env::var("CHOWN_PLUGIN_PATH").map_or(true, |v| v == "1")
+}
+
+#[cfg(unix)]
+fn user() -> io::Result<(Option<u32>, Option<u32>)> {
+    let ids = crate::host_user::ids();
+    let (uid, gid) = ids.ok_or_else(|| io::Error::other("the Steam user is unknown"))?;
+    Ok((Some(uid), Some(gid)))
+}
+
+#[cfg(unix)]
+fn set_mode(path: &Path) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755))
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::{MetadataExt, PermissionsExt, chown, symlink};
+
+    /// With `UNPRIVILEGED_USER`, the user the files go to (scripts/dev/check-rust.sh).
+    #[test]
+    #[ignore = "needs root"]
+    fn files_get_their_owners_and_links_lead_nowhere() {
+        assert!(is_root());
+        let user = user().unwrap().0.unwrap();
+        let home = std::env::temp_dir().join(format!("drl-owners-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        let plugins = home.join("plugins");
+        let outside = home.join("secret");
+        let put = |path: &Path, mode: u32| {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, "").unwrap();
+            fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+        };
+        put(&outside, 0o600);
+        let state = |path: &Path| {
+            let meta = fs::symlink_metadata(path).unwrap();
+            (meta.uid(), meta.mode() & 0o777)
+        };
+        for (folder, flags) in [("plain", "[]"), ("rooted", r#"["root"]"#)] {
+            let plugin = plugins.join(folder);
+            put(&plugin.join("bin/tool"), 0o644);
+            let json = plugin.join("plugin.json");
+            fs::write(&json, format!(r#"{{"flags": {flags}}}"#)).unwrap();
+            symlink(&outside, plugin.join("link")).unwrap();
+            for path in [&plugin, &plugin.join("bin"), &json] {
+                chown(path, Some(user), Some(user)).unwrap();
+            }
+        }
+        // a link in the data folder, and one in place of it
+        put(&home.join("data/plain/deep/file"), 0o644);
+        symlink(&outside, home.join("data/plain/deep/link")).unwrap();
+        symlink(home.join("card"), home.join("data/rooted")).unwrap();
+
+        plugins_folder(&plugins).unwrap();
+        prepare(&plugins, "plain", &home).unwrap();
+        prepare(&plugins, "rooted", &home).unwrap();
+
+        assert_eq!(state(&plugins), (0, 0o755));
+        for (folder, owner) in [("plain", user), ("rooted", 0)] {
+            let plugin = plugins.join(folder);
+            assert_eq!(state(&plugin), (0, 0o755));
+            assert_eq!(state(&plugin.join("plugin.json")), (0, 0o755));
+            assert_eq!(state(&plugin.join("bin/tool")), (owner, 0o755));
+            assert_eq!(state(&plugin.join("link")).0, owner);
+        }
+        assert_eq!(state(&outside), (0, 0o600));
+        for path in [
+            "data",
+            "logs/plain",
+            "settings/rooted",
+            "data/plain/deep/file",
+        ] {
+            assert_eq!(state(&home.join(path)).0, user, "{path}");
+        }
+        assert_eq!(state(&home.join("data/plain/deep/link")).0, user);
+        assert_eq!(state(&home.join("card")).0, user);
+        let _ = fs::remove_dir_all(&home);
+    }
+}

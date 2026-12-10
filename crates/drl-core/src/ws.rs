@@ -20,6 +20,7 @@ use tokio_tungstenite::tungstenite::protocol::{Role, WebSocketConfig};
 
 use crate::net;
 use crate::plugins::lock;
+use crate::refusals;
 use crate::routes::{RouteError, Routes};
 
 const CALL: i64 = 0;
@@ -94,6 +95,14 @@ impl LocalCalls {
     }
 
     pub fn on_frontend(&mut self, routes: &Routes, text: &str) -> Vec<Out> {
+        let mut out = self.sort(routes, text);
+        if routes.manager().hosted() {
+            out.retain(|out| matches!(out, Out::Frontend(_))); // what is left only concerns a backend's own calls
+        }
+        out
+    }
+
+    fn sort(&mut self, routes: &Routes, text: &str) -> Vec<Out> {
         self.heard = true;
         let Ok(msg) = serde_json::from_str::<Fields>(text) else {
             return vec![Out::Backend(text.to_owned())]; // `close` and anything else the backend handles
@@ -163,8 +172,24 @@ impl LocalCalls {
                 self.replies.insert(id, reply);
                 text.map_or(Answer::Later, Answer::Now)
             }
+            None if routes.manager().hosted() => {
+                let text = Self::refused(routes, msg, id);
+                let reply = Reply {
+                    token,
+                    text: Some(text.clone()),
+                };
+                self.replies.insert(id, reply);
+                Answer::Now(text)
+            }
             None => Answer::Backend,
         }
+    }
+
+    fn refused(routes: &Routes, msg: &Fields, id: i64) -> String {
+        let field = |key: &str| msg.get(key).map_or("null", |v| v.get());
+        let route: String = serde_json::from_str(field("route")).unwrap_or_default();
+        let args: Vec<Value> = serde_json::from_str(field("args")).unwrap_or_default();
+        refusals::call(routes, &route, &args, id)
     }
 
     /// `None`: the backend's call. `Some(None)`: answered later.

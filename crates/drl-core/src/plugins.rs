@@ -15,8 +15,9 @@ use tokio::task::JoinHandle;
 use crate::ws::{Fields, LocalCalls};
 
 /// The backend's text (plugin.py).
-const CRASHED: &str = "backend stopped unexpectedly; reload the plugin to start it again";
-const STOPPED: &str = "Plugin has been stopped";
+pub(crate) const CRASHED: &str =
+    "backend stopped unexpectedly; reload the plugin to start it again";
+pub(crate) const STOPPED: &str = "Plugin has been stopped";
 /// How long the last replies of a crashed process may take to be read.
 const LAST_REPLIES: Duration = Duration::from_secs(1);
 
@@ -37,6 +38,8 @@ type Pending = Arc<Mutex<HashMap<u64, Call>>>;
 
 struct Running {
     label: String,
+    #[cfg(unix)]
+    socket: std::path::PathBuf,
     lines: mpsc::UnboundedSender<String>,
     pending: Pending,
     ended: Arc<AtomicBool>,
@@ -77,10 +80,11 @@ impl Processes {
             (true, [kwargs]) if kwargs.get().starts_with('{') => kwargs.get().to_owned(),
             _ => return false,
         };
-        // a line break can only be formatting between values, but it would end the message on the plugin's socket
-        if method_name.starts_with('_') || args.contains('\n') {
+        if method_name.starts_with('_') {
             return false;
         }
+        // a line break can only be formatting between values, but it would end the message on the plugin's socket
+        let args = args.replace(['\n', '\r'], " ");
         let mut running = lock(&self.running);
         let Some(plugin) = running.get_mut(&name) else {
             return false;
@@ -117,7 +121,7 @@ impl Processes {
         let pending = Pending::default();
         let ended = Arc::new(AtomicBool::new(false));
         let connection = tokio::spawn(connection(
-            socket,
+            socket.clone(),
             to_plugin,
             Reader {
                 name: name.to_owned(),
@@ -131,6 +135,7 @@ impl Processes {
             name.to_owned(),
             Running {
                 label: label.to_owned(),
+                socket,
                 lines,
                 pending,
                 ended,
@@ -149,6 +154,24 @@ impl Processes {
         if let Some(old) = old {
             self.stop(old);
         }
+    }
+
+    /// Tells the plugin that it is stopped for good, so it runs `_uninstall` too; waits until it knows, or a second.
+    #[cfg(unix)]
+    pub async fn announce_uninstall(&self, name: &str) {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let Some(socket) = lock(&self.running).get(name).map(|p| p.socket.clone()) else {
+            return;
+        };
+        let tell = async {
+            let mut plugin = tokio::net::UnixStream::connect(socket).await?;
+            plugin
+                .write_all(b"{\"uninstall\": true, \"confirm\": true}\n")
+                .await?;
+            // the whole answer: closing before it is read would be an error in the plugin
+            BufReader::new(plugin).read_line(&mut String::new()).await
+        };
+        let _ = tokio::time::timeout(Duration::from_secs(1), tell).await;
     }
 
     fn stop(&self, plugin: Running) {

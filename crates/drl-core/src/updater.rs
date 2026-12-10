@@ -256,25 +256,12 @@ impl Updater {
 
     /// The setting `branch`; not set yet: as the installed version is.
     fn wants_prereleases(&self, version: &str) -> Result<bool, String> {
-        let branch = self
-            .manager
-            .settings(|s| match s.get("branch").and_then(Value::as_i64) {
-                Some(branch) if branch != -1 => branch,
-                _ => {
-                    let branch = i64::from(version.starts_with('v') && version.contains("-pre"));
-                    if let Err(e) = s.set("branch", branch.into()) {
-                        eprintln!("core: cannot write the update channel: {e}");
-                    }
-                    branch
-                }
-            });
-        match branch {
+        match channel(&self.manager, version) {
             None | Some(0) => Ok(false),
             Some(1) => Ok(true),
             Some(_) => Err("no valid branch found".into()),
         }
     }
-
     // ---- updating ----
 
     /// `args`: empty for the newest version, or the number and commit of a pull request.
@@ -767,4 +754,18 @@ async fn answers(address: &str) -> io::Result<bool> {
     let mut status = [0; 12];
     stream.read_exact(&mut status).await?;
     Ok(status.ends_with(b" 200"))
+}
+
+/// The update channel from the settings; the first time the one this version belongs to, as in Decky.
+pub(crate) fn channel(manager: &Manager, version: &str) -> Option<i64> {
+    manager.settings(|s| match s.get("branch").and_then(Value::as_i64) {
+        Some(branch) if branch != -1 => branch,
+        _ => {
+            let branch = i64::from(version.starts_with('v') && version.contains("-pre"));
+            if let Err(e) = s.set("branch", branch.into()) {
+                eprintln!("core: cannot write the update channel: {e}");
+            }
+            branch
+        }
+    })
 }

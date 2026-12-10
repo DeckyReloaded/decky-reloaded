@@ -44,7 +44,7 @@ impl Settings {
         &self.path
     }
 
-    /// Re-reads the file. Like Decky, a missing, empty or broken file only logs and leaves the settings empty.
+    /// Re-reads the file. Like Decky, a missing or broken file only logs and leaves the settings empty.
     pub fn read(&mut self) {
         match fs::read(&self.path)
             .map_err(|e| e.to_string())
@@ -83,6 +83,9 @@ impl Settings {
 }
 
 fn parse(bytes: &[u8]) -> Result<Map<String, Value>, String> {
+    if bytes.is_empty() {
+        return Ok(Map::new()); // as `open` makes it: nothing was set yet
+    }
     match serde_json::from_slice(bytes).map_err(|e| e.to_string())? {
         Value::Object(map) => Ok(map),
         // shortcut: Python would keep a non-object value and fail on the first get; treating it as empty is enough

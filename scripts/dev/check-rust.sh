@@ -24,6 +24,11 @@ cargo test --workspace --target $musl --no-run --message-format=json 2>/dev/null
 script='ok=0; while IFS= read -r t; do r=$("$t" 2>&1 | grep -E "test result|panicked"); echo "Linux $(basename "$t"): $r";
         echo "$r" | grep -q "test result: ok" || ok=1; done; exit $ok'
 MSYS_NO_PATHCONV=1 wsl.exe -e bash -c "$script" < "$list" || failed+=("tests (Linux, WSL)")
+# what only root can do: owners of plugin files, given to WSL's own user
+user=$(MSYS_NO_PATHCONV=1 wsl.exe -e whoami | tr -d '\r')
+owners=$(grep -E '/drl_core-[0-9a-f]{16}$' "$list" | MSYS_NO_PATHCONV=1 wsl.exe -u root -e \
+    env UNPRIVILEGED_USER="$user" bash -c 'while IFS= read -r t; do "$t" --ignored owners 2>&1; done')
+echo "$owners" | grep -q "ok. 1 passed" || { echo "$owners"; failed+=("owners (Linux, root)"); }
 rm -f "$list"
 
 cargo deny check 2>&1 | tail -1 | grep -q "advisories ok, bans ok, licenses ok, sources ok" || failed+=("cargo deny")

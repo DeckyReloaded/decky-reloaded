@@ -1,11 +1,15 @@
 //! `utilities/filepicker_ls`, as the backend does it (`utilities.py`, `Utilities.filepicker_ls`; CONTRACT.md §3.3).
-//! `parse` returns `None` for arguments it does not take on (a regex filter, unusual types): the backend answers.
+//! `parse` returns `None` for arguments it does not take on (unusual types): the backend answers.
 
 use std::cmp::Ordering;
-use std::path::PathBuf;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use serde_json::{Value, json};
+
+use crate::legacy::python_repr;
+use crate::routes::RouteError;
 
 pub struct Query {
     path: Option<String>,
@@ -15,7 +19,6 @@ pub struct Query {
     include_hidden: bool,
     order: String,
     ascending_flag: bool,
-    /// Literal text: Python's `re.search` of a pattern without special characters is a substring search.
     filter_for: Option<String>,
     page: u64,
     max: u64,
@@ -59,12 +62,6 @@ pub fn parse(args: &[Value]) -> Option<Query> {
     let order = parts.next()?.to_owned();
     let ascending_flag = parts.next()? == "asc";
     let filter_for = opt_str(arg(6))?;
-    const SPECIAL: &[char] = &[
-        '.', '^', '$', '*', '+', '?', '{', '}', '[', ']', '\\', '|', '(', ')',
-    ];
-    if filter_for.as_deref().is_some_and(|f| f.contains(SPECIAL)) {
-        return None;
-    }
     Some(Query {
         path: opt_str(arg(0))?,
         include_files: flag(1, true)?,
@@ -88,20 +85,24 @@ struct Entry {
     created: f64,
 }
 
-/// `None` when the folder cannot be listed: the backend answers with its own error.
-pub fn list(q: &Query, home: impl FnOnce() -> Option<String>) -> Option<Value> {
+/// `None`: the user has no home folder.
+pub fn list(q: &Query, home: impl FnOnce() -> Option<String>) -> Option<Result<Value, RouteError>> {
     let path = match &q.path {
         Some(p) => p.clone(),
         None => home()?,
     };
-    let dir = std::fs::canonicalize(&path).ok()?;
+    let dir = std::fs::canonicalize(&path).unwrap_or_else(|_| PathBuf::from(&path));
     let mut files = vec![];
     let mut folders = vec![];
-    for item in std::fs::read_dir(&dir).ok()? {
+    let items = match std::fs::read_dir(&dir) {
+        Ok(items) => items,
+        Err(e) => return Some(Err(python_error(&e, &dir))),
+    };
+    for item in items {
         let Ok(item) = item else { continue };
-        // a name that is not UTF-8 reaches the frontend differently from the backend's JSON: leave the folder to it
-        let name = item.file_name().into_string().ok()?;
-        let full = dir.join(&name);
+        let full = item.path();
+        // shortcut: a file whose name is not UTF-8 is shown but cannot be picked; Decky could, worth it if one shows up
+        let name = item.file_name().to_string_lossy().into_owned();
         let Ok(meta) = std::fs::metadata(&full) else {
             continue; // missing (a broken link) or inaccessible
         };
@@ -124,7 +125,10 @@ pub fn list(q: &Query, home: impl FnOnce() -> Option<String>) -> Option<Value> {
         }
     }
     if let Some(f) = &q.filter_for {
-        files.retain(|e| e.name.contains(f.as_str()));
+        match regex_lite::Regex::new(f) {
+            Ok(pattern) => files.retain(|e| pattern.is_match(&e.name)),
+            Err(_) => files.retain(|e| e.name.contains(f.as_str())), // as Decky does with one Python cannot read
+        }
     }
     sort(&q.order, q.ascending_flag, &mut files, &mut folders);
     let all: Vec<Value> = folders
@@ -143,7 +147,26 @@ pub fn list(q: &Query, home: impl FnOnce() -> Option<String>) -> Option<Value> {
         .collect();
     let start = ((q.page - 1).saturating_mul(q.max)).min(all.len() as u64) as usize;
     let end = (q.page.saturating_mul(q.max)).min(all.len() as u64) as usize;
-    Some(json!({"realpath": path, "files": all[start..end.max(start)], "total": all.len()}))
+    Some(Ok(
+        json!({"realpath": path, "files": all[start..end.max(start)], "total": all.len()}),
+    ))
+}
+
+/// The error as Python names and words it.
+fn python_error(e: &std::io::Error, path: &Path) -> RouteError {
+    let name = match e.kind() {
+        ErrorKind::NotFound => "FileNotFoundError",
+        ErrorKind::PermissionDenied => "PermissionError",
+        ErrorKind::NotADirectory => "NotADirectoryError",
+        _ => "OSError",
+    };
+    let (text, code) = (e.to_string(), e.raw_os_error().unwrap_or_default());
+    let text = text.split(" (os error").next().unwrap_or_default();
+    let path = python_repr(&path.to_string_lossy());
+    RouteError {
+        name,
+        message: format!("[Errno {code}] {text}: {path}"),
+    }
 }
 
 /// Python's `splitext(name)[1].lstrip('.').upper() in [e.upper() for e in include_ext]`, or no filter.
@@ -237,6 +260,13 @@ mod tests {
         }
     }
 
+    fn listed(q: &Query) -> Value {
+        let Some(Ok(list)) = list(q, || None) else {
+            panic!("not listed")
+        };
+        list
+    }
+
     /// `nulls` default arguments, then `last`.
     fn after(nulls: usize, last: Value) -> Vec<Value> {
         let mut v = vec![Value::Null; nulls];
@@ -261,7 +291,6 @@ mod tests {
         assert!(parse(&all).is_some());
         assert!(parse(&[json!(1)]).is_none()); // path of another type
         assert!(parse(&after(1, json!(1))).is_none()); // a number for a flag
-        assert!(parse(&after(6, json!("a.*"))).is_none()); // a regex filter
         assert!(parse(&after(5, json!("name"))).is_none()); // no "_" in order_by
         assert!(parse(&after(7, json!(0))).is_none()); // page 0
     }
@@ -284,7 +313,7 @@ mod tests {
             json!("name_asc"),
         ])
         .unwrap();
-        let out = list(&q, || None).unwrap();
+        let out = listed(&q);
         let names: Vec<&str> = out["files"]
             .as_array()
             .unwrap()
@@ -314,10 +343,29 @@ mod tests {
             json!(1),
         ])
         .unwrap();
-        let out = list(&q, || None).unwrap();
+        let out = listed(&q);
         assert_eq!(out["total"], 3); // "Zeta", "alpha", "a.txt" contain "a"
         assert_eq!(out["files"].as_array().unwrap().len(), 1);
         assert_eq!(out["files"][0]["isdir"], json!(false));
+
+        // the filter is a regular expression, or else plain text
+        for (filter, total) in [("^[ab]\\.", 2), ("(a", 0), ("\\.(?i:iso)$", 1)] {
+            let mut args = after(6, json!(filter));
+            args[0] = json!(dir.to_string_lossy());
+            (args[1], args[2], args[4]) = (json!(true), json!(true), json!(false));
+            args[5] = json!("name_desc");
+            let files = listed(&parse(&args).unwrap())["files"].clone();
+            let files = files.as_array().unwrap().iter();
+            assert_eq!(
+                files.filter(|f| f["isdir"] == false).count(),
+                total,
+                "{filter}"
+            );
+        }
         let _ = std::fs::remove_dir_all(&dir);
+        let Some(Err(e)) = list(&q, || None) else {
+            panic!("the folder is gone")
+        };
+        assert_eq!(e.name, "FileNotFoundError");
     }
 }

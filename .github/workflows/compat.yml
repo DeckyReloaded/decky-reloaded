@@ -30,8 +30,8 @@ jobs:
       fail-fast: false
       matrix:
         mode: [user, root]
-        # core: the Rust core on the public port, the Python backend behind it
-        front: [python, core]
+        # core: the Rust core on the public port, the Python backend behind it; host: only the Python host behind it
+        front: [python, core, host]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,7 +50,7 @@ jobs:
         if: matrix.mode == 'user' && matrix.front == 'python'
         run: '"$RUNNER_TEMP/venv/bin/python" -W error -m unittest discover -s tests/compat -v'
       - name: Build the Rust core
-        if: matrix.front == 'core'
+        if: matrix.front != 'python'
         run: |
           rustup target add x86_64-unknown-linux-musl
           cargo build --locked --release -p drl-core --target x86_64-unknown-linux-musl
@@ -62,7 +62,8 @@ jobs:
           py="$RUNNER_TEMP/venv/bin/python"
           baseline="tests/compat/baseline/decky-374ac9b-$MODE.json"
           args=(--out "$RUNNER_TEMP/result-$MODE-$FRONT.json")
-          [ "$FRONT" = core ] && args+=(--core target/x86_64-unknown-linux-musl/release/drl-core)
+          [ "$FRONT" = python ] || args+=(--core target/x86_64-unknown-linux-musl/release/drl-core)
+          [ "$FRONT" = host ] && args+=(--host)
           # shortcut: no root baseline until one is recorded on Linux as root; until then root only records.
           [ -f "$baseline" ] && args+=(--compare "$baseline")
           if [ "$MODE" = root ]; then

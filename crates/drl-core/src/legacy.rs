@@ -7,12 +7,14 @@ use crate::routes::RouteError;
 
 pub(crate) const HTTP_REQUEST: &str = "utilities/http_request";
 
-/// The same call as a route with positional arguments. `None`: the backend's, also when Python would refuse the
-/// arguments: its error messages stay the reference.
-pub(crate) fn call(name: &str, given: &Map<String, Value>) -> Option<(&'static str, Vec<Value>)> {
+/// The same call as a route with positional arguments, or why Python refuses it, in its words.
+pub(crate) fn call(
+    name: &str,
+    given: &Map<String, Value>,
+) -> Result<(&'static str, Vec<Value>), String> {
     const REQUIRED: Option<Value> = None;
     let (route, parameters): (_, Vec<(&str, Option<Value>)>) = match name {
-        "ping" => return Some(("utilities/ping", vec![])), // takes and ignores any
+        "ping" => return Ok(("utilities/ping", vec![])), // takes and ignores any
         "get_user_info" => ("utilities/get_user_info", vec![]),
         "get_setting" => (
             "utilities/settings/get",
@@ -62,25 +64,84 @@ pub(crate) fn call(name: &str, given: &Map<String, Value>) -> Option<(&'static s
                 ("timeout", Some(Value::Null)),
             ],
         ),
-        _ => return None,
+        _ => return Err(python_repr(name)), // a KeyError
     };
-    if given
+    let method = python_name(name);
+    if let Some(key) = given
         .keys()
-        .any(|key| !parameters.iter().any(|(name, _)| name == key))
+        .find(|key| !parameters.iter().any(|(name, _)| name == key))
     {
-        return None;
+        return Err(format!(
+            "{method} got an unexpected keyword argument '{key}'"
+        ));
     }
-    let args = parameters
-        .into_iter()
-        .map(|(name, default)| given.get(name).cloned().or(default));
-    Some((route, args.collect::<Option<_>>()?))
+    let mut args = vec![];
+    let mut missing = vec![];
+    for (name, default) in parameters {
+        match given.get(name).cloned().or(default) {
+            Some(value) => args.push(value),
+            None => missing.push(format!("'{name}'")),
+        }
+    }
+    let names = match missing.as_slice() {
+        [] => return Ok((route, args)),
+        [one] => one.clone(),
+        [one, two] => format!("{one} and {two}"),
+        [first @ .., last] => format!("{}, and {last}", first.join(", ")),
+    };
+    let (count, s) = (missing.len(), if missing.len() == 1 { "" } else { "s" });
+    Err(format!(
+        "{method} missing {count} required positional argument{s}: {names}"
+    ))
+}
+
+/// What Python says when the arguments are not a JSON object.
+pub(crate) fn not_named(name: &str, given: &Value) -> String {
+    if let Err(unknown) = call(name, &Map::new())
+        && unknown == python_repr(name)
+    {
+        return unknown;
+    }
+    let kind = match given {
+        Value::Null => "NoneType",
+        Value::Bool(_) => "bool",
+        Value::Number(n) if n.is_f64() => "float",
+        Value::Number(_) => "int",
+        Value::String(_) => "str",
+        Value::Array(_) => "list",
+        Value::Object(_) => "dict",
+    };
+    let method = python_name(name);
+    format!("decky_loader.utilities.{method} argument after ** must be a mapping, not {kind}")
+}
+
+fn python_name(name: &str) -> String {
+    let suffix = if name == "http_request" {
+        "_legacy"
+    } else {
+        ""
+    };
+    format!("Utilities.{name}{suffix}()")
+}
+
+/// A text as Python shows it in errors.
+pub(crate) fn python_repr(text: &str) -> String {
+    let text = text.replace('\\', "\\\\");
+    if text.contains('\'') && !text.contains('"') {
+        return format!("\"{text}\"");
+    }
+    format!("'{}'", text.replace('\'', "\\'"))
 }
 
 pub(crate) fn answer(result: Result<Value, RouteError>) -> Value {
     match result {
         Ok(result) => json!({"result": result, "success": true}),
-        Err(e) => json!({"result": e.message, "success": false}),
+        Err(e) => failed(&e.message),
     }
+}
+
+pub(crate) fn failed(message: &str) -> Value {
+    json!({"result": message, "success": false})
 }
 
 #[cfg(test)]
@@ -92,20 +153,36 @@ mod tests {
         let call = |name: &str, args: Value| super::call(name, args.as_object().unwrap());
         assert_eq!(
             call("http_request", json!({"url": "u", "method": "GET"})),
-            Some((
+            Ok((
                 HTTP_REQUEST,
                 vec!["GET".into(), "u".into(), json!({}), Value::Null]
             ))
         );
-        assert!(call("ping", json!({"anything": 1})).is_some());
+        assert!(call("ping", json!({"anything": 1})).is_ok());
         assert_eq!(
             call("filepicker_ls", json!({"max": 5})).unwrap().1[8],
             json!(5)
         );
-        // a required one is missing, an unknown one, not the core's
-        assert!(call("get_setting", json!({"key": "a"})).is_none());
-        assert!(call("get_user_info", json!({"x": 1})).is_none());
-        assert!(call("execute_in_tab", json!({})).is_none());
-        assert!(call("nothing", json!({})).is_none());
+        for (name, args, error) in [
+            (
+                "get_setting",
+                json!({"key": "a"}),
+                "Utilities.get_setting() missing 1 required positional argument: 'default'",
+            ),
+            (
+                "get_user_info",
+                json!({"x": 1}),
+                "Utilities.get_user_info() got an unexpected keyword argument 'x'",
+            ),
+            (
+                "execute_in_tab",
+                json!({}),
+                "Utilities.execute_in_tab() missing 3 required positional arguments: 'tab', 'run_async', and 'code'",
+            ),
+            ("it's", json!({}), "\"it's\""),
+        ] {
+            assert_eq!(call(name, args).unwrap_err(), error);
+        }
+        assert_eq!(not_named("nothing", &json!([])), "'nothing'");
     }
 }

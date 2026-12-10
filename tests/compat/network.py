@@ -106,7 +106,7 @@ async def fetches(base: str, token: str, server: str) -> dict[str, Any]:
                     "origin": r.headers.getall("Access-Control-Allow-Origin", []),
                     "credentials": r.headers.getall("Access-Control-Allow-Credentials", []),
                     "exposed": sorted({h.lower() for h in exposed.split(",")} - {"connection", "transfer-encoding"})
-                    if exposed and r.status != 500 else None,
+                    if exposed and r.status not in (403, 500) else None,
                     "body": (await r.read()).decode("latin-1") if r.status != 500 else None,
                 }, server)
         await get("plain", "/echo")

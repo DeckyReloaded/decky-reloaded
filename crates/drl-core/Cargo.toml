@@ -19,6 +19,7 @@ http-body-util = "0.1"
 httpdate = "1"
 hyper = { version = "1", features = ["http1", "server", "client"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
+regex-lite = "0.1"
 rustls-graviola = { version = "0.4", default-features = false }
 serde_json = { version = "1.0.157", features = ["raw_value"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "signal", "process", "sync", "time"] }
@@ -28,7 +29,7 @@ webpki-roots = "1"
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.30", default-features = false, features = ["signal", "user"] }
+nix = { version = "0.30", default-features = false, features = ["dir", "fs", "signal", "user"] }
 
 [lints]
 workspace = true

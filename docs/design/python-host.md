@@ -1,7 +1,7 @@
 # The Python host: a whole CPython instead of PyInstaller
 
-Step 7 of [plugin-host.md](plugin-host.md). Status: design; the host program is
-written and tested (`forkhost.py`), but nothing starts it yet.
+Step 7 of [plugin-host.md](plugin-host.md). Status: piece a is done: the core runs plugins through
+the host (`forkhost.py`) when it is started with `backend/host.py` instead of `main.py`. The old backend is still the default.
 
 After this step the core does everything but run plugins. Python is left with one small program, the host, which forks a
 process per plugin. `PluginLoader`, PyInstaller, `aiohttp`'s server and Decky's backend are gone.
@@ -24,6 +24,14 @@ development machine.
 
 `/var`, where the programs are, has 230 MiB on SteamOS, 126 MiB of them free. The whole standalone CPython takes 113 MiB, so it has
 to be cut, and two of them must not be kept without a need.
+
+The same with the host, 2026-12-10, CPython 3.14.10 from `python-build-standalone`, two runs:
+
+| | Backend | Host |
+|---|---|---|
+| all processes, PSS | 402 MiB | 323 and 338 MiB |
+| the host or backend says `hello` after | 0.70 s | 0.25 s |
+| all plugins started after | 1.87 s | 0.69 and 0.80 s |
 
 ## Files
 
@@ -83,12 +91,13 @@ from [plugin-host.md](plugin-host.md), "Channel", protocol 4:
 
 | direction | type | fields | effect |
 |---|---|---|---|
-| host → core | `hello` | `protocol: 4`, `python` | ready |
+| host → core | `hello` | `protocol: 4`, `python`; until piece b also what the backend told: `token`, `user_agent`, `files`, `version`, `repo`, `branch`, `pr` | ready |
 | core → host | `start` | `id`, `name`, `flags`, `file` (its `main.py`), `folder`, `plugins` (the folder of all plugins), `version`, `author`, `api_version` | forks the plugin |
 | core → host | `stop` | `pid` | SIGTERM, SIGKILL after 5 s |
 | host → core | `plugin_started`, `plugin_exited` | as in version 3, the first with the `id` of `start` | |
 | host → core | `start_failed` | `id`, `name`, `error` | no process was made |
 
+- The process title is set before anything else: the library for it looks next to the environment, which then changes.
 - Only the host signals plugin processes, because only it knows whether a pid was already reaped.
 - `uninstall` is still told through the plugin's own socket first; the core does that.
 - The core gone, or SIGTERM: the host ends every plugin, then itself. A host that was killed cannot do that, so the core ends them and starts over, like today when the backend ends.
@@ -112,6 +121,18 @@ does not (a number where it wants true or false) must work. In the full test of 
 refusals were left: operations on a plugin that is not loaded, and calls to one that is not loaded or has no `main.py`.
 The test calls few of the routes, so odd arguments need tests of their own.
 
+Done with piece a, because the contract test needs it: the refusals (`refusals.rs`), Steam's CORS questions, regular expressions
+in the file picker, `params` and forms in `http_request`. Left for piece b, refused by the core with the host:
+
+- addresses ending in `.local` (found by the system's resolver, which a static program lacks), with a password, IPv6 or
+  not ASCII;
+- other options of `http_request` (`cookies`, `allow_redirects`, …) and `Accept-Encoding` with `br`;
+- arguments of an unusual type.
+
+**Owners.** As root, Decky sets the modes of a plugin's files through links, so a link in a plugin's folder changes a
+file anywhere. The core never follows one there: it first takes the folder from the top, so the user cannot put a link in a
+file's place meanwhile, and gives it back from the bottom.
+
 **CPUs without AVX2 or ADX** are no longer supported (owner's decision, 2026-12-10). The core says so in the log
 and stops; the installer checks before it changes anything.
 
@@ -122,7 +143,7 @@ them.
 
 | Piece | What | Works alone |
 |---|---|---|
-| a. host | host program, protocol 4, plugin folders, `sys.path`; with today's CPython from the development tools | the old backend stays the default, the host behind a switch; contract and full tests with both |
+| a. host: done | host program, protocol 4, plugin folders, `sys.path`, refusals | the old backend stays the default, the host when the core is given `host.py`; contract test with both, full test on a sample |
 | b. the rest | file watcher, start, built-in files, calls left over | no call reaches Python any more |
 | c. packing | building `python-…`, releases, installer, updater, unit; Decky's backend and PyInstaller are deleted | |
 | d. proof | memory and start before and after, the full test, parts A and B | |

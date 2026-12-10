@@ -37,9 +37,13 @@ All notable changes to DeckyReloaded, newest first.
 - Developer settings: the text fields sit below their buttons, as in Decky Loader 4.0.
 - With React DevTools enabled, startup no longer shows a notice and waits 5 seconds.
 - Decky's store counts only installs of plugins found in that store; it no longer hears of plugins from other sources.
-- Plugins share one host process for the loader's own code, so each plugin's process uses about 20 MiB less memory
-  (397 instead of 664 MiB with 18 plugins on a Legion Go 2). Plugins still run in their own processes.
-- The loader starts faster: the last of 19 plugins is loaded after 1.35 s instead of 1.8 s on a Legion Go 2.
+- The loader and its plugins use half the memory: 320 MiB with 19 plugins on a Legion Go 2, before 664 MiB with 18. Plugins still
+  run in their own processes; the code they share is in memory once.
+- The loader starts faster: the last of 19 plugins is loaded after 0.8 s instead of 1.8 s on a Legion Go 2.
+- Updates of DeckyReloaded are small: 4 MB instead of 29, except when its Python changes too.
+- DeckyReloaded brings its own Python, in `/opt/decky-reloaded`. Going back to Decky Loader removes it.
+- A CPU with AVX2 and ADX is needed (Intel since Broadwell, AMD since Zen). The installer says so before it changes anything.
+- There are no more builds for Windows and macOS; DeckyReloaded never had an installer for them.
 - Turning a plugin back on no longer waits a second first.
 - The first call to a plugin after its backend starts no longer waits 2 seconds (about 0.05 s on a Legion Go 2).
 - Events a plugin's backend sends right after its start reach its panel; before, those of the first 2 seconds were lost.

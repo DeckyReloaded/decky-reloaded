@@ -6,11 +6,13 @@ state in files.  python3.14 -W error -m unittest discover -s tests/installer
 
 import hashlib
 import http.server
+import io
 import json
 import os
 import shutil
 import socket
 import subprocess
+import tarfile
 import tempfile
 import threading
 import unittest
@@ -52,6 +54,21 @@ class Token(http.server.BaseHTTPRequestHandler):
         pass
 
 
+def packed(files: dict[str, bytes]) -> bytes:
+    """One folder, as scripts/pack.sh packs it."""
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w:gz") as tar:
+        for name, data in files.items():
+            info = tarfile.TarInfo(f"x/{name}")
+            info.size, info.mode = len(data), 0o755
+            tar.addfile(info, io.BytesIO(data))
+    return out.getvalue()
+
+
+def program(core: bytes, python="python-1") -> bytes:
+    return packed({"drl-core": core, "python": f"{python}\n".encode(), DRL: (REPO / "dist" / DRL).read_bytes()})
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -72,16 +89,15 @@ class InstallerTest(unittest.TestCase):
         stub = self.tmp / "systemctl"
         stub.write_text(STUB)
         stub.chmod(0o755)
-        self.binary = self.tmp / "PluginLoader-build"
-        self.binary.write_bytes(b"\x7fELF fake loader")
-        self.sha = hashlib.sha256(self.binary.read_bytes()).hexdigest()
-        self.core = self.tmp / "drl-core-build"
-        self.core.write_bytes(b"\x7fELF fake core")
-        self.local = ["--file", str(self.binary), "--core-file", str(self.core)]
+        self.build(b"fake core")
+        self.sha = hashlib.sha256(self.program.read_bytes()).hexdigest()
+        self.local = ["--file", str(self.program), "--python-file", str(self.python)]
+        cpuinfo = self.tmp / "cpuinfo"
+        cpuinfo.write_text("processor : 0\nflags\t\t: fpu aes avx avx2 adx bmi1 bmi2 pclmulqdq\n")
         self.port = free_port()
         self.server = None
         self.env = {**os.environ, "DRL_SYSROOT": str(self.root), "DRL_SYSTEMCTL": str(stub),
-                    "STUB_STATE": str(self.state), "DRL_USER": "deck", "DRL_USER_HOME": str(self.home),
+                    "STUB_STATE": str(self.state), "DRL_ARCH": "x86_64", "DRL_CPUINFO": str(cpuinfo), "DRL_USER": "deck", "DRL_USER_HOME": str(self.home),
                     "DRL_PORT": str(self.port), "DRL_HEALTH_TIMEOUT": "3"}
 
     def tearDown(self):
@@ -89,6 +105,18 @@ class InstallerTest(unittest.TestCase):
             self.server.shutdown()
             self.server.server_close()
         subprocess.run(["rm", "-rf", str(self.tmp)], check=False)
+
+    def build(self, core, python="python-1"):
+        self.program = self.tmp / "decky-reloaded-x86_64.tar.gz"
+        self.program.write_bytes(program(core, python))
+        self.python = self.tmp / f"{python}-x86_64.tar.gz"
+        self.python.write_bytes(packed({"bin/python3.14": python.encode()}))
+
+    def pythons(self):
+        return sorted(p.name for p in (self.root / "opt/decky-reloaded").iterdir())
+
+    def assert_nothing_left(self):
+        self.assertEqual(list(self.drl_dir.iterdir()) + self.pythons(), [])
 
     def serve_token(self):
         self.server = http.server.HTTPServer(("127.0.0.1", self.port), Token)
@@ -125,20 +153,23 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.unit_state(DRL), (True, True))
         self.assertEqual(self.unit_state(DECKY), (False, False))
-        self.assertEqual((self.drl_dir / "PluginLoader").read_bytes(), self.binary.read_bytes())
-        self.assertEqual((self.drl_dir / "drl-core").read_bytes(), self.core.read_bytes())
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"fake core")
+        self.assertTrue(os.access(self.drl_dir / "app/drl-core", os.X_OK))
+        self.assertEqual(sorted(p.name for p in self.drl_dir.iterdir()),
+                         ["app", "app-a", "decky-was-enabled", DECKY + ".decky"])
+        self.assertEqual((self.root / "opt/decky-reloaded/python-1/bin/python3.14").read_bytes(), b"python-1")
         self.assertEqual((self.drl_dir / "decky-was-enabled").read_text().strip(), "yes")
         unit = (self.root / "etc/systemd/system" / DRL).read_text()
         self.assertIn(f"Environment=UNPRIVILEGED_PATH={self.home}/homebrew\n", unit)
         # plugins restart the loader by Decky Loader's name: it is our service now
         self.assertEqual(os.readlink(self.root / "etc/systemd/system" / DECKY), DRL)
         self.assertNotIn(DECKY, unit)  # a service cannot conflict with itself
-        self.assertIn("ExecStart=/var/lib/decky-reloaded/drl-core -- /var/lib/decky-reloaded/PluginLoader\n", unit)
+        self.assertIn("ExecStart=/var/lib/decky-reloaded/app/drl-core\n", unit)
         self.assertEqual(self.user_file.read_text(), '{"keep": true}')
         self.assertTrue((self.home / "homebrew/services/PluginLoader").exists())
         self.assertTrue((self.home / ".steam/steam/.cef-enable-remote-debugging").exists())
 
-    def test_embedded_unit_matches_dist_file(self):
+    def test_unit_comes_from_the_build(self):
         self.serve_token()
         self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         dist = (REPO / "dist" / DRL).read_text().replace("${HOMEBREW_FOLDER}", f"{self.home}/homebrew")
@@ -151,26 +182,38 @@ class InstallerTest(unittest.TestCase):
         self.assertIn("checksum mismatch", r.stderr)
         self.assertEqual(self.unit_state(DECKY), (True, True))
         self.assertFalse((self.root / "etc/systemd/system" / DRL).exists())
-        self.assertFalse((self.drl_dir / "PluginLoader").exists())
+        self.assert_nothing_left()
 
-    def test_core_checksum_mismatch_changes_nothing(self):
+    def test_python_checksum_mismatch_changes_nothing(self):
         self.install_decky()
-        r = self.run_script("install", *self.local, "--sha256", self.sha, "--core-sha256", "0" * 64)
+        r = self.run_script("install", *self.local, "--sha256", self.sha, "--python-sha256", "0" * 64)
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("checksum mismatch for drl-core", r.stderr)
+        self.assertIn("checksum mismatch for python", r.stderr)
         self.assertEqual(self.unit_state(DECKY), (True, True))
-        self.assertEqual(list(self.drl_dir.iterdir()), [])
+        self.assert_nothing_left()
 
-    def test_local_install_needs_the_core(self):
+    def test_local_install_needs_the_right_python(self):
         self.install_decky()
-        r = self.run_script("install", "--file", str(self.binary))
+        for args in ([], ["--python-file", str(self.program)]):
+            r = self.run_script("install", "--file", str(self.program), *args)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("--python-file with python-1-x86_64.tar.gz", r.stderr)
+            self.assertEqual(self.unit_state(DECKY), (True, True))
+            self.assert_nothing_left()
+
+    def test_old_cpu_changes_nothing(self):
+        self.install_decky()
+        Path(self.env["DRL_CPUINFO"]).write_text("flags : fpu aes avx avx2 bmi1 bmi2 pclmulqdq\n")
+        r = self.run_script("install", *self.local)
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("--core-file", r.stderr)
+        self.assertIn("too old for DeckyReloaded (it has no adx)", r.stderr)
         self.assertEqual(self.unit_state(DECKY), (True, True))
+        self.assertFalse(self.drl_dir.exists())
 
     def fake_github(self, assets, digest_of=None):
         """A curl on PATH that serves one release with `assets` ({name: bytes}); real curl for localhost."""
         gh = self.tmp / "gh"
+        shutil.rmtree(gh, ignore_errors=True)
         (gh / "files").mkdir(parents=True)
         listed = []
         for name, data in assets.items():
@@ -181,8 +224,8 @@ class InstallerTest(unittest.TestCase):
         (gh / "releases.json").write_text(json.dumps(
             [{"tag_name": "v0.1.0", "draft": False, "prerelease": False, "assets": listed}]))
         bin_dir = self.tmp / "bin"
-        bin_dir.mkdir()
-        real = shutil.which("curl")
+        bin_dir.mkdir(exist_ok=True)
+        real = "/usr/bin/curl"
         (bin_dir / "curl").write_text(f"""#!/usr/bin/env bash
 all=("$@"); out=""; url=""
 while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; -H|--max-time) shift ;; -*) ;; *) url="$1" ;; esac; shift; done
@@ -196,38 +239,34 @@ esac
         self.env["PATH"] = f"{bin_dir}:{self.env['PATH']}"
 
     @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
-    def test_release_install_downloads_core_and_loader_for_the_cpu(self):
-        self.fake_github({"PluginLoader": b"x86 loader", "drl-core": b"x86 core",
-                          "PluginLoader-arm64": b"arm loader", "drl-core-arm64": b"arm core"})
+    def test_release_install_downloads_what_the_cpu_needs(self):
+        python = packed({"bin/python3.14": b"arm python"})
+        self.fake_github({"decky-reloaded-x86_64.tar.gz": b"no", "decky-reloaded-arm64.tar.gz": program(b"arm core"),
+                          "python-1-x86_64.tar.gz": b"no", "python-1-arm64.tar.gz": python})
         self.env["DRL_ARCH"] = "aarch64"
+        Path(self.env["DRL_CPUINFO"]).write_text("processor : 0\nFeatures\t: fp asimd aes pmull sha1 sha2 crc32\n")
         self.serve_token()
         r = self.run_script("install")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual((self.drl_dir / "PluginLoader").read_bytes(), b"arm loader")
-        self.assertEqual((self.drl_dir / "drl-core").read_bytes(), b"arm core")
-        self.assertEqual((self.drl_dir / ".loader.version").read_text().strip(), "v0.1.0")
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"arm core")
+        self.assertEqual((self.root / "opt/decky-reloaded/python-1/bin/python3.14").read_bytes(), b"arm python")
 
     @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
-    def test_release_without_core_changes_nothing(self):
+    def test_bad_releases_change_nothing(self):
         self.install_decky()
-        self.fake_github({"PluginLoader": b"x86 loader"})
-        self.env["DRL_ARCH"] = "x86_64"
+        good = {"decky-reloaded-x86_64.tar.gz": program(b"core"), "python-1-x86_64.tar.gz": self.python.read_bytes()}
+        for missing, message in [("decky", "has no decky-reloaded-x86_64"), ("python", "has no python-1-x86_64")]:
+            with self.subTest(missing):
+                self.fake_github({n: d for n, d in good.items() if not n.startswith(missing)})
+                r = self.run_script("install")
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(message, r.stderr)
+                self.assertEqual(self.unit_state(DECKY), (True, True))
+                self.assert_nothing_left()
+        self.fake_github(good, {"python-1-x86_64.tar.gz": "1" * 64})
         r = self.run_script("install")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("has no drl-core build", r.stderr)
-        self.assertEqual(self.unit_state(DECKY), (True, True))
-        self.assertEqual(list(self.drl_dir.iterdir()), [])
-
-    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
-    def test_release_with_a_bad_core_download_changes_nothing(self):
-        self.install_decky()
-        self.fake_github({"PluginLoader": b"x86 loader", "drl-core": b"x86 core"}, {"drl-core": "1" * 64})
-        self.env["DRL_ARCH"] = "x86_64"
-        r = self.run_script("install")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("checksum mismatch for drl-core", r.stderr)
-        self.assertEqual(self.unit_state(DECKY), (True, True))
-        self.assertEqual(list(self.drl_dir.iterdir()), [])
+        self.assertIn("checksum mismatch for python", r.stderr)
+        self.assert_nothing_left()
 
     def test_failed_start_goes_back_to_decky(self):
         self.install_decky()
@@ -245,22 +284,35 @@ esac
         self.install_decky()
         self.serve_token()
         self.assertEqual(self.run_script("install", *self.local).returncode, 0)
-        good = self.binary.read_bytes()
         unit = self.root / "etc/systemd/system" / DRL
         unit.write_text(unit.read_text() + "# of the version before\n")
-        self.binary.write_bytes(b"broken")
-        Token.works = lambda: (self.drl_dir / "PluginLoader").read_bytes() != b"broken"
+        self.build(b"broken", "python-2")
+        self.local[-1] = str(self.python)
+        Token.works = lambda: (self.drl_dir / "app/drl-core").read_bytes() != b"broken"
         try:
             r = self.run_script("install", *self.local)
         finally:
             Token.works = lambda: True
         self.assertEqual(r.returncode, 1)
         self.assertIn("version before is running again", r.stderr)
-        self.assertEqual((self.drl_dir / "PluginLoader").read_bytes(), good)
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"fake core")
         self.assertIn("# of the version before", unit.read_text())
         self.assertEqual(self.unit_state(DRL), (True, True))
         self.assertEqual(self.unit_state(DECKY), (False, False))
-        self.assertEqual([p.name for p in self.drl_dir.iterdir() if p.suffix in (".prev", ".new")], [])
+        self.assertEqual(sorted(p.name for p in self.drl_dir.iterdir()),
+                         ["app", "app-a", "decky-was-enabled", DECKY + ".decky"])
+        self.assertEqual(self.pythons(), ["python-1"])
+
+    def test_update_replaces_the_version_and_its_python(self):
+        self.serve_token()
+        for core, python in [(b"one", "python-1"), (b"two", "python-1"), (b"three", "python-2")]:
+            self.build(core, python)
+            self.local[-1] = str(self.python)
+            r = self.run_script("install", *self.local)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), core)
+            self.assertEqual(self.pythons(), [python])
+            self.assertEqual(len(list(self.drl_dir.glob("app-*"))), 1)
 
     def test_uninstall_restores_decky_and_keeps_data(self):
         self.install_decky()
@@ -278,6 +330,7 @@ esac
         self.assertEqual(self.unit_state(DECKY), (True, True))
         self.assertEqual(self.unit_state(DRL), (False, False))
         self.assertFalse(self.drl_dir.exists())
+        self.assertFalse((self.root / "opt/decky-reloaded").exists())
         self.assertEqual(self.user_file.read_text(), '{"keep": true}')
 
     def test_uninstall_leaves_disabled_decky_off(self):

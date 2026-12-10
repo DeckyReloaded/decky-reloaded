@@ -1,7 +1,7 @@
 # The Python host: a whole CPython instead of PyInstaller
 
-Step 7 of [plugin-host.md](plugin-host.md). Status: pieces a and b are done: the core runs plugins through
-the host (`forkhost.py`) when it is started with `backend/host.py` instead of `main.py`. The old backend is still the default.
+Step 7 of [plugin-host.md](plugin-host.md). Status: pieces a and b are done, c except for deleting the old
+backend's code: releases have the host (`forkhost.py`) and no longer contain the old backend's program.
 
 After this step the core does everything but run plugins. Python is left with one small program, the host, which forks a
 process per plugin. `PluginLoader`, PyInstaller, `aiohttp`'s server and Decky's backend are gone.
@@ -35,28 +35,36 @@ The same with the host, 2026-12-10, CPython 3.14.10 from `python-build-standalon
 
 ## Files
 
-| File | What |
+`scripts/pack.sh` packs both for each CPU (`x86_64`, `arm64`), always the same bytes from the same sources:
+
+| Release file | Size, unpacked | What |
+|---|---|---|
+| `decky-reloaded-<cpu>.tar.gz` | 3.7 MB, 11 MB | `drl-core`, `backend/` (the host's code, the panel, the translations, the version), the unit, and the name of the Python it needs |
+| `python-<version>-<id>-<cpu>.tar.gz` | 23 to 27 MB, 72 to 87 MB | CPython with the packages below; `<id>` changes with what is inside |
+
+Installed:
+
+| Place | What |
 |---|---|
-| `drl-core` | the core, with the panel's files, the translations and the host's Python code built in |
-| `python-<version>-<build>/` | CPython with the packages below; read-only, replaced only when its name changes |
+| `/var/lib/decky-reloaded/app` | a link to `app-a` or `app-b`, the version in use. Changing it is one step, so a power cut leaves the old or the new version, never half of one |
+| `/opt/decky-reloaded/python-…` | the Python. Not in `/var`: SteamOS has 230 MiB there, too little for two of them. `/opt` is on the big partition, and only root can write there too |
 
 - Source: `python-build-standalone`, `install_only_stripped`, gnu, x86_64 and aarch64, version and SHA-256 pinned. The gnu
-  build, not musl: plugins bring compiled modules made for glibc. Today's build already uses the same CPython.
+  build, not musl: plugins bring compiled modules made for glibc.
+- The packages come from `backend/poetry.lock`, with their checksums.
 - Left out: `libpython` (the program has it built in), Tcl/Tk, IDLE, `test`, `ensurepip`, `pydoc_data`. Compiled `.pyc` files are included,
-  because nothing writes there later. About 65 MiB on disk, 16 to 21 MiB to download. The program must not be
-  stripped again: it no longer starts.
-- The panel's files come from the core's memory, so `files` in `hello` and the folder it names are gone.
-- The host's code is written at each start to the folder of the core's socket, which only root can write.
+  because nothing writes there later.
+- `drl-core` without arguments starts the Python and host it was packed with. As with PyInstaller, that Python ignores its environment
+  variables and the user's packages, and writes no `.pyc` files.
+- `scripts/check-release.sh` starts the packed files with a plugin that imports every shared package; CI does it on both CPUs.
 
 ### Updates
 
-A release has `drl-core` and `python-…` for each CPU. The updater reads the Python's name from the new core's release and
-downloads it only when that folder is not there, so most updates are 8 MiB instead of 28.
-
-- The new Python is unpacked next to the old one, under a temporary name, then renamed. The old one is removed only after the new
-  version has proved itself (`--watch-update`), so going back still works without a download.
-- Free space is checked before anything is downloaded; too little gives an error that says how much is missing.
-- From 0.1.0 with `PluginLoader`: no release has been published, so there is nothing to migrate but the Legion.
+- The program and its Python are downloaded, checked and unpacked next to the version in use; a Python that is there already is not
+  downloaded again, so most updates are 3.7 MB.
+- The version before and its Python stay until the new version has proved itself (`--watch-update`), so going back works without a
+  download. Then they are removed.
+- Free space is checked before each download; too little gives an error that says how much is missing.
 
 ## What plugins find
 
@@ -132,7 +140,7 @@ in the file picker, `params` and forms in `http_request`. With piece b:
 Still refused: hosts that are not ASCII, and the rarer options of aiohttp (`auth`, `ssl`, `proxy`, …).
 
 **What stays with the host.** The panel's files, the token and the version still come with its `hello`: it is there 0.25 s after
-the start, and the files are packed next to it in piece c. Building them into the core would make every build of
+the start, and the files are packed next to it. Building them into the core would make every build of
 the core need the panel built first.
 
 **Owners.** As root, Decky sets the modes of a plugin's files through links, so a link in a plugin's folder changes a
@@ -151,7 +159,7 @@ them.
 |---|---|---|
 | a. host: done | host program, protocol 4, plugin folders, `sys.path`, refusals | the old backend stays the default, the host when the core is given `host.py`; contract test with both, full test on a sample |
 | b. the rest: done | file watcher, remote debugging at the start, calls left over | no call reaches Python any more |
-| c. packing | building `python-…`, releases, installer, updater, unit; Decky's backend and PyInstaller are deleted | |
+| c. packing: done, then deleting | `scripts/pack.sh`, releases, installer, updater, unit; PyInstaller is gone. Last: Decky's backend is deleted | install, update and going back on the Legion |
 | d. proof | memory and start before and after, the full test, parts A and B | |
 
 ## Risks

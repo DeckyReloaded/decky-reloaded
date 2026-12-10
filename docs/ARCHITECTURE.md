@@ -9,22 +9,22 @@ or adds a piece updates this page in the same commit.
 
 ```
 systemd (decky-reloaded.service, root)
-└─ drl-core (Rust)                public port 127.0.0.1:1337, WebSocket router, supervisor
-   └─ PluginLoader                the PyInstaller launcher
-      └─ backend (Python 3.14)    the backend from Decky, on a private local port
-         ├─ forkserver            the plugin-side code preloaded once (plugin/host.py)
-         │  └─ one process per plugin (setuid to the user unless the plugin has the root flag)
-         └─ resource tracker
+└─ drl-core (Rust)                public port 127.0.0.1:1337, WebSocket router, installer, supervisor
+   └─ plugin host (Python 3.14)   backend/decky_loader/forkhost.py: the code plugins share, loaded once
+      └─ one process per plugin   (setuid to the user unless the plugin has the root flag)
 ```
 
-- The core starts the backend in its own process group and stops the whole group when the backend hangs on stop
+- The host is packed with its own CPython: [design/python-host.md](design/python-host.md), also where everything is installed.
+- The core starts the host in its own process group and stops the whole group when the host hangs on stop
   or crashes, so plugins never run twice (`crates/drl-core/src/main.rs`).
-- Core and backend talk over a Unix socket in `/tmp/drl-core-<pid>/` (mode 0700, the service runs as root;
+- Core and host talk over a Unix socket in `/tmp/drl-core-<pid>/` (mode 0700, the service runs as root;
   `DRL_HOST_SOCKET`, removed from the environment before plugins start): [design/plugin-host.md](design/plugin-host.md).
-- The backend starts and stops plugin processes and reports them to the core; calls and events then go between the
+- The host starts and stops plugin processes and reports them to the core; calls and events then go between the
   core and each plugin's own socket directly.
 - The frontend (`frontend/`, TypeScript) is injected into Steam's UI over CDP by the core and talks to the
   loader over `ws://127.0.0.1:1337/ws` (protocol in CONTRACT.md §3.2).
+- The backend inherited from Decky is no longer released. Its code is still here, and the core can still run in front of it
+  (`drl-core -- python3.14 backend/main.py`), for the contract test only, until it is deleted.
 
 ## What is in Rust
 
@@ -52,10 +52,9 @@ systemd (decky-reloaded.service, root)
 A call the core does not answer goes to the backend unchanged; calls whose arguments the backend would reject also
 go there, so its error messages stay the reference. Next steps: the table in [design/plugin-host.md](design/plugin-host.md).
 
-**With the Python host** ([design/python-host.md](design/python-host.md)) in the backend's place, `drl-core -- python3.14 backend/host.py`,
-there is nobody to hand anything to. The core then also prepares plugin files and folders (`owners.rs`), has the host start and
+**With the Python host** ([design/python-host.md](design/python-host.md)), as released, there is no backend to hand anything to. The core then also prepares plugin files and folders (`owners.rs`), has the host start and
 end the processes (`manager.rs`), refuses calls itself, in Decky's words (`refusals.rs`),
-and loads plugins again when their files change (`watcher.rs`). Not the default yet.
+and loads plugins again when their files change (`watcher.rs`).
 
 ## Still in Python (backend)
 

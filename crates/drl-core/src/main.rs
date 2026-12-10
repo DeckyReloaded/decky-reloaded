@@ -1,5 +1,5 @@
-//! `drl-core -- <backend command…>`: starts the Python backend on a free local port, serves
-//! `SERVER_HOST:SERVER_PORT` (defaults 127.0.0.1:1337, like Decky) in front of it and stops it on SIGTERM.
+//! `drl-core`: starts the Python host next to it (scripts/pack.sh), or `drl-core -- <command…>` that one or Decky's backend,
+//! serves `SERVER_HOST:SERVER_PORT` (defaults 127.0.0.1:1337, like Decky) and stops it on SIGTERM.
 //! When the backend exits on its own, the core exits with the same code so systemd restarts the service.
 
 use std::net::SocketAddr;
@@ -28,8 +28,20 @@ async fn main() -> ExitCode {
             Err(e) => fail(&e),
         };
     }
-    let Some(("--", backend_cmd)) = args.split_first().map(|(a, rest)| (a.as_str(), rest)) else {
-        return fail("usage: drl-core -- <backend command…>");
+    if !drl_core::net::cpu_supported() {
+        return fail("this CPU is too old: DeckyReloaded needs one with AVX2 and ADX");
+    }
+    let packed;
+    let backend_cmd = match args.split_first().map(|(a, rest)| (a.as_str(), rest)) {
+        Some(("--", command)) => command,
+        None => {
+            packed = match packed_host() {
+                Ok(command) => command,
+                Err(e) => return fail(&format!("cannot find the Python host: {e}")),
+            };
+            &packed
+        }
+        _ => return fail("usage: drl-core [-- <backend command…>]"),
     };
     let Some((program, program_args)) = backend_cmd.split_first() else {
         return fail("usage: drl-core -- <backend command…>");
@@ -115,6 +127,21 @@ async fn main() -> ExitCode {
         let _ = std::fs::remove_dir_all(&channel_dir);
     }
     code
+}
+
+/// What the program is packed with: its own code, and the name of its Python. As PyInstaller in Decky, that one ignores
+/// Python's environment variables and the user's packages, and writes no `.pyc` files.
+fn packed_host() -> std::io::Result<Vec<String>> {
+    let app = std::env::current_exe()?; // /proc's answer: where `app` leads to
+    let app = app.parent().unwrap_or(&app);
+    let python = std::fs::read_to_string(app.join("python"))?;
+    let python = std::path::Path::new(drl_core::updater::PYTHONS).join(python.trim());
+    let host = app.join("backend/host.py");
+    Ok(vec![
+        python.join("bin/python3.14").to_string_lossy().into_owned(),
+        "-BEs".into(),
+        host.to_string_lossy().into_owned(),
+    ])
 }
 
 /// A port nobody listens on right now. shortcut: another process could take it before the backend binds it;

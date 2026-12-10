@@ -127,16 +127,15 @@ Installing and uninstalling run in the plugin's own queue (`manager.rs`), so a r
 
 ## Loader updates
 
-In `updater.rs`. Routes, answers and events stay those of `updater.py`, which remains for a CPU without the HTTPS client
-until step 7. What is different:
+In `updater.rs`. Routes, answers and events stay those of `updater.py`. What is in a release and where it goes:
+[python-host.md](python-host.md), "Files". What is different:
 
 | `updater.py` | In the core |
 |---|---|
-| The core is replaced before the loader is downloaded and checked: a lost connection in between leaves a new core with an old loader | core, loader and unit are all downloaded and checked first, then replaced by renaming, one right after the other |
-| The old files are gone | they stay as `.prev` until the next update. A version that does not start is replaced by the old one, and a notification says so (owner's decision, 2026-12-10; below) |
-| `.loader.version` is written before the new loader is in place | written last |
-| The unit comes from the branch (`main`), so it can be newer than the release | from the release's tag |
-| A testing build replaces only `PluginLoader`, the core stays old | both come from the same build, or nothing is replaced |
+| The core is replaced before the loader is downloaded and checked: a lost connection in between leaves a new core with an old loader | everything is downloaded, checked and unpacked first, then put in use by changing one link |
+| The old files are gone | they stay until the new version works. A version that does not start is replaced by the old one, and a notification says so (owner's decision, 2026-12-10; below) |
+| The unit comes from the branch (`main`), so it can be newer than the release | it is in the release |
+| A testing build replaces only `PluginLoader`, the core stays old | everything comes from the same build, or nothing is replaced |
 | A failed update is not in the log | logged, and answered with an error as now |
 
 Unchanged: the check every 6 hours (first after 30 s, off with `updateAutoCheck`), the release branches, the SELinux
@@ -146,12 +145,12 @@ that stays as it is and only shows in developer mode.
 ### Going back by itself
 
 The new version cannot be trusted to watch itself, so the old core does it from outside the service:
-`systemd-run --unit=decky-reloaded-update /var/lib/decky-reloaded/drl-core.prev --watch-update …`.
+`systemd-run --unit=decky-reloaded-update /var/lib/decky-reloaded/app-a/drl-core --watch-update …` (or `app-b`).
 
 1. It restarts the service and asks it for `/auth/token` once a second.
-2. Ten answers in a row: the version works.
+2. Ten answers in a row: the version works, and the one before is removed.
 3. systemd gave up on the service, or there were no ten answers in a row within about 90 s: it stops the service, puts
-   core, loader, unit and `.loader.version` back, writes the version to `.update-failed` and starts the old one.
+   the link and the unit back, writes the version to `.update-failed` and starts the old one.
 4. The panel asks `drl/failed_update` at its start. It answers with that version once, then removes the file.
 
 Not noticed: a release that answers but has a broken panel, and one that does not start because the device was turned off

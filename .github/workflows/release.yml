@@ -132,40 +132,15 @@ jobs:
         tag: ${{ steps.ready_tag.outputs.tag_name }}
         message: Pre-release ${{ steps.ready_tag.outputs.tag_name }}
 
-  build_linux_x86_64:
-    name: Build tagged artifact (Linux, x86_64)
-    uses: ./.github/workflows/build-linux-x86_64.yml
-    needs: [create_tag]
-
-  build_linux_arm64:
-    name: Build tagged artifact (Linux, arm64)
-    uses: ./.github/workflows/build-linux-arm64.yml
-    needs: [create_tag]
-
-  build_core:
-    name: Build tagged core (Linux, x86_64 and arm64)
-    uses: ./.github/workflows/build-core.yml
-    needs: [create_tag]
-
-  build_win_x86_64:
-    name: Build tagged artifact (Windows, arm64)
-    uses: ./.github/workflows/build-win-arm64.yml
-    needs: [create_tag]
-
-  build_win_arm64:
-    name: Build tagged artifact (Windows, x86_64)
-    uses: ./.github/workflows/build-win-x86_64.yml
-    needs: [create_tag]
-
-  build_macos:
-    name: Build tagged artifact (macOS)
-    uses: ./.github/workflows/build-mac.yml
+  build:
+    name: Build the tagged version
+    uses: ./.github/workflows/build.yml
     needs: [create_tag]
 
   release:
     name: Release tagged artifacts
     runs-on: ubuntu-26.04
-    needs: [create_tag, build_linux_x86_64, build_linux_arm64, build_core, build_win_x86_64, build_win_arm64, build_macos]
+    needs: [create_tag, build]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -175,34 +150,9 @@ jobs:
       - name: Fetch package artifacts ⬇️
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          path: ./temp_artifacts
-
-      - name: Name release assets 🛠️
-        run: |
-          ARTIFACTS=("default" "arm64" "win" "win-noconsole" "win-arm64" "win-arm64-noconsole" "mac")
-
-          for artifact in "${ARTIFACTS[@]}"; do
-            echo "naming $artifact"
-
-            if [ "$artifact" = "default" ]; then
-              suffix=""
-            else
-              suffix="-$artifact"
-            fi
-
-            # stupid windows
-            if [[ "$artifact" == win* ]]; then
-              ext=".exe"
-            else
-              ext=""
-            fi
-
-            source="./temp_artifacts/PluginLoader$suffix"
-            dest="./PluginLoader$suffix$ext"
-            mv "$source"/PluginLoader$ext "$dest"
-          done
-          mv ./temp_artifacts/drl-core/drl-core ./drl-core
-          mv ./temp_artifacts/drl-core-arm64/drl-core ./drl-core-arm64
+          pattern: "*.tar.gz"
+          path: ./files
+          merge-multiple: true
 
       - name: Release notes from CHANGELOG 📝
         env:
@@ -227,8 +177,7 @@ jobs:
           name: Prerelease ${{ needs.create_tag.outputs.tag_name }}
           tag_name: ${{ needs.create_tag.outputs.tag_name }}
           files: |
-            ./PluginLoade*
-            ./drl-core*
+            ./files/*.tar.gz
             ./dist/decky-reloaded.sh
             ./dist/decky-reloaded-installer.desktop
           prerelease: true
@@ -240,8 +189,7 @@ jobs:
           name: Release ${{ needs.create_tag.outputs.tag_name }}
           tag_name: ${{ needs.create_tag.outputs.tag_name }}
           files: |
-            ./PluginLoade*
-            ./drl-core*
+            ./files/*.tar.gz
             ./dist/decky-reloaded.sh
             ./dist/decky-reloaded-installer.desktop
           prerelease: false

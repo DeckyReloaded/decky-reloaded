@@ -11,12 +11,12 @@ run in WSL. Python always runs in WSL (Python 3.14 only).
 | `compat.sh` | WSL | the contract test (`tests/compat`, user mode) against the Decky baseline, Python backend alone, behind the core, and the core with the Python host only |
 | `full-compat.sh` | WSL | the full compatibility test: real plugins, sandboxed, on Decky and on DeckyReloaded (about 40 minutes); ends with `IDENTICAL` or `DIFFERENT`. `--host`: with the Python host; `--every 8`: a sample |
 | `metadata.sh` | WSL | does the core read and unpack plugins like the backend: every plugin the full test downloaded, Rust against `PluginWrapper` and Python's `zipfile` |
-| `build-loader.sh` | WSL | `PluginLoader` like CI (PyInstaller, CPython 3.14.8), copied to `target/dev/PluginLoader` |
+| `../pack.sh` | WSL | the files of a release for one CPU, into `target/dev/release`: `bash scripts/pack.sh x86_64 target/x86_64-unknown-linux-musl/release/drl-core 0.1.0 target/dev/release`; `../check-release.sh` starts them (needs root) |
 
 Each of the others ends with `ALL OK` or `FAIL: ...` and a matching exit code.
 
 `compat.sh` and `full-compat.sh` need `target/x86_64-unknown-linux-musl/release/drl-core`
-(`cargo build --release -p drl-core --target x86_64-unknown-linux-musl`); `build-loader.sh` packs the frontend that
+(`cargo build --release -p drl-core --target x86_64-unknown-linux-musl`); `pack.sh` packs the frontend that
 `pnpm run build` in `frontend/` last wrote to `backend/decky_loader/static`.
 
 From Git Bash, a WSL script runs as `MSYS_NO_PATHCONV=1 wsl.exe -e bash "$(wslpath ...)"`, or simply from

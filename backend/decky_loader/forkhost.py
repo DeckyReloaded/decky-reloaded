@@ -14,7 +14,7 @@ import signal
 import socket
 import sys
 import threading
-from json import dumps, loads
+from json import dumps, load, loads
 from time import monotonic
 from traceback import print_exc
 from typing import Any, NoReturn
@@ -160,6 +160,10 @@ def handle(host: Host, msg: dict[str, Any]) -> None:
 
 def main() -> None:
     setproctitle(f"DeckyReloaded {get_loader_version()} (plugin host)")  # before any change of the environment: it looks there
+    build = os.path.join(os.path.dirname(os.path.dirname(__file__)), "build.json")
+    if os.path.exists(build):  # written by scripts/pack.sh; plugins see the same in Decky
+        with open(build, encoding="utf-8") as f:
+            os.environ.update(load(f))
     core = socket.socket(socket.AF_UNIX)
     # taken out, so plugins see the same environment as under Decky
     core.connect(os.environ.pop("DRL_HOST_SOCKET"))

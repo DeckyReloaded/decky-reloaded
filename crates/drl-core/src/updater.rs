@@ -25,9 +25,15 @@ use crate::ws::reply;
 
 const SERVICE: &str = "decky-reloaded";
 const CORE: &str = "drl-core";
-const LOADER: &str = "PluginLoader";
 const UNIT: &str = "decky-reloaded.service";
-const VERSION: &str = ".loader.version";
+/// The link to the version in use, in one of two folders: the other one has the version before, or a new one until it
+/// is in use. Changing the link is one step, so there is always a whole version.
+const APP: &str = "app";
+const SLOTS: [&str; 2] = ["app-a", "app-b"];
+/// The file in a version that names the Python it runs with.
+const PYTHON: &str = "python";
+/// Where the Pythons are: on SteamOS `/var` is too small for two of them, and `/opt` is on the big partition.
+pub const PYTHONS: &str = "/opt/decky-reloaded";
 /// The version that did not start, until the panel has said so.
 const FAILED: &str = ".update-failed";
 const FIRST_CHECK: Duration = Duration::from_secs(30);
@@ -38,8 +44,9 @@ const STALLED: Duration = Duration::from_secs(60);
 /// Where the loader is installed and who it asks for new versions; tests use their own.
 #[derive(Clone, Debug)]
 pub struct Place {
-    /// The folder with the programs.
+    /// The folder with the program: `app` and what it leads to.
     pub dir: PathBuf,
+    pub pythons: PathBuf,
     /// The service file systemd reads.
     pub unit: PathBuf,
     /// What `${HOMEBREW_FOLDER}` in the service file stands for.
@@ -51,7 +58,6 @@ pub struct Place {
     /// Where the loader answers.
     pub address: String,
     pub api: String,
-    pub raw: String,
     pub nightly: String,
     /// The new version must answer this many seconds in a row ...
     pub steady: u32,
@@ -69,6 +75,7 @@ impl Place {
         let server = |real: &str| var("DRL_GITHUB_TEST_URL").unwrap_or_else(|| real.to_owned());
         Some(Self {
             dir: std::env::current_dir().ok()?,
+            pythons: PYTHONS.into(),
             unit: Path::new("/etc/systemd/system").join(UNIT),
             homebrew: var("UNPRIVILEGED_PATH")?,
             keep_unit: var("KEEP_SYSTEMD_SERVICE").is_some_and(|v| v == "1"),
@@ -76,7 +83,6 @@ impl Place {
             systemd_run: "systemd-run".into(),
             address: address.to_owned(),
             api: server("https://api.github.com"),
-            raw: server("https://raw.githubusercontent.com"),
             nightly: server("https://nightly.link"),
             steady: 10,
             patience: 90,
@@ -87,11 +93,18 @@ impl Place {
         self.dir.join(name)
     }
 
-    /// The files an update replaces, with what the previous one is kept as.
-    fn files(&self) -> [(PathBuf, PathBuf); 4] {
-        let pair = |name: &str| (self.file(name), self.file(&format!("{name}.prev")));
-        let unit = (self.unit.clone(), self.file(&format!("{UNIT}.prev")));
-        [pair(CORE), pair(LOADER), unit, pair(VERSION)]
+    /// The folder in use and the other one.
+    fn slots(&self) -> [&'static str; 2] {
+        let used = fs::read_link(self.file(APP)).unwrap_or_default();
+        match used == Path::new(SLOTS[1]) {
+            true => [SLOTS[1], SLOTS[0]],
+            false => SLOTS,
+        }
+    }
+
+    /// The service file of the version before, until the new one works.
+    fn old_unit(&self) -> PathBuf {
+        self.file(&format!("{UNIT}.prev"))
     }
 
     async fn systemctl(&self, args: &[&str]) -> Result<(), String> {
@@ -117,10 +130,10 @@ pub struct Updater {
 /// A new version, checked and ready to be put in place.
 struct Build {
     version: String,
-    core: Vec<u8>,
-    loader: Vec<u8>,
-    /// `None`: the service file is the user's own.
-    unit: Option<String>,
+    /// The packed program.
+    app: Vec<u8>,
+    /// The packed Python and its name, unless it is there already.
+    python: Option<(String, Vec<u8>)>,
 }
 
 impl Updater {
@@ -303,39 +316,24 @@ impl Updater {
         let release = lock(&self.state).newest.clone();
         let version = release["tag_name"].as_str();
         let version = version.ok_or("no new version is known, check for updates first")?;
-        let asset = |name: &str| -> Result<(String, u64, String), String> {
-            let name = for_this_cpu(name);
-            let assets = release["assets"].as_array();
-            let asset = assets.and_then(|all| all.iter().find(|a| a["name"] == name));
-            let asset = asset.ok_or(format!("{name} not found in release {version}"))?;
+        let files = wanted(place, release["assets"].as_array())?;
+        let mut progress = Progress::new(self, files.iter().map(|f| f.size).sum());
+        let mut data = vec![];
+        for File { name, asset, size } in &files {
             let hash = asset["digest"]
                 .as_str()
                 .and_then(|d| d.strip_prefix("sha256:"));
-            Ok((
-                text(asset, "browser_download_url")?,
-                asset["size"].as_u64().unwrap_or(0),
-                hash.filter(|hash| !hash.is_empty())
-                    .ok_or(format!("{name} has no checksum in the release"))?
-                    .to_owned(),
-            ))
-        };
-        let (core, loader) = (asset(CORE)?, asset(LOADER)?);
-        let unit = unit(client, identity, place, version).await?;
-        let mut progress = Progress::new(self, core.1 + loader.1);
-        let mut files = vec![];
-        for (name, (url, _, hash)) in [(CORE, core), (LOADER, loader)] {
-            let data = download(client, &url, &identity.user_agent, &mut progress).await;
-            let data = data.map_err(|e| format!("{name}: {e}"))?;
-            check_hash(&data, &hash).map_err(|e| format!("{name}: {e}"))?;
-            files.push(data);
+            let hash = hash
+                .filter(|hash| !hash.is_empty())
+                .ok_or(format!("{name} has no checksum in the release"))?;
+            let url = text(asset, "browser_download_url")?;
+            enough_room(place, name, *size)?;
+            let file = download(client, &url, &identity.user_agent, &mut progress).await;
+            let file = file.map_err(|e| format!("{name}: {e}"))?;
+            check_hash(&file, hash).map_err(|e| format!("{name}: {e}"))?;
+            data.push((name.to_string(), file));
         }
-        let [core, loader] = files.try_into().map_err(|_| "two files")?;
-        Ok(Build {
-            version: version.to_owned(),
-            core,
-            loader,
-            unit,
-        })
+        Build::new(version, data)
     }
 
     /// What GitHub built for a commit of a pull request. These builds have no published checksum.
@@ -354,63 +352,110 @@ impl Updater {
         let (repo, agent) = (&identity.repo, &identity.user_agent);
         let actions = format!("{}/repos/{repo}/actions", place.api);
         let runs = get_json(client, &format!("{actions}/runs?head_sha={commit}"), agent).await?;
-        let arch = match cfg!(target_arch = "aarch64") {
-            true => "arm64",
-            false => "x86_64",
-        };
-        let mut found = vec![];
-        for (file, workflow) in [
-            (CORE, "Builder (core)".to_owned()),
-            (LOADER, format!("Builder (Linux, {arch})")),
-        ] {
-            let run = runs["workflow_runs"].as_array().and_then(|runs| {
-                let mut runs = runs.iter();
-                runs.find(|r| r["name"] == workflow && r["conclusion"] == "success")
-            });
-            let run = run.and_then(|run| run["id"].as_u64());
-            let run = run.ok_or(format!("{workflow} has not built this commit"))?;
-            let url = format!("{actions}/runs/{run}/artifacts");
-            let artifacts = get_json(client, &url, agent).await?;
-            let name = for_this_cpu(file);
-            let artifact = artifacts["artifacts"]
-                .as_array()
-                .and_then(|all| all.iter().find(|a| a["name"] == name));
-            let id = artifact.and_then(|a| a["id"].as_u64());
-            let id = id.ok_or(format!("{name} is no longer kept on GitHub"))?;
-            let size = artifact.and_then(|a| a["size_in_bytes"].as_u64());
-            found.push((file, id, size.unwrap_or(0)));
-        }
-        let unit = unit(client, identity, place, commit).await?;
-        let mut progress = Progress::new(self, found.iter().map(|f| f.2).sum());
-        let mut files = vec![];
-        for (file, id, _) in found {
+        let run = runs["workflow_runs"].as_array().and_then(|runs| {
+            let mut runs = runs.iter();
+            runs.find(|r| r["name"] == WORKFLOW && r["conclusion"] == "success")
+        });
+        let run = run.and_then(|run| run["id"].as_u64());
+        let run = run.ok_or(format!("{WORKFLOW} has not built this commit"))?;
+        let url = format!("{actions}/runs/{run}/artifacts");
+        let artifacts = get_json(client, &url, agent).await?;
+        let files = wanted(place, artifacts["artifacts"].as_array())?;
+        let mut progress = Progress::new(self, files.iter().map(|f| f.size).sum());
+        let mut data = vec![];
+        for File { name, asset, size } in &files {
+            let id = asset["id"].as_u64().ok_or("GitHub's answer has no id")?;
+            enough_room(place, name, *size)?;
             let url = format!("{}/{repo}/actions/artifacts/{id}.zip", place.nightly);
             let zip = download(client, &url, agent, &mut progress).await;
-            let zip = zip.map_err(|e| format!("{file}: {e}"))?;
-            files.push(from_zip(&zip, file).map_err(|e| format!("{file}: {e}"))?);
+            let zip = zip.map_err(|e| format!("{name}: {e}"))?;
+            let file = from_zip(&zip, name).map_err(|e| format!("{name}: {e}"))?;
+            data.push((name.to_string(), file));
         }
-        let [core, loader] = files.try_into().map_err(|_| "two files")?;
-        Ok(Build {
-            version: format!("PR-{pr}"),
-            core,
-            loader,
-            unit,
+        Build::new(&format!("PR-{pr}"), data)
+    }
+}
+
+impl Build {
+    /// `files`: what `wanted` asked for.
+    fn new(version: &str, files: Vec<(String, Vec<u8>)>) -> Result<Self, String> {
+        let mut files = files.into_iter();
+        Ok(Self {
+            version: version.to_owned(),
+            app: files.next().ok_or("no files")?.1,
+            python: files.next(),
         })
     }
+}
+
+/// The workflow that builds what `wanted` looks for.
+const WORKFLOW: &str = "Builder";
+
+struct File<'a> {
+    name: &'a str,
+    asset: &'a Value,
+    size: u64,
+}
+
+/// The end of the names of files for this CPU.
+fn packed_for() -> String {
+    let cpu = match cfg!(target_arch = "aarch64") {
+        true => "arm64",
+        false => "x86_64",
+    };
+    format!("-{cpu}.tar.gz")
+}
+
+/// What an update has to download for this CPU (scripts/pack.sh): the program, and its Python when that is not there yet.
+fn wanted<'a>(place: &Place, assets: Option<&'a Vec<Value>>) -> Result<Vec<File<'a>>, String> {
+    let end = packed_for();
+    let find = |start: &str| {
+        let mut files = assets.into_iter().flatten().filter_map(|asset| {
+            let size = [&asset["size"], &asset["size_in_bytes"]];
+            let name = asset["name"].as_str()?;
+            let matches = name.starts_with(start) && name.ends_with(&end);
+            let size = size.iter().find_map(|s| s.as_u64()).unwrap_or(0);
+            matches.then_some(File { name, asset, size })
+        });
+        files.next().ok_or(format!("{start}…{end} not found"))
+    };
+    let (app, python) = (find("decky-reloaded")?, find("python-")?);
+    let there = python.name.strip_suffix(&end).unwrap_or(python.name);
+    Ok(match place.pythons.join(there).exists() {
+        true => vec![app],
+        false => vec![app, python],
+    })
+}
+
+/// Before anything is downloaded; unpacked the files are about three times as large.
+fn enough_room(place: &Place, name: &str, size: u64) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        let dir = match name.starts_with("python-") {
+            true => place.pythons.as_path(),
+            false => place.dir.as_path(),
+        };
+        let there = dir.ancestors().find(|d| d.exists()).unwrap_or(dir);
+        let free = nix::sys::statvfs::statvfs(there).map_err(|e| e.to_string())?;
+        #[allow(clippy::useless_conversion)] // not the same type on every CPU
+        let free = u64::from(free.blocks_available()) * u64::from(free.fragment_size());
+        if free < size * 4 {
+            return Err(format!(
+                "not enough free space in {}: {} MB more are needed",
+                there.display(),
+                (size * 4 - free).div_ceil(1_000_000)
+            ));
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = (place, name, size);
+    Ok(())
 }
 
 fn is_offered(release: &Value, prereleases: bool) -> bool {
     let tag = release["tag_name"].as_str().unwrap_or_default();
     let is_prerelease = release["prerelease"] == true || tag.contains("-pre");
     tag.starts_with('v') && (prereleases || !is_prerelease)
-}
-
-/// Files for arm64 have it in their name, those for x86_64 do not.
-fn for_this_cpu(name: &str) -> String {
-    match cfg!(target_arch = "aarch64") {
-        true => format!("{name}-arm64"),
-        false => name.to_owned(),
-    }
 }
 
 fn text(value: &Value, key: &str) -> Result<String, String> {
@@ -535,127 +580,134 @@ fn from_zip(zip: &[u8], name: &str) -> Result<Vec<u8>, String> {
     Ok(data)
 }
 
-/// The service file of `version` (a tag or a commit), so it always fits the programs.
-async fn unit(
-    client: &Client,
-    identity: &Identity,
-    place: &Place,
-    version: &str,
-) -> Result<Option<String>, String> {
-    if place.keep_unit {
-        return Ok(None);
-    }
-    let url = format!("{}/{}/{version}/dist/{UNIT}", place.raw, identity.repo);
-    let (status, data) = get(client, &url, &identity.user_agent, |_| {}).await?;
-    let unit = String::from_utf8_lossy(&data);
-    if status != 200 || !unit.contains("[Service]") || !unit.contains("ExecStart=") {
-        return Err(format!(
-            "the service file could not be downloaded: {status}"
-        ));
-    }
-    Ok(Some(unit.replace("${HOMEBREW_FOLDER}", &place.homebrew)))
-}
-
 // ---- replacing ----
 
-const FILES: [&str; 4] = [CORE, LOADER, UNIT, VERSION]; // in the order of `Place::files`
-
 async fn put_in_place(place: &Arc<Place>, build: Build) -> Result<(), String> {
+    let [_, new] = place.slots();
     let result = async {
-        let writing = tokio::task::spawn_blocking({
-            let place = place.clone();
-            move || write_new(&place, build)
-        });
-        let written = writing.await.map_err(|e| e.to_string())?;
-        written.map_err(|e| format!("cannot write the new version: {e}"))?;
-        if run("getenforce", &[]).await.is_ok_and(|s| s == "Enforcing") {
-            let (core, loader) = (new_file(place, CORE), new_file(place, LOADER));
-            let (core, loader) = (core.to_string_lossy(), loader.to_string_lossy());
-            run("chcon", &["-t", "bin_t", &core, &loader]).await?;
+        unpack(place, place.file(new), &build.app).await?;
+        let python = fs::read_to_string(place.file(new).join(PYTHON));
+        let python = python.map_err(|e| format!("the new version names no Python: {e}"))?;
+        let python = place.pythons.join(python.trim());
+        if let Some((name, packed)) = &build.python
+            && name.strip_suffix(&packed_for()) == python.file_name().and_then(|n| n.to_str())
+        {
+            fs::create_dir_all(&place.pythons).map_err(|e| e.to_string())?;
+            let half = python.with_extension("new");
+            let unpacked = match unpack(place, half.clone(), packed).await {
+                Ok(()) => fs::rename(&half, &python).map_err(|e| e.to_string()),
+                Err(e) => Err(e),
+            };
+            if unpacked.is_err() {
+                let _ = fs::remove_dir_all(&half);
+            }
+            unpacked?;
         }
-        replace(place).map_err(|e| format!("cannot replace the installed version: {e}"))
+        if !python.is_dir() {
+            return Err(format!("the new version needs {}", python.display()));
+        }
+        if run("getenforce", &[]).await.is_ok_and(|s| s == "Enforcing") {
+            let core = place.file(new).join(CORE);
+            run("chcon", &["-t", "bin_t", &core.to_string_lossy()]).await?;
+        }
+        replace(place, new).map_err(|e| format!("cannot replace the installed version: {e}"))
     }
     .await;
     if result.is_err() {
-        for name in FILES {
-            let _ = fs::remove_file(new_file(place, name));
-        }
+        let _ = fs::remove_dir_all(place.file(new));
     }
     result
 }
 
-/// Next to the file it will replace, so that is one step.
-fn new_file(place: &Place, name: &str) -> PathBuf {
-    match name {
-        UNIT => place.unit.with_extension("service.new"),
-        _ => place.file(&format!("{name}.new")),
-    }
+/// The one folder in a packed file, as `dir`.
+async fn unpack(place: &Place, dir: PathBuf, packed: &[u8]) -> Result<(), String> {
+    let failed = |e: &dyn std::fmt::Display| format!("cannot write the new version: {e}");
+    let file = place.file("update.tar.gz");
+    let done = async {
+        match fs::remove_dir_all(&dir) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(failed(&e)),
+            _ => {}
+        }
+        fs::create_dir(&dir).map_err(|e| failed(&e))?;
+        fs::write(&file, packed).map_err(|e| failed(&e))?;
+        let (file, dir) = (file.to_string_lossy(), dir.to_string_lossy());
+        let args = [
+            "-xzf",
+            &file,
+            "-C",
+            &dir,
+            "--strip-components=1",
+            "--no-same-owner",
+        ];
+        run("tar", &args).await.map_err(|e| failed(&e))?;
+        // what is on the disk must be whole before anything leads there
+        run("sync", &["-f", &dir]).await.map(drop)
+    };
+    let done = done.await;
+    let _ = fs::remove_file(&file);
+    done
 }
 
-fn write_new(place: &Place, build: Build) -> io::Result<()> {
-    for (name, data, mode) in [
-        (CORE, Some(build.core), 0o755),
-        (LOADER, Some(build.loader), 0o755),
-        (UNIT, build.unit.map(String::into_bytes), 0o644),
-        (VERSION, Some(build.version.into_bytes()), 0o644),
-    ] {
-        let path = new_file(place, name);
-        remove(&path)?; // of an update that was cut off
-        let Some(data) = data else { continue };
-        let mut file = fs::File::create_new(&path)?;
-        io::Write::write_all(&mut file, &data)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            file.set_permissions(fs::Permissions::from_mode(mode))?;
-        }
-        #[cfg(not(unix))]
-        let _ = mode;
-        file.sync_all()?;
+/// Puts the version in `slot` in use, and its service file unless that is the user's own.
+fn replace(place: &Place, slot: &str) -> io::Result<()> {
+    let old = place.old_unit();
+    if place.keep_unit {
+        let _ = fs::remove_file(&old);
+    } else {
+        let unit = fs::read_to_string(place.file(slot).join(UNIT))?;
+        fs::copy(&place.unit, &old)?;
+        let new = place.unit.with_extension("service.new");
+        fs::write(&new, unit.replace("${HOMEBREW_FOLDER}", &place.homebrew))?;
+        fs::rename(&new, &place.unit)?;
+    }
+    let used = use_slot(place, slot);
+    if used.is_err() {
+        put_unit_back(place)?;
+    }
+    used
+}
+
+fn use_slot(place: &Place, slot: &str) -> io::Result<()> {
+    let link = place.file("app.new");
+    let _ = fs::remove_file(&link);
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(slot, &link)?;
+    #[cfg(not(unix))]
+    let _ = slot;
+    fs::rename(&link, place.file(APP))
+}
+
+fn put_unit_back(place: &Place) -> io::Result<()> {
+    let old = place.old_unit();
+    if old.exists() {
+        fs::copy(&old, &place.unit)?;
+        fs::remove_file(&old)?;
     }
     Ok(())
-}
-
-fn remove(path: &Path) -> io::Result<()> {
-    match fs::remove_file(path) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
-    }
-}
-
-/// Puts every `.new` file in place and keeps what was there as `.prev`; when one fails, the old ones are back.
-fn replace(place: &Place) -> io::Result<()> {
-    let files = place.files();
-    for (file, prev) in &files {
-        remove(prev)?;
-        if file.exists() {
-            // a copy for the service file: its folder can be another file system
-            fs::hard_link(file, prev).or_else(|_| fs::copy(file, prev).map(drop))?;
-        }
-    }
-    let moved = files.iter().zip(FILES).try_for_each(|((file, _), name)| {
-        let new = new_file(place, name);
-        match new.exists() {
-            true => fs::rename(new, file),
-            false => Ok(()),
-        }
-    });
-    if moved.is_err() {
-        put_back(place)?;
-    }
-    moved
 }
 
 fn put_back(place: &Place) -> io::Result<()> {
-    for (file, prev) in place.files() {
-        if prev.exists() {
-            fs::rename(&prev, &file).or_else(|_| {
-                fs::copy(&prev, &file)?;
-                fs::remove_file(&prev)
-            })?;
+    let [new, old] = place.slots();
+    use_slot(place, old)?;
+    put_unit_back(place)?;
+    let _ = fs::remove_dir_all(place.file(new));
+    clean_up(place);
+    Ok(())
+}
+
+/// Removes everything but the version in use: the one before, and Pythons nobody needs.
+fn clean_up(place: &Place) {
+    let [used, other] = place.slots();
+    let Ok(python) = fs::read_to_string(place.file(used).join(PYTHON)) else {
+        return;
+    };
+    let _ = fs::remove_file(place.old_unit());
+    let _ = fs::remove_dir_all(place.file(other));
+    for entry in fs::read_dir(&place.pythons).into_iter().flatten().flatten() {
+        if entry.file_name() != python.trim() {
+            let _ = fs::remove_dir_all(entry.path());
         }
     }
-    Ok(())
 }
 
 // ---- the first start of the new version ----
@@ -668,7 +720,8 @@ async fn restart(place: &Place) -> Result<(), String> {
 /// Starts this version's core again next to the service, to restart that and watch it. Without `systemd-run` the
 /// service only restarts, as in Decky.
 async fn watch_from_outside(place: &Place, version: &str) -> Result<(), String> {
-    let core = place.file(&format!("{CORE}.prev"));
+    let [_, old] = place.slots();
+    let core = place.file(old).join(CORE);
     let args = [
         "--collect",
         "--unit=decky-reloaded-update",
@@ -677,6 +730,7 @@ async fn watch_from_outside(place: &Place, version: &str) -> Result<(), String> 
         "--watch-update",
         version,
         &place.dir.to_string_lossy(),
+        &place.pythons.to_string_lossy(),
         &place.unit.to_string_lossy(),
         &place.systemctl,
         &place.address,
@@ -694,12 +748,23 @@ async fn watch_from_outside(place: &Place, version: &str) -> Result<(), String> 
 
 /// `drl-core --watch-update …`: what `watch_from_outside` starts.
 pub async fn watch(args: &[String]) -> Result<(), String> {
-    let [version, dir, unit, systemctl, address, steady, patience] = args else {
+    let [
+        version,
+        dir,
+        pythons,
+        unit,
+        systemctl,
+        address,
+        steady,
+        patience,
+    ] = args
+    else {
         return Err("wrong arguments".into());
     };
     let number = |text: &String| text.parse().map_err(|_| format!("{text} is not a number"));
     let place = Place {
         dir: dir.into(),
+        pythons: pythons.into(),
         unit: unit.into(),
         homebrew: String::new(),
         keep_unit: false,
@@ -707,7 +772,6 @@ pub async fn watch(args: &[String]) -> Result<(), String> {
         systemd_run: String::new(),
         address: address.clone(),
         api: String::new(),
-        raw: String::new(),
         nightly: String::new(),
         steady: number(steady)?,
         patience: number(patience)?,
@@ -719,6 +783,7 @@ pub async fn watch(args: &[String]) -> Result<(), String> {
     }
     if restarted.is_ok() && starts(&place).await {
         eprintln!("core: {version} works");
+        clean_up(&place);
         return Ok(());
     }
     eprintln!("core: {version} does not start, going back to the version before");
@@ -751,7 +816,7 @@ async fn starts(place: &Place) -> bool {
     false
 }
 
-/// The backend answers this one, through the core, once all plugins are loaded.
+/// Answered once all plugins are loaded.
 async fn answers(address: &str) -> io::Result<bool> {
     let mut stream = tokio::net::TcpStream::connect(address).await?;
     let request =

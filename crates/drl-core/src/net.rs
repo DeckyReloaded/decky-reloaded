@@ -389,7 +389,7 @@ impl Client {
 }
 
 /// What `graviola` needs; it stops the program on any other CPU.
-fn cpu_supported() -> bool {
+pub fn cpu_supported() -> bool {
     #[cfg(target_arch = "x86_64")]
     {
         use std::is_x86_feature_detected as has;

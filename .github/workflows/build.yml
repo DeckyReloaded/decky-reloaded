@@ -1,109 +1,97 @@
 name: Builder
 
+# The files of a release for Linux x86_64 and arm64 (scripts/pack.sh), each as an artifact of its own name: the updater
+# looks for this workflow and those names to install the build of a pull request.
+
 on:
+  push:
+  pull_request:
   workflow_call:
-    inputs:
-      arch:
-        description: Architecture to build for (x86_64, arm64)
-        type: string
-        default: x86_64
-      os:
-        description: OS to build for (Linux, macOS, Windows)
-        type: string
-        default: Linux
-      artifact_name:
-        description: Name of the uploaded artifact
-        type: string
-        default: PluginLoader
-      binary_name:
-        description: Name of the PluginLoader binary
-        type: string
-        default: PluginLoader
-      noconsole:
-        description: If the windows build is no-console
-        type: boolean
-        default: false
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    name: Build ${{ inputs.artifact_name }} (${{ inputs.os }} ${{ inputs.arch }})
-    # No support for mac x86, sorry
-    runs-on: ${{
-      (inputs.os == 'Linux' && inputs.arch == 'arm64' && 'ubuntu-26.04-arm') || 
-      (inputs.os == 'Linux' && inputs.arch == 'x86_64' && 'ubuntu-26.04') ||
-      (inputs.os == 'macOS' && inputs.arch == 'arm64' && 'xcode-27') || 
-      (inputs.os == 'Windows' && inputs.arch == 'arm64' && 'windows-11-arm') ||
-      (inputs.os == 'Windows' && inputs.arch == 'x86_64' && 'windows-2025')
-       }}
-    defaults:
-      run:
-        shell: bash
-
+    name: Build DeckyReloaded (Linux x86_64 and arm64)
+    runs-on: ubuntu-26.04
     steps:
-    - name: Checkout 🧰
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      with:
-        fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # the version comes from the tags
 
-    - name: Set up NodeJS 26 💎
-      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-      with:
-        node-version: 26
-      
-    - name: Set up Python 3.14.8 🐍
-      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-      with:
-        python-version: "3.14.8"
-    
-    - name: Install Poetry
-      uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1
-      with:
-        virtualenvs-create: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
 
-    - name: Install Python dependencies ⬇️
-      working-directory: ./backend
-      run: |
-        poetry self add "poetry-dynamic-versioning[plugin]"
-        poetry install --no-interaction
+      - name: Panel
+        working-directory: frontend
+        run: |
+          npm i -g pnpm
+          pnpm i --frozen-lockfile
+          pnpm run build
 
-    - name: Install JS dependencies ⬇️
-      working-directory: ./frontend
-      run: |
-        npm i -g pnpm
-        pnpm i --frozen-lockfile
+      - name: Core
+        run: |
+          rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
+          for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
+            cargo build --locked --release -p drl-core --target "$t"
+          done
+          file target/*-unknown-linux-musl/release/drl-core
 
-    - name: Build JS Frontend 🛠️
-      working-directory: ./frontend
-      run: pnpm run build
+      - name: Pack
+        env:
+          DECKY_REPO: ${{ github.repository }}
+          DECKY_BRANCH: ${{ github.event.number && format('PR{0}/{1}', github.event.number, github.head_ref) || github.ref_name }}
+        run: |
+          # v0.1.0 is 0.1.0; 5 commits later it is 0.1.0.post5.dev0+g1234567
+          version=$(git describe --tags --match 'v[0-9]*' 2>/dev/null || echo v0.0.0)
+          version=$(sed -E 's/^v//; s/-([0-9]+)-(g[0-9a-f]+)$/.post\1.dev0+\2/' <<< "$version")
+          scripts/pack.sh x86_64 target/x86_64-unknown-linux-musl/release/drl-core "$version" release
+          scripts/pack.sh arm64 target/aarch64-unknown-linux-musl/release/drl-core "$version" release
 
-    - name: Build Python Backend 🛠️
-      working-directory: ./backend
-      run: |
-        poetry dynamic-versioning 
-        DECKY_REPO="${{ github.repository }}" DECKY_BRANCH="${{ github.event.number && format('PR{0}/{1}', github.event.number, github.head_ref) || github.ref_name }}" ${{ inputs.noconsole == true && 'DECKY_NOCONSOLE=1 ' || '' }}pyinstaller pyinstaller.spec
-        echo Builds:
-        ls ./dist
+      - name: Check that it starts
+        run: scripts/check-release.sh release
 
-    - name: Check the binary starts 🚦
-      if: ${{ runner.os == 'Linux' }}
-      working-directory: ./backend
-      run: |
-        home=$(mktemp -d)
-        status=0
-        UNPRIVILEGED_PATH=$home PRIVILEGED_PATH=$home timeout 10 ./dist/${{ inputs.binary_name }} > "$home/start.log" 2>&1 || status=$?
-        cat "$home/start.log"
-        # 124: still running when timeout stopped it
-        [ "$status" -eq 124 ] || { echo "::error::the loader exited at start (code $status)"; exit 1; }
+      - name: Names of the files
+        id: files
+        run: |
+          for cpu in x86_64 arm64; do
+            echo "python_$cpu=$(basename release/python-*-$cpu.tar.gz)" >> "$GITHUB_OUTPUT"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: decky-reloaded-x86_64.tar.gz
+          path: release/decky-reloaded-x86_64.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: decky-reloaded-arm64.tar.gz
+          path: release/decky-reloaded-arm64.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.files.outputs.python_x86_64 }}
+          path: release/${{ steps.files.outputs.python_x86_64 }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.files.outputs.python_arm64 }}
+          path: release/${{ steps.files.outputs.python_arm64 }}
+    outputs:
+      python_x86_64: ${{ steps.files.outputs.python_x86_64 }}
 
-    - name: Upload package artifact ⬆️
-      if: ${{ !env.ACT }}
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-      with:
-        name: ${{ inputs.artifact_name }}
-        path: ./backend/dist/${{ inputs.binary_name }}
-
-    - name: Download package artifact locally
-      if: ${{ env.ACT }}
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-      with:
-        path: ./backend/dist/${{ inputs.binary_name }}
+  # the packages of the arm64 Python are only ever put together on x86_64, so look at them on a real one
+  arm64:
+    name: Check that it starts (arm64)
+    needs: build
+    runs-on: ubuntu-26.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: "*-arm64.tar.gz"
+          path: release
+          merge-multiple: true
+      - run: scripts/check-release.sh release

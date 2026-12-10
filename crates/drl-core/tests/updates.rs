@@ -24,6 +24,31 @@ use tokio_tungstenite::tungstenite::protocol::Role;
 const UNIT: &str = "[Service]\nExecStart=x\nEnvironment=UNPRIVILEGED_PATH=${HOMEBREW_FOLDER}\n";
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 
+/// A packed folder, as scripts/pack.sh makes it.
+fn packed(files: &[(&str, &str)]) -> Vec<u8> {
+    static NUMBER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let number = NUMBER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("drl-packed-{}-{number}", std::process::id()));
+    std::fs::create_dir_all(dir.join("x")).unwrap();
+    for (name, text) in files {
+        std::fs::write(dir.join("x").join(name), text).unwrap();
+        let mode = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(dir.join("x").join(name), mode).unwrap();
+    }
+    let tar = std::process::Command::new("tar")
+        .args(["-cz", "-C"])
+        .arg(&dir)
+        .arg("x")
+        .output();
+    std::fs::remove_dir_all(&dir).unwrap();
+    tar.unwrap().stdout
+}
+
+const CPU: &str = match cfg!(target_arch = "aarch64") {
+    true => "arm64",
+    false => "x86_64",
+};
+
 type Files = Arc<Mutex<HashMap<String, Vec<u8>>>>;
 
 async fn read_head(s: &mut TcpStream) -> String {
@@ -74,11 +99,13 @@ impl Loader {
     async fn start(test: &str) -> Self {
         let dir = std::env::temp_dir().join(format!("drl-updates-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("etc")).unwrap();
+        for folder in ["etc", "app-a", "opt/python-1"] {
+            std::fs::create_dir_all(dir.join(folder)).unwrap();
+        }
+        std::os::unix::fs::symlink("app-a", dir.join("app")).unwrap();
         for (name, text) in [
-            ("drl-core", "core v1"),
-            ("PluginLoader", "loader v1"),
-            (".loader.version", "v1"),
+            ("app/drl-core", "core v1"),
+            ("app/python", "python-1\n"),
             ("etc/decky-reloaded.service", "unit v1"),
         ] {
             std::fs::write(dir.join(name), text).unwrap();
@@ -99,7 +126,7 @@ printf '%s\n' \"$@\" >> {}
         let github = Files::default();
         let files = github.clone();
         let server = serve(move |path| files.lock().unwrap().get(path).cloned()).await;
-        let program = dir.join("PluginLoader");
+        let program = dir.join("app/drl-core");
         let loader = serve(move |path| {
             let works = std::fs::read(&program).is_ok_and(|text| text != b"broken");
             (works && path == "/auth/token").then(Vec::new)
@@ -110,6 +137,7 @@ printf '%s\n' \"$@\" >> {}
         let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
         let place = Place {
             dir: dir.clone(),
+            pythons: dir.join("opt"),
             unit: dir.join("etc/decky-reloaded.service"),
             homebrew: "/home/x/homebrew".into(),
             keep_unit: false,
@@ -117,7 +145,6 @@ printf '%s\n' \"$@\" >> {}
             systemd_run: path("systemd-run"),
             address: loader.to_string(),
             api: server.clone(),
-            raw: format!("{server}/raw"),
             nightly: format!("{server}/nightly"),
             steady: 2,
             patience: 3,
@@ -164,31 +191,33 @@ printf '%s\n' \"$@\" >> {}
     }
 
     /// Releases of these versions, the newest first; the files are those of the newest.
-    fn release(&self, versions: &[&str], loader: &str) {
-        let asset = |name: &str, text: &str| {
-            let name = match cfg!(target_arch = "aarch64") {
-                true => format!("{name}-arm64"),
-                false => name.to_owned(),
-            };
-            self.publish(&format!("/files/{name}"), text);
-            let hash: String = Sha256::hash(text.as_bytes())
-                .as_ref()
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect();
-            json!({"name": name, "size": text.len(), "digest": format!("sha256:{hash}"),
-                "browser_download_url": format!("{}/files/{name}", self.server)})
+    /// `core`: its drl-core; `python`: the Python it needs.
+    fn release(&self, versions: &[&str], core: &str, python: &str) {
+        let asset = |name: &str, data: Vec<u8>| {
+            let name = format!("{name}-{CPU}.tar.gz");
+            let hash = Sha256::hash(&data);
+            let hash: String = hash.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+            let asset = json!({"name": name, "size": data.len(), "digest": format!("sha256:{hash}"),
+                "browser_download_url": format!("{}/files/{name}", self.server)});
+            self.publish(&format!("/files/{name}"), data);
+            asset
         };
-        let assets = json!([asset("drl-core", "core v2"), asset("PluginLoader", loader)]);
+        let app = [
+            ("drl-core", core),
+            ("python", python),
+            ("decky-reloaded.service", UNIT),
+        ];
+        let assets = json!([
+            {"name": "decky-reloaded.sh"},
+            {"name": "decky-reloaded-riscv.tar.gz"},
+            asset("decky-reloaded", packed(&app)),
+            asset(python, packed(&[("python3.14", python)])),
+        ]);
         let releases = versions.iter().map(
             |tag| json!({"tag_name": tag, "prerelease": tag.contains("-pre"), "assets": assets}),
         );
         let releases: Value = releases.collect();
         self.publish("/repos/o/r/releases", releases.to_string());
-        for tag in versions {
-            let path = format!("/raw/o/r/{tag}/dist/decky-reloaded.service");
-            self.publish(&path, UNIT);
-        }
     }
 
     /// The answer, and the events before it.
@@ -211,13 +240,25 @@ printf '%s\n' \"$@\" >> {}
         }
     }
 
-    fn installed(&self) -> [String; 4] {
-        self.read([
-            "drl-core",
-            "PluginLoader",
-            "etc/decky-reloaded.service",
-            ".loader.version",
-        ])
+    fn installed(&self) -> [String; 3] {
+        self.read(["app/drl-core", "app/python", "etc/decky-reloaded.service"])
+    }
+
+    /// Everything in the folders of the programs and the Pythons.
+    fn left(&self) -> String {
+        let mut names = vec![];
+        for folder in ["", "opt"] {
+            for entry in std::fs::read_dir(self.dir.join(folder)).unwrap().flatten() {
+                names.push(entry.file_name().into_string().unwrap());
+            }
+        }
+        names.retain(|n| {
+            ["app", "pyth", "upda", "deck"]
+                .iter()
+                .any(|s| n.starts_with(s))
+        });
+        names.sort();
+        names.join(" ")
     }
 
     fn read<const N: usize>(&self, names: [&str; N]) -> [String; N] {
@@ -229,7 +270,7 @@ printf '%s\n' \"$@\" >> {}
         let [asked] = self.read(["systemd-run.log"]);
         let args: Vec<String> = asked.lines().map(str::to_owned).collect();
         let start = args.iter().position(|a| a == "--watch-update").unwrap();
-        assert_eq!(Path::new(&args[start - 1]), self.dir.join("drl-core.prev"));
+        assert_eq!(Path::new(&args[start - 1]), self.dir.join("app-a/drl-core"));
         watch(&args[start + 1..]).await.unwrap();
     }
 }
@@ -240,17 +281,18 @@ impl Drop for Loader {
     }
 }
 
-const V1: [&str; 4] = ["core v1", "loader v1", "unit v1", "v1"];
+const V1: [&str; 3] = ["core v1", "python-1\n", "unit v1"];
+const ONLY_V1: &str = "app app-a python-1";
 
-async fn with_release(test: &str, loader: &str) -> Loader {
+async fn with_release(test: &str, core: &str, python: &str) -> Loader {
     let me = Loader::start(test).await;
-    me.release(&["v2"], loader);
+    me.release(&["v2"], core, python);
     me
 }
 
 #[tokio::test]
 async fn installs_a_new_version_and_keeps_the_old_one() {
-    let mut me = with_release("new", "loader v2").await;
+    let mut me = with_release("new", "core v2", "python-2").await;
     let (events, answer) = me.call("updater/check_for_updates", json!([])).await;
     assert_eq!(events, [json!(["loader/notify_updates", []])]);
     let info = &answer["result"];
@@ -270,36 +312,46 @@ async fn installs_a_new_version_and_keeps_the_old_one() {
     assert_eq!(last[0], json!([progress, [100]]));
     assert_eq!(last[1], json!(["updater/finish_download", []]));
     let unit = UNIT.replace("${HOMEBREW_FOLDER}", "/home/x/homebrew");
-    let v2 = ["core v2", "loader v2", &unit, "v2"];
+    let v2 = ["core v2", "python-2", &unit];
     assert_eq!(me.installed(), v2);
-    for (name, mode) in [("drl-core", 0o755), ("PluginLoader", 0o755)] {
-        let file = std::fs::metadata(me.dir.join(name)).unwrap();
-        assert_eq!(file.permissions().mode() & 0o777, mode, "{name}");
-    }
+    let core = std::fs::metadata(me.dir.join("app/drl-core")).unwrap();
+    assert_eq!(core.permissions().mode() & 0o777, 0o755);
+    // the old one stays until the new one works
+    let both = "app app-a app-b decky-reloaded.service.prev python-1 python-2";
+    assert_eq!(me.left(), both);
 
     me.watch().await;
     assert_eq!(me.installed(), v2);
-    let kept = [
-        "drl-core.prev",
-        "PluginLoader.prev",
-        "decky-reloaded.service.prev",
-        ".loader.version.prev",
-    ];
-    assert_eq!(me.read(kept), V1);
+    assert_eq!(me.left(), "app app-b python-2");
     let (_, answer) = me.call("drl/failed_update", json!([])).await;
     assert_eq!(answer["result"], Value::Null);
 }
 
+/// Most updates: the program is small, its Python is not.
 #[tokio::test]
-async fn a_version_that_does_not_start_is_replaced_by_the_old_one() {
-    let mut me = with_release("broken", "broken").await;
+async fn downloads_python_only_when_it_is_another_one() {
+    let mut me = with_release("same-python", "core v2", "python-1").await;
+    let python = format!("/files/python-1-{CPU}.tar.gz");
+    me.github.lock().unwrap().remove(&python);
     me.call("updater/check_for_updates", json!([])).await;
     let (_, answer) = me.call("updater/do_update", json!([])).await;
     assert!(answer.get("error").is_none(), "{answer}");
-    assert_eq!(me.installed()[1], "broken");
+    assert_eq!(me.installed()[0], "core v2");
+    me.watch().await;
+    assert_eq!(me.left(), "app app-b python-1");
+}
+
+#[tokio::test]
+async fn a_version_that_does_not_start_is_replaced_by_the_old_one() {
+    let mut me = with_release("broken", "broken", "python-2").await;
+    me.call("updater/check_for_updates", json!([])).await;
+    let (_, answer) = me.call("updater/do_update", json!([])).await;
+    assert!(answer.get("error").is_none(), "{answer}");
+    assert_eq!(me.installed()[0], "broken");
 
     me.watch().await;
     assert_eq!(me.installed(), V1);
+    assert_eq!(me.left(), ONLY_V1);
     let [asked] = me.read(["systemctl.log"]);
     assert!(asked.ends_with("daemon-reload\nstart\ndecky-reloaded\n"));
     // said once
@@ -311,13 +363,11 @@ async fn a_version_that_does_not_start_is_replaced_by_the_old_one() {
 
 #[tokio::test]
 async fn goes_back_at_once_when_systemd_gives_up() {
-    let me = with_release("given-up", "x").await;
-    for (name, text) in [
-        ("PluginLoader", "broken"),
-        ("PluginLoader.prev", "loader v1"),
-    ] {
-        std::fs::write(me.dir.join(name), text).unwrap();
-    }
+    let me = Loader::start("given-up").await;
+    std::fs::create_dir(me.dir.join("app-b")).unwrap();
+    std::fs::write(me.dir.join("app-b/drl-core"), "broken").unwrap();
+    std::fs::remove_file(me.dir.join("app")).unwrap();
+    std::os::unix::fs::symlink("app-b", me.dir.join("app")).unwrap();
     // `is-failed` succeeds
     std::fs::write(
         me.dir.join("systemctl"),
@@ -331,6 +381,7 @@ exit 0
     let args = [
         "v2".into(),
         path(""),
+        path("opt"),
         path("etc/decky-reloaded.service"),
         path("systemctl"),
         nobody,
@@ -344,41 +395,54 @@ exit 0
 
 #[tokio::test]
 async fn a_failed_download_changes_nothing() {
-    for what in ["PluginLoader", "drl-core", "unit"] {
-        let mut me = with_release(&format!("failed-{what}"), "loader v2").await;
+    for what in ["decky-reloaded", "python-2"] {
+        let mut me = with_release(&format!("failed-{what}"), "core v2", "python-2").await;
         me.call("updater/check_for_updates", json!([])).await;
-        let (path, expected) = match what {
-            "unit" => {
-                let path = "/raw/o/r/v2/dist/decky-reloaded.service".to_owned();
-                (path, "service file")
-            }
-            name => {
-                let files = me.github.lock().unwrap();
-                let path = files
-                    .keys()
-                    .find(|k| k.starts_with(&format!("/files/{name}")));
-                (path.unwrap().clone(), "SHA-256")
-            }
-        };
+        let (path, expected) = (format!("/files/{what}-{CPU}.tar.gz"), "SHA-256");
         me.publish(&path, "something else");
         let (_, answer) = me.call("updater/do_update", json!([])).await;
         let message = answer["error"]["message"].as_str().unwrap();
         assert!(message.contains(expected), "{message}");
         assert_eq!(me.installed(), V1);
-        let left = std::fs::read_dir(&me.dir).unwrap().flatten();
-        let left = left.map(|e| e.file_name().into_string().unwrap());
-        let left: Vec<String> = left
-            .filter(|n| n.ends_with(".new") || n.ends_with(".prev"))
-            .collect();
-        assert!(left.is_empty(), "{left:?}");
+        assert_eq!(me.left(), ONLY_V1);
         assert_eq!(me.read(["systemd-run.log", "systemctl.log"]), ["", ""]);
     }
+}
+
+/// Packed wrong: it names a Python the release does not have.
+#[tokio::test]
+async fn a_version_without_its_python_changes_nothing() {
+    let mut me = with_release("no-python", "core v2", "python-2").await;
+    let app = [
+        ("drl-core", "core v2"),
+        ("python", "python-3"),
+        ("decky-reloaded.service", UNIT),
+    ];
+    me.release(&["v2"], "core v2", "python-2");
+    let name = format!("decky-reloaded-{CPU}.tar.gz");
+    let app = packed(&app);
+    let mut releases: Value =
+        serde_json::from_slice(&me.github.lock().unwrap()["/repos/o/r/releases"]).unwrap();
+    let hash = Sha256::hash(&app);
+    let hash: String = hash.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+    for asset in releases[0]["assets"].as_array_mut().unwrap() {
+        if asset["name"] == name {
+            asset["digest"] = format!("sha256:{hash}").into();
+        }
+    }
+    me.publish("/repos/o/r/releases", releases.to_string());
+    me.publish(&format!("/files/{name}"), app);
+    me.call("updater/check_for_updates", json!([])).await;
+    let (_, answer) = me.call("updater/do_update", json!([])).await;
+    let message = answer["error"]["message"].as_str().unwrap();
+    assert!(message.contains("python-3"), "{message}");
+    assert_eq!(me.installed(), V1);
 }
 
 #[tokio::test]
 async fn prereleases_only_for_those_who_want_them() {
     let mut me = Loader::start("channel").await;
-    me.release(&["v3-pre1", "v2", "nightly"], "x");
+    me.release(&["v3-pre1", "v2", "nightly"], "x", "python-1");
     for (branch, newest, count) in [(0, "v2", 1), (1, "v3-pre1", 2)] {
         std::fs::create_dir_all(me.dir.join("settings")).unwrap();
         let settings = json!({"branch": branch}).to_string();
@@ -398,39 +462,39 @@ async fn installs_the_build_of_a_pull_request() {
     let expected = json!([{"id": 7, "name": "Fix", "link": "u", "head_sha": COMMIT}]);
     assert_eq!(answer["result"], expected);
 
-    let (arch, suffix) = match cfg!(target_arch = "aarch64") {
-        true => ("arm64", "-arm64"),
-        false => ("x86_64", ""),
-    };
     let runs = json!({"workflow_runs": [
-        {"id": 1, "name": "Builder (core)", "conclusion": "failure"},
-        {"id": 2, "name": "Builder (core)", "conclusion": "success"},
-        {"id": 3, "name": format!("Builder (Linux, {arch})"), "conclusion": "success"},
+        {"id": 1, "name": "Builder", "conclusion": "failure"},
+        {"id": 2, "name": "Builder", "conclusion": "success"},
+        {"id": 3, "name": "Rust", "conclusion": "success"},
     ]});
     let path = format!("/repos/o/r/actions/runs?head_sha={COMMIT}");
     me.publish(&path, runs.to_string());
-    for (run, id, name) in [(2, 20, "drl-core"), (3, 30, "PluginLoader")] {
-        let artifacts = json!({"artifacts": [{"id": 1, "name": "other"},
-            {"id": id, "name": format!("{name}{suffix}"), "size_in_bytes": 10}]});
-        let path = format!("/repos/o/r/actions/runs/{run}/artifacts");
-        me.publish(&path, artifacts.to_string());
+    let app = format!("decky-reloaded-{CPU}.tar.gz");
+    let python = format!("python-2-{CPU}.tar.gz");
+    let artifacts = json!({"artifacts": [{"id": 1, "name": "other"},
+        {"id": 20, "name": app, "size_in_bytes": 10}, {"id": 30, "name": python, "size_in_bytes": 10}]});
+    me.publish("/repos/o/r/actions/runs/2/artifacts", artifacts.to_string());
+    let files = [
+        ("drl-core", "core of the pull request"),
+        ("python", "python-2"),
+        ("decky-reloaded.service", UNIT),
+    ];
+    for (id, name, data) in [
+        (20, app, packed(&files)),
+        (30, python, packed(&[("x", "y")])),
+    ] {
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
         let options = zip::write::SimpleFileOptions::default();
         zip.start_file(name, options).unwrap();
-        zip.write_all(format!("{name} of the pull request").as_bytes())
-            .unwrap();
+        zip.write_all(&data).unwrap();
         let path = format!("/nightly/o/r/actions/artifacts/{id}.zip");
         me.publish(&path, zip.finish().unwrap().into_inner());
     }
-    let path = format!("/raw/o/r/{COMMIT}/dist/decky-reloaded.service");
-    me.publish(&path, UNIT);
     let route = "updater/download_testing_version";
     let (_, answer) = me.call(route, json!([7, "../x"])).await;
     assert_eq!(answer["error"]["message"], "\"../x\" is not a commit");
     let (_, answer) = me.call(route, json!([7, COMMIT])).await;
     assert!(answer.get("error").is_none(), "{answer}");
-    let [core, loader, _, version] = me.installed();
-    assert_eq!(core, "drl-core of the pull request");
-    assert_eq!(loader, "PluginLoader of the pull request");
-    assert_eq!(version, "PR-7");
+    let [core, python, _] = me.installed();
+    assert_eq!([core, python], ["core of the pull request", "python-2"]);
 }

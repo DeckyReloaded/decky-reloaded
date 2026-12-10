@@ -2,7 +2,7 @@
 # DeckyReloaded installer.
 #
 #   decky-reloaded.sh install [--prerelease]
-#   decky-reloaded.sh install --file PATH --core-file PATH [--sha256 HASH] [--core-sha256 HASH]   local build
+#   decky-reloaded.sh install --file PATH --python-file PATH [--sha256 HASH] [--python-sha256 HASH]   local build
 #   decky-reloaded.sh uninstall [--keep-files]   go back to Decky Loader
 #   decky-reloaded.sh status
 #   decky-reloaded.sh menu                       interactive (used by the desktop launcher)
@@ -25,8 +25,10 @@ UNIT=decky-reloaded.service
 DECKY_UNIT=plugin_loader.service
 UNIT_DIR="$SYSROOT/etc/systemd/system"
 DRL_DIR="$SYSROOT/var/lib/decky-reloaded"
-BIN="$DRL_DIR/PluginLoader"
-CORE="$DRL_DIR/drl-core"  # Rust core; starts PluginLoader behind it
+# As the loader's own updates have it (crates/drl-core/src/updater.rs): `app` leads to the version in use, app-a or
+# app-b. The Python it names is in /opt, because /var is too small for two on SteamOS.
+APP="$DRL_DIR/app"
+PYTHONS="$SYSROOT/opt/decky-reloaded"
 
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
@@ -115,37 +117,83 @@ as_user() {
     if [ -n "$SYSROOT" ]; then "$@"; else sudo -u "$TARGET_USER" "$@"; fi
 }
 
-# Release assets: PluginLoader / drl-core on x86_64, PluginLoader-arm64 / drl-core-arm64 on ARM.
-asset_suffix() {
+# Release assets (scripts/pack.sh): decky-reloaded-<cpu>.tar.gz and python-<version>-<cpu>.tar.gz.
+find_cpu() {
+    local needed="" flag flags
     case "${DRL_ARCH:-$(uname -m)}" in
-        x86_64|amd64) echo "" ;;
-        aarch64|arm64) echo "-arm64" ;;
+        x86_64|amd64) CPU=x86_64 needed="aes avx2 adx bmi2 pclmulqdq" ;;
+        aarch64|arm64) CPU=arm64 needed="aes sha2 pmull" ;;
         *) die "unsupported CPU architecture $(uname -m)." ;;
     esac
+    flags=" $(grep -m1 -iE '^(flags|features)' "${DRL_CPUINFO:-/proc/cpuinfo}" | cut -d: -f2) "
+    for flag in $needed; do
+        [[ "$flags" == *" $flag "* ]] || die "this CPU is too old for DeckyReloaded (it has no $flag). Nothing was changed."
+    done
 }
 
-# An update keeps the version before, as the loader's own updates do (crates/drl-core/src/updater.rs).
-keep_previous() {
-    ln -f "$CORE" "$CORE.prev"
-    ln -f "$BIN" "$BIN.prev"
-    cp -f "$UNIT_DIR/$UNIT" "$DRL_DIR/$UNIT.prev"
-    [ ! -f "$DRL_DIR/.loader.version" ] || cp -f "$DRL_DIR/.loader.version" "$DRL_DIR/.loader.version.prev"
+# Sets OLD and NEW: the folder of the version in use (empty: none) and the one for the new version.
+find_slots() {
+    OLD="$(readlink "$APP" || true)"
+    NEW=app-a
+    [ "$OLD" != app-a ] || NEW=app-b
 }
 
-# Puts it back after the new version did not start; fails when that one does not start either.
+use_slot() {
+    rm -f "$APP.new"
+    ln -s "$1" "$APP.new"
+    mv -fT "$APP.new" "$APP"
+}
+
+# Puts the version before back after the new one did not start; fails when that one does not start either.
 back_to_previous() {
     "$SYSTEMCTL" stop "$UNIT" >/dev/null 2>&1 || true
-    mv -f "$CORE.prev" "$CORE"
-    mv -f "$BIN.prev" "$BIN"
+    use_slot "$OLD"
     mv -f "$DRL_DIR/$UNIT.prev" "$UNIT_DIR/$UNIT"
-    [ ! -f "$DRL_DIR/.loader.version.prev" ] || mv -f "$DRL_DIR/.loader.version.prev" "$DRL_DIR/.loader.version"
     "$SYSTEMCTL" reset-failed "$UNIT" >/dev/null 2>&1 || true
     "$SYSTEMCTL" daemon-reload
     "$SYSTEMCTL" start "$UNIT" >/dev/null 2>&1 || true
+    remove_unused
     healthy
 }
 
-fail_new() { rm -f "$BIN.new" "$CORE.new"; die "$@"; }
+# Leaves only the version in use and its Python.
+remove_unused() {
+    local used python dir
+    used="$(readlink "$APP")"
+    python="$(cat "$APP/python")"
+    rm -f "$DRL_DIR/$UNIT.prev"
+    for dir in app-a app-b; do [ "$dir" = "$used" ] || rm -rf "${DRL_DIR:?}/$dir"; done
+    for dir in "$PYTHONS"/*; do [ "${dir##*/}" = "$python" ] || rm -rf "$dir"; done
+}
+
+fail_new() { drop_new; die "$@"; }
+drop_new() { rm -rf "${DRL_DIR:?}/$NEW" "$DRL_DIR"/*.tar.gz "$PYTHONS"/*.new; }
+
+unpack() {  # packed file, folder
+    rm -rf "$2"
+    mkdir -p "$2"
+    tar -xzf "$1" -C "$2" --strip-components=1 --no-same-owner || fail_new "could not unpack $(basename "$1")."
+    rm -f "$1"
+}
+
+# Unpacks the program, and its Python unless that is there already. `$1` (for a release) or `$2`, `$3` (a local file and its
+# checksum) say where that comes from.
+prepare_new() {
+    local python
+    unpack "$DRL_DIR/program.tar.gz" "$DRL_DIR/$NEW"
+    python="$(cat "$DRL_DIR/$NEW/python")" || fail_new "this is no build of DeckyReloaded."
+    [ ! -d "$PYTHONS/$python" ] || return 0
+    if [ "$1" = release ]; then
+        fetch_asset "$python-$CPU.tar.gz" "$DRL_DIR/python.tar.gz"
+    else
+        [ "$(basename "${2:-}")" = "$python-$CPU.tar.gz" ] && [ -f "$2" ] \
+            || fail_new "--python-file with $python-$CPU.tar.gz is needed."
+        cp -f "$2" "$DRL_DIR/python.tar.gz"
+        check_sha "$DRL_DIR/python.tar.gz" "${3:-}"
+    fi
+    unpack "$DRL_DIR/python.tar.gz" "$PYTHONS/$python.new"
+    mv "$PYTHONS/$python.new" "$PYTHONS/$python"
+}
 
 # Sets RELEASE (JSON) and TAG to the newest stable release (or newest of any kind with --prerelease).
 find_release() {
@@ -162,7 +210,7 @@ find_release() {
 
 check_sha() {  # file, expected sha256 (empty: no check)
     [ -z "$2" ] || [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] \
-        || fail_new "checksum mismatch for $(basename "$1" .new), nothing was changed."
+        || fail_new "checksum mismatch for $(basename "$1" .tar.gz), nothing was changed."
 }
 
 # Downloads asset $1 of RELEASE to $2, checking its size and checksum.
@@ -179,24 +227,7 @@ fetch_asset() {
 
 write_unit() {
     mkdir -p "$UNIT_DIR"
-    sed "s|\${HOMEBREW_FOLDER}|$HOMEBREW|g" >"$UNIT_DIR/$UNIT.tmp" <<'EOF'
-[Unit]
-Description=DeckyReloaded plugin loader
-After=network.target
-[Service]
-Type=simple
-User=root
-Restart=always
-KillMode=process
-TimeoutStopSec=15
-ExecStart=/var/lib/decky-reloaded/drl-core -- /var/lib/decky-reloaded/PluginLoader
-WorkingDirectory=/var/lib/decky-reloaded
-Environment=UNPRIVILEGED_PATH=${HOMEBREW_FOLDER}
-Environment=PRIVILEGED_PATH=${HOMEBREW_FOLDER}
-Environment=LOG_LEVEL=INFO
-[Install]
-WantedBy=multi-user.target
-EOF
+    sed "s|\${HOMEBREW_FOLDER}|$HOMEBREW|g" "$APP/$UNIT" >"$UNIT_DIR/$UNIT.tmp"
     mv -f "$UNIT_DIR/$UNIT.tmp" "$UNIT_DIR/$UNIT"
 }
 
@@ -227,39 +258,38 @@ healthy() {
 }
 
 cmd_install() {
-    local prerelease=false file="" sha="" core_file="" core_sha="" tag
+    local prerelease=false file="" sha="" python_file="" python_sha="" tag
     while [ $# -gt 0 ]; do
         case "$1" in
             --prerelease) prerelease=true ;;
             --file) file="${2:?}"; shift ;;
             --sha256) sha="${2:?}"; shift ;;
-            --core-file) core_file="${2:?}"; shift ;;
-            --core-sha256) core_sha="${2:?}"; shift ;;
+            --python-file) python_file="${2:?}"; shift ;;
+            --python-sha256) python_sha="${2:?}"; shift ;;
             *) die "unknown option $1" ;;
         esac
         shift
     done
     resolve_user
-    mkdir -p "$DRL_DIR"
-    [ -n "$SYSROOT" ] || { chown root:root "$DRL_DIR"; chmod 755 "$DRL_DIR"; }
+    find_cpu
+    mkdir -p "$DRL_DIR" "$PYTHONS"
+    [ -n "$SYSROOT" ] || { chown root:root "$DRL_DIR" "$PYTHONS"; chmod 755 "$DRL_DIR" "$PYTHONS"; }
+    find_slots
 
     if [ -n "$file" ]; then
         [ -f "$file" ] || die "$file not found."
-        [ -n "$core_file" ] && [ -f "$core_file" ] || die "--file also needs --core-file with the matching drl-core."
         tag="local"
-        cp -f "$file" "$BIN.new"
-        cp -f "$core_file" "$CORE.new"
-        check_sha "$BIN.new" "$sha"
-        check_sha "$CORE.new" "$core_sha"
+        cp -f "$file" "$DRL_DIR/program.tar.gz"
+        check_sha "$DRL_DIR/program.tar.gz" "$sha"
+        prepare_new file "$python_file" "$python_sha"
     else
         find_release "$prerelease"
         tag="$TAG"
         say "Downloading DeckyReloaded $tag"
-        fetch_asset "drl-core$(asset_suffix)" "$CORE.new"
-        fetch_asset "PluginLoader$(asset_suffix)" "$BIN.new"
+        fetch_asset "decky-reloaded-$CPU.tar.gz" "$DRL_DIR/program.tar.gz"
+        prepare_new release
     fi
-    chmod 755 "$BIN.new" "$CORE.new"
-    check_switch_to_drl || { rm -f "$BIN.new" "$CORE.new"; exit 1; }
+    (check_switch_to_drl) || { drop_new; exit 1; }
 
     # Remember once whether Decky Loader was in use, so going back restores exactly that.
     if [ ! -f "$DRL_DIR/decky-was-enabled" ]; then
@@ -274,22 +304,20 @@ cmd_install() {
     "$SYSTEMCTL" stop "$UNIT" >/dev/null 2>&1 || true
 
     if ! switch_to_drl; then
-        rm -f "$BIN.new" "$CORE.new"
+        drop_new
         start_decky_if_it_was_on
         die "could not copy ~/homebrew; Decky Loader is back as it was."
     fi
 
     local updating=false
-    if [ -f "$CORE" ] && [ -f "$BIN" ] && [ -f "$UNIT_DIR/$UNIT" ]; then
+    if [ -n "$OLD" ] && [ -f "$UNIT_DIR/$UNIT" ]; then
         updating=true
-        keep_previous
+        cp -f "$UNIT_DIR/$UNIT" "$DRL_DIR/$UNIT.prev"
     fi
-    mv -f "$CORE.new" "$CORE"
-    mv -f "$BIN.new" "$BIN"
-    echo "$tag" >"$DRL_DIR/.loader.version"
     if [ -z "$SYSROOT" ] && command -v getenforce >/dev/null && [ "$(getenforce)" = Enforcing ]; then
-        chcon -t bin_t "$BIN" "$CORE"
+        chcon -t bin_t "$DRL_DIR/$NEW/drl-core"
     fi
+    use_slot "$NEW"
 
     as_user mkdir -p "$HOMEBREW/plugins"
     for steam in "$USER_HOME/.steam/steam" "$USER_HOME/.var/app/com.valvesoftware.Steam/data/Steam"; do
@@ -310,6 +338,7 @@ cmd_install() {
         cmd_uninstall --keep-files
         exit 1
     fi
+    remove_unused
     say "DeckyReloaded $tag is running."
     [ -d "$PARK_DECKY" ] && say "Decky Loader's folder is kept unchanged in $PARK_DECKY."
     true
@@ -330,7 +359,7 @@ cmd_uninstall() {
     switch_to_decky
     start_decky_if_it_was_on
     if [ "$keep" = false ]; then
-        rm -rf "$DRL_DIR"
+        rm -rf "$DRL_DIR" "$PYTHONS"
     fi
     [ -d "$PARK_DRL" ] && say "DeckyReloaded's plugins and settings are kept in $PARK_DRL."
     say "Done."

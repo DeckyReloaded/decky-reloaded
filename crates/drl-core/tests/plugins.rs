@@ -890,3 +890,35 @@ async fn installs_updates_and_uninstalls() {
         .await;
     assert_eq!(page.message().await["to_backend"], 61);
 }
+
+/// What the core answers of the old utilities never reaches the backend, which here only knows the WebSocket.
+#[tokio::test]
+async fn old_utilities_with_named_arguments() {
+    let mut core = Core::with_plugins("legacy", &["A"]).await;
+    core.report(json!({"type": "hello", "protocol": 3, "token": "secret", "user_agent": "x"}))
+        .await;
+    let mut front = core.frontend().await;
+    let route = "utilities/_call_legacy_utility";
+    let named = json!({"value": [1], "key": "a"});
+    front.route(1, route, json!(["set_setting", named])).await;
+    let set = json!({"result": null, "success": true});
+    assert_eq!(front.message().await["result"], set);
+    let unknown = json!(["execute_in_tab", {}]);
+    front.route(2, route, unknown).await;
+    assert_eq!(front.message().await, json!({"to_backend": 2}));
+
+    let mut s = TcpStream::connect(core.addr).await.unwrap();
+    let body = r#"{"key": "a", "default": 0}"#;
+    let request = format!(
+        "POST /methods/get_setting HTTP/1.1\r\nHost: x\r\nX-Decky-Auth: secret\r\nConnection: close\r\n\
+         Content-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    s.write_all(request.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    s.read_to_string(&mut answer).await.unwrap();
+    assert!(
+        answer.ends_with(r#"{"result":[1],"success":true}"#),
+        "{answer}"
+    );
+}

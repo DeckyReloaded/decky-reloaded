@@ -33,7 +33,7 @@ is only the host.
 | 2 | plugin state in the panel (`drl/*` routes, events) | – | done |
 | 3 | plugin calls and events go core ↔ plugin process directly | tells the core where each plugin listens | done |
 | 4 | plugin list and load order, enable/disable, `loader/*` | starts/stops plugins when told | done |
-| 5 | installer, updater, sources, remaining `utilities/*` (incl. `http_request`/`/fetch`): [installer.md](installer.md) | the same as a fallback, until step 7 | network, installer and loader updates done, the remaining `utilities/*` next |
+| 5 | installer, updater, sources, remaining `utilities/*` (incl. `http_request`/`/fetch`): [installer.md](installer.md) | the same as a fallback, until step 7 | done |
 | 6 | CDP injection into Steam, WebSocket auth, HTTP files of the frontend | – | |
 | 7 | starts the host itself (embedded CPython), no PyInstaller | host only | |
 

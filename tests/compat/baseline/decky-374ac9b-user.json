@@ -415,6 +415,469 @@
     },
     "updated_files": true
   },
+  "legacy": {
+    "call": {
+      "files": {
+        "result": {
+          "files": [
+            {
+              "isdir": true,
+              "name": "inside",
+              "realpath": "$HOMEBREW/picker/inside"
+            },
+            {
+              "isdir": false,
+              "name": "a.txt",
+              "realpath": "$HOMEBREW/picker/a.txt",
+              "size": 5
+            },
+            {
+              "isdir": false,
+              "name": "b.zip",
+              "realpath": "$HOMEBREW/picker/b.zip",
+              "size": 5
+            }
+          ],
+          "realpath": "$HOMEBREW/picker",
+          "total": 3
+        },
+        "success": true
+      },
+      "files_chosen": {
+        "result": {
+          "files": [
+            {
+              "isdir": false,
+              "name": "b.zip",
+              "realpath": "$HOMEBREW/picker/b.zip",
+              "size": 5
+            }
+          ],
+          "realpath": "$HOMEBREW/picker",
+          "total": 1
+        },
+        "success": true
+      },
+      "files_filter": {
+        "result": {
+          "files": [
+            {
+              "isdir": true,
+              "name": "inside",
+              "realpath": "$HOMEBREW/picker/inside"
+            },
+            {
+              "isdir": false,
+              "name": "a.txt",
+              "realpath": "$HOMEBREW/picker/a.txt",
+              "size": 5
+            },
+            {
+              "isdir": false,
+              "name": "b.zip",
+              "realpath": "$HOMEBREW/picker/b.zip",
+              "size": 5
+            }
+          ],
+          "realpath": "$HOMEBREW/picker",
+          "total": 3
+        },
+        "success": true
+      },
+      "files_missing": {
+        "result": "[Errno 2] No such file or directory: '$HOMEBREW/picker/nothing'",
+        "success": false
+      },
+      "get": {
+        "result": [
+          "\u017c",
+          1.5,
+          null
+        ],
+        "success": true
+      },
+      "get_default": {
+        "result": {
+          "a": 1
+        },
+        "success": true
+      },
+      "get_without_default": {
+        "result": "Utilities.get_setting() missing 1 required positional argument: 'default'",
+        "success": false
+      },
+      "http": {
+        "result": {
+          "body": "GET None ",
+          "headers": {
+            "Content-Length": "9",
+            "Content-Type": "text/plain; charset=utf-8"
+          },
+          "status": 200
+        },
+        "success": true
+      },
+      "http_options": {
+        "result": {
+          "body": "POST 1 \u017c",
+          "headers": {
+            "Content-Length": "9",
+            "Content-Type": "text/plain; charset=utf-8"
+          },
+          "status": 200
+        },
+        "success": true
+      },
+      "http_unknown_argument": {
+        "result": "Utilities.http_request_legacy() got an unexpected keyword argument 'body'",
+        "success": false
+      },
+      "ping": {
+        "result": "pong",
+        "success": true
+      },
+      "ping_with_arguments": {
+        "result": "pong",
+        "success": true
+      },
+      "set": {
+        "result": null,
+        "success": true
+      },
+      "unknown_argument": {
+        "result": "Utilities.get_user_info() got an unexpected keyword argument 'a'",
+        "success": false
+      },
+      "unknown_method": {
+        "result": "'nothing'",
+        "success": false
+      },
+      "user": {
+        "result": {
+          "path": "$USER_HOME",
+          "username": "$USER"
+        },
+        "success": true
+      }
+    },
+    "post": {
+      "files": {
+        "result": {
+          "files": [
+            {
+              "isdir": true,
+              "name": "inside",
+              "realpath": "$HOMEBREW/picker/inside"
+            },
+            {
+              "isdir": false,
+              "name": "a.txt",
+              "realpath": "$HOMEBREW/picker/a.txt",
+              "size": 5
+            },
+            {
+              "isdir": false,
+              "name": "b.zip",
+              "realpath": "$HOMEBREW/picker/b.zip",
+              "size": 5
+            }
+          ],
+          "realpath": "$HOMEBREW/picker",
+          "total": 3
+        },
+        "success": true
+      },
+      "files_chosen": {
+        "result": {
+          "files": [
+            {
+              "isdir": false,
+              "name": "b.zip",
+              "realpath": "$HOMEBREW/picker/b.zip",
+              "size": 5
+            }
+          ],
+          "realpath": "$HOMEBREW/picker",
+          "total": 1
+        },
+        "success": true
+      },
+      "files_filter": {
+        "result": {
+          "files": [
+            {
+              "isdir": true,
+              "name": "inside",
+              "realpath": "$HOMEBREW/picker/inside"
+            },
+            {
+              "isdir": false,
+              "name": "a.txt",
+              "realpath": "$HOMEBREW/picker/a.txt",
+              "size": 5
+            },
+            {
+              "isdir": false,
+              "name": "b.zip",
+              "realpath": "$HOMEBREW/picker/b.zip",
+              "size": 5
+            }
+          ],
+          "realpath": "$HOMEBREW/picker",
+          "total": 3
+        },
+        "success": true
+      },
+      "files_missing": {
+        "result": "[Errno 2] No such file or directory: '$HOMEBREW/picker/nothing'",
+        "success": false
+      },
+      "get": {
+        "result": [
+          "\u017c",
+          1.5,
+          null
+        ],
+        "success": true
+      },
+      "get_default": {
+        "result": {
+          "a": 1
+        },
+        "success": true
+      },
+      "get_without_default": {
+        "result": "Utilities.get_setting() missing 1 required positional argument: 'default'",
+        "success": false
+      },
+      "http": {
+        "result": {
+          "body": "GET None ",
+          "headers": {
+            "Content-Length": "9",
+            "Content-Type": "text/plain; charset=utf-8"
+          },
+          "status": 200
+        },
+        "success": true
+      },
+      "http_options": {
+        "result": {
+          "body": "POST 1 \u017c",
+          "headers": {
+            "Content-Length": "9",
+            "Content-Type": "text/plain; charset=utf-8"
+          },
+          "status": 200
+        },
+        "success": true
+      },
+      "http_unknown_argument": {
+        "result": "Utilities.http_request_legacy() got an unexpected keyword argument 'body'",
+        "success": false
+      },
+      "ping": {
+        "result": "pong",
+        "success": true
+      },
+      "ping_with_arguments": {
+        "result": "pong",
+        "success": true
+      },
+      "set": {
+        "result": null,
+        "success": true
+      },
+      "unknown_argument": {
+        "result": "Utilities.get_user_info() got an unexpected keyword argument 'a'",
+        "success": false
+      },
+      "unknown_method": {
+        "result": "'nothing'",
+        "success": false
+      },
+      "user": {
+        "result": {
+          "path": "$USER_HOME",
+          "username": "$USER"
+        },
+        "success": true
+      }
+    },
+    "raw": {
+      "a_list": {
+        "body": {
+          "result": "decky_loader.utilities.Utilities.ping() argument after ** must be a mapping, not list",
+          "success": false
+        },
+        "credentials": [
+          "true"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "bad_token": {
+        "body": "Forbidden",
+        "credentials": [
+          "true"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 403,
+        "type": "text/plain; charset=utf-8"
+      },
+      "get": {
+        "body": "405: Method Not Allowed",
+        "credentials": [],
+        "origin": [],
+        "status": 405,
+        "type": "text/plain; charset=utf-8"
+      },
+      "no_body": {
+        "body": {
+          "result": "pong",
+          "success": true
+        },
+        "credentials": [
+          "true"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "not_json": {
+        "body": {
+          "result": "pong",
+          "success": true
+        },
+        "credentials": [
+          "true"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "other_origin": {
+        "body": {
+          "result": "pong",
+          "success": true
+        },
+        "credentials": [],
+        "origin": [],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      },
+      "other_type": {
+        "body": {
+          "result": [
+            "\u017c",
+            1.5,
+            null
+          ],
+          "success": true
+        },
+        "credentials": [
+          "true"
+        ],
+        "origin": [
+          "https://steamloopback.host"
+        ],
+        "status": 200,
+        "type": "application/json; charset=utf-8"
+      }
+    },
+    "system": {
+      "0_disallow_remote_debugging": {
+        "answer": {
+          "result": true
+        },
+        "asked": [
+          "systemctl is-active steam-web-debug-portforward.service"
+        ]
+      },
+      "1_allow_remote_debugging": {
+        "answer": {
+          "result": true
+        },
+        "asked": [
+          "systemctl is-active steam-web-debug-portforward.service",
+          "systemctl start steam-web-debug-portforward.service"
+        ]
+      },
+      "2_allow_remote_debugging": {
+        "answer": {
+          "result": true
+        },
+        "asked": [
+          "systemctl is-active steam-web-debug-portforward.service"
+        ]
+      },
+      "3_start_ssh": {
+        "answer": {
+          "result": true
+        },
+        "asked": [
+          "systemctl is-active steam-web-debug-portforward.service"
+        ]
+      },
+      "4_stop_ssh": {
+        "answer": {
+          "result": true
+        },
+        "asked": [
+          "systemctl is-active steam-web-debug-portforward.service"
+        ]
+      },
+      "5_disallow_remote_debugging": {
+        "answer": {
+          "result": true
+        },
+        "asked": [
+          "systemctl is-active steam-web-debug-portforward.service",
+          "systemctl stop steam-web-debug-portforward.service"
+        ]
+      },
+      "6_disallow_remote_debugging": {
+        "answer": {
+          "result": true
+        },
+        "asked": [
+          "systemctl is-active steam-web-debug-portforward.service"
+        ]
+      },
+      "7_start_ssh": {
+        "answer": {
+          "result": true
+        },
+        "asked": [
+          "systemctl is-active steam-web-debug-portforward.service",
+          "systemctl start steam-web-debug-portforward.service"
+        ]
+      },
+      "8_restart_webhelper": {
+        "answer": {
+          "result": null
+        },
+        "asked": [
+          "killall -s SIGTERM steamwebhelper"
+        ]
+      },
+      "9_close_cef_socket": {
+        "answer": {
+          "result": null
+        },
+        "asked": []
+      }
+    }
+  },
   "legacy_utility": {
     "result": {
       "result": "pong",
@@ -476,6 +939,11 @@
         2
       ]
     },
+    "drlCompatLegacy": [
+      "\u017c",
+      1.5,
+      null
+    ],
     "pluginOrder": [
       "DRL Compat IIFE",
       "DRL Compat Passive",

@@ -1,7 +1,8 @@
 # Installer, updates and network in the core
 
 Step 5 of [plugin-host.md](plugin-host.md).
-Status: pieces a (`net.rs`, `requests.rs`), b (`installer.rs`) and c (`updater.rs`) are done; d is not started.
+Status: pieces a (`net.rs`, `requests.rs`), b (`installer.rs`), c (`updater.rs`) and d
+(`system.rs`, `legacy.rs`) are done.
 
 The backend keeps its installer (`browser.py`) as the way out for a CPU without the HTTPS client's instructions and
 for addresses the core does not support (below). It behaves as in Decky. It goes with step 7.
@@ -160,6 +161,18 @@ before the watching ended. Without `systemd-run` the service is just restarted.
 Decky Loader only when that one does not start either.
 
 `DRL_GITHUB_TEST_URL` in the service's environment points all of this at a test server instead of GitHub.
+
+## The rest
+
+- `system.rs`: remote debugging on and off, `restart_webhelper`, `close_cef_socket`, with the same programs as Decky
+  (`systemctl`, `killall`, `lsof`, `gdb`). Without systemd they stay in the backend, which also knows OpenRC.
+- `utilities/start_ssh` and `stop_ssh` start remote debugging and never touch `sshd`, as in Decky (CONTRACT.md, Q12).
+- `legacy.rs`: the old utilities with named arguments, over WebSocket and `POST /methods/<name>`. Those that run code in
+  a tab, and calls Python refuses, go to the backend until step 6.
+- Still in the backend: turning remote debugging on or off at the start (`cef_forward`), with the rest of the start in
+  step 7.
+
+The contract test has all of it; stand-ins for the system's programs record what the loader asks of them.
 
 ## Done when
 

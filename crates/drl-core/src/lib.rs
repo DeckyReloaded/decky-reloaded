@@ -11,12 +11,14 @@ pub mod host;
 mod host_user;
 pub mod installed;
 pub mod installer;
+mod legacy;
 pub mod manager;
 pub mod net;
 pub mod plugins;
 pub mod requests;
 pub mod routes;
 pub mod supervisor;
+mod system;
 pub mod updater;
 pub mod ws;
 
@@ -31,14 +33,14 @@ use hyper::body::Incoming;
 use hyper::header::{self, HeaderMap, HeaderName};
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
-use hyper::{Request, Response, StatusCode, Uri};
+use hyper::{Method, Request, Response, StatusCode, Uri};
 use hyper_util::client::legacy::Client;
 use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use tokio::net::TcpListener;
 
 pub(crate) type Body = BoxBody<Bytes, hyper::Error>;
-type Backend = Client<HttpConnector, Incoming>;
+type Backend = Client<HttpConnector, Body>;
 
 /// Hop-by-hop headers belong to one connection and are not forwarded (RFC 9110 §7.6.1), except on upgrades.
 const HOP_BY_HOP: [HeaderName; 6] = [
@@ -113,6 +115,17 @@ async fn forward(
             Err(req) => req,
         };
     }
+    let method = (req.method() == Method::POST).then(|| req.uri().path());
+    let mut req = match method.and_then(|path| path.strip_prefix("/methods/")) {
+        Some(name) if local.routes.is_authorized(req.headers()) => {
+            let name = name.to_owned();
+            match legacy_method(&local.routes, &name, req).await {
+                Ok(resp) => return Ok(resp),
+                Err(req) => req,
+            }
+        }
+        _ => req.map(BodyExt::boxed),
+    };
     let frontend_ws = upgrade && req.uri().path() == "/ws";
     if frontend_ws {
         // The core reads these messages and cannot decompress them; on loopback compression gains nothing.
@@ -157,6 +170,39 @@ async fn forward(
     Ok(resp.map(BodyExt::boxed))
 }
 
+/// `Err`: the backend answers.
+#[allow(clippy::result_large_err)] // moved straight on to the backend
+async fn legacy_method(
+    routes: &routes::Routes,
+    name: &str,
+    req: Request<Incoming>,
+) -> Result<Response<Body>, Request<Body>> {
+    let origin = req.headers().get(header::ORIGIN).cloned();
+    let (head, body) = req.into_parts();
+    let Ok(body) = body.collect().await else {
+        return Ok(plain(StatusCode::BAD_REQUEST, "Bad Request"));
+    };
+    let body = body.to_bytes();
+    let named = match body.is_empty() {
+        true => Ok(Default::default()),
+        false => serde_json::from_slice(&body),
+    };
+    if let Ok(named) = named
+        && let Some(answer) = routes.legacy_method(name, &named).await
+    {
+        let mut resp = Response::new(full(answer.to_string().into()));
+        let json = header::HeaderValue::from_static("application/json; charset=utf-8");
+        resp.headers_mut().insert(header::CONTENT_TYPE, json);
+        requests::allow_steam(resp.headers_mut(), origin);
+        return Ok(resp);
+    }
+    Err(Request::from_parts(head, full(body)))
+}
+
+fn full(body: Bytes) -> Body {
+    Full::new(body).map_err(|e| match e {}).boxed()
+}
+
 fn strip_hop_by_hop(headers: &mut HeaderMap) {
     for name in &HOP_BY_HOP {
         headers.remove(name);
@@ -164,11 +210,7 @@ fn strip_hop_by_hop(headers: &mut HeaderMap) {
 }
 
 fn plain(status: StatusCode, text: &'static str) -> Response<Body> {
-    let mut resp = Response::new(
-        Full::new(Bytes::from_static(text.as_bytes()))
-            .map_err(|e| match e {})
-            .boxed(),
-    );
+    let mut resp = Response::new(full(Bytes::from_static(text.as_bytes())));
     *resp.status_mut() = status;
     resp.headers_mut().insert(
         header::CONTENT_TYPE,

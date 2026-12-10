@@ -163,7 +163,7 @@ fn with_defaults(mut headers: HeaderMap) -> HeaderMap {
 }
 
 /// CORS as `aiohttp_cors` adds it to the backend's replies, instead of what the server sent.
-fn allow_steam(headers: &mut HeaderMap, origin: Option<HeaderValue>) {
+pub(crate) fn allow_steam(headers: &mut HeaderMap, origin: Option<HeaderValue>) {
     const SIMPLE: [&str; 6] = [
         "cache-control",
         "content-language",

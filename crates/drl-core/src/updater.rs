@@ -13,7 +13,6 @@ use hyper::header::{self, HeaderMap, HeaderValue};
 use hyper::{Method, StatusCode};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::process::Command;
 
 use crate::installer::check_hash;
 use crate::manager::Manager;
@@ -21,6 +20,7 @@ use crate::net::{Client, Url};
 use crate::plugins::lock;
 use crate::requests::Identity;
 use crate::routes::RouteError;
+use crate::system::{has_systemd, run};
 use crate::ws::reply;
 
 const SERVICE: &str = "decky-reloaded";
@@ -63,9 +63,7 @@ impl Place {
     /// `None`: not started as a systemd service of its own, so the core cannot update it.
     pub fn from_env(address: &str) -> Option<Self> {
         let var = |name: &str| std::env::var(name).ok();
-        if !cfg!(target_os = "linux")
-            || var("LINUX_SERVICE_MANAGER").is_some_and(|m| m != "systemd")
-        {
+        if !has_systemd() {
             return None;
         }
         let server = |real: &str| var("DRL_GITHUB_TEST_URL").unwrap_or_else(|| real.to_owned());
@@ -99,16 +97,6 @@ impl Place {
     async fn systemctl(&self, args: &[&str]) -> Result<(), String> {
         run(&self.systemctl, args).await.map(drop)
     }
-}
-
-async fn run(program: &str, args: &[&str]) -> Result<String, String> {
-    let output = Command::new(program).args(args).output().await;
-    let output = output.map_err(|e| format!("{program}: {e}"))?;
-    if output.status.success() {
-        return Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned());
-    }
-    let error = String::from_utf8_lossy(&output.stderr);
-    Err(format!("{program} {}: {}", args.join(" "), error.trim()))
 }
 
 /// What is known about versions, and whether one is being installed.

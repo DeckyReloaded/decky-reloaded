@@ -33,6 +33,7 @@ import aiohttp
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # not there with python -I
 import install  # noqa: E402
+import legacy  # noqa: E402
 import network  # noqa: E402
 
 REPO = HERE.parents[1]
@@ -144,7 +145,7 @@ async def wait_plugins(c: Client, seconds: float = 40) -> list:
         await asyncio.sleep(0.5)
 
 
-async def exercise(base: str, token: str, home: Path) -> dict:
+async def exercise(base: str, token: str, home: Path, programs: Path) -> dict:
     r: dict = {}
     async with aiohttp.ClientSession() as s, s.ws_connect(f"{base}/ws?auth={token}") as ws:
         c = Client(ws)
@@ -174,6 +175,7 @@ async def exercise(base: str, token: str, home: Path) -> dict:
         r["unknown_plugin"] = await m("DRL Compat Missing", "probe")
         r["legacy_utility"] = await call("utilities/_call_legacy_utility", "ping", {})
         r["network"] = await network.exercise(call, base, token)
+        r["legacy"] = await legacy.exercise(call, base, token, home, programs, host_user().pw_name)
         r["v1_reload"] = await call("loader/reload_plugin", V1)
         await asyncio.sleep(4)
         r["v1_after_reload"] = await m(V1, "add", 4, 5)
@@ -246,7 +248,7 @@ async def main_async(args) -> dict:
     port = free_port()
     env = {k: v for k, v in os.environ.items() if not k.startswith(("DECKY_", "LIVE_RELOAD"))}
     env.update(UNPRIVILEGED_PATH=str(home), PRIVILEGED_PATH=str(home), UNPRIVILEGED_USER=user.pw_name,
-               SERVER_PORT=str(port), LOG_LEVEL="INFO")
+               SERVER_PORT=str(port), LOG_LEVEL="INFO", **legacy.stand_ins(tmp / "bin"))
     if os.geteuid() != 0:
         # Without root the loader sees every new plugin folder as wrongly owned and fixes it on each load; its own file
         # watcher takes that for a change and loads the plugin again, without end.
@@ -267,7 +269,7 @@ async def main_async(args) -> dict:
         base = f"http://127.0.0.1:{port}"
         try:
             token = await wait_http(base, proc)
-            result = {"http": await http_checks(base, token), **await exercise(base, token, home)}
+            result = {"http": await http_checks(base, token), **await exercise(base, token, home, tmp / "bin")}
         except BaseException:
             log.flush()
             sys.stderr.write(log_path.read_text(errors="replace")[-4000:] + f"\n(log: {log_path})\n")

@@ -8,10 +8,11 @@ use crate::installer::Installer;
 use crate::manager::Manager;
 use crate::plugins::{Processes, lock};
 use crate::supervisor::PluginStates;
+use crate::system::Task;
 use crate::updater::{Place, Updater};
 use crate::ws::reply;
-use crate::{filepicker, host_user, net, requests};
-use serde_json::Value;
+use crate::{filepicker, host_user, legacy, net, requests};
+use serde_json::{Map, Value};
 
 pub struct Routes {
     manager: Manager,
@@ -62,26 +63,80 @@ impl Routes {
 
     /// Starts a call that is answered later; `false`: not one, or the backend's.
     pub(crate) fn start_call(&self, route: &str, args: &[Value], id: i64, token: u64) -> bool {
-        if route != "utilities/http_request" {
-            let network = || self.network();
-            return self.manager.start_call(route, args, id, token)
-                || self.installer.start_call(network, route, args, id, token)
-                || self
-                    .updater
-                    .start_call(self.client.as_ref(), route, args, id, token);
+        if route == legacy::HTTP_REQUEST {
+            let Some(request) = self.http_request(args) else {
+                return false;
+            };
+            self.answer_later(id, token, request);
+            return true;
         }
-        let Some((client, identity)) = self.network() else {
-            return false;
-        };
-        let Some(call) = requests::Call::parse(args, &identity.user_agent) else {
-            return false;
-        };
+        if let ("utilities/_call_legacy_utility", [Value::String(name), Value::Object(named)]) =
+            (route, args)
+        {
+            let Some((legacy::HTTP_REQUEST, args)) = legacy::call(name, named) else {
+                return false; // without waiting, in `call`
+            };
+            let Some(request) = self.http_request(&args) else {
+                return false;
+            };
+            let answer = async { Ok(legacy::answer(request.await)) };
+            self.answer_later(id, token, answer);
+            return true;
+        }
+        if let (Some(task), []) = (Task::of(route), args) {
+            self.answer_later(id, token, async { Ok(task.run().await) });
+            return true;
+        }
+        let network = || self.network();
+        self.manager.start_call(route, args, id, token)
+            || self.installer.start_call(network, route, args, id, token)
+            || self
+                .updater
+                .start_call(self.client.as_ref(), route, args, id, token)
+    }
+
+    fn answer_later(
+        &self,
+        id: i64,
+        token: u64,
+        result: impl Future<Output = Result<Value, RouteError>> + Send + 'static,
+    ) {
         let frontend = self.processes().frontend;
         tokio::spawn(async move {
-            let text = reply(id, call.run(&client).await);
+            let text = reply(id, result.await);
             lock(&frontend).finish(id, token, text);
         });
-        true
+    }
+
+    /// `None`: the backend's.
+    fn http_request(
+        &self,
+        args: &[Value],
+    ) -> Option<impl Future<Output = Result<Value, RouteError>> + Send + use<>> {
+        let (client, identity) = self.network()?;
+        let call = requests::Call::parse(args, &identity.user_agent)?;
+        Some(async move { call.run(&client).await })
+    }
+
+    /// `POST /methods/<name>`; `None`: the backend's.
+    pub(crate) async fn legacy_method(
+        &self,
+        name: &str,
+        named: &Map<String, Value>,
+    ) -> Option<Value> {
+        let (route, args) = legacy::call(name, named)?;
+        let result = match route {
+            legacy::HTTP_REQUEST => self.http_request(&args)?.await,
+            _ => self.call(route, &args)?,
+        };
+        Some(legacy::answer(result))
+    }
+
+    /// Whether the request may ask for anything but what everyone may (`csrf_middleware` in `helpers.py`).
+    pub(crate) fn is_authorized(&self, headers: &hyper::HeaderMap) -> bool {
+        let token = headers.get("x-decky-auth");
+        let identity = self.manager.identity();
+        identity.is_some_and(|i| token.is_some_and(|t| t == i.token.as_str()))
     }
 
     /// Makes the core do the loader's own updates.
@@ -137,6 +192,10 @@ impl Routes {
             ("utilities/settings/set", [Value::String(key), value]) => {
                 let written = self.manager.settings(|s| s.set(key, value.clone()))?;
                 Some(written.map(|()| Value::Null).map_err(RouteError::io))
+            }
+            ("utilities/_call_legacy_utility", [Value::String(name), Value::Object(named)]) => {
+                let (route, args) = legacy::call(name, named)?;
+                Some(Ok(legacy::answer(self.call(route, &args)?)))
             }
             _ => self
                 .manager

@@ -38,8 +38,8 @@ systemd (decky-reloaded.service, root)
 | `utilities/get_user_info` | `host_user.rs` | the user is guessed from `/etc/passwd` like the backend |
 | `drl/plugin_states`, event `drl/plugin_state` | `supervisor.rs` | new API, DRL only |
 | `loader/call_plugin_method`, `loader/call_legacy_plugin_method`, event `loader/plugin_event` | `plugins.rs`, `ws.rs` | for plugins that run; calls the backend refuses (unknown, passive or stopped plugin, private method) still go to it |
-| Restart of crashed plugin backends (2 s, 10 s, 30 s, then stop) | `supervisor.rs`, `host.rs` | the backend reports exits and restarts when told |
-| Reading the plugins folder, starting the plugins at launch, default `pluginOrder` | `installed.rs`, `host.rs` | the core says what starts, the backend creates the process; later reloads, installs, enable and disable are still the backend's |
+| Restart of crashed plugin backends (2 s, 10 s, 30 s, then stop) | `supervisor.rs`, `manager.rs` | the backend reports exits and loads the plugin again when told |
+| The list of plugins, what starts at launch, default `pluginOrder`; `loader/get_plugins`, `loader/reload_plugin`, `utilities/enable_plugin`, `disable_plugin`, `set_all_plugins_disabled`; events `loader/import_plugin`, `loader/disable_plugin` | `installed.rs`, `manager.rs` | the core says what starts and stops, the backend creates and ends the process; the installer and the file watcher ask the core to load a plugin. Unknown plugins go to the backend |
 | Process group handling of the backend | `main.rs` | |
 
 A call the core does not answer goes to the backend unchanged; calls whose arguments the backend would reject also
@@ -47,9 +47,10 @@ go there, so its error messages stay the reference. Next steps: the table in [de
 
 ## Still in Python (backend)
 
-Plugin processes and the list of plugins after the start (`loader.py`, `plugin/`), installer and sources (`browser.py`), CDP injection
-(`injector.py`), loader updater (`updater.py`), the remaining `utilities/*` routes, auth and the frontend's HTTP
-files (`main.py`, `helpers.py`). At the end only the plugin host stays in Python, on an embedded CPython 3.14.
+Plugin processes and watching their files (`loader.py`, `plugin/`), installer and sources (`browser.py`), CDP
+injection (`injector.py`), loader updater (`updater.py`), the remaining `utilities/*` routes, auth and the frontend's
+HTTP files (`main.py`, `helpers.py`). `loader.py` still has Decky's way to load plugins without the core, for the
+contract test. At the end only the plugin host stays in Python, on an embedded CPython 3.14.
 
 ## Tests
 

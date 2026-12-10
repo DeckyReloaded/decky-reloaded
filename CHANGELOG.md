@@ -35,6 +35,7 @@ All notable changes to DeckyReloaded, newest first.
 - Plugins share one host process for the loader's own code, so each plugin's process uses about 20 MiB less memory
   (397 instead of 664 MiB with 18 plugins on a Legion Go 2). Plugins still run in their own processes.
 - The loader starts faster: the last of 19 plugins is loaded after 1.35 s instead of 1.8 s on a Legion Go 2.
+- Turning a plugin back on no longer waits a second first.
 - The first call to a plugin after its backend starts no longer waits 2 seconds (about 0.05 s on a Legion Go 2).
 - Events a plugin's backend sends right after its start reach its panel; before, those of the first 2 seconds were lost.
 

@@ -487,9 +487,7 @@ class Utilities:
             disabled_plugins.append(name)
             await self.set_setting("disabled_plugins", disabled_plugins)
 
-            plugin = self.context.plugin_loader.plugins[name]
-            plugin.disabled = True  # else it is back in the panel, without its backend, when Steam's UI reloads
-            await plugin.stop()
+            await self.context.plugin_loader.stop_plugin(name)
             await self.context.ws.emit("loader/disable_plugin", name)
     
     async def enable_plugin(self, name: str):

@@ -133,10 +133,6 @@ class PluginWrapper:
             except:
                 pass
 
-    @property
-    def crashed(self) -> bool:
-        return self._exited and not self._stopping
-
     def _watch_process(self):
         """The process's end, also before the loader first connects to its socket (a plugin dying in `_main`)."""
         if self.proc is None:

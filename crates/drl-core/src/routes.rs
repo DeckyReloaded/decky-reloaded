@@ -3,18 +3,14 @@
 
 use std::path::PathBuf;
 
-use drl_settings::Settings;
-
+use crate::manager::Manager;
 use crate::plugins::Processes;
 use crate::supervisor::PluginStates;
 use crate::{filepicker, host_user};
 use serde_json::Value;
 
 pub struct Routes {
-    /// `$PRIVILEGED_PATH/settings` like the backend's `SettingsManager("loader")`; unknown: settings go to the backend.
-    settings_dir: Option<PathBuf>,
-    plugins: PluginStates,
-    processes: Processes,
+    manager: Manager,
 }
 
 /// The folder with `plugins` and `settings` from the service environment, found like the backend finds it.
@@ -30,34 +26,45 @@ pub struct RouteError {
     pub message: String,
 }
 
-impl Routes {
-    pub fn new(settings_dir: Option<PathBuf>) -> Self {
+impl RouteError {
+    pub(crate) fn io(e: std::io::Error) -> Self {
         Self {
-            settings_dir,
-            plugins: PluginStates::default(),
-            processes: Processes::default(),
+            name: "OSError",
+            message: e.to_string(),
+        }
+    }
+}
+
+impl Routes {
+    /// `root`: the folder with `plugins` and `settings`; unknown: their routes go to the backend.
+    pub fn new(root: Option<PathBuf>) -> Self {
+        Self {
+            manager: Manager::new(root),
         }
     }
 
-    /// Kept up to date by the supervisor (`host.rs`).
-    pub fn plugins(&self) -> PluginStates {
-        self.plugins.clone()
+    pub fn manager(&self) -> Manager {
+        self.manager.clone()
     }
 
-    /// The plugins calls are sent to, kept up to date by `host.rs`.
+    pub fn plugins(&self) -> PluginStates {
+        self.manager.states.clone()
+    }
+
+    /// The plugins calls are sent to.
     pub fn processes(&self) -> Processes {
-        self.processes.clone()
+        self.manager.processes.clone()
     }
 
     pub fn from_env() -> Self {
-        Self::new(privileged_path().map(|r| r.join("settings")))
+        Self::new(privileged_path())
     }
 
     /// `Some` when the call is answered here, `None` when it goes to the backend.
     pub fn call(&self, route: &str, args: &[Value]) -> Option<Result<Value, RouteError>> {
         match (route, args) {
             ("utilities/ping", []) => Some(Ok(Value::from("pong"))),
-            ("drl/plugin_states", []) => Some(Ok(self.plugins.all())),
+            ("drl/plugin_states", []) => Some(Ok(self.manager.states.all())),
             ("utilities/get_user_info", []) => {
                 let user = host_user::name()?;
                 let home = host_user::home(&user)?;
@@ -67,38 +74,14 @@ impl Routes {
                 let query = filepicker::parse(args)?;
                 filepicker::list(&query, || host_user::home(&host_user::name()?)).map(Ok)
             }
-            ("utilities/settings/get", [Value::String(key), default]) => {
-                let settings = self.settings()?;
-                Some(Ok(settings
-                    .get(key)
-                    .cloned()
-                    .unwrap_or_else(|| default.clone())))
-            }
+            ("utilities/settings/get", [Value::String(key), default]) => self
+                .manager
+                .settings(|s| Ok(s.get(key).cloned().unwrap_or_else(|| default.clone()))),
             ("utilities/settings/set", [Value::String(key), value]) => {
-                let mut settings = self.settings()?;
-                Some(
-                    settings
-                        .set(key, value.clone())
-                        .map(|()| Value::Null)
-                        .map_err(|e| RouteError {
-                            name: "OSError",
-                            message: e.to_string(),
-                        }),
-                )
+                let written = self.manager.settings(|s| s.set(key, value.clone()))?;
+                Some(written.map(|()| Value::Null).map_err(RouteError::io))
             }
-            _ => None,
-        }
-    }
-
-    /// loader.json read fresh: the backend writes it too (disabled plugins, plugin order, update branch).
-    fn settings(&self) -> Option<Settings> {
-        let dir = self.settings_dir.as_ref()?;
-        match Settings::open(dir, "loader") {
-            Ok(s) => Some(s),
-            Err(e) => {
-                eprintln!("core: cannot open loader settings, the backend answers: {e}");
-                None
-            }
+            _ => self.manager.call(route, args),
         }
     }
 }
@@ -137,10 +120,10 @@ mod tests {
         ));
         assert_eq!(get(&[json!("store"), json!(0)]), json!(2));
         // written like Python's json.dump(indent=4, ensure_ascii=False)
-        let text = std::fs::read_to_string(dir.join("loader.json")).unwrap();
+        let text = std::fs::read_to_string(dir.join("settings/loader.json")).unwrap();
         assert_eq!(text, "{\n    \"store\": 2\n}");
         // a change made by the backend is seen at the next call
-        std::fs::write(dir.join("loader.json"), "{\"store\": 1}").unwrap();
+        std::fs::write(dir.join("settings/loader.json"), "{\"store\": 1}").unwrap();
         assert_eq!(get(&[json!("store"), json!(0)]), json!(1));
         let _ = std::fs::remove_dir_all(&dir);
     }

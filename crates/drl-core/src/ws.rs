@@ -15,7 +15,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::{Role, WebSocketConfig};
 
 use crate::plugins::lock;
-use crate::routes::Routes;
+use crate::routes::{RouteError, Routes};
 
 const CALL: i64 = 0;
 const REPLY: i64 = 1;
@@ -158,7 +158,7 @@ impl LocalCalls {
         }
     }
 
-    /// `None`: the backend's call. `Some(None)`: a plugin answers later.
+    /// `None`: the backend's call. `Some(None)`: answered later, by a plugin or when one has started or stopped.
     fn start(routes: &Routes, msg: &Fields, id: i64, token: u64) -> Option<Option<String>> {
         let route: String = serde_json::from_str(msg.get("route")?.get()).ok()?;
         let args = msg.get("args")?.get();
@@ -167,14 +167,22 @@ impl LocalCalls {
             return Some(None);
         }
         let args: Vec<Value> = serde_json::from_str(args).ok()?;
-        let reply = match routes.call(&route, &args)? {
-            Ok(result) => json!({"type": REPLY, "id": id, "result": result}),
-            Err(e) => {
-                json!({"type": ERROR, "id": id, "error": {"name": e.name, "message": e.message, "traceback": null}})
-            }
-        };
-        Some(Some(reply.to_string()))
+        if routes.manager().start_call(&route, &args, id, token) {
+            return Some(None);
+        }
+        Some(Some(reply(id, routes.call(&route, &args)?)))
     }
+}
+
+/// The answer to call `id`.
+pub(crate) fn reply(id: i64, result: Result<Value, RouteError>) -> String {
+    match result {
+        Ok(result) => json!({"type": REPLY, "id": id, "result": result}),
+        Err(e) => {
+            json!({"type": ERROR, "id": id, "error": {"name": e.name, "message": e.message, "traceback": null}})
+        }
+    }
+    .to_string()
 }
 
 /// Runs one frontend connection until either side closes.

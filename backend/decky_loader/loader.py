@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, List
 if TYPE_CHECKING:
     from .main import PluginManager
 
+from . import host_channel
 from .plugin.plugin import PluginWrapper
 from .wsrouter import WSRouter
 from .enums import PluginLoadType
@@ -184,8 +185,17 @@ class Loader:
         if start:
             self.logger.info(f"Loaded {plugin.get_display_name()}")
 
+    async def stop_plugin(self, plugin_name: str):
+        """The plugin is being disabled: it stays in the list, without its process."""
+        plugin = self.plugins[plugin_name]
+        plugin.disabled = True  # else it is back in the panel, without its backend, when Steam's UI reloads
+        await plugin.stop()
+
     async def import_plugin(self, file: str, plugin_directory: str, refresh: bool | None = False, batch: bool | None = False):
         try:
+            if host_channel.core_has_plugins():
+                await host_channel.request("import_plugin", folder=plugin_directory, refresh=bool(refresh))
+                return
             plugin = self.make_plugin(file, plugin_directory)
             if hasattr(self.context, "utilities") and plugin.name in await self.context.utilities.get_setting("disabled_plugins",[]):
                 plugin.disabled = True
@@ -248,14 +258,6 @@ class Loader:
             self.logger.error(f"Method {method_name} of plugin {plugin.get_display_name()} failed with the following exception:\n{format_exc()}")
             raise e # throw again to pass the error to the frontend
         return result
-
-    async def restart_crashed_plugin(self, plugin_name: str):
-        """Asked by the DeckyReloaded core's supervisor (host_channel) some seconds after the plugin crashed."""
-        plugin = self.plugins.get(plugin_name)
-        if plugin is None or not plugin.crashed:  # removed, stopped or reloaded meanwhile
-            return
-        self.logger.info(f"Restarting {plugin.get_display_name()} after a crash")
-        await self.reload_queue.put((plugin.file, plugin.plugin_directory))
 
     async def handle_plugin_backend_reload(self, plugin_name: str):
         plugin = self.plugins[plugin_name]

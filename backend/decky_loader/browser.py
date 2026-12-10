@@ -18,6 +18,7 @@ from enum import IntEnum
 from typing import Dict, List, TypedDict
 
 # Local modules
+from . import host_channel
 from .localplatform.localplatform import chown, chmod, get_chown_plugin_path
 from .loader import Loader, Plugins
 from .helpers import get_ssl_context, download_remote_binary_to_path, get_loader_version
@@ -157,6 +158,7 @@ class PluginBrowser:
                 await self.plugins[name].stop(uninstall=True)
                 logger.debug(f"Plugin {plugin_display} was stopped")
                 del self.plugins[name]
+                host_channel.report("plugin_removed", name=name)
                 logger.debug(f"Plugin {plugin_display} was removed from the dictionary")
                 self.cleanup_plugin_settings(name)
             logger.debug("removing files %s" % str(name))

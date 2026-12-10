@@ -29,14 +29,35 @@ struct Core {
     addr: SocketAddr,
     dir: PathBuf,
     channel: OwnedWriteHalf,
-    _channel_read: OwnedReadHalf,
+    from_core: Lines<BufReader<OwnedReadHalf>>,
 }
 
 impl Core {
     async fn start(test: &str) -> Self {
+        Self::start_in(test, &[]).await
+    }
+
+    /// With these plugins installed and started, the core keeps the list of plugins.
+    async fn with_plugins(test: &str, names: &[&str]) -> Self {
+        let mut core = Self::start_in(test, names).await;
+        core.report(json!({"type": "hello", "protocol": 3})).await;
+        assert_eq!(core.asked().await["protocol"], 3);
+        for _ in names {
+            let msg = core.asked().await;
+            assert_eq!(msg["type"], "load_plugin");
+            core.done(&msg).await;
+        }
+        assert_eq!(core.asked().await["type"], "plugins_started");
+        core
+    }
+
+    async fn start_in(test: &str, names: &[&str]) -> Self {
         let dir = std::env::temp_dir().join(format!("drl-plugins-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
+        for name in names {
+            install(&dir, name, "[]");
+        }
 
         let backend = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let backend_addr = backend.local_addr().unwrap();
@@ -60,14 +81,10 @@ impl Core {
             }
         });
 
-        let routes = drl_core::routes::Routes::new(None);
+        let root = (!names.is_empty()).then(|| dir.clone());
+        let routes = drl_core::routes::Routes::new(root);
         let (listener, path) = drl_core::host::bind(&dir).unwrap();
-        tokio::spawn(drl_core::host::serve(
-            listener,
-            routes.plugins(),
-            routes.processes(),
-            None,
-        ));
+        tokio::spawn(drl_core::host::serve(listener, routes.manager()));
         let core = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = core.local_addr().unwrap();
         tokio::spawn(drl_core::serve_with(core, backend_addr, routes));
@@ -76,7 +93,7 @@ impl Core {
             addr,
             dir,
             channel,
-            _channel_read: read,
+            from_core: BufReader::new(read).lines(),
         }
     }
 
@@ -87,6 +104,27 @@ impl Core {
             .unwrap();
         // handled in order, but not before this returns
         tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    /// The core's next message to the backend.
+    async fn asked(&mut self) -> Value {
+        let line = timeout(Duration::from_secs(5), self.from_core.next_line()).await;
+        serde_json::from_str(&line.unwrap().unwrap().unwrap()).unwrap()
+    }
+
+    async fn asks_nothing(&mut self) {
+        let got = timeout(Duration::from_millis(300), self.from_core.next_line()).await;
+        assert!(got.is_err(), "{got:?}");
+    }
+
+    async fn done(&mut self, request: &Value) {
+        self.report(json!({"type": "done", "id": request["id"], "error": null}))
+            .await;
+    }
+
+    fn disabled(&self) -> Value {
+        let text = std::fs::read(self.dir.join("settings/loader.json")).unwrap();
+        serde_json::from_slice::<Value>(&text).unwrap()["disabled_plugins"].clone()
     }
 
     async fn report_started(&mut self, name: &str, pid: i64) -> PathBuf {
@@ -120,6 +158,15 @@ impl Drop for Core {
     }
 }
 
+fn install(root: &std::path::Path, name: &str, flags: &str) {
+    let dir = root.join("plugins").join(name.to_lowercase());
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = format!(r#"{{"name": "{name}", "author": "x", "flags": {flags}}}"#);
+    std::fs::write(dir.join("plugin.json"), text).unwrap();
+    let package = r#"{"version": "1.0", "type": "module"}"#;
+    std::fs::write(dir.join("package.json"), package).unwrap();
+}
+
 struct Frontend(WebSocketStream<TcpStream>);
 
 impl Frontend {
@@ -127,12 +174,22 @@ impl Frontend {
         self.0.send(Message::text(text)).await.unwrap();
     }
 
+    async fn route(&mut self, id: i64, route: &str, args: Value) {
+        self.send(&json!({"type": 0, "id": id, "route": route, "args": args}).to_string())
+            .await;
+    }
+
     async fn call(&mut self, id: i64, args: Value) {
-        self.send(
-            &json!({"type": 0, "id": id, "route": "loader/call_plugin_method", "args": args})
-                .to_string(),
-        )
-        .await;
+        self.route(id, "loader/call_plugin_method", args).await;
+    }
+
+    /// `[name, disabled]` of every plugin in `loader/get_plugins`.
+    async fn plugins(&mut self, id: i64) -> Value {
+        self.route(id, "loader/get_plugins", json!([])).await;
+        let reply = self.message().await;
+        assert_eq!(reply["id"], id);
+        let list = reply["result"].as_array().unwrap().iter();
+        list.map(|p| json!([p["name"], p["disabled"]])).collect()
     }
 
     async fn call_legacy(&mut self, id: i64, args: Value) {
@@ -447,4 +504,190 @@ async fn big_replies_and_a_plugin_that_does_not_read() {
     assert_eq!(reply["result"].as_str().unwrap().len(), 17 << 20);
     say.await.unwrap();
     drop(stuck);
+}
+
+fn import_event(name: &str) -> Value {
+    json!({"type": 5, "event": "loader/import_plugin", "args": [name, "1.0", 1, true, 15000]})
+}
+
+fn null(id: i64) -> Value {
+    json!({"type": 1, "id": id, "result": null})
+}
+
+#[tokio::test]
+async fn disable_and_enable() {
+    let mut core = Core::with_plugins("disable", &["A", "B"]).await;
+    let mut front = core.frontend().await;
+    front
+        .route(1, "utilities/disable_plugin", json!(["A"]))
+        .await;
+    let stop = core.asked().await;
+    assert_eq!(
+        stop,
+        json!({"type": "stop_plugin", "id": stop["id"], "name": "A"})
+    );
+    front.nothing().await; // answered when the plugin has stopped
+    core.done(&stop).await;
+    let event = json!({"type": 5, "event": "loader/disable_plugin", "args": ["A"]});
+    assert_eq!(front.message().await, event);
+    assert_eq!(front.message().await, null(1));
+    assert_eq!(core.disabled(), json!(["A"]));
+    let list = front.plugins(2).await;
+    assert!(list.as_array().unwrap().contains(&json!(["A", true])));
+    assert!(list.as_array().unwrap().contains(&json!(["B", false])));
+
+    // already disabled: nothing to do; a reload only makes its files known again
+    front
+        .route(3, "utilities/disable_plugin", json!(["A"]))
+        .await;
+    assert_eq!(front.message().await, null(3));
+    front.route(4, "loader/reload_plugin", json!(["A"])).await;
+    assert_eq!(front.message().await, null(4));
+    let load = core.asked().await;
+    assert_eq!(
+        load,
+        json!({"type": "load_plugin", "id": load["id"], "folder": "a", "start": false})
+    );
+    core.done(&load).await;
+    front.nothing().await;
+
+    front
+        .route(5, "utilities/enable_plugin", json!(["A"]))
+        .await;
+    let load = core.asked().await;
+    assert_eq!(load["start"], true);
+    core.done(&load).await;
+    assert_eq!(front.message().await, import_event("A"));
+    assert_eq!(front.message().await, null(5));
+    assert_eq!(core.disabled(), json!([]));
+    // loaded again: last in the list
+    assert_eq!(front.plugins(6).await, json!([["B", false], ["A", false]]));
+
+    // only the setting: the plugins go on running
+    front
+        .route(7, "utilities/set_all_plugins_disabled", json!([]))
+        .await;
+    assert_eq!(front.message().await, null(7));
+    assert_eq!(core.disabled(), json!(["B", "A"]));
+    core.asks_nothing().await;
+}
+
+#[tokio::test]
+async fn unknown_plugins_are_the_backends() {
+    let core = Core::with_plugins("unknown", &["A"]).await;
+    let mut front = core.frontend().await;
+    for (id, route) in [
+        (1, "loader/reload_plugin"),
+        (2, "utilities/disable_plugin"),
+        (3, "utilities/enable_plugin"),
+    ] {
+        front.route(id, route, json!(["Unknown"])).await;
+        assert_eq!(front.message().await, json!({"to_backend": id}));
+        front.route(id + 10, route, json!([])).await;
+        assert_eq!(front.message().await, json!({"to_backend": id + 10}));
+    }
+}
+
+#[tokio::test]
+async fn one_operation_at_a_time_per_plugin() {
+    let mut core = Core::with_plugins("queue", &["A", "B"]).await;
+    let mut front = core.frontend().await;
+    front.route(1, "loader/reload_plugin", json!(["A"])).await;
+    assert_eq!(front.message().await, null(1));
+    let reload = core.asked().await;
+    front
+        .route(2, "utilities/disable_plugin", json!(["A"]))
+        .await;
+    core.asks_nothing().await; // the reload is not done
+    front
+        .route(3, "utilities/disable_plugin", json!(["B"]))
+        .await;
+    let stop = core.asked().await; // B does not wait for A
+    assert_eq!(stop["name"], "B");
+    core.done(&stop).await;
+    assert_eq!(front.message().await["args"], json!(["B"]));
+    assert_eq!(front.message().await, null(3));
+    core.done(&reload).await;
+    assert_eq!(front.message().await, import_event("A"));
+    let stop = core.asked().await;
+    assert_eq!(stop["name"], "A");
+    core.done(&stop).await;
+    assert_eq!(front.message().await["args"], json!(["A"]));
+    assert_eq!(front.message().await, null(2));
+}
+
+#[tokio::test]
+async fn installer_and_file_changes() {
+    let mut core = Core::with_plugins("install", &["A"]).await;
+    let mut front = core.frontend().await;
+    let import = |id: i64, folder: &str, refresh: bool| json!({"type": "import_plugin", "id": id, "folder": folder, "refresh": refresh});
+    let done = |id: i64| json!({"type": "done", "id": id, "error": null});
+
+    // a changed file reloads only a plugin with the debug flag
+    core.report(import(1, "a", true)).await;
+    assert_eq!(core.asked().await, done(1));
+    install(&core.dir, "A", r#"["debug"]"#);
+    core.report(import(2, "a", true)).await;
+    let load = core.asked().await;
+    core.done(&load).await;
+    assert_eq!(core.asked().await, done(2));
+    assert_eq!(front.message().await, import_event("A"));
+
+    // the installer waits until its plugin is loaded, also behind a reload
+    install(&core.dir, "New", "[]");
+    core.report(import(3, "new", false)).await;
+    let load = core.asked().await;
+    assert_eq!(load["folder"], "new");
+    core.asks_nothing().await;
+    core.done(&load).await;
+    assert_eq!(core.asked().await, done(3));
+    assert_eq!(front.message().await, import_event("New"));
+    assert_eq!(
+        front.plugins(1).await,
+        json!([["A", false], ["New", false]])
+    );
+
+    core.report(json!({"type": "plugin_removed", "name": "A"}))
+        .await;
+    assert_eq!(front.plugins(2).await, json!([["New", false]]));
+    core.report(import(4, "missing", false)).await;
+    assert_eq!(core.asked().await, done(4));
+}
+
+#[tokio::test]
+async fn crashed_plugins_restart_unless_something_else_came_first() {
+    let mut core = Core::with_plugins("restart", &["A", "B", "C"]).await;
+    let mut front = core.frontend().await;
+    for (pid, name) in [(1, "A"), (2, "B"), (3, "C")] {
+        core.report(json!({"type": "plugin_started", "name": name, "pid": pid}))
+            .await;
+        let expected = name == "C";
+        core.report(json!({"type": "plugin_exited", "name": name, "pid": pid, "code": -11, "expected": expected}))
+            .await;
+    }
+    front
+        .route(1, "utilities/disable_plugin", json!(["B"]))
+        .await;
+    let stop = core.asked().await;
+    core.done(&stop).await;
+    assert_eq!(front.message().await["args"], json!(["B"]));
+    assert_eq!(front.message().await, null(1));
+    front.route(2, "drl/plugin_states", json!([])).await;
+    let states = front.message().await["result"].clone();
+    assert_eq!(states["A"]["state"], "restarting");
+    assert_eq!(states.as_object().unwrap().len(), 1);
+
+    core.asks_nothing().await; // not before the delay
+    let load = core.asked().await;
+    assert_eq!(
+        load,
+        json!({"type": "load_plugin", "id": load["id"], "folder": "a", "start": true})
+    );
+    core.report(json!({"type": "plugin_started", "name": "A", "pid": 4}))
+        .await;
+    core.done(&load).await;
+    assert_eq!(front.message().await, import_event("A"));
+    front.route(3, "drl/plugin_states", json!([])).await;
+    assert_eq!(front.message().await["result"], json!({}));
+    core.asks_nothing().await; // not B, and C ended as expected
 }

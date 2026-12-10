@@ -2,15 +2,16 @@
 
 Without `DRL_HOST_SOCKET` (plain Decky layout, tests) nothing here runs and `report` does nothing."""
 
-from asyncio import Event, StreamWriter, Task, create_task, open_unix_connection, sleep
+from asyncio import Event, Future, StreamWriter, Task, create_task, get_running_loop, open_unix_connection, sleep
+from itertools import count
 from json import dumps, loads
 from logging import getLogger
 from os import environ
 from typing import Any, Callable, Coroutine
 
 PROTOCOL = 3
-RestartCallback = Callable[[str], Coroutine[Any, Any, Any]]
 LoadCallback = Callable[[str, bool], Coroutine[Any, Any, Any]]
+StopCallback = Callable[[str], Coroutine[Any, Any, Any]]
 
 logger = getLogger("host-channel")
 _writer: StreamWriter | None = None
@@ -18,6 +19,8 @@ _core_ready = Event()  # the core said hello: it connects to the plugins itself 
 _core_protocol = 0
 _plugins_started = Event()
 _requests: set[Task[None]] = set()  # the loop keeps only weak references to tasks
+_ids = count(1)
+_waiting: dict[int, Future[None]] = {}  # our requests without the core's `done`
 _running: dict[int, dict[str, Any]] = {}  # started plugin processes, reported again when the channel reconnects
 
 
@@ -41,12 +44,33 @@ async def core_starts_plugins() -> bool:
     return True
 
 
-async def _load(msg: dict[str, Any], on_load: LoadCallback) -> None:
+def core_has_plugins() -> bool:
+    """The core keeps the list of plugins and decides what runs; the backend only does what it is told."""
+    return _core_protocol >= 3
+
+
+async def request(type: str, **fields: Any) -> None:
+    """Sends a request to the core and waits until it is done with it."""
+    if _writer is None:
+        raise ConnectionError("not connected to the core")
+    id = next(_ids)
+    _waiting[id] = get_running_loop().create_future()
+    try:
+        report(type, id=id, **fields)
+        await _waiting[id]
+    finally:
+        del _waiting[id]
+
+
+async def _answer(msg: dict[str, Any], on_load: LoadCallback, on_stop: StopCallback) -> None:
     error = None
     try:
-        await on_load(msg["folder"], msg["start"])
+        if msg["type"] == "load_plugin":
+            await on_load(msg["folder"], msg["start"])
+        else:
+            await on_stop(msg["name"])
     except Exception as e:
-        logger.exception(f"Could not load {msg.get('folder')}")
+        logger.exception(f"{msg['type']} failed for {msg.get('folder') or msg.get('name')}")
         error = f"{type(e).__name__}: {e}"
     report("done", id=msg.get("id"), error=error)
 
@@ -67,7 +91,7 @@ def socket_path() -> str | None:
     return environ.pop("DRL_HOST_SOCKET", None)
 
 
-async def run(path: str, on_restart: RestartCallback, on_load: LoadCallback) -> None:
+async def run(path: str, on_load: LoadCallback, on_stop: StopCallback) -> None:
     """Connects to the core and serves it until cancelled; reconnects after a lost connection."""
     global _writer, _core_protocol
     while True:
@@ -86,16 +110,17 @@ async def run(path: str, on_restart: RestartCallback, on_load: LoadCallback) -> 
                 if not isinstance(msg, dict):
                     continue
                 fields: dict[str, Any] = msg  # pyright: ignore[reportUnknownVariableType]
-                name = fields.get("name")
                 if fields.get("type") == "hello":
                     _core_protocol = fields.get("protocol", 0)
                     _core_ready.set()
-                elif fields.get("type") == "restart_plugin" and isinstance(name, str):
-                    await on_restart(name)
                 elif fields.get("type") == "plugins_started":
                     _plugins_started.set()
-                elif fields.get("type") == "load_plugin":
-                    task = create_task(_load(fields, on_load))
+                elif fields.get("type") == "done":
+                    waiting = _waiting.get(fields.get("id", 0))
+                    if waiting is not None and not waiting.done():
+                        waiting.set_result(None)
+                elif fields.get("type") in ("load_plugin", "stop_plugin"):  # not here: one may wait for another
+                    task = create_task(_answer(fields, on_load, on_stop))
                     _requests.add(task)
                     task.add_done_callback(_requests.discard)
         except OSError as e:
@@ -105,4 +130,7 @@ async def run(path: str, on_restart: RestartCallback, on_load: LoadCallback) -> 
                 _writer.close()
             _writer = None
             _core_ready.clear()
+            for waiting in _waiting.values():
+                if not waiting.done():
+                    waiting.set_exception(ConnectionError("the connection to the core was lost"))
         await sleep(1)

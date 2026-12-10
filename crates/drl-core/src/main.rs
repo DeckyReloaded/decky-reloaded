@@ -60,12 +60,7 @@ async fn main() -> ExitCode {
     match drl_core::host::bind(&channel_dir) {
         Ok((listener, path)) => {
             cmd.env("DRL_HOST_SOCKET", path);
-            tokio::spawn(drl_core::host::serve(
-                listener,
-                routes.plugins(),
-                routes.processes(),
-                drl_core::routes::privileged_path(),
-            ));
+            tokio::spawn(drl_core::host::serve(listener, routes.manager()));
         }
         Err(e) => return fail(&format!("cannot open the backend channel: {e}")),
     }

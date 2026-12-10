@@ -10,6 +10,7 @@ mod filepicker;
 pub mod host;
 mod host_user;
 pub mod installed;
+pub mod manager;
 pub mod plugins;
 pub mod routes;
 pub mod supervisor;

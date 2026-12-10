@@ -87,7 +87,7 @@ class PluginExit(unittest.TestCase):
             with self.assertLogs("test-plugin", "ERROR"):
                 os.close(write_end)  # the process ends
                 await asyncio.wait_for(listener, 2)  # the socket is closed, so the listener ends too
-            self.assertTrue(w.crashed)
+            self.assertTrue(w._exited)
             await w._on_process_exit()  # a second notice changes nothing
             os.close(read_end)
 

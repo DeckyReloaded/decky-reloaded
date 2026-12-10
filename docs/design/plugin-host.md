@@ -29,11 +29,11 @@ is only the host.
 
 | Step | Core | Backend | Status |
 |---|---|---|---|
-| 1 | supervisor: crash restart with limits | reports plugin exits, restarts a plugin when told | done |
+| 1 | supervisor: crash restart with limits | reports plugin exits | done |
 | 2 | plugin state in the panel (`drl/*` routes, events) | – | done |
 | 3 | plugin calls and events go core ↔ plugin process directly | tells the core where each plugin listens | done |
-| 4 | plugin list and load order, enable/disable, `loader/*` | starts/stops plugins when told | first of two commits done |
-| 5 | installer, updater, sources, remaining `utilities/*` (incl. `http_request`/`/fetch`) | – | |
+| 4 | plugin list and load order, enable/disable, `loader/*` | starts/stops plugins when told | done |
+| 5 | installer, updater, sources, remaining `utilities/*` (incl. `http_request`/`/fetch`) | – | next |
 | 6 | CDP injection into Steam, WebSocket auth, HTTP files of the frontend | – | |
 | 7 | starts the host itself (embedded CPython), no PyInstaller | host only | |
 
@@ -51,7 +51,9 @@ Each step ends with the contract test identical to Decky (python and core fronts
   layout, tests) the backend works as before, without the channel.
 - One JSON object per line (UTF-8, `\n`), like the plugin socket (CONTRACT.md §2.6).
 
-## Protocol, version 2
+## Protocol
+
+Loading and stopping plugins (version 3): "Step 4".
 
 Every message has `type`. Unknown types are ignored, so either side can be newer.
 
@@ -59,7 +61,7 @@ Backend → core:
 
 | type | fields | when |
 |---|---|---|
-| `hello` | `protocol: 2` | first message after connecting |
+| `hello` | `protocol: 3` | first message after connecting |
 | `plugin_started` | `name`, `pid`, `socket` (path), `label` (name with version, for logs) | a plugin process started; after a reconnect again for every running one, which does not reset its crash count |
 | `plugin_stopping` | `name`, `pid` | before the plugin gets SIGTERM |
 | `plugin_exited` | `name`, `pid`, `code` (number or null), `expected` (bool) | a plugin process ended; `expected` when it was being stopped or reloaded |
@@ -68,8 +70,7 @@ Core → backend:
 
 | type | fields | effect |
 |---|---|---|
-| `hello` | `protocol: 2` | sent first; the core takes plugin calls and events |
-| `restart_plugin` | `name` | reload the plugin's backend (the same path as `loader/reload_plugin`) |
+| `hello` | `protocol: 3` | sent first; the core takes plugin calls and events |
 
 ## Plugin state for the panel (step 2)
 
@@ -156,11 +157,10 @@ As in the earlier pieces, whatever the backend would reject goes to the backend,
 No limit on the frontend's connection, as in Decky: with tungstenite's default of 16 MiB per frame a larger reply would
 end the connection, and the reconnected frontend would ask for the same reply again.
 
-## Step 4: plugin list, loading, enable and disable (design)
+## Step 4: plugin list, loading, enable and disable
 
-Status: the first of two commits is done: the core reads the plugins folder, starts the plugins and writes the default
-`pluginOrder` (`installed.rs`, `host.rs`). `loader/get_plugins`, the operations and everything below that needs them are
-design; until then the backend keeps its own list and `restart_plugin` stays.
+Code: `crates/drl-core/src/manager.rs` (list, operations, restarts), `installed.rs` (reading a plugin), `host.rs` (the
+connection); backend `host_channel.py`, `loader.py`.
 
 ### Who owns what
 
@@ -197,20 +197,20 @@ As in Decky, nobody sees a half-loaded list: the backend opens its port and inje
 |---|---|---|---|
 | core → backend | `load_plugin` | `id`, `folder`, `start` (bool) | makes the plugin from its folder and starts it; one of the same name is stopped first. `start: false`: disabled |
 | core → backend | `plugins_started` | | every plugin was asked for at start and answered: the backend opens its port |
-| core → backend | `stop_plugin` | `id`, `name` | stops the process, the plugin stays known |
-| backend → core | `import_plugin` | `id`, `folder` | the installer put a plugin there: load it like a reload |
+| core → backend | `stop_plugin` | `id`, `name` | stops the process, the plugin stays known as disabled |
+| backend → core | `import_plugin` | `id`, `folder`, `refresh` (bool) | load it like a reload: the installer put it there, or (`refresh`) the file watcher saw a change |
 | backend → core | `plugin_removed` | `name` | the installer removed it |
-| backend → core | `plugin_changed` | `folder` | the file watcher saw a change |
 | both | `done` | `id`, `error` (text or null) | the request with this `id` is finished |
 
 - `id` counts per direction. Requests are handled outside the reading loop, or the installer's `import_plugin` would
   wait for a `load_plugin` that waits for it.
-- `restart_plugin` is gone: a restart is a `load_plugin`.
-- Both sides use this only when the other one said `protocol` 3 or higher, else step 3's behaviour stays. A backend
-  without `DRL_HOST_SOCKET` loads plugins itself as in Decky; the contract test's Python front needs that. One with
-  the socket waits for the core's `hello` before it decides, so plugins are never loaded by both.
-- A core that does not know the homebrew folder (neither `PRIVILEGED_PATH` nor `UNPRIVILEGED_PATH` is set) says 2.
-- A connection lost during the start: the next one goes on with the first plugin without an answer.
+- A restart after a crash is a `load_plugin`; version 2's `restart_plugin` is gone.
+- A core that does not know the homebrew folder (neither `PRIVILEGED_PATH` nor `UNPRIVILEGED_PATH` is set) says 2. The
+  backend then keeps the plugins itself, as without the core, and crashed plugins are not restarted.
+- Without `DRL_HOST_SOCKET` the backend does everything itself as in Decky; the contract test's Python front needs
+  that. With the socket it waits for the core's `hello` before it decides, so plugins are never loaded by both.
+- A connection lost during the start: the next one goes on with the first plugin without an answer. An operation that
+  waits for an answer fails and is logged.
 
 ### Operations
 
@@ -225,8 +225,8 @@ As in Decky, nobody sees a half-loaded list: the backend opens its port and inje
   process has ended by then.
 - **Disable all:** writes the setting only, effective at the next start, as in Decky.
 - A restart waiting after a crash is dropped when the plugin is reloaded, disabled or removed meanwhile.
-- An unknown name fails like in Decky (`KeyError`, message `'<name>'`; `enable_plugin`: `AssertionError`), but nothing
-  is written to `disabled_plugins` first.
+- A call with an unknown name or odd arguments goes to the backend, which refuses it as Decky does.
+- A crash restart loads the plugin like a reload; only reloads, enabling and installs reset its crash count.
 
 ### One visible difference
 
@@ -249,14 +249,11 @@ Steam's interface reloads before that, the plugin is back in the panel without a
 - The metadata of every plugin in `tests/compat/full-plugins.json` is the same from Rust and from `PluginWrapper`
   (`scripts/dev/metadata.sh`; 1102 plugins, no difference on 2026-12-09).
 - Tests: list order, broken and duplicate plugins; operations on one plugin in order; a restart dropped by a disable;
-  an install during a reload; a backend of protocol 2.
+  installs and file changes (`crates/drl-core/tests/plugins.rs`, `host.rs`).
 - The contract test is identical with both fronts; the full test, which also disables and enables every plugin, shows
   no new difference.
-- On the Legion: enable, disable, reload, install and uninstall of Brightness Bar from the panel, a Steam reload after
-  a disable, start time not worse.
-
-Two commits: first reading the folder and the start; then `loader/get_plugins` and the operations, which belong
-together because each operation changes the list.
+- On the Legion: enable, disable, reload and crash of Brightness Bar, a Steam reload after a disable, install, update
+  and uninstall of a contract test plugin, start time not worse (2026-12-10: median 1.31 s for 19 plugins, 5 starts).
 
 ## Supervisor policy (step 1)
 

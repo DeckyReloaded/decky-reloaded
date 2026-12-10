@@ -90,6 +90,9 @@ SteamU differs as before, and Legion Go 2 Controller: its `_unload` starts a cle
 seconds, and Decky kills the plugin before `_unload` gets that far. The last 317 plugins also ran with the loader
 changing file owners itself instead of starting `chown`.
 
+Part A again, 2026-12-10, with the list of plugins and the operations in the core (step 4, second half): the same
+numbers, no regression; SteamU and Legion Go 2 Controller differ as before.
+
 ## What it does not prove
 
 - Plugin functions that need the network, a game, SteamOS services or hardware are only started, not exercised.

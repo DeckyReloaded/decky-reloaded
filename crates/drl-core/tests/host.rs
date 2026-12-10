@@ -1,78 +1,13 @@
-//! The backend channel: a crashed plugin is restarted after the first delay, an expected exit is not.
+//! The start of the installed plugins through the backend channel.
 #![cfg(unix)]
 
 use std::time::Duration;
 
-use drl_core::supervisor::DELAYS;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::UnixStream;
 use tokio::net::unix::OwnedReadHalf;
 use tokio::time::timeout;
-
-#[tokio::test]
-async fn crashed_plugin_is_restarted_and_expected_exits_are_left_alone() {
-    let dir = std::env::temp_dir().join(format!("drl-host-test-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let (listener, path) = drl_core::host::bind(&dir).unwrap();
-    let plugins = drl_core::supervisor::PluginStates::default();
-    tokio::spawn(drl_core::host::serve(
-        listener,
-        plugins.clone(),
-        drl_core::plugins::Processes::default(),
-        None,
-    ));
-
-    let (read, mut write) = UnixStream::connect(&path).await.unwrap().into_split();
-    let mut lines = BufReader::new(read).lines();
-    let hello = lines.next_line().await.unwrap().unwrap();
-    assert_eq!(
-        serde_json::from_str::<Value>(&hello).unwrap(),
-        json!({"type": "hello", "protocol": 2})
-    );
-    for msg in [
-        json!({"type": "hello", "protocol": 1}),
-        json!({"type": "something_newer"}),
-        json!({"type": "plugin_started", "name": "A", "pid": 10}),
-        json!({"type": "plugin_exited", "name": "B", "code": 0, "expected": true}),
-        json!({"type": "plugin_exited", "name": "A", "code": -11, "expected": false}),
-    ] {
-        write
-            .write_all(format!("{msg}\n").as_bytes())
-            .await
-            .unwrap();
-    }
-    write.write_all(b"not json\n").await.unwrap();
-
-    let early = timeout(DELAYS[0] - Duration::from_millis(500), lines.next_line()).await;
-    assert!(early.is_err(), "restarted before the delay: {early:?}");
-    let line = timeout(Duration::from_secs(2), lines.next_line())
-        .await
-        .unwrap()
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        serde_json::from_str::<Value>(&line).unwrap(),
-        json!({"type": "restart_plugin", "name": "A"})
-    );
-    assert_eq!(plugins.all()["A"]["state"], "restarting");
-    assert!(plugins.all().get("B").is_none());
-    write
-        .write_all(
-            b"{\"type\": \"plugin_started\", \"name\": \"A\", \"pid\": 11}
-",
-        )
-        .await
-        .unwrap();
-    // nothing for B
-    assert!(
-        timeout(Duration::from_millis(500), lines.next_line())
-            .await
-            .is_err()
-    );
-    assert_eq!(plugins.all(), json!({})); // A runs again
-    let _ = std::fs::remove_dir_all(&dir);
-}
 
 async fn read(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
     let line = timeout(Duration::from_secs(2), lines.next_line()).await;
@@ -102,12 +37,8 @@ async fn core_starts_the_installed_plugins() {
         .collect();
 
     let (listener, path) = drl_core::host::bind(&root).unwrap();
-    tokio::spawn(drl_core::host::serve(
-        listener,
-        drl_core::supervisor::PluginStates::default(),
-        drl_core::plugins::Processes::default(),
-        Some(root.clone()),
-    ));
+    let manager = drl_core::manager::Manager::new(Some(root.clone()));
+    tokio::spawn(drl_core::host::serve(listener, manager.clone()));
     let mut left: std::collections::VecDeque<String> = order.clone().into();
     // the first connection is lost while the second plugin loads, so that one is asked for again
     for answers in [1, 2] {
@@ -136,6 +67,7 @@ async fn core_starts_the_installed_plugins() {
                 .unwrap();
         }
         if answers == 1 {
+            assert!(manager.call("loader/get_plugins", &[]).is_none()); // not half of it
             assert_eq!(read(&mut lines).await["folder"], left[0].as_str());
         } else {
             assert_eq!(read(&mut lines).await, json!({"type": "plugins_started"}));
@@ -148,6 +80,16 @@ async fn core_starts_the_installed_plugins() {
             let text = std::fs::read_to_string(&loader_json).unwrap();
             let saved: Value = serde_json::from_str(&text).unwrap();
             assert_eq!(saved["pluginOrder"], json!(expected));
+            let list = manager.call("loader/get_plugins", &[]);
+            let Some(Ok(Value::Array(list))) = list else {
+                panic!("no list")
+            };
+            let names: Vec<&Value> = list.iter().map(|p| &p["name"]).collect();
+            assert_eq!(names, expected.iter().collect::<Vec<_>>());
+            assert!(
+                list.iter()
+                    .all(|p| p["disabled"] == json!(p["name"] == "B"))
+            );
         }
     }
     let _ = std::fs::remove_dir_all(&root);

@@ -4,9 +4,6 @@ Step 5 of [plugin-host.md](plugin-host.md).
 Status: pieces a (`net.rs`, `requests.rs`), b (`installer.rs`), c (`updater.rs`) and d
 (`system.rs`, `legacy.rs`) are done.
 
-The backend keeps its installer (`browser.py`) as the way out for a CPU without the HTTPS client's instructions and
-for addresses the core does not support (below). It behaves as in Decky. It goes with step 7.
-
 ## What moves
 
 In this order, each piece its own commit with the contract test identical to Decky:
@@ -30,21 +27,17 @@ aiohttp with `certifi` today.
   combined with GPL-2.0. `graviola` is Apache-2.0, ISC or MIT-0 at choice. It also needs no C compiler, so the static
   builds for x86_64 and arm64 stay as they are. The roots add the licence CDLA-Permissive-2.0 to `deny.toml`.
 - Its cost: a young library, and it needs `aes ssse3 avx avx2 adx bmi2 pclmulqdq` on x86_64 (Intel from 2014-2015, every
-  AMD Zen) and `aes sha2 pmull neon` on arm64. The core checks this at start; on an older CPU the network routes stay
-  in the backend. That way out ends with step 7; from then on such CPUs are not supported (owner's decision, 2026-12-10)
-  and the installer and the updater refuse them before changing anything.
+  AMD Zen) and `aes sha2 pmull neon` on arm64. Older CPUs are not supported (owner's decision,
+  2026-12-10): the core says so and stops, the installer refuses them before changing anything.
 - Tried 2026-12-10: GitHub (API, raw, release files), both plugin stores and their CDN, nightly.link, Steam,
   HowLongToBeat and SteamGridDB answer; expired, self-signed and wrong-host certificates are refused.
 - A new connection per request, redirects followed (at most 10), cookies kept only between the redirects of one request:
   as aiohttp does here. Addresses are normalized like its `yarl`.
 
 `/fetch` stays a proxy without changes to the body: headers as in CONTRACT.md §3.5, the reply is streamed and not
-decompressed. Its `auth` token is the backend's until step 6; the backend sends it in its `hello`.
-`utilities/http_request` is answered by the core for `headers`, a text as `data`, and `json`.
-
-Still the backend's, to be solved before step 7: other aiohttp options (`params`, forms), `zstd` or `br` asked for by a
-plugin, addresses with a password, an IPv6 address or a non-ASCII name, and `.local` names, which need the system's
-resolver (mDNS) that a static binary does not have.
+decompressed. Its `auth` token is the one the host sends in its `hello`.
+`utilities/http_request` knows the options of aiohttp listed in [python-host.md](python-host.md), "What moved to
+the core", and refuses the rest.
 
 The contract test covers both routes with a local server that answers with what it got (`tests/compat/network.py`,
 recorded on unmodified Decky). Three differences do not count: Decky also offers `zstd` to servers, writes JSON bodies
@@ -60,7 +53,7 @@ goes away:
    so neither the file watcher nor a start takes it for a plugin.
 3. Download `remote_binary` files into it, check their SHA-256 (progress 78, so the panel says what takes long), then set
    modes and owners.
-4. Only now stop the old version: its backend runs `_unload` and `_uninstall`, as in Decky.
+4. Only now stop the old version: its process runs `_unload` and `_uninstall`, as in Decky.
 5. Swap the folders by renaming (same file system): the old one goes to `.drl-install-<n>/old`, and back if the new one
    cannot be moved in. Load the new one.
 
@@ -109,19 +102,11 @@ with the new panel (stage 1c); until then the argument is never set and nothing 
 the requests in `install_plugins`; null for a ZIP or URL. Nothing reads it yet: one source of updates per plugin
 (stage 1c) needs it. Plugins installed earlier have no entry.
 
-## Channel
+## Other operations
 
-Added to protocol version 3:
-
-| direction | type | fields | effect |
-|---|---|---|---|
-| backend → core | `hello` | `token` | the token of `X-Decky-Auth` and `/fetch` |
-| core → backend | `remove_plugin` | `id`, `name` | stops the plugin with its `_uninstall` and forgets it |
-
-`import_plugin` then only comes from the file watcher, unless the backend's installer is in use, which also sends
-`plugin_removed`. The watcher stays on during an install: the new version is complete when it appears, and only plugins
-with the `debug` flag are reloaded for a change. (Decky switches it off; it stays off after a failed install, and an
-update loads the new version twice.)
+The file watcher stays on during an install: the new version is complete when it appears, and only plugins with the `debug`
+flag are reloaded for a change. (Decky switches it off; it stays off after a failed install, and an update loads the new
+version twice.)
 
 Installing and uninstalling run in the plugin's own queue (`manager.rs`), so a reload or disable waits for them.
 
@@ -164,20 +149,17 @@ Decky Loader only when that one does not start either.
 ## The rest
 
 - `system.rs`: remote debugging on and off, `restart_webhelper`, `close_cef_socket`, with the same programs as Decky
-  (`systemctl`, `killall`, `lsof`, `gdb`). Without systemd they stay in the backend, which also knows OpenRC.
-- `utilities/start_ssh` and `stop_ssh` start and stop `sshd` until the next boot, also in the backend. In Decky both start
+  (`systemctl`, `killall`, `lsof`, `gdb`). Only with systemd.
+- `utilities/start_ssh` and `stop_ssh` start and stop `sshd` until the next boot. In Decky both start
   remote debugging instead (CONTRACT.md, Q12), so the crash screen's button promised SSH and did not turn it on (owner's
   decision, 2026-12-10). The contract test leaves these two out.
-- `legacy.rs`: the old utilities with named arguments, over WebSocket and `POST /methods/<name>`. Those that run code in
-  a tab, and calls Python refuses, go to the backend until step 6.
-- Still in the backend: turning remote debugging on or off at the start (`cef_forward`), with the rest of the start in
-  step 7.
+- `legacy.rs`: the old utilities with named arguments, over WebSocket and `POST /methods/<name>`.
 
 The contract test has all of it; stand-ins for the system's programs record what the loader asks of them.
 
 ## Done when
 
-- The contract test is identical with both fronts. It gets an install from a local HTTP server and `/fetch` with odd
+- The contract test is identical. It gets an install from a local HTTP server and `/fetch` with odd
   headers. Updates of the loader need a systemd and are in `crates/drl-core/tests/updates.rs` instead: a new version, one
   that does not start, wrong checksums, a testing build.
 - The full test shows no new difference. It installs through `file://`, so the network is covered by the point above

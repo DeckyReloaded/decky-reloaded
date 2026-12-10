@@ -486,8 +486,8 @@ exit 0''',
         self.assertEqual(calls, [f"sudo bash {SCRIPT} install --file x"])
 
     def test_updater_never_names_decky_service(self):
-        source = (REPO / "backend" / "decky_loader" / "updater.py").read_text()
-        self.assertFalse("plugin_loader" in source, "updater.py names the Decky Loader service")
+        source = (REPO / "crates/drl-core/src/updater.rs").read_text()
+        self.assertFalse("plugin_loader" in source, "updater.rs names the Decky Loader service")
 
 
 if __name__ == "__main__":

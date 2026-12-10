@@ -23,15 +23,13 @@ jobs:
       - run: bash -n dist/decky-reloaded.sh
       - run: python -W error -m unittest discover -s tests/installer -v
 
-  backend:
-    name: Backend contract (${{ matrix.mode }}, ${{ matrix.front }})
+  contract:
+    name: Contract (${{ matrix.mode }})
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
         mode: [user, root]
-        # core: the Rust core on the public port, the Python backend behind it; host: only the Python host behind it
-        front: [python, core, host]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,31 +37,27 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      - name: Install backend dependencies
+      - name: Install the packages plugins find
         run: |
           python -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -r tests/compat/requirements.txt
-      - name: Updater tests
-        if: matrix.mode == 'user' && matrix.front == 'python'
+      - name: Tests of the Python host
+        if: matrix.mode == 'user'
         run: '"$RUNNER_TEMP/venv/bin/python" -W error -m unittest discover -s tests/backend -v'
       - name: Tests of the full compatibility test
-        if: matrix.mode == 'user' && matrix.front == 'python'
+        if: matrix.mode == 'user'
         run: '"$RUNNER_TEMP/venv/bin/python" -W error -m unittest discover -s tests/compat -v'
       - name: Build the Rust core
-        if: matrix.front != 'python'
         run: |
           rustup target add x86_64-unknown-linux-musl
           cargo build --locked --release -p drl-core --target x86_64-unknown-linux-musl
       - name: Run against the baseline
         env:
           MODE: ${{ matrix.mode }}
-          FRONT: ${{ matrix.front }}
         run: |
           py="$RUNNER_TEMP/venv/bin/python"
           baseline="tests/compat/baseline/decky-374ac9b-$MODE.json"
-          args=(--out "$RUNNER_TEMP/result-$MODE-$FRONT.json")
-          [ "$FRONT" = python ] || args+=(--core target/x86_64-unknown-linux-musl/release/drl-core)
-          [ "$FRONT" = host ] && args+=(--host)
+          args=(--out "$RUNNER_TEMP/result-$MODE.json" --core target/x86_64-unknown-linux-musl/release/drl-core)
           # shortcut: no root baseline until one is recorded on Linux as root; until then root only records.
           [ -f "$baseline" ] && args+=(--compare "$baseline")
           if [ "$MODE" = root ]; then
@@ -74,5 +68,5 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: contract-result-${{ matrix.mode }}-${{ matrix.front }}
-          path: ${{ runner.temp }}/result-${{ matrix.mode }}-${{ matrix.front }}.json
+          name: contract-result-${{ matrix.mode }}
+          path: ${{ runner.temp }}/result-${{ matrix.mode }}.json

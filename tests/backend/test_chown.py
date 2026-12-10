@@ -16,7 +16,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 
 from decky_loader.enums import UserType  # noqa: E402
 from decky_loader.localplatform import localplatformlinux as linux  # noqa: E402
-from decky_loader.plugin import plugin  # noqa: E402
 
 
 def tree(root: Path) -> Path:
@@ -78,12 +77,6 @@ class Chown(unittest.TestCase):
             with patch.object(linux.os, "chown", fail), self.assertLogs("localplatform", "WARNING"):
                 self.assertFalse(linux.chown(str(root / "folder"), UserType.EFFECTIVE_USER))
             self.assertIn("deep", seen)
-
-    def test_shared_folders_are_walked_once(self):
-        with patch.object(plugin, "mkdir_as_user") as mkdir, patch.object(plugin, "_shared_folders_done", set()):
-            for folder in ("/h/data", "/h/logs", "/h/data"):
-                plugin._make_shared_folder(folder)
-            self.assertEqual([c.kwargs["recursive"] for c in mkdir.call_args_list], [True, True, False])
 
 
 if __name__ == "__main__":

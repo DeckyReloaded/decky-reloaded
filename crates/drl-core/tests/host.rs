@@ -1,12 +1,13 @@
-//! The start of the installed plugins through the backend channel.
+//! Starting, replacing and ending the installed plugins through the Python host.
 #![cfg(unix)]
 
 use std::time::Duration;
 
+use drl_core::manager::Manager;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::UnixStream;
-use tokio::net::unix::OwnedReadHalf;
+use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::time::timeout;
 
 async fn read(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
@@ -14,7 +15,37 @@ async fn read(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
     serde_json::from_str(&line.unwrap().unwrap().unwrap()).unwrap()
 }
 
-/// The core starts the plugins in order, goes on after a lost connection and writes the default plugin order.
+async fn send(write: &mut OwnedWriteHalf, msg: Value) {
+    let line = format!("{msg}\n");
+    write.write_all(line.as_bytes()).await.unwrap();
+}
+
+type Connection = (Manager, Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf);
+
+/// The core's side for the plugins in `root`, and the connection of a host that said hello.
+async fn connected(root: &std::path::Path) -> Connection {
+    let (listener, path) = drl_core::host::bind(root).unwrap();
+    let manager = Manager::new(root.into());
+    tokio::spawn(drl_core::host::serve(listener, manager.clone()));
+    let (reader, mut write) = UnixStream::connect(&path).await.unwrap().into_split();
+    let hello = json!({"type": "hello", "protocol": 4, "token": "t", "user_agent": "u", "version": "v1.0.0-pre2"});
+    send(&mut write, hello).await;
+    (manager, BufReader::new(reader).lines(), write)
+}
+
+/// The list of plugins once all are started, and the settings written then.
+async fn started(manager: &Manager) -> Vec<Value> {
+    for _ in 0..100 {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        if let Some(Ok(Value::Array(list))) = manager.call("loader/get_plugins", &[]) {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            return list;
+        }
+    }
+    panic!("not started");
+}
+
+/// The core starts the plugins in order, also after one that fails, and writes the default plugin order.
 #[tokio::test]
 async fn core_starts_the_installed_plugins() {
     let root = std::env::temp_dir().join(format!("drl-host-start-{}", std::process::id()));
@@ -27,6 +58,7 @@ async fn core_starts_the_installed_plugins() {
             name => json!({"name": name, "author": "x", "flags": []}).to_string(),
         };
         std::fs::write(dir.join("plugin.json"), text).unwrap();
+        std::fs::write(dir.join("main.py"), "").unwrap();
     }
     std::fs::create_dir_all(root.join("settings")).unwrap();
     let loader_json = root.join("settings/loader.json");
@@ -36,66 +68,43 @@ async fn core_starts_the_installed_plugins() {
         .map(|p| p.folder)
         .collect();
 
-    let (listener, path) = drl_core::host::bind(&root).unwrap();
-    let manager = drl_core::manager::Manager::new(Some(root.clone()));
-    tokio::spawn(drl_core::host::serve(listener, manager.clone()));
-    let mut left: std::collections::VecDeque<String> = order.clone().into();
-    // the first connection is lost while the second plugin loads, so that one is asked for again
-    for answers in [1, 2] {
-        let (reader, mut write) = UnixStream::connect(&path).await.unwrap().into_split();
-        let mut lines = BufReader::new(reader).lines();
+    let (manager, mut lines, mut write) = connected(&root).await;
+    for folder in order.iter().filter(|f| *f != "b") {
+        assert!(manager.call("loader/get_plugins", &[]).is_none()); // not half of it
+        let start = read(&mut lines).await;
         assert_eq!(
-            read(&mut lines).await,
-            json!({"type": "hello", "protocol": 3, "updates": false, "steam": false})
+            (&start["type"], &start["folder"]),
+            (&json!("start"), &json!(folder))
         );
-        write
-            .write_all(b"{\"type\": \"hello\", \"protocol\": 3}\n")
-            .await
-            .unwrap();
-        for _ in 0..answers {
-            let msg = read(&mut lines).await;
-            let folder = left.pop_front().unwrap();
-            assert_eq!(
-                msg,
-                json!({"type": "load_plugin", "id": msg["id"], "folder": folder, "start": folder != "b"})
-            );
-            let error = (folder == "c").then_some("ValueError: no");
-            let done = json!({"type": "done", "id": msg["id"], "error": error});
-            write
-                .write_all(format!("{done}\n").as_bytes())
-                .await
-                .unwrap();
-        }
-        if answers == 1 {
-            assert!(manager.call("loader/get_plugins", &[]).is_none()); // not half of it
-            assert_eq!(read(&mut lines).await["folder"], left[0].as_str());
-        } else {
-            assert_eq!(read(&mut lines).await, json!({"type": "plugins_started"}));
-            // a plugin that failed is not in the order
-            let expected: Vec<String> = order
-                .iter()
-                .filter(|f| *f != "c")
-                .map(|f| f.to_uppercase())
-                .collect();
-            let text = std::fs::read_to_string(&loader_json).unwrap();
-            let saved: Value = serde_json::from_str(&text).unwrap();
-            assert_eq!(saved["pluginOrder"], json!(expected));
-            let list = manager.call("loader/get_plugins", &[]);
-            let Some(Ok(Value::Array(list))) = list else {
-                panic!("no list")
-            };
-            let names: Vec<&Value> = list.iter().map(|p| &p["name"]).collect();
-            assert_eq!(names, expected.iter().collect::<Vec<_>>());
-            assert!(
-                list.iter()
-                    .all(|p| p["disabled"] == json!(p["name"] == "B"))
-            );
-        }
+        let (id, name) = (&start["id"], &start["name"]);
+        let answer = match folder.as_str() {
+            "c" => {
+                json!({"type": "start_failed", "id": id, "name": name, "error": "ValueError: no"})
+            }
+            _ => {
+                json!({"type": "plugin_started", "id": id, "name": name, "pid": 7, "socket": "/nothing", "label": name})
+            }
+        };
+        send(&mut write, answer).await;
     }
+    let list = started(&manager).await;
+    // a plugin that failed is not in the order
+    let expected: Vec<String> = order
+        .iter()
+        .filter(|f| *f != "c")
+        .map(|f| f.to_uppercase())
+        .collect();
+    let names: Vec<&Value> = list.iter().map(|p| &p["name"]).collect();
+    assert_eq!(names, expected.iter().collect::<Vec<_>>());
+    assert!(
+        list.iter()
+            .all(|p| p["disabled"] == json!(p["name"] == "B"))
+    );
+    let saved: Value = serde_json::from_slice(&std::fs::read(&loader_json).unwrap()).unwrap();
+    assert_eq!(saved["pluginOrder"], json!(expected));
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// With the Python host (protocol 4) the core itself prepares, starts, replaces and ends the plugins.
 #[tokio::test]
 async fn core_runs_plugins_through_the_host() {
     let root = std::env::temp_dir().join(format!("drl-host-run-{}", std::process::id()));
@@ -109,17 +118,8 @@ async fn core_runs_plugins_through_the_host() {
             std::fs::write(dir.join("main.py"), "").unwrap();
         }
     }
-    let (listener, path) = drl_core::host::bind(&root).unwrap();
-    let manager = drl_core::manager::Manager::new(Some(root.clone()));
-    tokio::spawn(drl_core::host::serve(listener, manager.clone()));
-    let (reader, mut write) = UnixStream::connect(&path).await.unwrap().into_split();
-    let mut lines = BufReader::new(reader).lines();
-    let mut send = async |msg: Value| {
-        let line = format!("{msg}\n");
-        write.write_all(line.as_bytes()).await.unwrap();
-    };
-    assert_eq!(read(&mut lines).await["type"], "hello");
-    send(json!({"type": "hello", "protocol": 4, "token": "t", "user_agent": "u", "version": "v1.0.0-pre2"})).await;
+    let (manager, mut lines, mut write) = connected(&root).await;
+    let mut send = async |msg: Value| send(&mut write, msg).await;
 
     // only the one with a main.py gets a process
     let start = read(&mut lines).await;
@@ -131,9 +131,9 @@ async fn core_runs_plugins_through_the_host() {
             "folder": "a", "plugins": plugins, "version": null, "author": "x", "api_version": 1,
         })
     );
-    let started = |start: &Value, pid: i64| json!({"type": "plugin_started", "id": start["id"], "name": "A", "pid": pid, "socket": "/nothing", "label": "A"});
-    send(started(&start, 7)).await;
-    assert_eq!(read(&mut lines).await, json!({"type": "plugins_started"}));
+    let running = |start: &Value, pid: i64| json!({"type": "plugin_started", "id": start["id"], "name": "A", "pid": pid, "socket": "/nothing", "label": "A"});
+    send(running(&start, 7)).await;
+    started(&manager).await;
     for kind in ["settings", "data", "logs"] {
         assert!(root.join(kind).join("b").is_dir());
     }
@@ -149,7 +149,7 @@ async fn core_runs_plugins_through_the_host() {
     let start = read(&mut lines).await;
     assert_eq!(start["type"], "start");
     assert_eq!(manager.states.all(), json!({}));
-    send(started(&start, 8)).await;
+    send(running(&start, 8)).await;
 
     // a crash is restarted
     send(json!({"type": "plugin_exited", "name": "A", "pid": 8, "code": 1, "expected": false}))

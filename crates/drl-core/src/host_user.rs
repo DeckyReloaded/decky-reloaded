@@ -1,10 +1,10 @@
-//! The Steam user the loader works for, found the way the backend finds it (`localplatformlinux.py`:
-//! `get_unprivileged_user`, `get_home_path`). `None` means the backend answers.
+//! The Steam user the loader works for, found the way Decky finds it (`localplatformlinux.py`:
+//! `get_unprivileged_user`, `get_home_path`).
 
 use std::path::{Path, PathBuf};
 
-/// `UNPRIVILEGED_PATH`, else the parent of `PLUGIN_PATH`. The backend's last guesses (its own binary's folder,
-/// `/home/deck/homebrew`) are left to it.
+/// `UNPRIVILEGED_PATH`, else the parent of `PLUGIN_PATH`. Decky's last guesses (its own binary's folder,
+/// `/home/deck/homebrew`) are not taken.
 pub fn unprivileged_path() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("UNPRIVILEGED_PATH") {
         return Some(p.into());
@@ -24,7 +24,7 @@ pub fn name() -> Option<String> {
     Some(owner_of(&dir.to_string_lossy(), &passwd).unwrap_or_else(|| "deck".into()))
 }
 
-/// The passwd entry whose home is a string prefix of `dir`, longest home first, like the backend's
+/// The passwd entry whose home is a string prefix of `dir`, longest home first, like Decky's
 /// `sorted(pwd.getpwall(), reverse=True, key=len(pw_dir))` (a stable sort: equal lengths keep file order).
 fn owner_of(dir: &str, passwd: &str) -> Option<String> {
     let mut entries: Vec<(String, String)> = passwd

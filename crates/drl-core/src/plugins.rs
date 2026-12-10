@@ -1,5 +1,5 @@
 //! Calls and events between the frontend and the plugin processes (docs/design/plugin-host.md, "Step 3"). The core
-//! is connected to each plugin's own socket (CONTRACT.md §2.6); the backend only says which processes run (`host.rs`).
+//! is connected to each plugin's own socket (CONTRACT.md §2.6); the host only says which processes run (`host.rs`).
 //! Arguments, results and event data stay the JSON text they came in: nothing is rounded or reformatted.
 #![cfg_attr(not(unix), allow(dead_code))] // nothing starts plugins there
 
@@ -14,7 +14,7 @@ use tokio::task::JoinHandle;
 
 use crate::ws::{Fields, LocalCalls};
 
-/// The backend's text (plugin.py).
+/// The panel shows these texts, and plugins get them.
 pub(crate) const CRASHED: &str =
     "backend stopped unexpectedly; reload the plugin to start it again";
 pub(crate) const STOPPED: &str = "Plugin has been stopped";
@@ -55,8 +55,8 @@ pub struct Processes {
 }
 
 impl Processes {
-    /// Sends the call to its plugin. `false`: not a plugin call, or one the backend refuses (unknown, stopped or
-    /// passive plugin, private method, odd arguments) and answers itself. Called with `frontend` locked.
+    /// Sends the call to its plugin. `false`: not a plugin call, or one to refuse (unknown, stopped or passive plugin,
+    /// private method, odd arguments). Called with `frontend` locked.
     pub(crate) fn call(&self, route: &str, args: &[&RawValue], id: i64, token: u64) -> bool {
         let legacy = match route {
             "loader/call_plugin_method" => false,
@@ -220,7 +220,7 @@ fn fail_all(frontend: &Mutex<LocalCalls>, pending: &Pending, label: &str, stoppe
     }
 }
 
-/// The plugin's answer as the message the frontend gets from the backend in Decky; `res` is JSON.
+/// The plugin's answer as the message the frontend gets in Decky; `res` is JSON.
 fn answer(frontend: &Mutex<LocalCalls>, label: &str, call: Call, success: bool, res: &str) {
     let id = call.id;
     let text = if call.legacy {

@@ -1,8 +1,5 @@
 import asyncio, time
 from typing import Any, Callable, Coroutine
-import random
-
-from .localplatform import ON_WINDOWS
 
 BUFFER_LIMIT = 2 ** 20  # 1 MiB
 TAKE_EVENTS = '{"events": true}\n'  # from the DeckyReloaded core: the plugin's events go to this connection only
@@ -134,43 +131,6 @@ class UnixSocket:
             # so its SIGTERM handler (and _unload) never ran and the loader had to SIGKILL it.
             if reader.at_eof():
                 break
-            
-class PortSocket (UnixSocket):
-    def __init__(self):
-        '''
-        on_new_message takes 1 string argument.
-        It's return value gets used, if not None, to write data to the socket.
-        Method should be async
-        '''
-        super().__init__()
-        self.host = "127.0.0.1"
-        self.port = random.sample(range(40000, 60000), 1)[0]
-    
-    async def setup_server(self, on_new_message: Callable[[str], Coroutine[Any, Any, Any]]):
-        try:
-            self.on_new_message = on_new_message
-            self.socket = await asyncio.start_server(self._listen_for_method_call, host=self.host, port=self.port, limit=BUFFER_LIMIT)
-        except asyncio.CancelledError:
-            await self.close_socket_connection()
-            raise
 
-    async def _open_socket_if_not_exists(self):
-        if not self.reader:
-            retries = 0
-            while retries < 10:
-                try:
-                    self.reader, self.writer = await asyncio.open_connection(host=self.host, port=self.port, limit=BUFFER_LIMIT)
-                    return True
-                except:
-                    await asyncio.sleep(2)
-                    retries += 1
-            return False
-        else:
-            return True
-
-if ON_WINDOWS:
-    class LocalSocket (PortSocket):  # type: ignore
-        pass
-else:
-    class LocalSocket (UnixSocket):
-        pass
+class LocalSocket (UnixSocket):
+    pass

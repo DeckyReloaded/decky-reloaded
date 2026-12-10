@@ -1,9 +1,9 @@
-//! What the core answers when only the Python host is behind it and nothing in the core took the request: the refusals
-//! of Decky's backend (`wsrouter.py`, `loader.py`, `helpers.py`: `csrf_middleware`), in its words where a plugin or the
-//! panel can see them.
+//! What the core answers when nothing took a request: the refusals of Decky's backend (its `wsrouter.py`, `loader.py` and
+//! `csrf_middleware` in `helpers.py`), in its words where a plugin or the panel can see them.
 
 use hyper::header::{self, HeaderMap, HeaderValue};
-use hyper::{Method, Response, StatusCode, Uri};
+use hyper::http::request::Parts;
+use hyper::{Method, Response, StatusCode};
 use serde_json::{Value, json};
 
 use crate::legacy::{failed, python_repr};
@@ -110,19 +110,15 @@ fn unknown(name: &str) -> RouteError {
     }
 }
 
-fn utility(name: &str) -> Value {
+pub(crate) fn utility(name: &str) -> Value {
     failed(&format!(
         "there is no utility '{name}', or it does not take these arguments"
     ))
 }
 
 /// The answer to an HTTP request nothing in the core took.
-pub(crate) fn http(
-    routes: &Routes,
-    method: &Method,
-    uri: &Uri,
-    headers: &HeaderMap,
-) -> Response<Body> {
+pub(crate) fn http(routes: &Routes, request: &Parts) -> Response<Body> {
+    let (method, uri, headers) = (&request.method, &request.uri, &request.headers);
     let path = uri.path();
     let origin = headers.get(header::ORIGIN);
     if method == Method::OPTIONS {
@@ -162,13 +158,6 @@ pub(crate) fn http(
         _ if path.starts_with("/plugins/") && reads => trouble(), // there is no such plugin
         _ if path.starts_with("/plugins/") => return not_allowed(),
         _ if path.starts_with("/methods/") && reads => return not_allowed(),
-        _ if method == Method::POST && path.starts_with("/methods/") => {
-            let answer = utility(path.trim_start_matches("/methods/")).to_string();
-            let mut response = Response::new(full(answer.into()));
-            let json = HeaderValue::from_static("application/json; charset=utf-8");
-            response.headers_mut().insert(header::CONTENT_TYPE, json);
-            response
-        }
         "/auth/token" => plain(StatusCode::BAD_GATEWAY, "Bad Gateway"), // the plugins are not started yet
         _ => return plain(StatusCode::NOT_FOUND, "404: Not Found"),
     };

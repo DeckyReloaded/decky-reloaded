@@ -1,7 +1,6 @@
-from re import compile
-from asyncio import Lock, create_subprocess_exec
+from asyncio import create_subprocess_exec
 from asyncio.subprocess import PIPE, DEVNULL, STDOUT, Process
-import os, pwd, grp, sys, logging
+import os, pwd, grp, logging
 from typing import IO, Any, Mapping
 from ..enums import UserType
 
@@ -101,26 +100,6 @@ def chown(path : str,  user : UserType = UserType.HOST_USER, recursive : bool = 
         logger.warning(f"chown {path}: {len(errors)} failed, first: {errors[0]}")
     return not errors
 
-def chmod(path : str, permissions : int, recursive : bool = True) -> bool:
-    if _get_effective_user_id() != 0:
-        return True
-
-    try:
-        octal_permissions = int(str(permissions), 8)
-
-        if recursive:
-            for root, dirs, files in os.walk(path):  
-                for d in dirs:  
-                    os.chmod(os.path.join(root, d), octal_permissions)
-                for d in files:
-                    os.chmod(os.path.join(root, d), octal_permissions)
-
-        os.chmod(path, octal_permissions)
-    except:
-        return False
-
-    return True
-
 def file_owner(path : str) -> UserType|None:
     user_owner = _get_user_owner(path)
 
@@ -188,26 +167,6 @@ async def service_active(service_name : str) -> bool:
     res, _, _ = await run(cmd, stdout=DEVNULL, stderr=DEVNULL)
     return res.returncode == 0
 
-async def service_restart(service_name : str, block : bool = True) -> bool:
-    match service_manager:
-        case "systemd":
-            await run(["systemctl", "daemon-reload"])
-            logger.info("Systemd reload done.")
-            cmd = ["systemctl", "restart", service_name]
-
-            if not block:
-                cmd.append("--no-block")
-        case "openrc":
-            cmd = ["rc-service"]
-            if _get_effective_user_id() != 0: cmd.append("--user")
-            cmd.append(service_name)
-            cmd.append("restart")
-        case _:
-            return True # Stub unsupported services
-
-    res, _, _ = await run(cmd, stdout=PIPE, stderr=STDOUT)
-    return res.returncode == 0
-
 async def service_stop(service_name : str) -> bool:
     if not await service_active(service_name):
         # Service isn't running. pretend we stopped it
@@ -246,12 +205,6 @@ async def service_start(service_name : str) -> bool:
     res, _, _ = await run(cmd, stdout=PIPE, stderr=STDOUT)
     return res.returncode == 0
 
-async def restart_webhelper() -> bool:
-    logger.info("Restarting steamwebhelper")
-    # TODO move to pkill
-    res, _, _ = await run(["killall", "-s", "SIGTERM", "steamwebhelper"], stdout=DEVNULL, stderr=DEVNULL)
-    return res.returncode == 0
-
 def get_privileged_path() -> str:
     path = os.getenv("PRIVILEGED_PATH")
 
@@ -280,12 +233,8 @@ def get_unprivileged_path() -> str:
     if path == None:
         logger.debug("Unprivileged path is not properly configured. Making something up!")
 
-        if hasattr(sys, 'frozen'):
-            # Expected path of loader binary is /home/deck/homebrew/service/PluginLoader
-            path = _parent_dir(_parent_dir(os.path.realpath(sys.argv[0])))
-        else:
-            # Expected path of this file is $src_root/backend/src/localplatformlinux.py
-            path = _parent_dir(_parent_dir(_parent_dir(__file__)))
+        # Expected path of this file is $src_root/backend/src/localplatformlinux.py
+        path = _parent_dir(_parent_dir(_parent_dir(__file__)))
 
         if path != None and not os.path.exists(path):
             path = None
@@ -317,39 +266,3 @@ def get_unprivileged_user() -> str:
         user = 'deck'
 
     return user
-
-# Works around the CEF debugger TCP socket not closing properly when Steam restarts
-# Group 1 is PID, group 2 is FD. this also filters for "steamwebhelper" in the process name.
-cef_socket_lsof_regex = compile(r"^p(\d+)(?:\s|.)+csteamwebhelper(?:\s|.)+f(\d+)(?:\s|.)+TST=LISTEN")
-close_cef_socket_lock = Lock()
-
-async def close_cef_socket():
-    async with close_cef_socket_lock:
-        if _get_effective_user_id() != 0:
-            logger.warning("Can't close CEF socket as Decky isn't running as root.")
-            return
-        # Look for anything listening TCP on port 8080
-        lsof, stdout, _ = await run(["lsof", "-F", "-iTCP:8080", "-sTCP:LISTEN"], stdout=PIPE)
-        if not stdout or lsof.returncode != 0 or len(stdout) < 1:
-            logger.error(f"lsof call failed in close_cef_socket! return code: {str(lsof.returncode)}")
-            return
-
-        lsof_data = cef_socket_lsof_regex.match(stdout.decode())
-        
-        if not lsof_data:
-            logger.error("lsof regex match failed in close_cef_socket!")
-            return
-
-        pid = lsof_data.group(1)
-        fd = lsof_data.group(2)
-
-        logger.info(f"Closing CEF socket with PID {pid} and FD {fd}")
-
-        # Use gdb to inject a close() call for the socket fd into steamwebhelper
-        gdb_ret, _, _ = await run(["gdb", "--nx", "-p", pid, "--batch", "--eval-command", f"call (int)close({fd})"])
-
-        if gdb_ret.returncode != 0:
-            logger.error(f"Failed to close CEF socket with gdb! return code: {str(gdb_ret.returncode)}", exc_info=True)
-            return
-
-        logger.info("CEF socket closed")

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Does the core read and unpack plugins like the backend? Compares installed.rs with PluginWrapper and installer.rs with
+# Does the core read and unpack plugins like Decky? Compares installed.rs with PluginWrapper and installer.rs with
 # Python's zipfile on the real plugins that scripts/dev/full-compat.sh keeps in ~/.cache/drl-full-zips. Build the test first (Git Bash):
 # cargo test -p drl-core --lib --no-run --target x86_64-unknown-linux-musl
 set -euo pipefail
@@ -8,7 +8,7 @@ dev_venv
 cd "$REPO"
 test_binary=""
 for candidate in $(ls -t target/x86_64-unknown-linux-musl/debug/deps/drl_core-* | grep -v '\.'); do
-    if [ "$candidate" -nt crates/drl-core/src/installed.rs ] && [ "$candidate" -nt crates/drl-core/src/installer.rs ] && "$candidate" --list --ignored 2>/dev/null | grep -q same_as_the_backend; then
+    if [ "$candidate" -nt crates/drl-core/src/installed.rs ] && [ "$candidate" -nt crates/drl-core/src/installer.rs ] && "$candidate" --list --ignored 2>/dev/null | grep -q same_as_decky; then
         test_binary=$candidate
         break
     fi
@@ -16,8 +16,9 @@ done
 [ -n "$test_binary" ] || { echo "FAIL: no fresh test binary, see the top of this script"; exit 1; }
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-CHOWN_PLUGIN_PATH=0 UNPRIVILEGED_PATH="$dir/home" "$VENV/bin/python" -I tests/compat/metadata.py "$dir/plugins"
-DRL_METADATA_DIR="$dir/plugins" "$test_binary" --ignored --nocapture same_as_the_backend | grep -E "backend|compared|result" \
+git archive 374ac9b backend | tar -x -C "$dir"
+CHOWN_PLUGIN_PATH=0 UNPRIVILEGED_PATH="$dir/home" "$VENV/bin/python" -I tests/compat/metadata.py "$dir/plugins" "$dir/backend"
+DRL_METADATA_DIR="$dir/plugins" "$test_binary" --ignored --nocapture same_as_decky | grep -E "Decky|compared|result" \
     || { echo "FAIL: see above"; exit 1; }
 mkdir "$dir/zips"
 "$VENV/bin/python" -I - "$dir/zips" <<'PY'

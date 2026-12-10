@@ -1,6 +1,5 @@
-//! The panel's and the plugins' files over HTTP (CONTRACT.md §3.1), as aiohttp's `FileResponse` sends them. What the
-//! core cannot answer, an unknown plugin for one, goes to the backend. Other than in Decky, a request cannot leave the
-//! folder it names: there `/plugins/<name>/data//etc/shadow` is answered, by root and without the token.
+//! The panel's and the plugins' files over HTTP (CONTRACT.md §3.1), as aiohttp's `FileResponse` sends them. Other
+//! than in Decky, a request cannot leave the folder it names: there `/plugins/<name>/data//etc/shadow` is answered, by root and without the token.
 
 use std::fs::{self, File, Metadata};
 use std::io::{ErrorKind, Read, Seek, SeekFrom};
@@ -18,7 +17,7 @@ use tokio::sync::mpsc;
 
 use crate::requests::allow_steam;
 use crate::routes::Routes;
-use crate::{Body, full, host_user};
+use crate::{Body, full};
 
 /// Read at once from a file.
 const CHUNK: usize = 256 * 1024;
@@ -43,7 +42,7 @@ enum Kind {
     Bundle,
 }
 
-/// `None`: the backend answers.
+/// `None`: no such file here, `refusals.rs` answers.
 pub(crate) async fn answer<B>(routes: &Routes, request: &Request<B>) -> Option<Response<Body>> {
     if ![Method::GET, Method::HEAD].contains(request.method()) {
         return None;
@@ -70,7 +69,7 @@ fn wanted(routes: &Routes, path: &str, headers: &HeaderMap) -> Option<Wanted> {
     let (first, rest) = (parts.next()?, parts.next()?);
     let bundled = |name: &str, kind| {
         Some(Wanted {
-            folder: routes.identity()?.files.filter(|f| f.is_dir())?.join(name),
+            folder: routes.identity()?.files.join(name),
             path: decoded(rest)?,
             kind,
         })
@@ -82,22 +81,19 @@ fn wanted(routes: &Routes, path: &str, headers: &HeaderMap) -> Option<Wanted> {
         "plugins" => {
             let (name, rest) = rest.split_once('/')?;
             let folder = routes.manager().folder(&decoded(name)?)?;
-            let in_plugin = || Some(routes.manager().plugins_dir()?.join(&folder));
+            let in_plugin = routes.manager().plugins_dir().join(&folder);
             if rest == "frontend_bundle" {
                 return routes.is_authorized(headers).then_some(Wanted {
-                    folder: in_plugin()?.join("dist"),
+                    folder: in_plugin.join("dist"),
                     path: "index.js".into(),
                     kind: Kind::Bundle,
                 });
             }
             let (kind, path) = rest.split_once('/')?;
             let folder = match kind {
-                "dist" => in_plugin()?.join("dist"),
-                "assets" => in_plugin()?.join("dist/assets"),
-                "data" => {
-                    let home = host_user::unprivileged_path().or_else(|| routes.manager().root());
-                    home?.join("data").join(&folder)
-                }
+                "dist" => in_plugin.join("dist"),
+                "assets" => in_plugin.join("dist/assets"),
+                "data" => routes.manager().home().join("data").join(&folder),
                 _ => return None,
             };
             let path = decoded(path)?;
@@ -146,7 +142,7 @@ fn below(folder: &Path, path: &str) -> Option<PathBuf> {
     Some(folder.join(inside))
 }
 
-/// `None`: the backend's after all.
+/// `None`: a bundle that cannot be read.
 fn respond(wanted: &Wanted, method: &Method, headers: &HeaderMap) -> Option<Response<Body>> {
     let status = |status: StatusCode| {
         let mut response = Response::new(full(Bytes::new()));

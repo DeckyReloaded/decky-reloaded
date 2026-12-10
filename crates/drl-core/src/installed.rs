@@ -1,5 +1,5 @@
-//! What is installed in the plugins folder (docs/design/plugin-host.md, "Reading a plugin"), read the way the
-//! backend's `PluginWrapper` reads it: a plugin one of them refuses, the other refuses too.
+//! What is installed in the plugins folder (docs/design/plugin-host.md, "Reading a plugin"), read the way
+//! Decky's `PluginWrapper` reads it: a plugin one of them refuses, the other refuses too.
 
 use std::fs;
 use std::path::Path;
@@ -101,7 +101,7 @@ pub fn scan(dir: &Path) -> Vec<Plugin> {
     plugins
 }
 
-/// The folder of the plugin called `name`, like the backend's `find_plugin_folder`: the first that matches, whatever
+/// The folder of the plugin called `name`, like Decky's `find_plugin_folder`: the first that matches, whatever
 /// else is wrong with it.
 pub fn find(dir: &Path, name: &str) -> Option<String> {
     folders(dir).into_iter().find(|folder| {
@@ -234,7 +234,7 @@ mod tests {
     /// Against `PluginWrapper` on real plugins.
     #[test]
     #[ignore = "needs the folder scripts/dev/metadata.sh prepares"]
-    fn same_as_the_backend_on_real_plugins() {
+    fn same_as_decky_on_real_plugins() {
         let dir = PathBuf::from(std::env::var("DRL_METADATA_DIR").expect("DRL_METADATA_DIR"));
         let expected = object(&dir.join("expected.json")).unwrap();
         let mut wrong = 0;
@@ -244,7 +244,7 @@ mod tests {
             });
             if got != *expected {
                 wrong += 1;
-                println!("{folder}: backend {expected}, core {got}");
+                println!("{folder}: Decky {expected}, core {got}");
             }
         }
         println!("{} plugins compared, {wrong} different", expected.len());

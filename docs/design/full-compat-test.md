@@ -110,7 +110,7 @@ core sent old-style panels with the line ends of the file, Decky always with `
 The core left only refusals to the Python backend: reloading, disabling, enabling or uninstalling a plugin that is not
 loaded, and calls to one that is not loaded or has no `main.py`.
 
-A sample of part A with the Python host in the backend's place (`--host --every 8`, step 7, piece a), 2026-12-10: 143 plugins,
+A sample of part A with the Python host in the backend's place (`--every 8`, step 7, piece a), 2026-12-10: 143 plugins,
 the same as with the backend; only SteamU differs, as before. The other known ones were run by name with the same result:
 AI Deck and Legion Go 2 Controller.
 
@@ -121,7 +121,7 @@ AI Deck and Legion Go 2 Controller.
   their start: DeckyReloaded removes what could not be installed completely, Decky leaves it behind. (39 plugins; the
   other 11 that Decky reports this way are those without a `package.json` above.)
 - Panels outside the sample are not opened. Their files are served and compared, not run.
-- The loaders run from source, not as the released PyInstaller binary, and without the user's other plugins.
+- The loaders run from source, not as released, and without the user's other plugins.
 - Without root (part A) the loader's own ownership changes are switched off (`CHOWN_PLUGIN_PATH=0`): in that mode they
   set off Decky's file watcher in an endless loop. Part B covers them.
 - arm64 is not covered.

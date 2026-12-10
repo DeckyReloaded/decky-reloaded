@@ -1,8 +1,7 @@
-//! The frontend's WebSocket (`/ws`, docs/compat/CONTRACT.md §3.2): the core answers calls to its own routes and sends
-//! plugin calls to the plugins (`plugins.rs`). What is left goes to the backend over a connection of the core's own.
+//! The frontend's WebSocket (`/ws`, docs/compat/CONTRACT.md §3.2): the core answers the calls to its routes and sends
+//! plugin calls to the plugins (`plugins.rs`).
 
 use std::collections::{HashMap, HashSet};
-use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
 use futures_util::{SinkExt, StreamExt};
@@ -37,7 +36,7 @@ fn int(msg: &Fields, field: &str) -> Option<i64> {
 }
 
 /// Calls the core answers, itself or through a plugin's process. Replies are kept until the frontend acknowledges
-/// them, like the backend does: a frontend that reconnects sends its unresolved calls again (FULL_SYNC) and gets the
+/// them, as in Decky: a frontend that reconnects sends its unresolved calls again (FULL_SYNC) and gets the
 /// same replies.
 #[derive(Default)]
 pub struct LocalCalls {
@@ -54,20 +53,6 @@ struct Reply {
     token: u64,
     /// `None`: the plugin has not answered yet.
     text: Option<String>,
-}
-
-/// Where a message from the frontend goes.
-#[derive(Debug, PartialEq)]
-pub enum Out {
-    Backend(String),
-    Frontend(String),
-}
-
-enum Answer {
-    Now(String),
-    /// Sent through `finish`.
-    Later,
-    Backend,
 }
 
 impl LocalCalls {
@@ -94,117 +79,65 @@ impl LocalCalls {
         }
     }
 
-    pub fn on_frontend(&mut self, routes: &Routes, text: &str) -> Vec<Out> {
-        let mut out = self.sort(routes, text);
-        if routes.manager().hosted() {
-            out.retain(|out| matches!(out, Out::Frontend(_))); // what is left only concerns a backend's own calls
-        }
-        out
-    }
-
-    fn sort(&mut self, routes: &Routes, text: &str) -> Vec<Out> {
+    /// What the frontend gets at once for its message.
+    pub fn on_frontend(&mut self, routes: &Routes, text: &str) -> Vec<String> {
         self.heard = true;
         let Ok(msg) = serde_json::from_str::<Fields>(text) else {
-            return vec![Out::Backend(text.to_owned())]; // `close` and anything else the backend handles
+            return vec![];
         };
         match int(&msg, "type") {
-            Some(CALL) => match self.call(routes, &msg) {
-                Answer::Now(reply) => vec![Out::Frontend(reply)],
-                Answer::Later => vec![],
-                Answer::Backend => {
-                    let route = msg.get("route").map_or("", |r| r.get());
-                    eprintln!("core: call left to the backend: {route}");
-                    vec![Out::Backend(text.to_owned())]
-                }
-            },
-            Some(RECEIVED_RESPONSE) => match int(&msg, "id") {
-                Some(id) if self.replies.remove(&id).is_some() => vec![],
-                _ => vec![Out::Backend(text.to_owned())],
-            },
-            Some(FULL_SYNC) => {
-                let messages = msg
-                    .get("messages")
-                    .and_then(|m| serde_json::from_str::<Vec<&RawValue>>(m.get()).ok());
-                let Some(messages) = messages else {
-                    return vec![Out::Backend(text.to_owned())];
-                };
-                let parsed: Vec<(&str, Fields)> = messages
-                    .iter()
-                    .map(|m| (m.get(), serde_json::from_str(m.get()).unwrap_or_default()))
-                    .collect();
-                let ids: HashSet<i64> = parsed.iter().filter_map(|(_, m)| int(m, "id")).collect();
-                self.replies.retain(|id, _| ids.contains(id)); // the rest is resolved on the frontend
-                let mut out = vec![];
-                let mut backend = vec![];
-                for (text, m) in &parsed {
-                    match self.call(routes, m) {
-                        Answer::Now(reply) => out.push(Out::Frontend(reply)),
-                        Answer::Later => {}
-                        Answer::Backend => backend.push(*text),
-                    }
-                }
-                // always sent: the backend drops its own replies that are no longer waited for
-                out.push(Out::Backend(format!(
-                    r#"{{"type":{FULL_SYNC},"messages":[{}]}}"#,
-                    backend.join(",")
-                )));
-                out
+            Some(CALL) => self.call(routes, &msg).into_iter().collect(),
+            Some(RECEIVED_RESPONSE) => {
+                int(&msg, "id").and_then(|id| self.replies.remove(&id));
+                vec![]
             }
-            _ => vec![Out::Backend(text.to_owned())],
+            Some(FULL_SYNC) => {
+                let messages = msg.get("messages").map_or("", |m| m.get());
+                let messages: Vec<Fields> = serde_json::from_str(messages).unwrap_or_default();
+                let ids: HashSet<i64> = messages.iter().filter_map(|m| int(m, "id")).collect();
+                self.replies.retain(|id, _| ids.contains(id)); // the rest is resolved on the frontend
+                let calls = messages.iter().filter_map(|m| self.call(routes, m));
+                calls.collect()
+            }
+            _ => vec![],
         }
     }
 
-    fn call(&mut self, routes: &Routes, msg: &Fields) -> Answer {
-        let Some(id) = int(msg, "id") else {
-            return Answer::Backend;
-        };
+    /// `None`: answered later, through `finish`.
+    fn call(&mut self, routes: &Routes, msg: &Fields) -> Option<String> {
+        let id = int(msg, "id")?;
         if let Some(reply) = self.replies.get(&id) {
-            return reply.text.clone().map_or(Answer::Later, Answer::Now);
+            return reply.text.clone();
         }
         self.next_token += 1;
         let token = self.next_token;
-        match Self::start(routes, msg, id, token) {
-            Some(text) => {
-                let reply = Reply {
-                    token,
-                    text: text.clone(),
-                };
-                self.replies.insert(id, reply);
-                text.map_or(Answer::Later, Answer::Now)
-            }
-            None if routes.manager().hosted() => {
-                let text = Self::refused(routes, msg, id);
-                let reply = Reply {
-                    token,
-                    text: Some(text.clone()),
-                };
-                self.replies.insert(id, reply);
-                Answer::Now(text)
-            }
-            None => Answer::Backend,
-        }
+        let text = Self::start(routes, msg, id, token);
+        let kept = Reply {
+            token,
+            text: text.clone(),
+        };
+        self.replies.insert(id, kept);
+        text
     }
 
-    fn refused(routes: &Routes, msg: &Fields, id: i64) -> String {
+    /// `None`: answered later.
+    fn start(routes: &Routes, msg: &Fields, id: i64, token: u64) -> Option<String> {
         let field = |key: &str| msg.get(key).map_or("null", |v| v.get());
         let route: String = serde_json::from_str(field("route")).unwrap_or_default();
-        let args: Vec<Value> = serde_json::from_str(field("args")).unwrap_or_default();
-        refusals::call(routes, &route, &args, id)
-    }
-
-    /// `None`: the backend's call. `Some(None)`: answered later.
-    fn start(routes: &Routes, msg: &Fields, id: i64, token: u64) -> Option<Option<String>> {
-        let route: String = serde_json::from_str(msg.get("route")?.get()).ok()?;
-        let args = msg.get("args")?.get();
-        let raw: Vec<&RawValue> = serde_json::from_str(args).ok()?;
+        let Ok(raw) = serde_json::from_str::<Vec<&RawValue>>(field("args")) else {
+            return Some(refusals::call(routes, &route, &[], id));
+        };
         if routes.processes().call(&route, &raw, id, token) {
-            return Some(None);
+            return None;
         }
-        let args: Vec<Value> = serde_json::from_str(args).ok()?;
+        let args: Vec<Value> = serde_json::from_str(field("args")).unwrap_or_default();
         if routes.start_call(&route, &args, id, token) {
-            return Some(None);
+            return None;
         }
-        Some(Some(reply(id, routes.call(&route, &args)?)))
+        Some(match routes.call(&route, &args) {
+            Some(answer) => reply(id, answer),
+            None => refusals::call(routes, &route, &args, id),
+        })
     }
 }
 
@@ -220,17 +153,12 @@ pub(crate) fn reply(id: i64, result: Result<Value, RouteError>) -> String {
 }
 
 /// Accepts the frontend's connection; the token was checked.
-pub(crate) fn accept<B>(
-    mut req: Request<B>,
-    backend: SocketAddr,
-    routes: Arc<Routes>,
-    calls: Arc<Mutex<LocalCalls>>,
-) -> Option<Response<crate::Body>> {
+pub(crate) fn accept<B>(mut req: Request<B>, routes: Arc<Routes>) -> Option<Response<crate::Body>> {
     let key = derive_accept_key(req.headers().get(header::SEC_WEBSOCKET_KEY)?.as_bytes());
     let upgraded = hyper::upgrade::on(&mut req);
     tokio::spawn(async move {
         if let Ok(upgraded) = upgraded.await {
-            serve(upgraded, backend, routes, calls).await;
+            serve(upgraded, routes).await;
         }
     });
     // compression is not offered: on loopback it gains nothing
@@ -266,201 +194,102 @@ pub(crate) async fn connect(address: &str, path: &str) -> Result<Socket, String>
     Ok(WebSocketStream::from_raw_socket(upgraded, Role::Client, no_limit()).await)
 }
 
-/// The connection to the backend, made when something has to go there.
-struct Backend {
-    address: String,
-    path: String,
-    socket: Option<Socket>,
-}
-
-impl Backend {
-    async fn open(&mut self) -> Result<&mut Socket, String> {
-        if self.socket.is_none() {
-            self.socket = Some(connect(&self.address, &self.path).await?);
-        }
-        self.socket.as_mut().ok_or_else(String::new)
-    }
-
-    async fn send(&mut self, text: String) -> Result<(), String> {
-        if self.socket.is_none() {
-            match serde_json::from_str::<Fields>(&text).ok().as_ref() {
-                // nothing of this connection's to acknowledge or keep there
-                Some(msg) if int(msg, "type") == Some(RECEIVED_RESPONSE) => return Ok(()),
-                Some(msg) if int(msg, "type") == Some(FULL_SYNC) => {
-                    if msg.get("messages").is_some_and(|m| m.get() == "[]") {
-                        return Ok(());
-                    }
-                }
-                // it must not take a call for one of an earlier page with the same number
-                _ => {
-                    let sync = format!(r#"{{"type":{FULL_SYNC},"messages":[]}}"#);
-                    let socket = self.open().await?;
-                    let sent = socket.send(Message::text(sync)).await;
-                    sent.map_err(|e| e.to_string())?;
-                }
-            }
-        }
-        let sent = self.open().await?.send(Message::text(text)).await;
-        sent.map_err(|e| e.to_string())
-    }
-
-    async fn next(&mut self) -> Option<Message> {
-        match &mut self.socket {
-            Some(socket) => socket.next().await?.ok(),
-            None => std::future::pending().await,
-        }
-    }
-}
-
-/// Runs one frontend connection until it closes, a newer one takes its place, or the backend ends its own.
-async fn serve(
-    frontend: Upgraded,
-    backend: SocketAddr,
-    routes: Arc<Routes>,
-    calls: Arc<Mutex<LocalCalls>>,
-) {
+/// Runs one frontend connection until it closes or a newer one takes its place.
+async fn serve(frontend: Upgraded, routes: Arc<Routes>) {
     let io = TokioIo::new(frontend);
     let mut front = WebSocketStream::from_raw_socket(io, Role::Server, no_limit()).await;
-    let mut back = Backend {
-        address: backend.to_string(),
-        path: format!("/ws?auth={}", routes.token().unwrap_or_default()),
-        socket: None,
-    };
+    let calls: Arc<Mutex<LocalCalls>> = routes.processes().frontend;
     let (outbox, mut from_plugins) = mpsc::unbounded_channel();
     lock(&calls).attach(outbox);
     let mut events = routes.plugins().subscribe();
-    if routes.backend_sends_events()
-        && let Err(e) = back.open().await
-    {
-        eprintln!("core: cannot connect to the backend: {e}");
-    }
     loop {
-        tokio::select! {
-            event = events.recv() => {
-                // an error: fell behind; it cannot be closed while `routes` holds the sender
-                if let Ok(event) = event && front.send(Message::text(event)).await.is_err() { break }
-            }
-            text = from_plugins.recv() => {
-                let Some(text) = text else { break }; // a newer connection, as in Decky
-                if front.send(Message::text(text)).await.is_err() { break }
-            }
-            msg = front.next() => {
-                let text = match msg {
-                    Some(Ok(Message::Text(text))) if text != "close" => text,
-                    Some(Ok(Message::Ping(_) | Message::Pong(_) | Message::Binary(_))) => continue,
-                    _ => break,
-                };
-                let outs = lock(&calls).on_frontend(&routes, &text);
-                let mut failed = false;
-                for out in outs {
-                    let sent = match out {
-                        Out::Backend(t) => back.send(t).await,
-                        Out::Frontend(t) => front.send(Message::text(t)).await.map_err(|e| e.to_string()),
-                    };
-                    if let Err(e) = sent {
-                        eprintln!("core: the panel's connection failed: {e}");
-                        failed = true;
-                        break;
-                    }
-                }
-                if failed { break }
-            }
-            msg = back.next() => {
-                match msg {
-                    Some(Message::Ping(_) | Message::Pong(_)) => {}
-                    Some(msg @ Message::Text(_)) => if front.send(msg).await.is_err() { break },
-                    _ => break,
-                }
+        let texts = tokio::select! {
+            // an error: fell behind; it cannot be closed while `routes` holds the sender
+            event = events.recv() => event.into_iter().collect(),
+            text = from_plugins.recv() => match text {
+                Some(text) => vec![text],
+                None => break, // a newer connection, as in Decky
+            },
+            msg = front.next() => match msg {
+                Some(Ok(Message::Text(text))) if text != "close" => lock(&calls).on_frontend(&routes, &text),
+                Some(Ok(Message::Ping(_) | Message::Pong(_) | Message::Binary(_))) => continue,
+                _ => break,
+            },
+        };
+        for text in texts {
+            if front.send(Message::text(text)).await.is_err() {
+                return;
             }
         }
     }
     let _ = front.close(None).await;
-    if let Some(mut socket) = back.socket {
-        let _ = socket.close(None).await;
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn backend(out: &Out) -> Value {
-        match out {
-            Out::Backend(t) => serde_json::from_str(t).unwrap_or(Value::Null),
-            Out::Frontend(t) => panic!("to the frontend: {t}"),
-        }
-    }
-
-    fn frontend(out: &Out) -> Value {
-        match out {
-            Out::Frontend(t) => serde_json::from_str(t).unwrap(),
-            Out::Backend(t) => panic!("to the backend: {t}"),
-        }
+    fn ask(calls: &mut LocalCalls, text: &str) -> Vec<Value> {
+        let routes = Routes::new(std::env::temp_dir().join("drl-ws-nothing"));
+        let answers = calls.on_frontend(&routes, text).into_iter();
+        answers.map(|t| serde_json::from_str(&t).unwrap()).collect()
     }
 
     #[test]
-    fn local_call_is_answered_and_kept_until_acknowledged() {
-        let routes = Routes::new(None);
+    fn a_reply_is_kept_until_acknowledged() {
         let mut calls = LocalCalls::default();
         let ping = r#"{"type":0,"id":7,"route":"utilities/ping","args":[]}"#;
-        let out = calls.on_frontend(&routes, ping);
-        assert_eq!(
-            frontend(&out[0]),
-            json!({"type": 1, "id": 7, "result": "pong"})
-        );
+        let pong = [json!({"type": 1, "id": 7, "result": "pong"})];
+        assert_eq!(ask(&mut calls, ping), pong);
         // repeated after a reconnect: same reply
-        assert_eq!(calls.on_frontend(&routes, ping), out);
-        assert!(
-            calls
-                .on_frontend(&routes, r#"{"type":3,"id":7}"#)
-                .is_empty()
-        );
-        // acknowledged ids of other calls belong to the backend
-        assert_eq!(
-            backend(&calls.on_frontend(&routes, r#"{"type":3,"id":8}"#)[0])["id"],
-            8
-        );
+        assert_eq!(ask(&mut calls, ping), pong);
+        for nothing in [
+            r#"{"type":3,"id":7}"#,
+            r#"{"type":3,"id":8}"#,
+            "close",
+            "{}",
+        ] {
+            assert!(ask(&mut calls, nothing).is_empty());
+        }
+        assert!(calls.replies.is_empty());
     }
 
     #[test]
-    fn other_messages_pass_through_unchanged() {
-        let routes = Routes::new(None);
+    fn what_no_route_takes_is_refused() {
         let mut calls = LocalCalls::default();
-        for text in [
-            r#"{"type":0,"id":1,"route":"loader/get_plugins","args":[]}"#,
-            r#"{"type":0,"id":2,"route":"utilities/ping","args":[1]}"#,
-            "close",
+        for (id, call, name) in [
+            (
+                1,
+                r#""route":"no/such_route","args":[]"#,
+                "RouteNotFoundError",
+            ),
+            (2, r#""route":"utilities/ping","args":[1]"#, "TypeError"),
+            (3, r#""route":"utilities/ping","args":7"#, "TypeError"),
+            (4, r#""args":[]"#, "RouteNotFoundError"),
         ] {
-            assert_eq!(
-                calls.on_frontend(&routes, text),
-                vec![Out::Backend(text.into())]
-            );
+            let answer = ask(&mut calls, &format!(r#"{{"type":0,"id":{id},{call}}}"#));
+            assert_eq!(answer[0]["id"], id);
+            let error = answer[0]["error"]["name"].as_str().unwrap_or_default();
+            assert_eq!(error, name);
         }
     }
 
     #[test]
-    fn full_sync_is_split_between_core_and_backend() {
-        let routes = Routes::new(None);
+    fn full_sync_repeats_open_calls_and_forgets_the_rest() {
         let mut calls = LocalCalls::default();
-        calls.on_frontend(
-            &routes,
-            r#"{"type":0,"id":1,"route":"utilities/ping","args":[]}"#,
-        );
-        calls.on_frontend(
-            &routes,
-            r#"{"type":0,"id":2,"route":"utilities/ping","args":[]}"#,
-        );
+        for id in [1, 2] {
+            let ping = format!(r#"{{"type":0,"id":{id},"route":"utilities/ping","args":[]}}"#);
+            ask(&mut calls, &ping);
+        }
         let sync = r#"{"type":4,"messages":[
             {"type":0,"id":2,"route":"utilities/ping","args":[]},
-            {"type":0,"id":3,"route":"loader/get_plugins","args":[]}]}"#;
-        let out = calls.on_frontend(&routes, sync);
-        assert_eq!(out.len(), 2);
-        assert_eq!(frontend(&out[0])["id"], 2);
-        assert_eq!(
-            backend(&out[1]),
-            json!({"type": 4, "messages": [{"type": 0, "id": 3, "route": "loader/get_plugins", "args": []}]})
-        );
-        // id 1 was not in the sync: resolved on the frontend, forgotten here
+            {"type":0,"id":3,"route":"utilities/ping","args":[]}]}"#;
+        let ids: Vec<Value> = ask(&mut calls, sync)
+            .iter()
+            .map(|m| m["id"].clone())
+            .collect();
+        assert_eq!(ids, [2, 3]);
+        // id 1 was not in the sync: resolved on the frontend
         assert!(!calls.replies.contains_key(&1));
     }
 }

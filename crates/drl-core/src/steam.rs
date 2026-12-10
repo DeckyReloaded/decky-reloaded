@@ -3,8 +3,6 @@
 
 use std::collections::HashMap;
 use std::hash::{BuildHasher, RandomState};
-use std::net::SocketAddr;
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -92,10 +90,10 @@ impl Steam {
 
     // ---- routes ----
 
-    /// `None`: not one of these, or with arguments the backend refuses.
+    /// `None`: not one of these, or with other arguments.
     pub(crate) fn call(
         &self,
-        client: Option<&Client>,
+        client: &Client,
         route: &str,
         args: &[Value],
     ) -> Option<impl Future<Output = Result<Value, RouteError>> + Send + 'static + use<>> {
@@ -110,11 +108,10 @@ impl Steam {
                 Ask::RemoveCss(tab.clone(), id.clone())
             }
             ("utilities/get_tab_id", [Value::String(tab)]) => Ask::Id(tab.clone()),
-            // without this connection the backend has it
             ("instrumentation/resolve_scope", [key]) if key.is_i64() => {
                 Ask::Scope(lock(&self.main).clone()?, key.as_i64()?)
             }
-            ("utilities/enable_rdt", []) => Ask::DevTools(client?.clone()),
+            ("utilities/enable_rdt", []) => Ask::DevTools(client.clone()),
             ("utilities/disable_rdt", []) => Ask::NoDevTools,
             _ => return None,
         };
@@ -231,12 +228,11 @@ impl Steam {
 
     // ---- the panel ----
 
-    /// Puts the panel into Steam once `backend` answers, and again after every reload and restart of Steam.
-    pub fn keep_panel(&self, backend: SocketAddr) {
+    /// Puts the panel into Steam once the plugins are started, and again after every reload and restart of Steam.
+    pub fn keep_panel(&self) {
         let me = self.clone();
-        self.manager.steam.store(true, Ordering::Relaxed);
         tokio::spawn(async move {
-            while me.manager.identity().is_none() || !me.manager.answers(backend).await {
+            while !me.manager.ready() {
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
             let mut crashes = Crashes::default();

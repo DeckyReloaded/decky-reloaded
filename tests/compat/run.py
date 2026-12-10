@@ -3,13 +3,11 @@
 Linux only. The same run against unmodified Decky Loader gives the baseline; any other loader must
 produce an identical normalized result.
 
-    python run.py [--out result.json] [--compare baseline/<file>.json] [--core <drl-core>] [--] [loader command…]
+    python run.py [--out result.json] [--compare baseline/<file>.json] --core <drl-core>
+    python run.py […] -- <command of another loader…>
 
-With --core the Rust core is the loader process: it starts the loader command behind it on another port,
-so the whole run, including the stop, goes through the core.
-
-Default loader command: `<this python> <repo>/backend/main.py` (needs the backend dependencies,
-see requirements.txt). Run as root (sudo -E) to cover the root/non-root split; as a normal user
+With --core it is DeckyReloaded: the core with the Python host of this repository, which runs in this Python (needs
+the packages in requirements.txt). Run as root (sudo -E) to cover the root/non-root split; as a normal user
 both run as that user, which is recorded in the result's `mode`.
 """
 
@@ -277,14 +275,12 @@ async def main_async(args) -> dict:
         # watcher takes that for a change and loads the plugin again, without end.
         env["LIVE_RELOAD"] = "0"
     cmd = args.command
-    if not cmd:
-        # Private copy of the backend; `static/` (the built frontend) is not needed here.
+    if args.core:
+        # Private copy of the host; `static/` (the built frontend) is not needed here.
         backend = shutil.copytree(REPO / "backend", tmp / "backend",
                                   ignore=shutil.ignore_patterns("__pycache__"))
         (backend / "decky_loader" / "static").mkdir(exist_ok=True)
-        cmd = [sys.executable, str(backend / ("host.py" if args.host else "main.py"))]
-    if args.core:
-        cmd = [str(args.core.resolve()), "--", *cmd]  # the loader runs with cwd=tmp
+        cmd = [str(args.core.resolve()), "--", sys.executable, str(backend / "host.py")]  # it runs with cwd=tmp
     window = steam.FakeSteam()
     await window.start()
     log_path = tmp / "loader.log"
@@ -335,10 +331,11 @@ def main() -> int:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--compare", type=Path)
     ap.add_argument("--keep", action="store_true", help="keep the temporary homebrew and loader log")
-    ap.add_argument("--core", type=Path, help="run the Rust core (drl-core binary) in front of the loader")
-    ap.add_argument("--host", action="store_true", help="with --core: the Python host instead of the backend")
+    ap.add_argument("--core", type=Path, help="DeckyReloaded, with this drl-core binary")
     ap.add_argument("command", nargs="*")
     args = ap.parse_args()
+    if bool(args.core) == bool(args.command):
+        ap.error("give either --core or the command of a loader")
     result = asyncio.run(main_async(args))
     text = json.dumps(result, indent=2, sort_keys=True) + "\n"
     if args.out:

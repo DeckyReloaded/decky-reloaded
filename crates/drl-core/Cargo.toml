@@ -1,7 +1,7 @@
 [package]
 name = "drl-core"
 version = "0.1.0"
-description = "DeckyReloaded core: HTTP and WebSocket server in front of the plugin backend"
+description = "DeckyReloaded core: the loader, but for running the plugins' Python"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

@@ -1,19 +1,18 @@
-//! WebSocket routes the core answers itself (docs/compat/CONTRACT.md §3.3). Every other route, and every call whose
-//! arguments the backend would reject, still goes to the backend: its error messages stay the reference.
+//! The WebSocket's routes (docs/compat/CONTRACT.md §3.3). What none of them takes, `refusals.rs` answers as Decky does.
 
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::atomic::Ordering;
 
 use crate::installer::Installer;
-use crate::manager::Manager;
+use crate::manager::{Manager, settings_result};
 use crate::plugins::{Processes, lock};
 use crate::steam::Steam;
 use crate::supervisor::PluginStates;
 use crate::system::Task;
 use crate::updater::{Place, Updater};
 use crate::ws::reply;
-use crate::{filepicker, host_user, legacy, net, requests};
+use crate::{filepicker, host_user, legacy, net, refusals, requests};
+use drl_settings::Settings;
 use serde_json::{Map, Value};
 
 pub struct Routes {
@@ -21,11 +20,10 @@ pub struct Routes {
     installer: Installer,
     updater: Updater,
     steam: Steam,
-    /// `None`: the backend makes the requests to the internet.
-    client: Option<net::Client>,
+    client: net::Client,
 }
 
-/// The folder with `plugins` and `settings` from the service environment, found like the backend finds it.
+/// The folder with `plugins` and `settings` from the service environment, found like Decky finds it.
 pub fn privileged_path() -> Option<PathBuf> {
     std::env::var_os("PRIVILEGED_PATH")
         .or_else(|| std::env::var_os("UNPRIVILEGED_PATH"))
@@ -50,8 +48,8 @@ impl RouteError {
 type Answer = Pin<Box<dyn Future<Output = Result<Value, RouteError>> + Send>>;
 
 impl Routes {
-    /// `root`: the folder with `plugins` and `settings`; unknown: their routes go to the backend.
-    pub fn new(root: Option<PathBuf>) -> Self {
+    /// `root`: the folder with `plugins` and `settings`.
+    pub fn new(root: PathBuf) -> Self {
         let manager = Manager::new(root);
         Self {
             installer: Installer::new(manager.clone()),
@@ -62,12 +60,11 @@ impl Routes {
         }
     }
 
-    /// What a request to the internet needs; `None` leaves it to the backend.
-    pub(crate) fn network(&self) -> Option<(net::Client, requests::Identity)> {
-        Some((self.client.clone()?, self.manager.identity()?))
+    pub(crate) fn client(&self) -> &net::Client {
+        &self.client
     }
 
-    /// Starts a call that is answered later; `false`: not one, or the backend's.
+    /// Starts a call that is answered later; `false`: not one, or one to refuse.
     pub(crate) fn start_call(&self, route: &str, args: &[Value], id: i64, token: u64) -> bool {
         if let Some(answer) = self.waiting(route, args) {
             self.answer_later(id, token, answer);
@@ -89,12 +86,9 @@ impl Routes {
             self.answer_later(id, token, async { Ok(task.run().await) });
             return true;
         }
-        let network = || self.network();
         self.manager.start_call(route, args, id, token)
-            || self.installer.start_call(network, route, args, id, token)
-            || self
-                .updater
-                .start_call(self.client.as_ref(), route, args, id, token)
+            || (self.installer).start_call(&self.client, route, args, id, token)
+            || (self.updater).start_call(&self.client, route, args, id, token)
     }
 
     fn answer_later(
@@ -110,12 +104,12 @@ impl Routes {
         });
     }
 
-    /// The old utilities that take a while; `None`: not one, or the backend's.
+    /// The old utilities that take a while; `None`: not one, or one to refuse.
     fn waiting(&self, route: &str, args: &[Value]) -> Option<Answer> {
         if route == legacy::HTTP_REQUEST {
             return Some(Box::pin(self.http_request(args)?));
         }
-        let answer = self.steam.call(self.client.as_ref(), route, args)?;
+        let answer = self.steam.call(&self.client, route, args)?;
         Some(Box::pin(answer))
     }
 
@@ -123,29 +117,25 @@ impl Routes {
         &self,
         args: &[Value],
     ) -> Option<impl Future<Output = Result<Value, RouteError>> + Send + use<>> {
-        let (client, identity) = self.network()?;
-        let call = requests::Call::parse(args, &identity.user_agent)?;
+        let client = self.client.clone();
+        let call = requests::Call::parse(args, &self.identity()?.user_agent)?;
         Some(async move { call.run(&client).await })
     }
 
-    /// `POST /methods/<name>`; `None`: the backend's.
-    pub(crate) async fn legacy_method(
-        &self,
-        name: &str,
-        named: &Map<String, Value>,
-    ) -> Option<Value> {
+    /// `POST /methods/<name>`
+    pub(crate) async fn legacy_method(&self, name: &str, named: &Map<String, Value>) -> Value {
         let (route, args) = match legacy::call(name, named) {
             Ok(call) => call,
-            Err(message) => return Some(legacy::failed(&message)),
+            Err(message) => return legacy::failed(&message),
         };
         let result = match self.waiting(route, &args) {
-            Some(answer) => answer.await,
-            None => self.call(route, &args)?,
+            Some(answer) => Some(answer.await),
+            None => self.call(route, &args),
         };
-        Some(legacy::answer(result))
+        result.map_or_else(|| refusals::utility(name), legacy::answer)
     }
 
-    /// What the backend said about itself; `None`: not connected yet.
+    /// What the host said about the loader; `None`: not connected yet.
     pub(crate) fn identity(&self) -> Option<requests::Identity> {
         self.manager.identity()
     }
@@ -162,12 +152,7 @@ impl Routes {
         })
     }
 
-    /// The backend installs plugins or keeps their list itself, and tells the frontend about it.
-    pub(crate) fn backend_sends_events(&self) -> bool {
-        self.client.is_none() || !self.manager.ready()
-    }
-
-    /// Whether the request may ask for anything but what everyone may (`csrf_middleware` in `helpers.py`).
+    /// Whether the request may ask for anything but what everyone may (Decky's `csrf_middleware`).
     pub(crate) fn is_authorized(&self, headers: &hyper::HeaderMap) -> bool {
         let token = headers.get("x-decky-auth");
         self.identity()
@@ -176,10 +161,6 @@ impl Routes {
 
     /// Makes the core do the loader's own updates.
     pub fn with_updates(mut self, place: Option<Place>) -> Self {
-        let place = place.filter(|_| self.client.is_some());
-        self.manager
-            .updates
-            .store(place.is_some(), Ordering::Relaxed);
         self.updater = Updater::new(self.manager.clone(), place);
         self
     }
@@ -189,9 +170,7 @@ impl Routes {
     }
 
     pub fn check_for_updates_regularly(&self) {
-        if let Some(client) = self.client.clone() {
-            self.updater.check_regularly(client);
-        }
+        self.updater.check_regularly(self.client.clone());
     }
 
     pub fn manager(&self) -> Manager {
@@ -207,11 +186,7 @@ impl Routes {
         self.manager.processes.clone()
     }
 
-    pub fn from_env() -> Self {
-        Self::new(privileged_path())
-    }
-
-    /// `Some` when the call is answered here, `None` when it goes to the backend.
+    /// `None`: no route, or arguments it does not take.
     pub fn call(&self, route: &str, args: &[Value]) -> Option<Result<Value, RouteError>> {
         match (route, args) {
             ("utilities/ping", []) => Some(Ok(Value::from("pong"))),
@@ -225,12 +200,13 @@ impl Routes {
                 let query = filepicker::parse(args)?;
                 filepicker::list(&query, || host_user::home(&host_user::name()?))
             }
-            ("utilities/settings/get", [Value::String(key), default]) => self
-                .manager
-                .settings(|s| Ok(s.get(key).cloned().unwrap_or_else(|| default.clone()))),
+            ("utilities/settings/get", [Value::String(key), default]) => {
+                let found = |s: &mut Settings| Ok(s.get(key).unwrap_or(default).clone());
+                Some(settings_result(self.manager.settings(found)))
+            }
             ("utilities/settings/set", [Value::String(key), value]) => {
-                let written = self.manager.settings(|s| s.set(key, value.clone()))?;
-                Some(written.map(|()| Value::Null).map_err(RouteError::io))
+                let written = self.manager.settings(|s| s.set(key, value.clone()));
+                Some(settings_result(written).map(|()| Value::Null))
             }
             ("utilities/_call_legacy_utility", [Value::String(name), Value::Object(named)]) => {
                 Some(Ok(match legacy::call(name, named) {
@@ -259,16 +235,16 @@ mod tests {
 
     #[test]
     fn ping_without_arguments_only() {
-        let routes = Routes::new(None);
+        let routes = Routes::new(temp_dir("ping"));
         assert!(matches!(routes.call("utilities/ping", &[]), Some(Ok(v)) if v == "pong"));
         assert!(routes.call("utilities/ping", &[json!(1)]).is_none());
         assert!(routes.call("loader/get_plugins", &[]).is_none());
     }
 
     #[test]
-    fn settings_round_trip_in_the_backend_format() {
+    fn settings_round_trip_in_deckys_format() {
         let dir = temp_dir("settings");
-        let routes = Routes::new(Some(dir.clone()));
+        let routes = Routes::new(dir.clone());
         let get = |args: &[Value]| match routes.call("utilities/settings/get", args) {
             Some(Ok(v)) => v,
             _ => panic!("get not answered"),
@@ -282,15 +258,15 @@ mod tests {
         // written like Python's json.dump(indent=4, ensure_ascii=False)
         let text = std::fs::read_to_string(dir.join("settings/loader.json")).unwrap();
         assert_eq!(text, "{\n    \"store\": 2\n}");
-        // a change made by the backend is seen at the next call
+        // a change made by a plugin is seen at the next call
         std::fs::write(dir.join("settings/loader.json"), "{\"store\": 1}").unwrap();
         assert_eq!(get(&[json!("store"), json!(0)]), json!(1));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn calls_the_backend_would_reject_go_to_it() {
-        let routes = Routes::new(Some(temp_dir("reject")));
+    fn other_arguments_are_not_taken() {
+        let routes = Routes::new(temp_dir("reject"));
         assert!(
             routes
                 .call("utilities/settings/get", &[json!("store")])
@@ -304,12 +280,6 @@ mod tests {
         assert!(
             routes
                 .call("utilities/settings/set", &[json!("a"), json!(1), json!(2)])
-                .is_none()
-        );
-        // without a known settings folder the backend answers
-        assert!(
-            Routes::new(None)
-                .call("utilities/settings/get", &[json!("a"), json!(0)])
                 .is_none()
         );
     }

@@ -240,25 +240,20 @@ pub struct Client {
 }
 
 impl Client {
-    /// `None` on a CPU the crypto library does not support.
-    pub fn new() -> Option<Self> {
-        if !cpu_supported() {
-            eprintln!("core: this CPU is too old for the core's HTTPS, the backend does it");
-            return None;
-        }
+    /// Only on a CPU the crypto library supports (`cpu_supported`).
+    pub(crate) fn new() -> Self {
         let roots = RootCertStore {
             roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
         };
         let provider = Arc::new(rustls_graviola::default_provider());
         let config = ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
-            .inspect_err(|e| eprintln!("core: no HTTPS: {e}"))
-            .ok()?
+            .expect("the provider has TLS 1.2 and 1.3")
             .with_root_certificates(roots)
             .with_no_client_auth();
-        Some(Self {
+        Self {
             tls: TlsConnector::from(Arc::new(config)),
-        })
+        }
     }
 
     /// Follows redirects like aiohttp; with `None` the redirect is the reply. Every request has its own connection.
@@ -562,7 +557,7 @@ mod tests {
 
     /// The right side is what `yarl.URL(left)` gives, without the part after `#`.
     #[test]
-    fn addresses_are_normalized_like_in_the_backend() {
+    fn addresses_are_normalized_like_in_decky() {
         for (given, expected) in [
             ("https://Example.com", "https://example.com/"),
             ("http://a.b:8080/x", "http://a.b:8080/x"),

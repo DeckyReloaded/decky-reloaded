@@ -1,16 +1,15 @@
-//! `drl-core`: starts the Python host next to it (scripts/pack.sh), or `drl-core -- <command…>` that one or Decky's backend,
-//! serves `SERVER_HOST:SERVER_PORT` (defaults 127.0.0.1:1337, like Decky) and stops it on SIGTERM.
-//! When the backend exits on its own, the core exits with the same code so systemd restarts the service.
+//! `drl-core`: serves `SERVER_HOST:SERVER_PORT` (defaults 127.0.0.1:1337, like Decky), starts the Python host next to it
+//! (scripts/pack.sh; `drl-core -- <command…>`: another one) and stops it on SIGTERM.
+//! When the host exits on its own, the core exits with the same code so systemd restarts the service.
 
-use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::time::Duration;
 
 use tokio::process::{Child, Command};
 
 /// Below the unit's TimeoutStopSec=15: systemd then kills only the core (KillMode=process), so the core must
-/// stop the backend itself first.
-const BACKEND_STOP_TIMEOUT: Duration = Duration::from_secs(12);
+/// stop the host itself first.
+const HOST_STOP_TIMEOUT: Duration = Duration::from_secs(12);
 
 fn fail(msg: &str) -> ExitCode {
     eprintln!("core: {msg}");
@@ -32,7 +31,7 @@ async fn main() -> ExitCode {
         return fail("this CPU is too old: DeckyReloaded needs one with AVX2 and ADX");
     }
     let packed;
-    let backend_cmd = match args.split_first().map(|(a, rest)| (a.as_str(), rest)) {
+    let host_cmd = match args.split_first().map(|(a, rest)| (a.as_str(), rest)) {
         Some(("--", command)) => command,
         None => {
             packed = match packed_host() {
@@ -41,10 +40,10 @@ async fn main() -> ExitCode {
             };
             &packed
         }
-        _ => return fail("usage: drl-core [-- <backend command…>]"),
+        _ => return fail("usage: drl-core [-- <host command…>]"),
     };
-    let Some((program, program_args)) = backend_cmd.split_first() else {
-        return fail("usage: drl-core -- <backend command…>");
+    let Some((program, program_args)) = host_cmd.split_first() else {
+        return fail("usage: drl-core -- <host command…>");
     };
 
     let host = std::env::var("SERVER_HOST").unwrap_or_else(|_| "127.0.0.1".into());
@@ -58,61 +57,54 @@ async fn main() -> ExitCode {
         Ok(l) => l,
         Err(e) => return fail(&format!("cannot listen on {public}: {e}")),
     };
-    let backend = match free_local_port() {
-        Ok(addr) => addr,
-        Err(e) => return fail(&format!("no free local port for the backend: {e}")),
+    let Some(root) = drl_core::routes::privileged_path() else {
+        return fail("neither PRIVILEGED_PATH nor UNPRIVILEGED_PATH says where the plugins are");
     };
 
     let place = drl_core::updater::Place::from_env(&public);
-    let routes = drl_core::routes::Routes::from_env().with_updates(place);
+    let routes = drl_core::routes::Routes::new(root).with_updates(place);
     routes.check_for_updates_regularly();
-    routes.steam().keep_panel(backend);
-    // The backend sees the same environment as under Decky, except its own port (and the core channel, which it
-    // takes out before plugins start).
+    routes.steam().keep_panel();
     let mut cmd = Command::new(program);
-    cmd.args(program_args)
-        .env("SERVER_HOST", "127.0.0.1")
-        .env("SERVER_PORT", backend.port().to_string())
-        .kill_on_drop(true);
+    cmd.args(program_args).kill_on_drop(true);
     #[cfg(unix)]
     let channel_dir = match drl_core::host::socket_dir() {
         Ok(dir) => dir,
-        Err(e) => return fail(&format!("no folder for the backend channel: {e}")),
+        Err(e) => return fail(&format!("no folder for the host's socket: {e}")),
     };
     #[cfg(unix)]
     match drl_core::host::bind(&channel_dir) {
         Ok((listener, path)) => {
-            cmd.env("DRL_HOST_SOCKET", path);
+            cmd.env("DRL_HOST_SOCKET", path); // the host takes it out before plugins start
             tokio::spawn(drl_core::host::serve(listener, routes.manager()));
         }
-        Err(e) => return fail(&format!("cannot open the backend channel: {e}")),
+        Err(e) => return fail(&format!("cannot open the host's socket: {e}")),
     }
-    // Its own process group: the packaged backend is a launcher with Python as its child, so killing only the
-    // launcher would leave a stuck Python running after the service stops.
+    // Its own process group: a stuck host is killed with its plugins.
     #[cfg(unix)]
     cmd.process_group(0);
     let mut child = match cmd.spawn() {
         Ok(c) => c,
-        Err(e) => return fail(&format!("cannot start the backend {program}: {e}")),
+        Err(e) => return fail(&format!("cannot start the Python host {program}: {e}")),
     };
     eprintln!(
-        "core: listening on {public}, backend {backend} (pid {:?})",
-        child.id()
+        "core: listening on {public}, the Python host has pid {}",
+        child.id().unwrap_or_default()
     );
     #[cfg(unix)]
-    let backend_pid = child.id().map(|id| nix::unistd::Pid::from_raw(id as i32));
+    let host_pid = child.id().map(|id| nix::unistd::Pid::from_raw(id as i32));
 
     let code = tokio::select! {
-        res = drl_core::serve_with(listener, backend, routes) => {
+        res = drl_core::serve(listener, routes) => {
             stop(&mut child).await;
             fail(&format!("server stopped: {}", res.err().map_or_else(String::new, |e| e.to_string())))
         }
         status = child.wait() => {
             let code = status.ok().and_then(|s| s.code()).unwrap_or(1);
-            eprintln!("core: backend exited with {code}");
+            eprintln!("core: the Python host exited with {code}");
             // Its plugin processes would outlive it and run twice after systemd restarts the service.
             #[cfg(unix)]
-            if let Some(pid) = backend_pid {
+            if let Some(pid) = host_pid {
                 end_group(pid).await;
             }
             ExitCode::from(u8::try_from(code).unwrap_or(1))
@@ -144,13 +136,7 @@ fn packed_host() -> std::io::Result<Vec<String>> {
     ])
 }
 
-/// A port nobody listens on right now. shortcut: another process could take it before the backend binds it;
-/// passing the bound socket to the backend instead needs backend changes, worth it once startup races show up.
-fn free_local_port() -> std::io::Result<SocketAddr> {
-    std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()
-}
-
-/// SIGTERM to the backend, then SIGKILL to its whole process group after the timeout.
+/// SIGTERM to the host, then SIGKILL to its whole process group after the timeout.
 async fn stop(child: &mut Child) {
     #[cfg(unix)]
     let pid = child.id().map(|id| nix::unistd::Pid::from_raw(id as i32));
@@ -160,11 +146,11 @@ async fn stop(child: &mut Child) {
     }
     #[cfg(not(unix))]
     let _ = child.start_kill();
-    if tokio::time::timeout(BACKEND_STOP_TIMEOUT, child.wait())
+    if tokio::time::timeout(HOST_STOP_TIMEOUT, child.wait())
         .await
         .is_err()
     {
-        eprintln!("core: backend did not stop in {BACKEND_STOP_TIMEOUT:?}, killing it");
+        eprintln!("core: the Python host did not stop in {HOST_STOP_TIMEOUT:?}, killing it");
         #[cfg(unix)]
         if let Some(pid) = pid {
             let _ = nix::sys::signal::killpg(pid, nix::sys::signal::Signal::SIGKILL);
@@ -173,7 +159,7 @@ async fn stop(child: &mut Child) {
     }
 }
 
-/// What is left in the backend's process group: SIGTERM (plugins run their `_unload`), SIGKILL after 5 s.
+/// What is left in the host's process group: SIGTERM (plugins run their `_unload`), SIGKILL after 5 s.
 #[cfg(unix)]
 async fn end_group(pgid: nix::unistd::Pid) {
     use nix::sys::signal::{Signal, killpg};
@@ -187,7 +173,7 @@ async fn end_group(pgid: nix::unistd::Pid) {
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    eprintln!("core: backend's processes still running 5 s after it exited, killing them");
+    eprintln!("core: plugins still running 5 s after the Python host exited, killing them");
     let _ = killpg(pgid, Signal::SIGKILL);
 }
 

@@ -91,7 +91,7 @@ struct Loader {
     front: WebSocketStream<TcpStream>,
     calls: i64,
     /// Keeps the channel open.
-    _backend: UnixStream,
+    _host: UnixStream,
 }
 
 impl Loader {
@@ -149,26 +149,17 @@ printf '%s\n' \"$@\" >> {}
             steady: 2,
             patience: 3,
         };
-        let routes = drl_core::routes::Routes::new(Some(dir.clone())).with_updates(Some(place));
+        let routes = drl_core::routes::Routes::new(dir.clone()).with_updates(Some(place));
         let (listener, socket) = drl_core::host::bind(&dir).unwrap();
         tokio::spawn(drl_core::host::serve(listener, routes.manager()));
         let core = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = core.local_addr().unwrap();
-        let backend = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let backend_addr = backend.local_addr().unwrap();
-        tokio::spawn(async move {
-            let (mut s, _) = backend.accept().await.unwrap();
-            read_head(&mut s).await;
-            let accept = b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n";
-            s.write_all(accept).await.unwrap();
-            std::future::pending::<()>().await;
-        });
-        tokio::spawn(drl_core::serve_with(core, backend_addr, routes));
-        let mut backend = UnixStream::connect(socket).await.unwrap();
-        let hello = json!({"type": "hello", "protocol": 2, "token": "t", "user_agent": "DeckyReloaded/v1 (x)",
+        tokio::spawn(drl_core::serve(core, routes));
+        let mut host = UnixStream::connect(socket).await.unwrap();
+        let hello = json!({"type": "hello", "protocol": 4, "token": "t", "user_agent": "DeckyReloaded/v1 (x)",
             "version": "v1", "repo": "o/r", "branch": "main", "pr": ""});
         let hello = format!("{hello}\n");
-        backend.write_all(hello.as_bytes()).await.unwrap();
+        host.write_all(hello.as_bytes()).await.unwrap();
         tokio::time::sleep(Duration::from_millis(50)).await;
 
         let mut s = TcpStream::connect(addr).await.unwrap();
@@ -181,7 +172,7 @@ printf '%s\n' \"$@\" >> {}
             server,
             front: WebSocketStream::from_raw_socket(s, Role::Client, None).await,
             calls: 0,
-            _backend: backend,
+            _host: host,
         }
     }
 

@@ -1,4 +1,3 @@
-import re
 import ssl
 import uuid
 import os
@@ -7,25 +6,17 @@ from hashlib import sha256
 import importlib.metadata
 
 import certifi
-from aiohttp.web import Request, Response, middleware
-from aiohttp.typedefs import Handler
+import aiohttp.web  # pyright: ignore[reportUnusedImport]  # in Decky it is there after a plugin's `import aiohttp` alone
 from aiohttp import ClientSession
 from .localplatform import localplatform
 from .enums import UserType
 from logging import getLogger
 from packaging.version import Version
 
-SSHD_UNIT = "sshd.service"
-REMOTE_DEBUGGER_UNIT = "steam-web-debug-portforward.service"
-
 # global vars
 csrf_token = str(uuid.uuid4())
 ssl_ctx = ssl.create_default_context(cafile=certifi.where())
 
-assets_regex = re.compile("^/plugins/.*/assets/.*")
-data_regex = re.compile("^/plugins/.*/data/.*")
-dist_regex = re.compile("^/plugins/.*/dist/.*")
-frontend_regex = re.compile("^/frontend/.*")
 logger = getLogger("Main")
 
 def get_ssl_context():
@@ -33,28 +24,6 @@ def get_ssl_context():
 
 def get_csrf_token():
     return csrf_token
-
-@middleware
-async def csrf_middleware(request: Request, handler: Handler):
-    if str(request.method) == "OPTIONS" or \
-        request.headers.get('X-Decky-Auth') == csrf_token or \
-        str(request.rel_url) == "/auth/token" or \
-        str(request.rel_url).startswith("/plugins/load_main/") or \
-        str(request.rel_url).startswith("/static/") or \
-        str(request.rel_url).startswith("/steam_resource/") or \
-        str(request.rel_url).startswith("/frontend/") or \
-        str(request.rel_url.path) == "/fetch" or \
-        str(request.rel_url.path) == "/ws" or \
-        assets_regex.match(str(request.rel_url)) or \
-        data_regex.match(str(request.rel_url)) or \
-        dist_regex.match(str(request.rel_url)) or \
-        frontend_regex.match(str(request.rel_url)):
-
-        return await handler(request)
-    return Response(text='Forbidden', status=403)
-
-def create_inject_script(script: str) -> str:
-    return "try{if (window.deckyHasLoaded){setTimeout(() => SteamClient.Browser.RestartJSContext(), 100)}else{window.deckyHasLoaded = true;(async()=>{try{await import('http://localhost:1337/frontend/%s?v=%s')}catch(e){console.error(e)};})();}}catch(e){console.error(e)}" % (script, get_loader_version(), )
 
 # Get the default homebrew path unless a home_path is specified. home_path argument is deprecated
 def get_homebrew_path() -> str:
@@ -93,12 +62,9 @@ user_agent = f"DeckyReloaded/{get_loader_version()} (https://github.com/DeckyRel
 # returns the appropriate system python paths
 def get_system_pythonpaths() -> list[str]:
     try:
-        is_linux_or_mac = localplatform.ON_LINUX or localplatform.ON_MAC
-        # run as normal normal user if on linux to also include user python paths
-        proc = subprocess.run(["python3" if is_linux_or_mac else "python", "-c", "import sys; print('\\n'.join(x for x in sys.path if x))"],
-        # TODO make this less insane
-                              capture_output=True, user=localplatform.localplatform._get_user_id() if is_linux_or_mac else None, env={} if is_linux_or_mac else None) # pyright: ignore [reportPrivateUsage]
-        
+        # run as the normal user to also include user python paths
+        proc = subprocess.run(["python3", "-c", "import sys; print('\\n'.join(x for x in sys.path if x))"],
+                              capture_output=True, user=get_user_id(), env={})
         proc.check_returncode()
 
         versions = [x.strip() for x in proc.stdout.decode().strip().split("\n")]
@@ -141,7 +107,7 @@ def set_user_group() -> str:
     return get_user_group()
 
 #########
-# Below is legacy code, provided for backwards compatibility. This will break on windows
+# Below is legacy code, provided for backwards compatibility.
 #########
 
 # Get the user id hosting the plugin loader

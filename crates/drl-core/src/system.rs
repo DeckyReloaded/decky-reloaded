@@ -18,7 +18,6 @@ pub(crate) async fn run(program: &str, args: &[&str]) -> Result<String, String> 
     Err(format!("{program} {}: {}", args.join(" "), error.trim()))
 }
 
-/// Without systemd the backend, which also knows OpenRC, does what needs a service.
 pub(crate) fn has_systemd() -> bool {
     let manager = std::env::var("LINUX_SERVICE_MANAGER").ok().or_else(|| {
         let init = std::fs::canonicalize("/sbin/init").ok()?;
@@ -37,7 +36,7 @@ pub(crate) enum Task {
 }
 
 impl Task {
-    /// `None`: not one of these, or the backend's.
+    /// `None`: not one of these, or there is no systemd.
     pub(crate) fn of(route: &str) -> Option<Self> {
         Self::named(route).filter(|_| has_systemd())
     }

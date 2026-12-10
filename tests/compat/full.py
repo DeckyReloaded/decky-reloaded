@@ -102,9 +102,9 @@ def fetch(plugin: dict, zips: Path) -> None:
 
 def run_once(plugin: dict, loader: str, stage: Path, work: Path, logs: Path, settle: int) -> dict:
     python = "/media/venv/bin/python"
-    command = [python, f"/media/stage/{loader}/backend/main.py"]
+    command = [python, "/media/stage/decky/backend/main.py"]
     if loader == "drl":
-        command = ["/media/stage/drl-core", "--", *command]
+        command = ["/media/stage/drl-core", "--", python, "/media/stage/drl/backend/host.py"]
     with tempfile.TemporaryDirectory(dir=work) as tmp:
         out = Path(tmp)
         shutil.copy(plugin["zip"], out / "plugin.zip")
@@ -217,7 +217,6 @@ def main() -> int:
     ap.add_argument("--only", action="append", default=[], metavar="NAME")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--every", type=int, default=1, metavar="N", help="a sample: every Nth plugin of the list")
-    ap.add_argument("--host", action="store_true", help="DeckyReloaded with the Python host instead of the backend")
     ap.add_argument("--redo", action="store_true", help="run plugins that already have a result again")
     args = ap.parse_args()
     if not CORE.is_file():
@@ -233,8 +232,6 @@ def main() -> int:
         stage.mkdir()
         work.mkdir()
         prepare_stage(stage)
-        if args.host:
-            shutil.copy(stage / "drl/backend/host.py", stage / "drl/backend/main.py")
         todo = {}
         for p in plugins:
             folder = args.out / hashlib.sha256(p["name"].encode()).hexdigest()[:12]

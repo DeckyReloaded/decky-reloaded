@@ -14,14 +14,13 @@ use graviola::hashing::{Hash, Sha256};
 use hyper::Method;
 use serde_json::{Map, Value, json};
 
-use crate::host_user;
 use crate::installed::{self, Plugin};
 use crate::legacy::truthy;
 use crate::manager::Manager;
 use crate::net::{Client, Url};
 use crate::owners;
 use crate::plugins::lock;
-use crate::requests::{Call, Identity};
+use crate::requests::Call;
 use crate::routes::RouteError;
 use crate::ws::reply;
 
@@ -47,7 +46,7 @@ struct Request {
 }
 
 impl Request {
-    /// `None`: something only the backend understands, also what it refuses.
+    /// `None`: something to refuse.
     fn new(fields: [Option<&Value>; 5]) -> Option<Self> {
         let [artifact, name, version, hash, source] = fields;
         let text = |value: Option<&Value>, default: &str| match value {
@@ -91,10 +90,10 @@ impl Installer {
 
     // ---- routes ----
 
-    /// Starts a call that is answered later; `false`: not one, or the backend's.
+    /// Starts a call that is answered later; `false`: not one, or one to refuse.
     pub(crate) fn start_call(
         &self,
-        network: impl FnOnce() -> Option<(Client, Identity)>,
+        client: &Client,
         route: &str,
         args: &[Value],
         id: i64,
@@ -115,7 +114,7 @@ impl Installer {
         match (route, args) {
             ("utilities/install_plugin", args) if args.len() <= 6 => {
                 let fields = [0, 1, 2, 3, 5].map(|i| args.get(i));
-                let (Some(request), Some(_)) = (Request::new(fields), network()) else {
+                let Some(request) = Request::new(fields) else {
                     return false;
                 };
                 let kind = args.get(4).cloned().unwrap_or(json!(0));
@@ -144,7 +143,7 @@ impl Installer {
                         Request::new([artifact, name, version, hash, r.get("source")])
                     })
                     .collect();
-                let (Some(requests), Some(_)) = (requests, network()) else {
+                let Some(requests) = requests else {
                     return false;
                 };
                 let question = json!([null, list]);
@@ -155,13 +154,13 @@ impl Installer {
                 });
             }
             ("utilities/confirm_plugin_install", [Value::String(request)]) => {
-                if !lock(&self.requests).contains_key(request) {
-                    return false;
-                }
-                let Some((client, identity)) = network() else {
+                let Some(identity) = self.manager.identity() else {
                     return false;
                 };
-                let requests = lock(&self.requests).remove(request).unwrap_or_default();
+                let Some(requests) = lock(&self.requests).remove(request) else {
+                    return false;
+                };
+                let client = client.clone();
                 tokio::spawn(async move {
                     let mut failed = vec![];
                     for request in requests {
@@ -188,9 +187,8 @@ impl Installer {
                     [remove_data] => truthy(remove_data),
                     _ => return false,
                 };
-                let dir = self.manager.plugins_dir();
-                if dir.and_then(|dir| installed::find(&dir, name)).is_none() {
-                    return false; // the backend knows how Decky refuses it
+                if installed::find(&self.manager.plugins_dir(), name).is_none() {
+                    return false;
                 }
                 let plugin = name.clone();
                 self.manager.queue(name, async move {
@@ -235,7 +233,7 @@ impl Installer {
 
     async fn install(&self, client: &Client, agent: &str, request: &Request) -> Result<(), String> {
         let name = &request.name;
-        let plugins = self.manager.plugins_dir().ok_or("no plugins folder")?;
+        let plugins = self.manager.plugins_dir();
         self.manager
             .event("loader/plugin_download_start", json!([name]));
         self.progress(5, "start");
@@ -302,7 +300,7 @@ impl Installer {
         plugin: Plugin,
         request: &Request,
     ) -> Result<(), String> {
-        let plugins = self.manager.plugins_dir().ok_or("no plugins folder")?;
+        let plugins = self.manager.plugins_dir();
         let old = installed::find(&plugins, &plugin.name);
         if old.is_some() {
             self.progress(80, "uninstalling_previous");
@@ -354,10 +352,7 @@ impl Installer {
     /// Ends the plugin for good: `_unload` and `_uninstall` run while its files are still there.
     async fn stop(&self, name: &str) {
         self.manager.event("loader/unload_plugin", json!([name]));
-        let msg = json!({"type": "remove_plugin", "name": name});
-        if let Err(e) = self.manager.ask(msg).await {
-            eprintln!("core: could not stop {name}: {e}");
-        }
+        self.manager.end_for_good(name).await;
         self.manager.forget(name);
     }
 
@@ -381,7 +376,7 @@ impl Installer {
     // ---- uninstalling ----
 
     async fn uninstall(&self, name: &str, remove_data: bool) -> Result<(), String> {
-        let plugins = self.manager.plugins_dir().ok_or("no plugins folder")?;
+        let plugins = self.manager.plugins_dir();
         let Some(folder) = installed::find(&plugins, name) else {
             return Ok(()); // removed by the operation before
         };
@@ -412,19 +407,17 @@ impl Installer {
         if let Some(Err(e)) = written {
             eprintln!("core: cannot write the settings of {name}: {e}");
         }
-        let home = host_user::unprivileged_path().or_else(|| self.manager.root());
-        if let Some(home) = home {
-            for kind in ["settings", "data", "logs"] {
-                let dir = home.join(kind).join(&folder);
-                let removed = match remove_data {
-                    true => remove(&dir),
-                    false => fs::remove_dir(&dir).or(Ok(())), // only an empty one
-                };
-                if let Err(e) = removed
-                    && e.kind() != io::ErrorKind::NotFound
-                {
-                    eprintln!("core: cannot remove {}: {e}", dir.display());
-                }
+        let home = self.manager.home();
+        for kind in ["settings", "data", "logs"] {
+            let dir = home.join(kind).join(&folder);
+            let removed = match remove_data {
+                true => remove(&dir),
+                false => fs::remove_dir(&dir).or(Ok(())), // only an empty one
+            };
+            if let Err(e) = removed
+                && e.kind() != io::ErrorKind::NotFound
+            {
+                eprintln!("core: cannot remove {}: {e}", dir.display());
             }
         }
         Ok(())

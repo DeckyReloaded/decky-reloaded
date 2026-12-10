@@ -1,5 +1,5 @@
 //! `/fetch` and `utilities/http_request`: requests the panel and plugins make through the loader, because Steam's
-//! page may not make them itself. What the core cannot do as aiohttp does goes to the backend.
+//! page may not make them itself. What the core cannot do as aiohttp does is refused.
 
 use std::time::Duration;
 
@@ -7,7 +7,8 @@ use bytes::Bytes;
 use http_body_util::BodyExt;
 use hyper::body::Incoming;
 use hyper::header::{self, HeaderMap, HeaderName, HeaderValue};
-use hyper::{Method, Request, Response, StatusCode};
+use hyper::http::request::Parts;
+use hyper::{Method, Response, StatusCode};
 use serde_json::{Map, Value, json};
 
 use crate::legacy::truthy;
@@ -19,12 +20,11 @@ const TOTAL: Duration = Duration::from_secs(5 * 60);
 /// The only origin Decky lets read replies (`main.py`).
 pub(crate) const STEAM_ORIGIN: &str = "https://steamloopback.host";
 
-/// What the backend tells about itself in its `hello`.
+/// What the host tells in its `hello`.
 #[derive(Clone)]
 pub struct Identity {
     pub token: String,
     pub user_agent: String,
-    /// Empty: the backend did not say, so it keeps the loader's updates.
     pub version: String,
     /// Where this build comes from, for updates.
     pub repo: String,
@@ -32,34 +32,33 @@ pub struct Identity {
     /// Empty: not built from a pull request.
     pub pr: String,
     /// The folder with the panel's files (`static`, `locales`).
-    pub files: Option<std::path::PathBuf>,
+    pub files: std::path::PathBuf,
 }
 
 // ---- /fetch ----
 
-/// `/fetch` (CONTRACT.md §3.5). `Err`: the backend answers, also a request it refuses.
-#[allow(clippy::result_large_err)] // moved straight on to the backend
+/// `/fetch` (CONTRACT.md §3.5). `None`: a request to refuse.
 pub async fn fetch(
     client: &Client,
     identity: &Identity,
-    request: Request<Incoming>,
-) -> Result<Response<Body>, Request<Incoming>> {
-    let query = request.uri().query().unwrap_or_default();
+    request: &Parts,
+    body: Incoming,
+) -> Option<Response<Body>> {
+    let query = request.uri.query().unwrap_or_default();
     let url = query_value(query, "auth")
         .filter(|token| *token == identity.token)
         .and_then(|_| query_value(query, "fetch_url"))
-        .and_then(|url| Url::parse(&unquote(&url, false))); // decoded twice, as in Decky
-    let known = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD"];
-    let (Some(url), true) = (url, known.contains(&request.method().as_str())) else {
-        return Err(request);
-    };
-    let origin = request.headers().get(header::ORIGIN).cloned();
-    let headers = fetch_headers(request.headers(), &identity.user_agent);
+        .and_then(|url| Url::parse(&unquote(&url, false)))?; // decoded twice, as in Decky
+    let method = request.method.clone();
+    if !["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD"].contains(&method.as_str()) {
+        return None;
+    }
+    let origin = request.headers.get(header::ORIGIN).cloned();
+    let headers = fetch_headers(&request.headers, &identity.user_agent);
     let host = url.host.clone();
-    let method = request.method().clone();
-    let body = match request.into_body().collect().await {
+    let body = match body.collect().await {
         Ok(body) => body.to_bytes(),
-        Err(_) => return Ok(plain(StatusCode::BAD_REQUEST, "Bad Request")),
+        Err(_) => return Some(plain(StatusCode::BAD_REQUEST, "Bad Request")),
     };
     let sending = client.send(method, url, headers, body, Some(MAX_REDIRECTS));
     let reply = match tokio::time::timeout(TOTAL, sending).await {
@@ -73,7 +72,7 @@ pub async fn fetch(
             let text = "500 Internal Server Error\n\nServer got itself in trouble";
             let mut response = plain(StatusCode::INTERNAL_SERVER_ERROR, text);
             allow_steam(response.headers_mut(), origin);
-            return Ok(response);
+            return Some(response);
         }
     };
     let mut response = Response::new(reply.body.boxed());
@@ -81,7 +80,7 @@ pub async fn fetch(
     *response.headers_mut() = reply.headers;
     strip_hop_by_hop(response.headers_mut());
     allow_steam(response.headers_mut(), origin);
-    Ok(response)
+    Some(response)
 }
 
 fn unquote(text: &str, plus_is_space: bool) -> String {
@@ -164,7 +163,7 @@ fn with_defaults(mut headers: HeaderMap) -> HeaderMap {
     headers
 }
 
-/// CORS as `aiohttp_cors` adds it to the backend's replies, instead of what the server sent.
+/// CORS as `aiohttp_cors` adds it to Decky's replies, instead of what the server sent.
 pub(crate) fn allow_steam(headers: &mut HeaderMap, origin: Option<HeaderValue>) {
     const SIMPLE: [&str; 6] = [
         "cache-control",
@@ -205,7 +204,7 @@ const KNOWN: [&str; 7] = [
 /// A timeout of 0 is none.
 const NO_LIMIT: Duration = Duration::from_secs(u32::MAX as u64);
 
-/// A call the core can make the way aiohttp does; with any other option or address the backend makes it.
+/// A call the core can make the way aiohttp does; any other option or address is refused.
 pub struct Call {
     method: Method,
     url: Url,
@@ -464,7 +463,7 @@ mod tests {
     }
 
     #[test]
-    fn calls_with_other_options_are_the_backends() {
+    fn calls_with_other_options_are_refused() {
         let parse = |args: Value| Call::parse(args.as_array().unwrap(), "test");
         let options = json!({"headers": {"X-A": "1"}, "data": "ż"});
         let ok = parse(json!(["post", "https://a.b/", options, 5])).unwrap();

@@ -1,11 +1,13 @@
-//! Plugin calls and events through the core (docs/design/plugin-host.md, "Step 3"): a fake backend, which only
-//! reports plugin processes and echoes what the core leaves to it, and fake plugins on real sockets.
+//! The core with a fake Python host, which only says that processes started and ended, and fake plugins on real sockets
+//! (docs/design/plugin-host.md, docs/design/python-host.md).
 #![cfg(unix)]
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use drl_core::manager::Manager;
+use drl_core::routes::Routes;
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, Lines};
@@ -28,26 +30,28 @@ async fn read_head(s: &mut TcpStream) {
 struct Core {
     addr: SocketAddr,
     dir: PathBuf,
+    manager: Manager,
     channel: OwnedWriteHalf,
     from_core: Lines<BufReader<OwnedReadHalf>>,
+    last_pid: i64,
+    /// Every process there was: pid and the plugin's name.
+    running: Vec<(Value, Value)>,
 }
 
 impl Core {
+    /// Without installed plugins; tests report some as running anyway.
     async fn start(test: &str) -> Self {
-        Self::start_in(test, &[]).await
+        Self::with_plugins(test, &[]).await
     }
 
-    /// With these plugins installed and started, the core keeps the list of plugins.
+    /// With these plugins installed and started.
     async fn with_plugins(test: &str, names: &[&str]) -> Self {
         let mut core = Self::start_in(test, names).await;
-        core.report(json!({"type": "hello", "protocol": 3})).await;
-        assert_eq!(core.asked().await["protocol"], 3);
         for _ in names {
-            let msg = core.asked().await;
-            assert_eq!(msg["type"], "load_plugin");
-            core.done(&msg).await;
+            let start = core.asked().await;
+            core.done(&start).await;
         }
-        assert_eq!(core.asked().await["type"], "plugins_started");
+        core.ready().await;
         core
     }
 
@@ -58,46 +62,38 @@ impl Core {
         for name in names {
             install(&dir, name, "[]");
         }
-
-        let backend = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let backend_addr = backend.local_addr().unwrap();
-        tokio::spawn(async move {
-            loop {
-                let (mut s, _) = backend.accept().await.unwrap();
-                tokio::spawn(async move {
-                    read_head(&mut s).await;
-                    s.write_all(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
-                        .await
-                        .unwrap();
-                    let mut ws = WebSocketStream::from_raw_socket(s, Role::Server, None).await;
-                    while let Some(Ok(Message::Text(t))) = ws.next().await {
-                        let msg: Value = serde_json::from_str(&t).unwrap();
-                        if msg["type"] == 0 {
-                            let reply = json!({"to_backend": msg["id"]}).to_string();
-                            ws.send(Message::text(reply)).await.unwrap();
-                        }
-                    }
-                });
-            }
-        });
-
-        let root = (!names.is_empty()).then(|| dir.clone());
-        let routes = drl_core::routes::Routes::new(root);
-        let hello = json!({"type": "hello", "protocol": 2, "token": "x", "user_agent": "x"});
-        let (backend, _) = drl_core::manager::Backend::new();
-        routes.manager().on_message(&backend, &hello);
+        let routes = Routes::new(dir.clone());
+        let manager = routes.manager();
         let (listener, path) = drl_core::host::bind(&dir).unwrap();
-        tokio::spawn(drl_core::host::serve(listener, routes.manager()));
+        tokio::spawn(drl_core::host::serve(listener, manager.clone()));
         let core = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = core.local_addr().unwrap();
-        tokio::spawn(drl_core::serve_with(core, backend_addr, routes));
+        tokio::spawn(drl_core::serve(core, routes));
         let (read, channel) = UnixStream::connect(path).await.unwrap().into_split();
-        Self {
+        let mut core = Self {
             addr,
-            dir,
+            manager,
             channel,
             from_core: BufReader::new(read).lines(),
+            last_pid: 1000,
+            running: vec![],
+            dir,
+        };
+        let agent = "DeckyReloaded/v1 (x)";
+        let panel = core.dir.join("panel");
+        core.report(json!({"type": "hello", "protocol": 4, "token": "x", "user_agent": agent, "files": panel}))
+            .await;
+        core
+    }
+
+    async fn ready(&self) {
+        for _ in 0..100 {
+            if self.manager.call("loader/get_plugins", &[]).is_some() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
+        panic!("not ready");
     }
 
     async fn report(&mut self, msg: Value) {
@@ -109,7 +105,7 @@ impl Core {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
 
-    /// The core's next message to the backend.
+    /// The core's next message to the host.
     async fn asked(&mut self) -> Value {
         let line = timeout(Duration::from_secs(5), self.from_core.next_line()).await;
         serde_json::from_str(&line.unwrap().unwrap().unwrap()).unwrap()
@@ -120,9 +116,48 @@ impl Core {
         assert!(got.is_err(), "{got:?}");
     }
 
+    /// Does what the core asked for: a new process runs, or the one to stop has ended.
     async fn done(&mut self, request: &Value) {
-        self.report(json!({"type": "done", "id": request["id"], "error": null}))
-            .await;
+        let answer = match request["type"].as_str() {
+            Some("start") => {
+                self.last_pid += 1;
+                let (name, pid) = (&request["name"], self.last_pid);
+                let socket = self.dir.join(format!("plugin-{pid}"));
+                json!({"type": "plugin_started", "id": request["id"], "name": name, "pid": pid, "socket": socket, "label": name})
+            }
+            Some("stop") => {
+                let name = self.name_of(&request["pid"]);
+                json!({"type": "plugin_exited", "name": name, "pid": request["pid"], "code": 0, "expected": true})
+            }
+            _ => panic!("{request}"),
+        };
+        if answer["type"] == "plugin_started" {
+            self.running
+                .push((answer["pid"].clone(), answer["name"].clone()));
+        }
+        self.report(answer).await;
+    }
+
+    /// The plugin the process `pid` runs.
+    fn name_of(&self, pid: &Value) -> Value {
+        let found = self.running.iter().find(|(p, _)| p == pid);
+        found.unwrap().1.clone()
+    }
+
+    async fn asked_to_start(&mut self, name: &str) -> Value {
+        let msg = self.asked().await;
+        assert_eq!(
+            (&msg["type"], &msg["name"]),
+            (&json!("start"), &json!(name))
+        );
+        msg
+    }
+
+    async fn asked_to_stop(&mut self, name: &str) -> Value {
+        let msg = self.asked().await;
+        assert_eq!(msg["type"], "stop");
+        assert_eq!(self.name_of(&msg["pid"]), name);
+        msg
     }
 
     fn disabled(&self) -> Value {
@@ -168,6 +203,7 @@ fn install(root: &std::path::Path, name: &str, flags: &str) {
     std::fs::write(dir.join("plugin.json"), text).unwrap();
     let package = r#"{"version": "1.0", "type": "module"}"#;
     std::fs::write(dir.join("package.json"), package).unwrap();
+    std::fs::write(dir.join("main.py"), "").unwrap();
 }
 
 struct Frontend(WebSocketStream<TcpStream>);
@@ -271,7 +307,7 @@ impl Plugin {
 }
 
 #[tokio::test]
-async fn answers_reach_the_frontend_as_from_the_backend() {
+async fn answers_reach_the_frontend_as_in_decky() {
     let mut core = Core::start("answers").await;
     let mut front = core.frontend().await;
     let mut plugin = core.plugin("A", 1).await;
@@ -320,23 +356,73 @@ async fn answers_reach_the_frontend_as_from_the_backend() {
     }
 }
 
+/// In Decky's words; the contract test compares them with Decky's.
 #[tokio::test]
-async fn what_the_backend_refuses_goes_to_it() {
-    let mut core = Core::start("refused").await;
+async fn what_no_plugin_can_answer_is_refused() {
+    let core = Core::with_plugins("refused", &["A"]).await;
     let mut front = core.frontend().await;
-    let _plugin = core.plugin("A", 1).await;
-    for (id, args) in [
-        (1, json!(["Unknown", "m"])),
-        (2, json!(["A", "_private"])),
-        (3, json!(["A"])),
-        (4, json!([1, "m"])),
+    for (id, route, args, name, message) in [
+        (
+            1,
+            "loader/call_plugin_method",
+            json!(["Unknown", "m"]),
+            "KeyError",
+            "'Unknown'",
+        ),
+        (
+            2,
+            "loader/call_plugin_method",
+            json!(["A", "_m"]),
+            "RuntimeError",
+            "Plugin A (v1.0) tried to call private method _m",
+        ),
+        (
+            3,
+            "loader/call_plugin_method",
+            json!(["A"]),
+            "TypeError",
+            "",
+        ),
+        (
+            4,
+            "loader/call_plugin_method",
+            json!([1, "m"]),
+            "TypeError",
+            "",
+        ),
+        (
+            5,
+            "loader/reload_plugin",
+            json!(["Unknown"]),
+            "KeyError",
+            "'Unknown'",
+        ),
+        (
+            6,
+            "utilities/disable_plugin",
+            json!(["Unknown"]),
+            "KeyError",
+            "'Unknown'",
+        ),
+        (
+            7,
+            "utilities/enable_plugin",
+            json!(["Unknown"]),
+            "AssertionError",
+            "",
+        ),
+        (8, "utilities/enable_plugin", json!([]), "TypeError", ""),
     ] {
-        front.call(id, args).await;
-        assert_eq!(front.message().await, json!({"to_backend": id}));
+        front.route(id, route, args).await;
+        let answer = front.message().await;
+        assert_eq!((&answer["type"], &answer["id"]), (&json!(-1), &json!(id)));
+        assert_eq!(answer["error"]["name"], name, "{answer}");
+        let got = answer["error"]["message"].as_str().unwrap();
+        assert!(got == message || name == "TypeError", "{answer}");
     }
-    for (id, args) in [(5, json!(["A", "m", null])), (6, json!(["A", "_m", {}]))] {
+    for (id, args) in [(10, json!(["A", "m", null])), (11, json!(["A", "_m", {}]))] {
         front.call_legacy(id, args).await;
-        assert_eq!(front.message().await, json!({"to_backend": id}));
+        assert_eq!(front.message().await["result"]["success"], false);
     }
 }
 
@@ -378,14 +464,9 @@ async fn calls_wait_for_a_starting_plugin_and_are_discarded_when_it_stops() {
     let mut plugin = Plugin::listen(socket).await;
     assert_eq!(plugin.got().await["method"], "early");
 
-    core.report(json!({"type": "plugin_stopping", "name": "A", "pid": 1}))
-        .await;
-    assert_eq!(front.message().await, json!({"type": 2, "id": 1}));
-    front.call(2, json!(["A", "m"])).await; // no longer the core's
-    assert_eq!(front.message().await, json!({"to_backend": 2}));
-
-    // reloaded; the old process is reported as ended only now
+    // a new process; the old one is reported as ended only later
     let mut plugin = core.plugin("A", 2).await;
+    assert_eq!(front.message().await, json!({"type": 2, "id": 1}));
     core.report(
         json!({"type": "plugin_exited", "name": "A", "pid": 1, "code": 0, "expected": true}),
     )
@@ -524,11 +605,7 @@ async fn disable_and_enable() {
     front
         .route(1, "utilities/disable_plugin", json!(["A"]))
         .await;
-    let stop = core.asked().await;
-    assert_eq!(
-        stop,
-        json!({"type": "stop_plugin", "id": stop["id"], "name": "A"})
-    );
+    let stop = core.asked_to_stop("A").await;
     front.nothing().await; // answered when the plugin has stopped
     core.done(&stop).await;
     let event = json!({"type": 5, "event": "loader/disable_plugin", "args": ["A"]});
@@ -539,27 +616,21 @@ async fn disable_and_enable() {
     assert!(list.as_array().unwrap().contains(&json!(["A", true])));
     assert!(list.as_array().unwrap().contains(&json!(["B", false])));
 
-    // already disabled: nothing to do; a reload only makes its files known again
+    // already disabled: nothing to do, and a reload does not start it
     front
         .route(3, "utilities/disable_plugin", json!(["A"]))
         .await;
     assert_eq!(front.message().await, null(3));
     front.route(4, "loader/reload_plugin", json!(["A"])).await;
     assert_eq!(front.message().await, null(4));
-    let load = core.asked().await;
-    assert_eq!(
-        load,
-        json!({"type": "load_plugin", "id": load["id"], "folder": "a", "start": false})
-    );
-    core.done(&load).await;
+    core.asks_nothing().await;
     front.nothing().await;
 
     front
         .route(5, "utilities/enable_plugin", json!(["A"]))
         .await;
-    let load = core.asked().await;
-    assert_eq!(load["start"], true);
-    core.done(&load).await;
+    let start = core.asked_to_start("A").await;
+    core.done(&start).await;
     assert_eq!(front.message().await, import_event("A"));
     assert_eq!(front.message().await, null(5));
     assert_eq!(core.disabled(), json!([]));
@@ -575,22 +646,6 @@ async fn disable_and_enable() {
     core.asks_nothing().await;
 }
 
-#[tokio::test]
-async fn unknown_plugins_are_the_backends() {
-    let core = Core::with_plugins("unknown", &["A"]).await;
-    let mut front = core.frontend().await;
-    for (id, route) in [
-        (1, "loader/reload_plugin"),
-        (2, "utilities/disable_plugin"),
-        (3, "utilities/enable_plugin"),
-    ] {
-        front.route(id, route, json!(["Unknown"])).await;
-        assert_eq!(front.message().await, json!({"to_backend": id}));
-        front.route(id + 10, route, json!([])).await;
-        assert_eq!(front.message().await, json!({"to_backend": id + 10}));
-    }
-}
-
 /// The installer and the updater take the token as the sign that the loader is ready.
 #[tokio::test]
 async fn the_token_only_once_all_plugins_are_started() {
@@ -603,13 +658,10 @@ async fn the_token_only_once_all_plugins_are_started() {
         let _ = timeout(Duration::from_secs(1), s.read_to_string(&mut answer)).await;
         answer
     };
-    // the fake backend's answer to everything, which is no answer here
-    assert!(!get(core.addr).await.starts_with("HTTP/1.1 200"));
-    core.report(json!({"type": "hello", "protocol": 3})).await;
-    core.asked().await;
-    let load = core.asked().await;
-    core.done(&load).await;
-    core.asked().await;
+    assert!(get(core.addr).await.starts_with("HTTP/1.1 502"));
+    let start = core.asked().await;
+    core.done(&start).await;
+    core.ready().await;
     let answer = get(core.addr).await;
     assert!(answer.starts_with("HTTP/1.1 200 OK\r\n"), "{answer}");
     let cors = "access-control-allow-origin: https://steamloopback.host\r\n";
@@ -622,7 +674,8 @@ async fn a_newer_panel_takes_the_place_of_the_one_before() {
     let core = Core::with_plugins("newer", &["A"]).await;
     let mut old = core.frontend().await;
     old.route(1, "no/such_route", json!([])).await;
-    assert_eq!(old.message().await, json!({"to_backend": 1}));
+    let answer = old.message().await;
+    assert_eq!(answer["error"]["name"], "RouteNotFoundError");
     let mut new = core.frontend().await;
     let ended = timeout(Duration::from_secs(5), old.0.next()).await.unwrap();
     assert!(!matches!(ended, Some(Ok(Message::Text(_)))), "{ended:?}");
@@ -636,7 +689,7 @@ async fn one_operation_at_a_time_per_plugin() {
     let mut front = core.frontend().await;
     front.route(1, "loader/reload_plugin", json!(["A"])).await;
     assert_eq!(front.message().await, null(1));
-    let reload = core.asked().await;
+    let stop = core.asked_to_stop("A").await;
     front
         .route(2, "utilities/disable_plugin", json!(["A"]))
         .await;
@@ -644,65 +697,50 @@ async fn one_operation_at_a_time_per_plugin() {
     front
         .route(3, "utilities/disable_plugin", json!(["B"]))
         .await;
-    let stop = core.asked().await; // B does not wait for A
-    assert_eq!(stop["name"], "B");
-    core.done(&stop).await;
+    let stop_b = core.asked_to_stop("B").await; // B does not wait for A
+    core.done(&stop_b).await;
     assert_eq!(front.message().await["args"], json!(["B"]));
     assert_eq!(front.message().await, null(3));
-    core.done(&reload).await;
+    core.done(&stop).await;
+    let start = core.asked_to_start("A").await;
+    core.done(&start).await;
     assert_eq!(front.message().await, import_event("A"));
-    let stop = core.asked().await;
-    assert_eq!(stop["name"], "A");
+    let stop = core.asked_to_stop("A").await;
     core.done(&stop).await;
     assert_eq!(front.message().await["args"], json!(["A"]));
     assert_eq!(front.message().await, null(2));
 }
 
+/// Files are watched from 10 s after the start on.
 #[tokio::test]
-async fn installer_and_file_changes() {
-    let mut core = Core::with_plugins("install", &["A"]).await;
+#[cfg(target_os = "linux")]
+async fn changed_files_load_a_plugin_again() {
+    let mut core = Core::with_plugins("watched", &["A", "B"]).await;
     let mut front = core.frontend().await;
-    let import = |id: i64, folder: &str, refresh: bool| json!({"type": "import_plugin", "id": id, "folder": folder, "refresh": refresh});
-    let done = |id: i64| json!({"type": "done", "id": id, "error": null});
-
-    // a changed file reloads only a plugin with the debug flag
-    core.report(import(1, "a", true)).await;
-    assert_eq!(core.asked().await, done(1));
-    install(&core.dir, "A", r#"["debug"]"#);
-    core.report(import(2, "a", true)).await;
-    let load = core.asked().await;
-    core.done(&load).await;
-    assert_eq!(core.asked().await, done(2));
-    assert_eq!(front.message().await, import_event("A"));
-
-    // the installer waits until its plugin is loaded, also behind a reload
-    install(&core.dir, "New", "[]");
-    core.report(import(3, "new", false)).await;
-    let load = core.asked().await;
-    assert_eq!(load["folder"], "new");
+    tokio::time::sleep(Duration::from_secs(11)).await;
+    // only a plugin with the debug flag
+    std::fs::write(core.dir.join("plugins/b/main.py"), "# new").unwrap();
+    tokio::time::sleep(Duration::from_secs(1)).await;
     core.asks_nothing().await;
-    core.done(&load).await;
-    assert_eq!(core.asked().await, done(3));
+    install(&core.dir, "A", r#"["debug"]"#);
+    let stop = core.asked_to_stop("A").await;
+    core.done(&stop).await;
+    let start = core.asked_to_start("A").await;
+    core.done(&start).await;
+    assert_eq!(front.message().await, import_event("A"));
+    // a new one
+    install(&core.dir, "New", "[]");
+    let start = core.asked_to_start("New").await;
+    core.done(&start).await;
     assert_eq!(front.message().await, import_event("New"));
-    assert_eq!(
-        front.plugins(1).await,
-        json!([["A", false], ["New", false]])
-    );
-
-    core.report(json!({"type": "plugin_removed", "name": "A"}))
-        .await;
-    assert_eq!(front.plugins(2).await, json!([["New", false]]));
-    core.report(import(4, "missing", false)).await;
-    assert_eq!(core.asked().await, done(4));
+    core.asks_nothing().await;
 }
 
 #[tokio::test]
 async fn crashed_plugins_restart_unless_something_else_came_first() {
     let mut core = Core::with_plugins("restart", &["A", "B", "C"]).await;
     let mut front = core.frontend().await;
-    for (pid, name) in [(1, "A"), (2, "B"), (3, "C")] {
-        core.report(json!({"type": "plugin_started", "name": name, "pid": pid}))
-            .await;
+    for (pid, name) in core.running.clone() {
         let expected = name == "C";
         core.report(json!({"type": "plugin_exited", "name": name, "pid": pid, "code": -11, "expected": expected}))
             .await;
@@ -710,8 +748,6 @@ async fn crashed_plugins_restart_unless_something_else_came_first() {
     front
         .route(1, "utilities/disable_plugin", json!(["B"]))
         .await;
-    let stop = core.asked().await;
-    core.done(&stop).await;
     assert_eq!(front.message().await["args"], json!(["B"]));
     assert_eq!(front.message().await, null(1));
     front.route(2, "drl/plugin_states", json!([])).await;
@@ -720,14 +756,8 @@ async fn crashed_plugins_restart_unless_something_else_came_first() {
     assert_eq!(states.as_object().unwrap().len(), 1);
 
     core.asks_nothing().await; // not before the delay
-    let load = core.asked().await;
-    assert_eq!(
-        load,
-        json!({"type": "load_plugin", "id": load["id"], "folder": "a", "start": true})
-    );
-    core.report(json!({"type": "plugin_started", "name": "A", "pid": 4}))
-        .await;
-    core.done(&load).await;
+    let start = core.asked_to_start("A").await;
+    core.done(&start).await;
     assert_eq!(front.message().await, import_event("A"));
     front.route(3, "drl/plugin_states", json!([])).await;
     assert_eq!(front.message().await["result"], json!({}));
@@ -740,7 +770,12 @@ fn zip_of(dir: &std::path::Path, name: &str, folder: &str, version: &str) -> Str
     let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
     let plugin = format!(r#"{{"name": "{name}", "author": "x", "flags": []}}"#);
     let package = format!(r#"{{"version": "{version}"}}"#);
-    for (file, text) in [("plugin.json", plugin), ("package.json", package)] {
+    let main = String::new();
+    for (file, text) in [
+        ("plugin.json", plugin),
+        ("package.json", package),
+        ("main.py", main),
+    ] {
         let options = zip::write::SimpleFileOptions::default();
         zip.start_file(format!("{folder}/{file}"), options).unwrap();
         zip.write_all(text.as_bytes()).unwrap();
@@ -792,19 +827,18 @@ impl Frontend {
     }
 }
 
-/// The backend's side of one operation: agrees to everything the core asks for.
+/// The host's side of one operation: does everything the core asks for.
 fn agree(mut core: Core, messages: usize) -> tokio::task::JoinHandle<(Core, Vec<Value>)> {
     tokio::spawn(async move {
         let mut asked = vec![];
         for _ in 0..messages {
             let msg = core.asked().await;
+            let name = match msg["type"].as_str() {
+                Some("stop") => core.name_of(&msg["pid"]),
+                _ => msg["folder"].clone(),
+            };
             core.done(&msg).await;
-            asked.push(json!([
-                msg["type"],
-                msg["folder"],
-                msg["name"],
-                msg["start"]
-            ]));
+            asked.push(json!([msg["type"], name]));
         }
         (core, asked)
     })
@@ -813,9 +847,6 @@ fn agree(mut core: Core, messages: usize) -> tokio::task::JoinHandle<(Core, Vec<
 #[tokio::test]
 async fn installs_updates_and_uninstalls() {
     let mut core = Core::with_plugins("installer", &["Kept", "Off"]).await;
-    let agent = "DeckyReloaded/v1 (x)";
-    core.report(json!({"type": "hello", "protocol": 2, "token": "x", "user_agent": agent}))
-        .await;
     let mut page = core.frontend().await;
     page.route(1, "utilities/disable_plugin", json!(["Off"]))
         .await;
@@ -828,7 +859,7 @@ async fn installs_updates_and_uninstalls() {
 
     // a new plugin, whose name only its plugin.json says
     let zip = zip_of(&core.dir, "New One", "new-one", "1.0");
-    let backend = agree(core, 1);
+    let host = agree(core, 1);
     let (events, answer) = page.install(10, json!([zip, "new-one-1.0", "dev"])).await;
     assert_eq!(answer["result"], Value::Null, "{answer}");
     assert_eq!(
@@ -839,8 +870,8 @@ async fn installs_updates_and_uninstalls() {
             json!(["loader/plugin_download_finish", ["New One"]]),
         ]
     );
-    let (mut core, asked) = backend.await.unwrap();
-    assert_eq!(asked, [json!(["load_plugin", "new-one", null, true])]);
+    let (mut core, asked) = host.await.unwrap();
+    assert_eq!(asked, [json!(["start", "new-one"])]);
     assert_eq!(core.folders(), ["kept", "new-one", "off"]);
     let origin = &core.settings()["drl_plugin_origins"]["New One"];
     assert_eq!(origin["version"], "1.0");
@@ -859,7 +890,6 @@ async fn installs_updates_and_uninstalls() {
     // a disabled plugin, which also gets another folder: stays disabled, hidden and in its place
     let order = core.settings()["pluginOrder"].clone();
     let zip = zip_of(&core.dir, "Off", "off-renamed", "2.0");
-    let backend = agree(core, 2);
     let list = "https://list.example/plugins.json";
     let (events, answer) = page
         .install(30, json!([zip, "Off", "2.0", "", 2, list]))
@@ -874,14 +904,7 @@ async fn installs_updates_and_uninstalls() {
             json!(["loader/plugin_download_finish", ["Off"]]),
         ]
     );
-    let (core, asked) = backend.await.unwrap();
-    assert_eq!(
-        asked,
-        [
-            json!(["remove_plugin", null, "Off", null]),
-            json!(["load_plugin", "off-renamed", null, false]),
-        ]
-    );
+    core.asks_nothing().await;
     assert_eq!(core.folders(), ["kept", "new-one", "off-renamed"]);
     let settings = core.settings();
     assert_eq!(settings["pluginOrder"], order);
@@ -899,7 +922,7 @@ async fn installs_updates_and_uninstalls() {
             }
         }
     }
-    let backend = agree(core, 2);
+    let host = agree(core, 1);
     page.route(40, "utilities/uninstall_plugin", json!(["Off", true]))
         .await;
     let (events, answer) = page.until_answer(40).await;
@@ -908,7 +931,8 @@ async fn installs_updates_and_uninstalls() {
     page.route(41, "utilities/uninstall_plugin", json!(["Kept"]))
         .await;
     page.until_answer(41).await;
-    let (core, _) = backend.await.unwrap();
+    let (core, asked) = host.await.unwrap();
+    assert_eq!(asked, [json!(["stop", "Kept"])]);
     assert_eq!(core.folders(), ["new-one"]);
     let exists = |path: &str| core.dir.join(path).exists();
     for kind in ["settings", "data", "logs"] {
@@ -924,21 +948,18 @@ async fn installs_updates_and_uninstalls() {
     assert_eq!(origins.len(), 1);
     assert_eq!(page.plugins(50).await, json!([["New One", false]]));
 
-    // an unknown plugin and an unknown request are the backend's to refuse
+    // an unknown plugin and an unknown request
     page.route(60, "utilities/uninstall_plugin", json!(["Off"]))
         .await;
-    assert_eq!(page.message().await["to_backend"], 60);
+    assert_eq!(page.message().await["error"]["name"], "AssertionError");
     page.route(61, "utilities/confirm_plugin_install", json!(["1.2"]))
         .await;
-    assert_eq!(page.message().await["to_backend"], 61);
+    assert_eq!(page.message().await["error"]["name"], "KeyError");
 }
 
-/// What the core answers of the old utilities never reaches the backend, which here only knows the WebSocket.
 #[tokio::test]
 async fn old_utilities_with_named_arguments() {
-    let mut core = Core::with_plugins("legacy", &["A"]).await;
-    core.report(json!({"type": "hello", "protocol": 3, "token": "x", "user_agent": "x"}))
-        .await;
+    let core = Core::with_plugins("legacy", &["A"]).await;
     let mut front = core.frontend().await;
     let route = "utilities/_call_legacy_utility";
     let named = json!({"value": [1], "key": "a"});
@@ -965,14 +986,9 @@ async fn old_utilities_with_named_arguments() {
     );
 }
 
-/// Files come from the core: the backend here knows only the WebSocket.
 #[tokio::test]
 async fn files_of_plugins_and_nothing_else() {
-    let mut core = Core::with_plugins("files", &["A"]).await;
-    let panel = core.dir.join("panel");
-    let hello =
-        json!({"type": "hello", "protocol": 3, "token": "x", "user_agent": "x", "files": panel});
-    core.report(hello).await;
+    let core = Core::with_plugins("files", &["A"]).await;
     for (file, text) in [
         ("panel/static/index.js", "panel"),
         ("data/a/x y.txt", "0123456789"),

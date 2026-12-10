@@ -1,5 +1,5 @@
-//! The connection to the backend (docs/design/plugin-host.md, "Channel" and "Protocol"): a Unix socket with one JSON
-//! message per line. What the messages do is in `manager.rs`.
+//! The connection to the Python host (docs/design/python-host.md, "Protocol"): a Unix socket with one JSON message per
+//! line. What the messages do is in `manager.rs`.
 
 use std::path::{Path, PathBuf};
 
@@ -7,7 +7,7 @@ use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixListener;
 
-use crate::manager::{Backend, Manager};
+use crate::manager::{Host, Manager};
 
 /// A folder only the core's user can open, for the socket: `$RUNTIME_DIRECTORY` from systemd, else a new
 /// `drl-core-<pid>` in the temporary directory.
@@ -29,29 +29,24 @@ pub fn bind(dir: &Path) -> std::io::Result<(UnixListener, PathBuf)> {
     Ok((UnixListener::bind(&path)?, path))
 }
 
-/// Serves backend connections until the listener fails.
+/// Waits for the host, which connects once, and serves it until it is gone.
 pub async fn serve(listener: UnixListener, manager: Manager) -> std::io::Result<()> {
-    loop {
-        let (stream, _) = listener.accept().await?;
-        let (read, mut write) = stream.into_split();
-        let (backend, mut to_write) = Backend::new();
-        manager.connected(&backend);
-        tokio::spawn(async move {
-            while let Some(line) = to_write.recv().await {
-                if write.write_all(line.as_bytes()).await.is_err() {
-                    return; // the reading side ends too
-                }
+    let (stream, _) = listener.accept().await?;
+    let (read, mut write) = stream.into_split();
+    let (host, mut to_write) = Host::new();
+    tokio::spawn(async move {
+        while let Some(line) = to_write.recv().await {
+            if write.write_all(line.as_bytes()).await.is_err() {
+                return; // the reading side ends too
             }
-        });
-        let manager = manager.clone();
-        tokio::spawn(async move {
-            let mut lines = BufReader::new(read).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                if let Ok(msg) = serde_json::from_str::<Value>(&line) {
-                    manager.on_message(&backend, &msg);
-                }
-            }
-            backend.lost();
-        });
+        }
+    });
+    let mut lines = BufReader::new(read).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        if let Ok(msg) = serde_json::from_str::<Value>(&line) {
+            manager.on_message(&host, &msg);
+        }
     }
+    manager.lost(&host);
+    Ok(())
 }

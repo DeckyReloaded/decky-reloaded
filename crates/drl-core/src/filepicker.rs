@@ -1,5 +1,5 @@
-//! `utilities/filepicker_ls`, as the backend does it (`utilities.py`, `Utilities.filepicker_ls`; CONTRACT.md §3.3).
-//! `parse` returns `None` for arguments it does not take on (unusual types): the backend answers.
+//! `utilities/filepicker_ls`, as Decky does it (`Utilities.filepicker_ls` in its `utilities.py`; CONTRACT.md §3.3).
+//! `parse` returns `None` for arguments it does not take on (unusual types): they are refused.
 
 use std::cmp::Ordering;
 use std::io::ErrorKind;
@@ -24,7 +24,7 @@ pub struct Query {
     max: u64,
 }
 
-/// Positional arguments, with the backend's defaults.
+/// Positional arguments, with Decky's defaults.
 pub fn parse(args: &[Value]) -> Option<Query> {
     if args.len() > 9 {
         return None;
@@ -207,7 +207,7 @@ fn fold(name: &str) -> String {
     caseless::default_case_fold_str(name)
 }
 
-/// The backend's ordering: stable sorts, where `reverse=True` keeps equal entries in their original order.
+/// Decky's ordering: stable sorts, where `reverse=True` keeps equal entries in their original order.
 fn sort(order: &str, ascending_flag: bool, files: &mut [Entry], folders: &mut [Entry]) {
     fn by<K: PartialOrd>(list: &mut [Entry], key: impl Fn(&Entry) -> K, reverse: bool) {
         list.sort_by(|a, b| {
@@ -271,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn arguments_the_backend_must_handle() {
+    fn other_arguments_are_not_taken() {
         assert!(parse(&[]).is_some());
         let all = [
             json!("/x"),
@@ -293,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn lists_a_folder_like_the_backend() {
+    fn lists_a_folder_like_decky() {
         let dir = std::env::temp_dir().join(format!("drl-fp-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Zeta")).unwrap();
@@ -317,7 +317,7 @@ mod tests {
             .iter()
             .map(|f| f["name"].as_str().unwrap())
             .collect();
-        // folders first; "name_asc" sorts descending in the backend (reverse=True)
+        // folders first; "name_asc" sorts descending in Decky (reverse=True)
         assert_eq!(names, ["Zeta", "alpha", "b.ISO", "a.txt"]);
         assert_eq!(out["total"], 4);
         assert_eq!(out["realpath"], json!(dir.to_string_lossy()));

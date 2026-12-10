@@ -164,13 +164,12 @@ impl Updater {
     }
 
     fn known(&self) -> Option<(Identity, Arc<Place>)> {
-        let identity = self.manager.identity().filter(|i| !i.version.is_empty())?;
-        Some((identity, self.place.clone()?))
+        Some((self.manager.identity()?, self.place.clone()?))
     }
 
     // ---- routes ----
 
-    /// The answer to a call that needs no waiting; `None`: not one, or the backend's.
+    /// The answer to a call that needs no waiting; `None`: not one, or one to refuse.
     pub fn call(&self, route: &str, args: &[Value]) -> Option<Result<Value, RouteError>> {
         match (route, args) {
             ("updater/get_version_info", []) => Some(Ok(self.info(&self.known()?.0))),
@@ -185,10 +184,10 @@ impl Updater {
         }
     }
 
-    /// Starts a call that is answered later; `false`: not one, or the backend's.
+    /// Starts a call that is answered later; `false`: not one, or one to refuse.
     pub(crate) fn start_call(
         &self,
-        client: Option<&Client>,
+        client: &Client,
         route: &str,
         args: &[Value],
         id: i64,
@@ -197,7 +196,7 @@ impl Updater {
         let Some(route) = route.strip_prefix("updater/") else {
             return false;
         };
-        let (Some((identity, place)), Some(client)) = (self.known(), client.cloned()) else {
+        let Some((identity, place)) = self.known() else {
             return false;
         };
         let known = match (route, args) {
@@ -209,7 +208,8 @@ impl Updater {
         if !known {
             return false;
         }
-        let (me, route, args) = (self.clone(), route.to_owned(), args.to_vec());
+        let (me, client) = (self.clone(), client.clone());
+        let (route, args) = (route.to_owned(), args.to_vec());
         tokio::spawn(async move {
             let result = match route.as_str() {
                 "check_for_updates" => me.check(&client, &identity, &place).await,

@@ -7,10 +7,10 @@ run in WSL. Python always runs in WSL (Python 3.14 only).
 | Script | Where | What |
 |---|---|---|
 | `check-rust.sh` | Git Bash | `cargo fmt`, `clippy -D warnings` for Windows and Linux, `cargo test` on Windows, Linux tests in WSL, `cargo deny` |
-| `test-backend.sh` | WSL | backend and installer unit tests (`-W error`), pyright error count must not grow over `HEAD` |
-| `compat.sh` | WSL | the contract test (`tests/compat`, user mode) against the Decky baseline, Python backend alone, behind the core, and the core with the Python host only |
-| `full-compat.sh` | WSL | the full compatibility test: real plugins, sandboxed, on Decky and on DeckyReloaded (about 40 minutes); ends with `IDENTICAL` or `DIFFERENT`. `--host`: with the Python host; `--every 8`: a sample |
-| `metadata.sh` | WSL | does the core read and unpack plugins like the backend: every plugin the full test downloaded, Rust against `PluginWrapper` and Python's `zipfile` |
+| `test-backend.sh` | WSL | unit tests of the Python host and the installer (`-W error`), pyright error count must not grow over `HEAD` |
+| `compat.sh` | WSL | the contract test (`tests/compat`, user mode) against the Decky baseline |
+| `full-compat.sh` | WSL | the full compatibility test: real plugins, sandboxed, on Decky and on DeckyReloaded (about 40 minutes); ends with `IDENTICAL` or `DIFFERENT`. `--every 8`: a sample |
+| `metadata.sh` | WSL | does the core read and unpack plugins like Decky: every plugin the full test downloaded, Rust against `PluginWrapper` and Python's `zipfile` |
 | `../pack.sh` | WSL | the files of a release for one CPU, into `target/dev/release`: `bash scripts/pack.sh x86_64 target/x86_64-unknown-linux-musl/release/drl-core 0.1.0 target/dev/release`; `../check-release.sh` starts them (needs root) |
 
 Each of the others ends with `ALL OK` or `FAIL: ...` and a matching exit code.

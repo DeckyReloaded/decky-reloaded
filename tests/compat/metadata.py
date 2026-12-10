@@ -1,5 +1,5 @@
-"""Unpacks what the loaders read from every cached plugin ZIP and writes what the backend makes of it, for
-scripts/dev/metadata.sh: `<dir>/expected.json`, {folder: [name, version, load_type, debug, passive] or null}."""
+"""Unpacks what the loaders read from every cached plugin ZIP and writes what Decky makes of it, for
+scripts/dev/metadata.sh <dir> <Decky's backend>: `<dir>/expected.json`, {folder: [name, version, load_type, debug, passive] or null}."""
 
 import json
 import logging
@@ -7,7 +7,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
+sys.path.insert(0, sys.argv[2])
 from decky_loader.plugin import plugin  # noqa: E402
 
 plugin.mkdir_as_user = lambda *_, **__: None  # the plugin's folders are not compared
@@ -46,7 +46,7 @@ def main() -> None:
         if (plugins / folder / "plugin.json").is_file():
             expected[folder] = backend_reads(plugins, folder)
     (plugins / "expected.json").write_text(json.dumps(expected), encoding="utf-8")
-    print(f"{len(expected)} plugins, {sum(v is None for v in expected.values())} refused by the backend")
+    print(f"{len(expected)} plugins, {sum(v is None for v in expected.values())} refused by Decky")
 
 
 if __name__ == "__main__":

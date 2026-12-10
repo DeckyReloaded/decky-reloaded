@@ -1,7 +1,7 @@
 # The Python host: a whole CPython instead of PyInstaller
 
-Step 7 of [plugin-host.md](plugin-host.md). Status: pieces a and b are done, c except for deleting the old
-backend's code: releases have the host (`forkhost.py`) and no longer contain the old backend's program.
+Step 7 of [plugin-host.md](plugin-host.md). Status: pieces a, b and c are done: releases have the
+host (`forkhost.py`), and Decky's backend is deleted.
 
 After this step the core does everything but run plugins. Python is left with one small program, the host, which forks a
 process per plugin. `PluginLoader`, PyInstaller, `aiohttp`'s server and Decky's backend are gone.
@@ -75,9 +75,9 @@ Survey of the plugins' own code, 1162 published plugins with a backend, 2026-12-
 | `decky`, `decky_plugin` | nearly all | unchanged |
 | `settings` (`SettingsManager`) | about 115 | stays, `settings.py` as it is |
 | `certifi`, `aiohttp` without bringing them | 74, 62 | stay, with everything `aiohttp` needs, in the versions Decky ships |
-| `helpers` (`get_ssl_context`, `get_user`, `get_user_id`, …) | 17 | stays, without what only the loader used |
+| `helpers` (`get_ssl_context`, `get_user`, `get_user_id`, …) | 17 | stays, without its web server's part |
 | `watchdog`, `aiohttp_cors`, `jinja2`, `typing_extensions` without bringing them | 3, 2, 2, 6 | `watchdog`, `aiohttp_cors`, `jinja2` and `aiohttp_jinja2` stay; `typing_extensions` is not in Decky either |
-| `injector` (`get_tab`, `Tab`), `localplatform.localsocket` | 1, 1 | stay, about 300 lines |
+| `injector` (`get_tab`, `Tab`), `localplatform.localsocket` | 1, 1 | stay as they are |
 | `sys.executable` | 62 | now a real Python; in Decky it is the loader, so most of these work around it |
 | `LD_LIBRARY_PATH`, `LD_LIBRARY_PATH_ORIG` | 274 | see below |
 | `gi`, from the system's Python | about 44 | the system's paths are still added at the end of `sys.path` |
@@ -99,20 +99,21 @@ from [plugin-host.md](plugin-host.md), "Channel", protocol 4:
 
 | direction | type | fields | effect |
 |---|---|---|---|
-| host → core | `hello` | `protocol: 4`, `python`; also what the backend told: `token`, `user_agent`, `files`, `version`, `repo`, `branch`, `pr` | ready |
+| host → core | `hello` | `protocol: 4`, `python`, `token`, `user_agent`, `files`, `version`, `repo`, `branch`, `pr` | ready |
 | core → host | `start` | `id`, `name`, `flags`, `file` (its `main.py`), `folder`, `plugins` (the folder of all plugins), `version`, `author`, `api_version` | forks the plugin |
 | core → host | `stop` | `pid` | SIGTERM, SIGKILL after 5 s |
-| host → core | `plugin_started`, `plugin_exited` | as in version 3, the first with the `id` of `start` | |
+| host → core | `plugin_started` | `id` of `start`, `name`, `pid`, `socket` (path), `label` (name with version, for logs) | calls can go to it |
+| host → core | `plugin_exited` | `name`, `pid`, `code` (negative: the signal), `expected` (it was asked to end) | |
 | host → core | `start_failed` | `id`, `name`, `error` | no process was made |
 
 - The process title is set before anything else: the library for it looks next to the environment, which then changes.
 - Only the host signals plugin processes, because only it knows whether a pid was already reaped.
 - `uninstall` is still told through the plugin's own socket first; the core does that.
-- The core gone, or SIGTERM: the host ends every plugin, then itself. A host that was killed cannot do that, so the core ends them and starts over, like today when the backend ends.
+- The core gone, or SIGTERM: the host ends every plugin, then itself. A host that was killed cannot do that, so the core ends them and starts over, and systemd starts the service again.
 - Each plugin starts as leader of its own process group. Cleaning up its child processes (plan §4) builds on this, after
   the step.
 
-## What moves to the core
+## What moved to the core
 
 | From the backend | Note |
 |---|---|
@@ -120,9 +121,9 @@ from [plugin-host.md](plugin-host.md), "Channel", protocol 4:
 | watching the plugins folder | `inotify`; starts 10 s after the start, only `dist/index.js`, `main.py` and `plugin.json`; copied files make one reload, not one each (`watcher.rs`) |
 | remote debugging on or off at the start (`cef_forward`) | |
 | what the system's Python adds to `sys.path` | asked once, as the normal user |
-| every call it still answers | see below |
+| every call it still answered | see below |
 
-**Calls left to the backend.** The core answers them itself: an unknown route with `RouteNotFoundError`, an unknown plugin or
+**Calls left to the backend before this step.** The core answers them itself: an unknown route with `RouteNotFoundError`, an unknown plugin or
 wrong arguments with an error of the same name as Python's. The text of an error may differ. Arguments Python accepts and the core
 does not (a number where it wants true or false) must work. In the full test of 2026-12-10 only
 refusals were left: operations on a plugin that is not loaded, and calls to one that is not loaded or has no `main.py`.
@@ -157,9 +158,9 @@ them.
 
 | Piece | What | Works alone |
 |---|---|---|
-| a. host: done | host program, protocol 4, plugin folders, `sys.path`, refusals | the old backend stays the default, the host when the core is given `host.py`; contract test with both, full test on a sample |
+| a. host: done | host program, protocol 4, plugin folders, `sys.path`, refusals | contract test, full test on a sample |
 | b. the rest: done | file watcher, remote debugging at the start, calls left over | no call reaches Python any more |
-| c. packing: done, then deleting | `scripts/pack.sh`, releases, installer, updater, unit; PyInstaller is gone. Last: Decky's backend is deleted | install, update and going back on the Legion |
+| c. packing: done | `scripts/pack.sh`, releases, installer, updater, unit; PyInstaller and Decky's backend are gone | install, update and going back on the Legion |
 | d. proof | memory and start before and after, the full test, parts A and B | |
 
 ## Risks

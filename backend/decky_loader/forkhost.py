@@ -1,7 +1,5 @@
 """The Python host (docs/design/python-host.md): forks a process for every plugin the core asks for, and ends it.
 
-    drl-core -- python3.14 backend/host.py
-
 One thread without asyncio: a process can only be forked safely from one. Logging stays unconfigured, because plugins
 would inherit the configuration. The core sends `start` and `stop`, one JSON object per line."""
 
@@ -173,7 +171,7 @@ def main() -> None:
     sys.path.extend(get_system_pythonpaths())
     multiprocessing.set_start_method("forkserver")  # as a plugin finds it in Decky
     host = Host(core)
-    # until the core has these built in, the host tells them in the old backend's place
+    # the panel's files, the token and the version are the core's; they are packed with the host
     host.report("hello", protocol=PROTOCOL, python=sys.version.split()[0], token=get_csrf_token(), user_agent=user_agent,
                 files=os.path.dirname(__file__), version=get_loader_version(),
                 repo=os.getenv("DECKY_REPO", "SteamDeckHomebrew/decky-loader"), branch=os.getenv("DECKY_BRANCH", "dirty"),

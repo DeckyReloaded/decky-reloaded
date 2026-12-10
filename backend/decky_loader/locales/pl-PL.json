@@ -198,6 +198,10 @@
             "desc": "Czy na pewno chcesz odinstalować {{name}}?",
             "title": "Odinstaluj {{name}}"
         },
+        "plugin_memory": {
+            "title": "{{name}} zajmuje dużo pamięci",
+            "desc": "Teraz {{size}} GB. Jeśli to za dużo, przeładuj plugin w ustawieniach."
+        },
         "plugin_update_few": "Aktualizacje dostępne dla {{count}} pluginów!",
         "plugin_update_many": "Aktualizacje dostępne dla {{count}} pluginów!",
         "plugin_update_one": "Aktualizacje dostępne dla 1 pluginu!",

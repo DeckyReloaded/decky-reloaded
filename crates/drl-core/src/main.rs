@@ -128,7 +128,7 @@ fn packed_host() -> std::io::Result<Vec<String>> {
     let app = app.parent().unwrap_or(&app);
     let python = std::fs::read_to_string(app.join("python"))?;
     let python = std::path::Path::new(drl_core::updater::PYTHONS).join(python.trim());
-    let host = app.join("backend/host.py");
+    let host = app.join("backend/drl_host.py");
     Ok(vec![
         python.join("bin/python3.14").to_string_lossy().into_owned(),
         "-BEs".into(),
@@ -139,7 +139,7 @@ fn packed_host() -> std::io::Result<Vec<String>> {
 /// The process groups of the host and of its plugins.
 #[cfg(unix)]
 fn groups(host: Option<nix::unistd::Pid>, manager: &Manager) -> Vec<nix::unistd::Pid> {
-    let plugins = manager.pids().into_iter().filter_map(|pid| {
+    let plugins = manager.running().into_values().filter_map(|pid| {
         let pid = i32::try_from(pid).ok().filter(|pid| *pid > 1)?;
         Some(nix::unistd::Pid::from_raw(pid))
     });

@@ -23,7 +23,7 @@ systemd (decky-reloaded.service, root)
   core and each plugin's own socket directly.
 - The frontend (`frontend/`, TypeScript) is injected into Steam's UI over CDP by the core and talks to the
   loader over `ws://127.0.0.1:1337/ws` (protocol in CONTRACT.md §3.2).
-- `drl-core` starts the host it was packed with; `drl-core -- python3.14 backend/host.py` starts another one (tests).
+- `drl-core` starts the host it was packed with; `drl-core -- python3.14 backend/drl_host.py` starts another one (tests).
 
 ## What is in Rust
 
@@ -40,6 +40,7 @@ systemd (decky-reloaded.service, root)
 | Restart of crashed plugin backends (2 s, 10 s, 30 s, then stop) | `supervisor.rs`, `manager.rs` | the host reports exits and starts the plugin again when told |
 | The list of plugins, what starts at launch, default `pluginOrder`; `loader/get_plugins`, `loader/reload_plugin`, `utilities/enable_plugin`, `disable_plugin`, `set_all_plugins_disabled`; events `loader/import_plugin`, `loader/disable_plugin` | `installed.rs`, `manager.rs` | the core says what starts and stops, the host creates and ends the process |
 | A plugin's files and folders: owners and modes | `owners.rs` | never follows a link in a plugin's folder |
+| Warning about a plugin that takes over 1 GiB of memory | `memory.rs` | only says so |
 | Loading plugins again when their files change | `watcher.rs` | from 10 s after the start, as in Decky |
 | What nothing else takes: unknown routes and plugins, odd arguments | `refusals.rs` | in Decky's words |
 | `utilities/install_plugin`, `install_plugins`, `confirm_plugin_install`, `cancel_plugin_install`, `uninstall_plugin` | `installer.rs` | a new version replaces the old one only when it is complete: [design/installer.md](design/installer.md) |

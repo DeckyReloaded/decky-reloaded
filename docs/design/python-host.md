@@ -35,12 +35,15 @@ The same with the host, 2026-12-10, CPython 3.14.10 from `python-build-standalon
 
 ## Files
 
-`scripts/pack.sh` packs both for each CPU (`x86_64`, `arm64`), always the same bytes from the same sources:
+`scripts/pack.sh` packs both for each CPU (`x86_64`, `arm64`):
 
 | Release file | Size, unpacked | What |
 |---|---|---|
 | `decky-reloaded-<cpu>.tar.gz` | 3.7 MB, 11 MB | `drl-core`, `backend/` (the host's code, the panel, the translations, the version), the unit, and the name of the Python it needs |
 | `python-<version>-<id>-<cpu>.tar.gz` | 23 to 27 MB, 72 to 87 MB | CPython with the packages below; `<id>` changes with what is inside |
+
+The files of the first have the date they were packed, because Steam keeps the panel's files and takes one of the same date and size
+as unchanged. The second is always the same bytes from the same sources.
 
 Installed:
 
@@ -106,6 +109,7 @@ from [plugin-host.md](plugin-host.md), "Channel", protocol 4:
 | host → core | `plugin_exited` | `name`, `pid`, `code` (negative: the signal), `expected` (it was asked to end) | |
 | host → core | `start_failed` | `id`, `name`, `error` | no process was made |
 
+- Its folder is on the plugins' import path, so its name must be nobody else's: as `host.py` it hid Steamcord's own module `host`.
 - The process title is set before anything else: the library for it looks next to the environment, which then changes.
 - Only the host signals plugin processes, because only it knows whether a pid was already reaped.
 - `uninstall` is still told through the plugin's own socket first; the core does that.

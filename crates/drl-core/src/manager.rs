@@ -413,9 +413,9 @@ impl Manager {
         self.end(name, true).await;
     }
 
-    /// The process of every running plugin; each leads a group of its own.
-    pub fn pids(&self) -> Vec<i64> {
-        lock(&self.state).pids.values().copied().collect()
+    /// Every running plugin and its process, which leads a group of its own.
+    pub fn running(&self) -> HashMap<String, i64> {
+        lock(&self.state).pids.clone()
     }
 
     /// Why the plugin cannot take a call, in Decky's words; `None`: there is no such plugin.
@@ -501,6 +501,8 @@ impl Manager {
         if let Some(identity) = self.identity() {
             crate::updater::channel(&self, &identity.version);
         }
+        #[cfg(target_os = "linux")]
+        tokio::spawn(crate::memory::watch(self.clone()));
         #[cfg(target_os = "linux")]
         if std::env::var("LIVE_RELOAD").map_or(true, |v| v == "1") {
             tokio::spawn(self.reload_changed());

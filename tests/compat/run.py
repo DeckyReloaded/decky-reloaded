@@ -280,7 +280,7 @@ async def main_async(args) -> dict:
         backend = shutil.copytree(REPO / "backend", tmp / "backend",
                                   ignore=shutil.ignore_patterns("__pycache__"))
         (backend / "decky_loader" / "static").mkdir(exist_ok=True)
-        cmd = [str(args.core.resolve()), "--", sys.executable, str(backend / "host.py")]  # it runs with cwd=tmp
+        cmd = [str(args.core.resolve()), "--", sys.executable, str(backend / "drl_host.py")]  # it runs with cwd=tmp
     window = steam.FakeSteam()
     await window.start()
     log_path = tmp / "loader.log"

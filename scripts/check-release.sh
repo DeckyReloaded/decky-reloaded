@@ -30,4 +30,5 @@ panel=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/frontend/
 cat "$W/log"
 grep -q "plugin works" "$W/log" || { echo "::error::the plugin did not start"; exit 1; }
 [ "$panel" = 200 ] || { echo "::error::no panel: $panel"; exit 1; }
+[ "$(stat -c %Y "$W/app/backend/decky_loader/static/index.js")" -gt 1700000000 ] || { echo "::error::the panel's files have no real date"; exit 1; }
 echo "$CPU works"

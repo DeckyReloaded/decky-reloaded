@@ -108,6 +108,7 @@ class PluginLoader extends Logger {
       this.deckyState.setIsLoaderUpdating(true);
     });
     DeckyBackend.addEventListener(`loader/plugin_event`, this.pluginEventListener);
+    DeckyBackend.addEventListener('drl/plugin_memory', this.notifyMemory.bind(this));
 
     startFeature('Quick Access tab', () => this.tabsHook.init());
     // The VR dashboard bar exists only in ES modules Steam builds
@@ -296,6 +297,28 @@ class PluginLoader extends Logger {
       ),
       body: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="update_undone.desc" />,
       icon: <FaExclamationCircle />,
+    });
+  }
+
+  private notifyMemory(name: string, bytes: number) {
+    this.toaster.toast({
+      title: (
+        <TranslationHelper
+          transClass={TranslationClass.PLUGIN_LOADER}
+          transText="plugin_memory.title"
+          i18nArgs={{ name }}
+        />
+      ),
+      body: (
+        <TranslationHelper
+          transClass={TranslationClass.PLUGIN_LOADER}
+          transText="plugin_memory.desc"
+          i18nArgs={{ size: (bytes / 2 ** 30).toFixed(1) }}
+        />
+      ),
+      logo: <DeckyIcon />,
+      icon: <FaExclamationTriangle />,
+      onClick: () => Navigation.Navigate('/decky/settings/plugins'),
     });
   }
 

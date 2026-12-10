@@ -27,6 +27,7 @@ All notable changes to DeckyReloaded, newest first.
   crashes.
 - What a plugin leaves running, such as a music player, ends when the plugin is disabled, uninstalled, reloaded or crashes.
   Programs it started apart on purpose stay.
+- A notification when a plugin, with the programs it started, holds more than 1 GB of memory for 5 minutes or longer.
 - When a plugin cannot be installed, a notification says why: not a ZIP file, not a Decky plugin, packed wrong, the
   source code instead of the release, a wrong checksum, a failed download. Before, the window just closed.
 - When a new DeckyReloaded version does not start, the one before comes back by itself and a notification says so. The

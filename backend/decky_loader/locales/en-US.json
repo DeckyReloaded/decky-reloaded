@@ -184,6 +184,10 @@
             "desc": "Are you sure you want to uninstall {{name}}?",
             "title": "Uninstall {{name}}"
         },
+        "plugin_memory": {
+            "title": "{{name}} uses a lot of memory",
+            "desc": "{{size}} GB now. If that is more than it needs, reload the plugin in the settings."
+        },
         "plugin_update_one": "Updates available for 1 plugin!",
         "plugin_update_other": "Updates available for {{count}} plugins!",
         "update_error": "The update failed",

@@ -114,6 +114,14 @@ A sample of part A with the Python host in the backend's place (`--every 8`, ste
 the same as with the backend; only SteamU differs, as before. The other known ones were run by name with the same result:
 AI Deck and Legion Go 2 Controller.
 
+Part A again, 2026-12-10, without Decky's backend (step 7 finished, commit `e9eb8eb`): 1025 plugins work, 63 are broken at source,
+50 need the network to install; the same 13 differ as before, and three more:
+
+- Steamcord did not start: the host's program was called `host.py` and hid the plugin's own module `host`. Fixed, it is
+  `drl_host.py` now. No other published plugin has a module with the name of something DeckyReloaded adds.
+- DeckMTP and TS3 QuickAccess worked only on DeckyReloaded: they delete `LD_LIBRARY_PATH`, which released Decky always sets and
+  Decky from source does not. The test sets it now.
+
 ## What it does not prove
 
 - Plugin functions that need the network, a game, SteamOS services or hardware are only started, not exercised.

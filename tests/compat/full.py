@@ -105,7 +105,7 @@ def run_once(plugin: dict, loader: str, stage: Path, work: Path, logs: Path, set
     # PyInstaller sets both in a released Decky, and some plugins delete them without asking
     command = ["env", "LD_LIBRARY_PATH=", "LD_LIBRARY_PATH_ORIG=", python, "/media/stage/decky/backend/main.py"]
     if loader == "drl":
-        command = ["/media/stage/drl-core", "--", python, "/media/stage/drl/backend/host.py"]
+        command = ["/media/stage/drl-core", "--", python, "/media/stage/drl/backend/drl_host.py"]
     with tempfile.TemporaryDirectory(dir=work) as tmp:
         out = Path(tmp)
         shutil.copy(plugin["zip"], out / "plugin.zip")

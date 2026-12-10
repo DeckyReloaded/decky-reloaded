@@ -22,7 +22,7 @@ except ImportError:  # Windows: skipped
 BACKEND = Path(__file__).resolve().parents[2] / "backend"
 
 PLUGIN = """
-import asyncio, atexit, multiprocessing, os, signal, sys, time
+import asyncio, atexit, importlib.util, multiprocessing, os, signal, sys, time
 import decky
 from settings import SettingsManager
 atexit.register(lambda: print("atexit", file=open(decky.DECKY_PLUGIN_RUNTIME_DIR + "/atexit", "w")))
@@ -33,7 +33,7 @@ class Plugin:
                 "library_path": [os.environ["LD_LIBRARY_PATH"], os.environ["LD_LIBRARY_PATH_ORIG"]],
                 "channel": os.environ.get("DRL_HOST_SOCKET"), "plugin": decky.DECKY_PLUGIN_NAME,
                 "handlers": signal.getsignal(signal.SIGCHLD) == signal.SIG_DFL,
-                "program": os.system("true"), "settings": SettingsManager.__name__}
+                "program": os.system("true"), "own_host_module": importlib.util.find_spec("host") is None, "settings": SettingsManager.__name__}
     async def child(self):
         context = multiprocessing.get_context("spawn")
         process = context.Process(target=time.sleep, args=[0])
@@ -71,7 +71,7 @@ class ForkHost(unittest.TestCase):
         env = {"DRL_HOST_SOCKET": path, **os.environ, "UNPRIVILEGED_PATH": str(self.home), "PRIVILEGED_PATH": str(self.home),
                "UNPRIVILEGED_USER": pwd.getpwuid(os.getuid()).pw_name}
         env.pop("LD_LIBRARY_PATH", None)
-        self.host = subprocess.Popen([sys.executable, str(BACKEND / "host.py")], env=env)
+        self.host = subprocess.Popen([sys.executable, str(BACKEND / "drl_host.py")], env=env)
         self.addCleanup(self.host.wait)
         self.addCleanup(self.host.terminate)  # not killed: that would leave the plugins running
         listener.settimeout(20)
@@ -121,7 +121,7 @@ class ForkHost(unittest.TestCase):
         a, b = self.start("A"), self.start("B")
         self.assertEqual(self.call(a, "probe"), {
             "name": "_", "executable": os.path.basename(sys.executable), "argv": [], "library_path": ["", ""], "channel": None,
-            "plugin": "A", "handlers": True, "program": 0, "settings": "SettingsManager"})
+            "plugin": "A", "handlers": True, "program": 0, "own_host_module": True, "settings": "SettingsManager"})
         self.assertTrue(Path(f"/proc/{a['pid']}/cmdline").read_text().startswith(f"A ({self.home}/plugins/A/main.py)\0"))
         self.assertEqual(self.call(a, "child"), 0)
         self.send(type="something newer")

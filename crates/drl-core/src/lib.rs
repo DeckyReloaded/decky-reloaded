@@ -11,6 +11,8 @@ pub mod installed;
 pub mod installer;
 mod legacy;
 pub mod manager;
+#[cfg(target_os = "linux")]
+mod memory;
 pub mod net;
 mod owners;
 pub mod plugins;

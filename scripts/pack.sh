@@ -70,7 +70,7 @@ A=$W/app
 mkdir -p "$A/backend"
 install -m 755 "$CORE" "$A/drl-core"
 cp dist/decky-reloaded.service "$A/"
-cp backend/host.py "$A/backend/"
+cp backend/drl_host.py "$A/backend/"
 tar -c -C backend --exclude=__pycache__ --exclude='*.map' decky_loader | tar -x -C "$A/backend"
 mkdir "$A/backend/decky_loader-$VERSION.dist-info"
 printf 'Metadata-Version: 2.1\nName: decky_loader\nVersion: %s\n' "$VERSION" \
@@ -85,10 +85,11 @@ EOF
 compile "$A/backend" /var/lib/decky-reloaded
 echo "$NAME" > "$A/python"
 
-pack() {  # output, what: the same files give the same archive
-    tar -c -C "$W" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u+rwX,go+rX,go-w "$2" | gzip -9n > "$OUT/$1"
+pack() {  # output, what, the files' date
+    tar -c -C "$W" --sort=name --mtime="$3" --owner=0 --group=0 --numeric-owner --mode=u+rwX,go+rX,go-w "$2" | gzip -9n > "$OUT/$1"
     echo "$OUT/$1: $(stat -c %s "$OUT/$1" | numfmt --to=iec) packed, $(du -sh "$W/$2" | cut -f1) unpacked"
 }
 rm -f "$OUT/decky-reloaded-$CPU.tar.gz" "$OUT"/python-*-"$CPU.tar.gz"
-pack "decky-reloaded-$CPU.tar.gz" app
-pack "$NAME-$CPU.tar.gz" "$NAME"
+# Steam keeps the panel's files and takes one of the same date and size as unchanged.
+pack "decky-reloaded-$CPU.tar.gz" app "@$(date +%s)"
+pack "$NAME-$CPU.tar.gz" "$NAME" @0  # the same files give the same archive

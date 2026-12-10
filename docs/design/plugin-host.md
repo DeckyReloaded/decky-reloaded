@@ -36,7 +36,7 @@ backend" in the steps below is that one; its code is gone since step 7.
 | 6 | CDP injection into Steam, WebSocket auth, HTTP files of the frontend: [steam.md](steam.md) | the same as a fallback, until step 7 | done |
 | 7 | starts the host itself (embedded CPython), no PyInstaller: [python-host.md](python-host.md) | host only | done but the full test |
 
-Supervisor work not tied to a step: cleanup of plugins' child processes (done, below), memory warnings, safe mode; they
+Supervisor work not tied to a step: cleanup of plugins' child processes and memory warnings (both done, below), safe mode; they
 need the core to start plugin processes itself, so they come with or after step 4.
 
 Each step ends with the contract test identical to Decky.
@@ -207,6 +207,17 @@ that group.
 - A program the plugin starts after it was asked to end stays too: that is its own clean-up.
 - Never SIGKILL: such a program may be giving hardware back to the firmware.
 - When the host dies on its own, the core ends every plugin's group: SIGTERM, SIGKILL after 5 s.
+
+## Memory warnings
+
+Every 5 minutes the core adds up what each plugin and the programs in its process group hold (`memory.rs`). Over 1 GiB twice in
+a row: one notification per plugin process (event `drl/plugin_memory`, args `[name, bytes]`) and a line in the log. Nothing is
+stopped or restarted (owner's decision, 2026-12-10).
+
+- Counted: `RssAnon` and `VmSwap` from `/proc/<pid>/status`, so also what was swapped out, but no files or shared libraries.
+  Cheap to read; memory the plugins share with the host counts for each, at most about 30 MiB.
+- Not counted: programs the plugin started apart, as above.
+- For comparison: 19 plugins on a Legion Go 2 take 10 to 40 MiB each.
 
 ## Supervisor policy (step 1)
 

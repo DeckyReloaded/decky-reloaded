@@ -2,11 +2,13 @@
 //! arguments the backend would reject, still goes to the backend: its error messages stay the reference.
 
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::atomic::Ordering;
 
 use crate::installer::Installer;
 use crate::manager::Manager;
 use crate::plugins::{Processes, lock};
+use crate::steam::Steam;
 use crate::supervisor::PluginStates;
 use crate::system::Task;
 use crate::updater::{Place, Updater};
@@ -18,6 +20,7 @@ pub struct Routes {
     manager: Manager,
     installer: Installer,
     updater: Updater,
+    steam: Steam,
     /// `None`: the backend makes the requests to the internet.
     client: Option<net::Client>,
 }
@@ -44,6 +47,8 @@ impl RouteError {
     }
 }
 
+type Answer = Pin<Box<dyn Future<Output = Result<Value, RouteError>> + Send>>;
+
 impl Routes {
     /// `root`: the folder with `plugins` and `settings`; unknown: their routes go to the backend.
     pub fn new(root: Option<PathBuf>) -> Self {
@@ -51,6 +56,7 @@ impl Routes {
         Self {
             installer: Installer::new(manager.clone()),
             updater: Updater::new(manager.clone(), None),
+            steam: Steam::new(manager.clone()),
             manager,
             client: net::Client::new(),
         }
@@ -63,24 +69,20 @@ impl Routes {
 
     /// Starts a call that is answered later; `false`: not one, or the backend's.
     pub(crate) fn start_call(&self, route: &str, args: &[Value], id: i64, token: u64) -> bool {
-        if route == legacy::HTTP_REQUEST {
-            let Some(request) = self.http_request(args) else {
-                return false;
-            };
-            self.answer_later(id, token, request);
+        if let Some(answer) = self.waiting(route, args) {
+            self.answer_later(id, token, answer);
             return true;
         }
         if let ("utilities/_call_legacy_utility", [Value::String(name), Value::Object(named)]) =
             (route, args)
         {
-            let Some((legacy::HTTP_REQUEST, args)) = legacy::call(name, named) else {
-                return false; // without waiting, in `call`
-            };
-            let Some(request) = self.http_request(&args) else {
+            let Some((route, args)) = legacy::call(name, named) else {
                 return false;
             };
-            let answer = async { Ok(legacy::answer(request.await)) };
-            self.answer_later(id, token, answer);
+            let Some(answer) = self.waiting(route, &args) else {
+                return false; // without waiting, in `call`
+            };
+            self.answer_later(id, token, async { Ok(legacy::answer(answer.await)) });
             return true;
         }
         if let (Some(task), []) = (Task::of(route), args) {
@@ -108,7 +110,15 @@ impl Routes {
         });
     }
 
-    /// `None`: the backend's.
+    /// The old utilities that take a while; `None`: not one, or the backend's.
+    fn waiting(&self, route: &str, args: &[Value]) -> Option<Answer> {
+        if route == legacy::HTTP_REQUEST {
+            return Some(Box::pin(self.http_request(args)?));
+        }
+        let answer = self.steam.call(self.client.as_ref(), route, args)?;
+        Some(Box::pin(answer))
+    }
+
     fn http_request(
         &self,
         args: &[Value],
@@ -125,9 +135,9 @@ impl Routes {
         named: &Map<String, Value>,
     ) -> Option<Value> {
         let (route, args) = legacy::call(name, named)?;
-        let result = match route {
-            legacy::HTTP_REQUEST => self.http_request(&args)?.await,
-            _ => self.call(route, &args)?,
+        let result = match self.waiting(route, &args) {
+            Some(answer) => answer.await,
+            None => self.call(route, &args)?,
         };
         Some(legacy::answer(result))
     }
@@ -152,6 +162,10 @@ impl Routes {
             .store(place.is_some(), Ordering::Relaxed);
         self.updater = Updater::new(self.manager.clone(), place);
         self
+    }
+
+    pub fn steam(&self) -> &Steam {
+        &self.steam
     }
 
     pub fn check_for_updates_regularly(&self) {

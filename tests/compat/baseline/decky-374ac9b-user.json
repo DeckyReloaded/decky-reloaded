@@ -1437,6 +1437,7 @@
   },
   "loader_settings": {
     "branch": 0,
+    "developer.rdt.ip": "127.0.0.2",
     "drlCompatKey": {
       "a": [
         1,
@@ -2589,6 +2590,667 @@
   },
   "settings_set": {
     "result": null
+  },
+  "steam": {
+    "crashes": {
+      "last_scripts": [
+        "index.js",
+        "fallback.js"
+      ],
+      "stops_itself": true
+    },
+    "css": {
+      "answer": {
+        "result": "<uuid>"
+      },
+      "asked": [
+        [
+          "OTHER",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "(function() { const style = document.createElement('style'); style.id = \"<uuid>\"; document.head.append(style); style.textContent = `a { color: red } /* `${1}` \\a */`; })()",
+            "userGesture": true
+          }
+        ]
+      ]
+    },
+    "css_remove": {
+      "answer": {
+        "result": null
+      },
+      "asked": [
+        [
+          "OTHER",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "(function() { let style = document.getElementById(\"some-id\"); if (style.nodeName.toLowerCase() == 'style') style.parentNode.removeChild(style); })()",
+            "userGesture": true
+          }
+        ]
+      ]
+    },
+    "css_throws": true,
+    "detached": [
+      [
+        "MAIN",
+        "Page.enable",
+        {}
+      ],
+      [
+        "MAIN",
+        "Runtime.evaluate",
+        {
+          "awaitPromise": false,
+          "expression": "window['deckyHasLoaded'] !== null && window['deckyHasLoaded'] !== undefined",
+          "userGesture": true
+        }
+      ],
+      [
+        "MAIN",
+        "Runtime.evaluate",
+        {
+          "awaitPromise": false,
+          "expression": "try{if (window.deckyHasLoaded){setTimeout(() => SteamClient.Browser.RestartJSContext(), 100)}else{window.deckyHasLoaded = true;(async()=>{try{await import('http://localhost:1337/frontend/index.js?v=<version>')}catch(e){console.error(e)};})();}}catch(e){console.error(e)}",
+          "userGesture": true
+        }
+      ]
+    ],
+    "devtools": {
+      "answer": {
+        "result": null
+      },
+      "asked": [
+        [
+          "LEFTOVER",
+          "Page.close",
+          {}
+        ],
+        [
+          "MAIN",
+          "Debugger.enable",
+          {}
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "location.reload();",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Debugger.setInstrumentationBreakpoint",
+          {
+            "instrumentation": "beforeScriptExecution"
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "<React DevTools>",
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Debugger.removeBreakpoint",
+          {
+            "breakpointId": "B"
+          }
+        ],
+        [
+          "MAIN",
+          "Debugger.resume",
+          {}
+        ],
+        [
+          "MAIN",
+          "Debugger.resume",
+          {}
+        ],
+        [
+          "MAIN",
+          "Debugger.resume",
+          {}
+        ],
+        [
+          "MAIN",
+          "Debugger.resume",
+          {}
+        ],
+        [
+          "MAIN",
+          "Debugger.disable",
+          {}
+        ]
+      ]
+    },
+    "devtools_off": {
+      "answer": {
+        "result": null
+      },
+      "asked": [
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "location.reload();",
+            "userGesture": true
+          }
+        ]
+      ]
+    },
+    "devtools_proxy": "/* devtools */",
+    "execute": {
+      "answer": {
+        "result": {
+          "result": {
+            "a": [
+              1,
+              2.5,
+              "\u017c",
+              null
+            ]
+          },
+          "success": true
+        }
+      },
+      "asked": [
+        [
+          "OTHER",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "answer",
+            "userGesture": true
+          }
+        ]
+      ]
+    },
+    "execute_nothing": {
+      "answer": {
+        "result": {
+          "result": null,
+          "success": true
+        }
+      },
+      "asked": [
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "void 0",
+            "userGesture": true
+          }
+        ]
+      ]
+    },
+    "execute_throws": {
+      "answer": {
+        "result": {
+          "result": {
+            "exceptionDetails": {
+              "exception": {
+                "description": "Error: thrown",
+                "subtype": "error",
+                "type": "object"
+              },
+              "text": "Uncaught"
+            },
+            "result": {
+              "description": "Error: thrown",
+              "subtype": "error",
+              "type": "object"
+            }
+          },
+          "success": false
+        }
+      },
+      "asked": [
+        [
+          "OTHER",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "throw 1",
+            "userGesture": true
+          }
+        ]
+      ]
+    },
+    "execute_waiting": {
+      "answer": {
+        "result": {
+          "result": {
+            "a": [
+              1,
+              2.5,
+              "\u017c",
+              null
+            ]
+          },
+          "success": true
+        }
+      },
+      "asked": [
+        [
+          "OTHER",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": true,
+            "expression": "answer",
+            "userGesture": true
+          }
+        ]
+      ]
+    },
+    "legacy_css": {
+      "answer": {
+        "result": {
+          "result": "<uuid>",
+          "success": true
+        }
+      },
+      "asked": [
+        [
+          "OTHER",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "(function() { const style = document.createElement('style'); style.id = \"<uuid>\"; document.head.append(style); style.textContent = `a{}`; })()",
+            "userGesture": true
+          }
+        ]
+      ]
+    },
+    "legacy_css_remove": {
+      "answer": {
+        "result": {
+          "result": null,
+          "success": true
+        }
+      },
+      "asked": [
+        [
+          "OTHER",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "(function() { let style = document.getElementById(\"x\"); if (style.nodeName.toLowerCase() == 'style') style.parentNode.removeChild(style); })()",
+            "userGesture": true
+          }
+        ]
+      ]
+    },
+    "legacy_execute": {
+      "answer": {
+        "result": {
+          "result": {
+            "result": {
+              "a": [
+                1,
+                2.5,
+                "\u017c",
+                null
+              ]
+            },
+            "success": true
+          },
+          "success": true
+        }
+      },
+      "asked": [
+        [
+          "OTHER",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "answer",
+            "userGesture": true
+          }
+        ]
+      ]
+    },
+    "legacy_tab_id": {
+      "answer": {
+        "result": {
+          "result": "OTHER",
+          "success": true
+        }
+      },
+      "asked": []
+    },
+    "post_execute": {
+      "answer": {
+        "result": {
+          "result": {
+            "a": [
+              1,
+              2.5,
+              "\u017c",
+              null
+            ]
+          },
+          "success": true
+        },
+        "success": true
+      },
+      "asked": [
+        [
+          "OTHER",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "answer",
+            "userGesture": true
+          }
+        ]
+      ]
+    },
+    "reloaded_with_panel": [
+      [
+        "MAIN",
+        "Runtime.evaluate",
+        {
+          "awaitPromise": false,
+          "expression": "window['deckyHasLoaded'] !== null && window['deckyHasLoaded'] !== undefined",
+          "userGesture": true
+        }
+      ]
+    ],
+    "reloaded_without_panel": [
+      [
+        "MAIN",
+        "Runtime.evaluate",
+        {
+          "awaitPromise": false,
+          "expression": "window['deckyHasLoaded'] !== null && window['deckyHasLoaded'] !== undefined",
+          "userGesture": true
+        }
+      ],
+      [
+        "MAIN",
+        "Runtime.evaluate",
+        {
+          "awaitPromise": false,
+          "expression": "try{if (window.deckyHasLoaded){setTimeout(() => SteamClient.Browser.RestartJSContext(), 100)}else{window.deckyHasLoaded = true;(async()=>{try{await import('http://localhost:1337/frontend/index.js?v=<version>')}catch(e){console.error(e)};})();}}catch(e){console.error(e)}",
+          "userGesture": true
+        }
+      ]
+    ],
+    "scope": {
+      "answer": {
+        "result": null
+      },
+      "asked": [
+        [
+          "MAIN",
+          "Runtime.evaluate",
+          {
+            "awaitPromise": false,
+            "expression": "window._deckyModuleResolverInternals.scopedObjects.get(7)",
+            "generatePreview": false,
+            "returnByValue": false,
+            "userGesture": true
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.getProperties",
+          {
+            "objectId": "module"
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.getProperties",
+          {
+            "objectId": "scopes"
+          }
+        ],
+        [
+          "MAIN",
+          "Runtime.callFunctionOn",
+          {
+            "arguments": [
+              {
+                "value": 7
+              },
+              {
+                "objectId": "scope"
+              }
+            ],
+            "functionDeclaration": "function(_moduleKey, _moduleScope) { window._deckyModuleResolverInternals.scopes.set(_moduleKey, _moduleScope); }",
+            "objectId": "module"
+          }
+        ]
+      ]
+    },
+    "start": [
+      [
+        "MAIN",
+        "Page.enable",
+        {}
+      ],
+      [
+        "MAIN",
+        "Runtime.evaluate",
+        {
+          "awaitPromise": false,
+          "expression": "window['deckyHasLoaded'] !== null && window['deckyHasLoaded'] !== undefined",
+          "userGesture": true
+        }
+      ],
+      [
+        "MAIN",
+        "Page.enable",
+        {}
+      ],
+      [
+        "MAIN",
+        "Runtime.evaluate",
+        {
+          "awaitPromise": false,
+          "expression": "window['deckyHasLoaded'] !== null && window['deckyHasLoaded'] !== undefined",
+          "userGesture": true
+        }
+      ],
+      [
+        "MAIN",
+        "Runtime.evaluate",
+        {
+          "awaitPromise": false,
+          "expression": "try{if (window.deckyHasLoaded){setTimeout(() => SteamClient.Browser.RestartJSContext(), 100)}else{window.deckyHasLoaded = true;(async()=>{try{await import('http://localhost:1337/frontend/index.js?v=<version>')}catch(e){console.error(e)};})();}}catch(e){console.error(e)}",
+          "userGesture": true
+        }
+      ]
+    ],
+    "tab_id": {
+      "answer": {
+        "result": "OTHER"
+      },
+      "asked": []
+    },
+    "tab_id_missing": true
   },
   "stop": {
     "exited": true,

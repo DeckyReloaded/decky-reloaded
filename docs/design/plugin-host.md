@@ -34,7 +34,7 @@ is only the host.
 | 3 | plugin calls and events go core ↔ plugin process directly | tells the core where each plugin listens | done |
 | 4 | plugin list and load order, enable/disable, `loader/*` | starts/stops plugins when told | done |
 | 5 | installer, updater, sources, remaining `utilities/*` (incl. `http_request`/`/fetch`): [installer.md](installer.md) | the same as a fallback, until step 7 | done |
-| 6 | CDP injection into Steam, WebSocket auth, HTTP files of the frontend: [steam.md](steam.md) | the same as a fallback, until step 7 | files done |
+| 6 | CDP injection into Steam, WebSocket auth, HTTP files of the frontend: [steam.md](steam.md) | the same as a fallback, until step 7 | files and CDP done |
 | 7 | starts the host itself (embedded CPython), no PyInstaller | host only | |
 
 Supervisor work not tied to a step: resource limits, cleanup of plugins' child processes, safe mode (plan §4); they
@@ -70,7 +70,7 @@ Core → backend:
 
 | type | fields | effect |
 |---|---|---|
-| `hello` | `protocol: 3`, `updates` (bool) | sent first; the core takes plugin calls and events, and with `updates` also looks for new versions of the loader |
+| `hello` | `protocol: 3`, `updates`, `steam` (bool) | sent first; the core takes plugin calls and events, with `updates` also looks for new versions of the loader, and with `steam` puts the panel into Steam's window |
 
 ## Plugin state for the panel (step 2)
 

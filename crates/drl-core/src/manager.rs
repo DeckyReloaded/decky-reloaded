@@ -113,6 +113,8 @@ pub struct Manager {
     pub processes: Processes,
     /// The core looks for new versions of the loader, so the backend does not.
     pub updates: Arc<AtomicBool>,
+    /// The core puts the panel into Steam, so the backend does not.
+    pub steam: Arc<AtomicBool>,
 }
 
 impl Manager {
@@ -124,6 +126,7 @@ impl Manager {
             states: PluginStates::default(),
             processes: Processes::default(),
             updates: Arc::default(),
+            steam: Arc::default(),
         }
     }
 
@@ -395,7 +398,10 @@ impl Manager {
     pub fn connected(&self, backend: &Arc<Backend>) {
         let protocol = if self.root.is_some() { 3 } else { 2 };
         let updates = self.updates.load(Ordering::Relaxed);
-        backend.send(&json!({"type": "hello", "protocol": protocol, "updates": updates}));
+        let steam = self.steam.load(Ordering::Relaxed);
+        backend.send(
+            &json!({"type": "hello", "protocol": protocol, "updates": updates, "steam": steam}),
+        );
         lock(&self.state).backend = Some(backend.clone());
     }
 

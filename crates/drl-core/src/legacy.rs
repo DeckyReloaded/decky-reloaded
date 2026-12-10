@@ -36,6 +36,23 @@ pub(crate) fn call(name: &str, given: &Map<String, Value>) -> Option<(&'static s
                 ("max", Some(1000.into())),
             ],
         ),
+        "execute_in_tab" => (
+            "utilities/execute_in_tab",
+            vec![
+                ("tab", REQUIRED),
+                ("run_async", REQUIRED),
+                ("code", REQUIRED),
+            ],
+        ),
+        "inject_css_into_tab" => (
+            "utilities/inject_css_into_tab",
+            vec![("tab", REQUIRED), ("style", REQUIRED)],
+        ),
+        "remove_css_from_tab" => (
+            "utilities/remove_css_from_tab",
+            vec![("tab", REQUIRED), ("css_id", REQUIRED)],
+        ),
+        "get_tab_id" => ("utilities/get_tab_id", vec![("name", REQUIRED)]),
         "http_request" => (
             HTTP_REQUEST,
             vec![
@@ -89,5 +106,6 @@ mod tests {
         assert!(call("get_setting", json!({"key": "a"})).is_none());
         assert!(call("get_user_info", json!({"x": 1})).is_none());
         assert!(call("execute_in_tab", json!({})).is_none());
+        assert!(call("nothing", json!({})).is_none());
     }
 }

@@ -46,7 +46,7 @@ async fn core_starts_the_installed_plugins() {
         let mut lines = BufReader::new(reader).lines();
         assert_eq!(
             read(&mut lines).await,
-            json!({"type": "hello", "protocol": 3, "updates": false})
+            json!({"type": "hello", "protocol": 3, "updates": false, "steam": false})
         );
         write
             .write_all(b"{\"type\": \"hello\", \"protocol\": 3}\n")

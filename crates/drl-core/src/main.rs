@@ -54,6 +54,7 @@ async fn main() -> ExitCode {
     let place = drl_core::updater::Place::from_env(&public);
     let routes = drl_core::routes::Routes::from_env().with_updates(place);
     routes.check_for_updates_regularly();
+    routes.steam().keep_panel(backend);
     // The backend sees the same environment as under Decky, except its own port (and the core channel, which it
     // takes out before plugins start).
     let mut cmd = Command::new(program);

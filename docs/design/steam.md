@@ -1,13 +1,30 @@
 # Files, authorization and Steam's window in the core
 
 Step 6 of [plugin-host.md](plugin-host.md).
-Status: piece a (`files.rs`) is done; b and c are design, not in the code yet.
+Status: pieces a (`files.rs`) and b (`steam.rs`) are done; c is design, not in the code yet.
 
 | Piece | What | Needs |
 |---|---|---|
 | a. files | `GET /frontend`, `/static`, `/locales`, `/plugins/<name>/dist`, `assets`, `data`, `frontend_bundle` | list of plugins, token |
 | b. Steam's window (CDP) | putting the panel into Steam and again after Steam reloads, stopping after repeated crashes of Steam's window, `execute_in_tab`, `inject_css_into_tab`, `remove_css_from_tab`, `get_tab_id`, `instrumentation/resolve_scope`, React DevTools | a |
 | c. the panel's connection | `/auth/token` and `/ws` end in the core; the backend gets only the calls it still has to answer | a, b |
+
+## Steam's window
+
+- The core's `hello` says `steam: true`, and the backend then leaves the window alone. Without it (no core, in the
+  contract test) the backend does it as before.
+- The panel goes in once the backend's port is open, so after the plugins are loaded, as in Decky. A panel left by the
+  loader before makes Steam's window restart first.
+- Steam's window closing within 60 s of the last time counts as a crash in a row: the fourth load in a row is the
+  fallback script, and then the loader stops itself.
+- One connection to the panel's tab stays open, for its events and for `resolve_scope`. Everything else opens its own.
+- `resolve_scope` goes to the backend while that connection is missing; the backend has none either, so the call fails,
+  as in Decky.
+- Different from Decky: `execute_in_tab` in a tab that does not exist answers `success: false` with the reason. Decky
+  tries to send the exception itself, so there the call never ends. The name of other errors is `SteamError`.
+
+The contract test has a stand-in for Steam's browser (`tests/compat/steam.py`) and compares what it is asked, also after
+a reload, a closed window and repeated crashes. React DevTools are checked only there, not on a device.
 
 ## Files
 

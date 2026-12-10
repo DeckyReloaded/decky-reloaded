@@ -98,7 +98,8 @@ class PluginManager:
                 await self.load_plugins(has_core=True)  # the port opens after this: nobody sees half of the plugins
             else:
                 self.loop.create_task(self.load_plugins())
-            self.loop.create_task(self.loader_reinjector())
+            if not host_channel.core_keeps_panel():
+                self.loop.create_task(self.loader_reinjector())
 
         self.web_app.on_startup.append(startup)
         self.web_app.on_shutdown.append(self.shutdown)

@@ -36,6 +36,7 @@ import files  # noqa: E402
 import install  # noqa: E402
 import legacy  # noqa: E402
 import network  # noqa: E402
+import steam  # noqa: E402
 
 REPO = HERE.parents[1]
 V1, V0, ROOT, IIFE, PASSIVE, NOVER = (
@@ -146,7 +147,7 @@ async def wait_plugins(c: Client, seconds: float = 40) -> list:
         await asyncio.sleep(0.5)
 
 
-async def exercise(base: str, token: str, home: Path, programs: Path) -> dict:
+async def exercise(base: str, token: str, home: Path, programs: Path, window: steam.FakeSteam) -> dict:
     r: dict = {}
     async with aiohttp.ClientSession() as s, s.ws_connect(f"{base}/ws?auth={token}") as ws:
         c = Client(ws)
@@ -187,6 +188,7 @@ async def exercise(base: str, token: str, home: Path, programs: Path) -> dict:
         await asyncio.sleep(1)
         r["events"] = list(c.events)
         r["install"] = await install.exercise(c, home / "plugins")
+        r["steam"] = await steam.exercise(window, call, base, token, programs)
         c.reader.cancel()
     return r
 
@@ -264,6 +266,8 @@ async def main_async(args) -> dict:
         cmd = [sys.executable, str(backend / "main.py")]
     if args.core:
         cmd = [str(args.core.resolve()), "--", *cmd]  # the loader runs with cwd=tmp
+    window = steam.FakeSteam()
+    await window.start()
     log_path = tmp / "loader.log"
     with open(log_path, "wb") as log:
         proc = subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, cwd=tmp,
@@ -271,7 +275,7 @@ async def main_async(args) -> dict:
         base = f"http://127.0.0.1:{port}"
         try:
             token = await wait_http(base, proc)
-            result = {"http": await http_checks(base, token), **await exercise(base, token, home, tmp / "bin")}
+            result = {"http": await http_checks(base, token), **await exercise(base, token, home, tmp / "bin", window)}
         except BaseException:
             log.flush()
             sys.stderr.write(log_path.read_text(errors="replace")[-4000:] + f"\n(log: {log_path})\n")

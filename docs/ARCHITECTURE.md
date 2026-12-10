@@ -23,7 +23,7 @@ systemd (decky-reloaded.service, root)
   `DRL_HOST_SOCKET`, removed from the environment before plugins start): [design/plugin-host.md](design/plugin-host.md).
 - The backend starts and stops plugin processes and reports them to the core; calls and events then go between the
   core and each plugin's own socket directly.
-- The frontend (`frontend/`, TypeScript) is injected into Steam's UI over CDP by the backend and talks to the
+- The frontend (`frontend/`, TypeScript) is injected into Steam's UI over CDP by the core and talks to the
   loader over `ws://127.0.0.1:1337/ws` (protocol in CONTRACT.md §3.2).
 
 ## What is in Rust
@@ -42,10 +42,11 @@ systemd (decky-reloaded.service, root)
 | The list of plugins, what starts at launch, default `pluginOrder`; `loader/get_plugins`, `loader/reload_plugin`, `utilities/enable_plugin`, `disable_plugin`, `set_all_plugins_disabled`; events `loader/import_plugin`, `loader/disable_plugin` | `installed.rs`, `manager.rs` | the core says what starts and stops, the backend creates and ends the process; the file watcher asks the core to load a plugin. Unknown plugins go to the backend |
 | `utilities/install_plugin`, `install_plugins`, `confirm_plugin_install`, `cancel_plugin_install`, `uninstall_plugin` | `installer.rs` | a new version replaces the old one only when it is complete; the backend's `browser.py` stays for CPUs and addresses the HTTPS client does not support: [design/installer.md](design/installer.md) |
 | `updater/*`, the check every 6 hours, going back when a new version does not start, `drl/failed_update` (new API) | `updater.rs` | core, loader and unit are replaced together; `updater.py` stays for CPUs without the HTTPS client: [design/installer.md](design/installer.md) |
+| Steam's window (CDP): loading the panel, `execute_in_tab`, CSS, tab ids, module scopes, React DevTools | `steam.rs` | [design/steam.md](design/steam.md) |
 | Files of the panel and of plugins: `/frontend`, `/static`, `/locales`, `/plugins/*` | `files.rs` | cannot leave the folder they name, unlike in Decky: [design/steam.md](design/steam.md) |
 | `/fetch`, `utilities/http_request` | `requests.rs`, `net.rs` | HTTPS with `rustls` and `graviola`; what stays in the backend: [design/installer.md](design/installer.md). On a CPU without AVX2 or ADX everything does |
 | Remote debugging, SSH, `utilities/restart_webhelper`, `close_cef_socket` | `system.rs` | only with systemd; else the backend |
-| `utilities/_call_legacy_utility`, `POST /methods/*` | `legacy.rs`, `routes.rs` | old utilities with named arguments; those that need CDP go to the backend |
+| `utilities/_call_legacy_utility`, `POST /methods/*` | `legacy.rs`, `routes.rs` | old utilities with named arguments |
 | Process group handling of the backend | `main.rs` | |
 
 A call the core does not answer goes to the backend unchanged; calls whose arguments the backend would reject also
@@ -53,8 +54,8 @@ go there, so its error messages stay the reference. Next steps: the table in [de
 
 ## Still in Python (backend)
 
-Plugin processes and watching their files (`loader.py`, `plugin/`), CDP injection (`injector.py`), the remaining `utilities/*` routes, auth and the frontend's
-HTTP files (`main.py`, `helpers.py`). `loader.py` still has Decky's way to load plugins without the core, for the
+Plugin processes and watching their files (`loader.py`, `plugin/`), the remaining `utilities/*` routes and auth
+(`main.py`, `helpers.py`). `loader.py`, `injector.py` and the file routes still work without the core, for the
 contract test; `browser.py` and `updater.py` are only the way out for CPUs without the HTTPS client. At the end only the plugin host stays in Python, on an embedded CPython 3.14.
 
 ## Tests

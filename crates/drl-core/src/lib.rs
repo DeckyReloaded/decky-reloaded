@@ -18,6 +18,7 @@ pub mod net;
 pub mod plugins;
 pub mod requests;
 pub mod routes;
+pub mod steam;
 pub mod supervisor;
 mod system;
 pub mod updater;

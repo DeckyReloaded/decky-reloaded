@@ -49,7 +49,7 @@ class HostChannel(unittest.TestCase):
                 self.assertEqual(json.loads(await read()), {"type": "hello", "protocol": 3, "version": "v1"})
                 self.assertFalse(host_channel.core_takes_calls())
                 self.assertFalse(host_channel.core_updates())
-                writer.write(json.dumps({"type": "hello", "protocol": 3, "updates": True}).encode() + b"\n")
+                writer.write(json.dumps({"type": "hello", "protocol": 3, "updates": True, "steam": True}).encode() + b"\n")
                 starting = asyncio.create_task(host_channel.core_starts_plugins())
 
                 for id, folder in ((1, "good"), (2, "broken")):
@@ -60,6 +60,7 @@ class HostChannel(unittest.TestCase):
                 self.assertEqual(loads, [("good", True), ("broken", True)])
                 self.assertTrue(host_channel.core_takes_calls())
                 self.assertTrue(host_channel.core_updates())
+                self.assertTrue(host_channel.core_keeps_panel())
                 self.assertFalse(starting.done())  # the backend's port stays closed until the last plugin
                 writer.write(b'{"type": "plugins_started"}\n')
                 self.assertTrue(await asyncio.wait_for(starting, 2))

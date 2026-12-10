@@ -1,9 +1,8 @@
 //! The DeckyReloaded core owns the loader's public port (1337) and sits in front of the Python backend.
 //!
 //! Routes are moved from Python to Rust piece by piece. Until a route has a Rust handler, the request goes to the
-//! backend unchanged: same method, path, headers and body. The `/ws` WebSocket is read message by message: calls to
-//! the core's own routes (`routes.rs`) are answered here, calls to running plugins go straight to the plugin's
-//! process (`plugins.rs`), everything else passes through (`ws.rs`). Other upgrades become a byte-for-byte tunnel. Auth (`X-Decky-Auth`, `/ws?auth=`) is still checked by the backend.
+//! backend unchanged: same method, path, headers and body. The panel's WebSocket `/ws` ends here (`ws.rs`). Other
+//! upgrades become a byte-for-byte tunnel.
 
 mod filepicker;
 mod files;
@@ -120,6 +119,19 @@ async fn forward(
     if !upgrade && let Some(resp) = files::answer(&local.routes, &req).await {
         return Ok(resp);
     }
+    if upgrade && req.uri().path() == "/ws" {
+        if !local.routes.may_connect(req.uri().query()) {
+            return Ok(plain(StatusCode::FORBIDDEN, "Forbidden"));
+        }
+        let accepted = ws::accept(req, backend, local.routes, local.calls);
+        return Ok(accepted.unwrap_or_else(|| plain(StatusCode::BAD_REQUEST, "Bad Request")));
+    }
+    if req.method() == Method::GET
+        && req.uri() == "/auth/token"
+        && let Some(resp) = auth_token(&local.routes, backend, req.headers()).await
+    {
+        return Ok(resp);
+    }
     let method = (req.method() == Method::POST).then(|| req.uri().path());
     let mut req = match method.and_then(|path| path.strip_prefix("/methods/")) {
         Some(name) if local.routes.is_authorized(req.headers()) => {
@@ -131,11 +143,6 @@ async fn forward(
         }
         _ => req.map(BodyExt::boxed),
     };
-    let frontend_ws = upgrade && req.uri().path() == "/ws";
-    if frontend_ws {
-        // The core reads these messages and cannot decompress them; on loopback compression gains nothing.
-        req.headers_mut().remove(header::SEC_WEBSOCKET_EXTENSIONS);
-    }
     let downstream = upgrade.then(|| hyper::upgrade::on(&mut req));
     let path = req.uri().path_and_query().map_or("/", |p| p.as_str());
     *req.uri_mut() = match format!("http://{backend}{path}").parse::<Uri>() {
@@ -159,13 +166,8 @@ async fn forward(
             let upstream = hyper::upgrade::on(&mut resp);
             tokio::spawn(async move {
                 if let (Ok(down), Ok(up)) = (downstream.await, upstream.await) {
-                    let (down, up) = (TokioIo::new(down), TokioIo::new(up));
-                    if frontend_ws {
-                        ws::bridge(down, up, local.routes, local.calls).await;
-                    } else {
-                        let (mut down, mut up) = (down, up);
-                        let _ = tokio::io::copy_bidirectional(&mut down, &mut up).await;
-                    }
+                    let (mut down, mut up) = (TokioIo::new(down), TokioIo::new(up));
+                    let _ = tokio::io::copy_bidirectional(&mut down, &mut up).await;
                 }
             });
         }
@@ -173,6 +175,21 @@ async fn forward(
         strip_hop_by_hop(resp.headers_mut());
     }
     Ok(resp.map(BodyExt::boxed))
+}
+
+/// The token, which Steam's window, the installer and the updater take as the sign that the loader is ready: only once
+/// all plugins are started and the backend listens. `None`: not yet, or the backend keeps the plugins; it answers.
+async fn auth_token(
+    routes: &routes::Routes,
+    backend: SocketAddr,
+    headers: &HeaderMap,
+) -> Option<Response<Body>> {
+    let token = routes.token().filter(|_| routes.manager().ready())?;
+    tokio::net::TcpStream::connect(backend).await.ok()?;
+    let mut resp = plain(StatusCode::OK, "");
+    *resp.body_mut() = full(token.into());
+    requests::allow_steam(resp.headers_mut(), headers.get(header::ORIGIN).cloned());
+    Some(resp)
 }
 
 /// `Err`: the backend answers.

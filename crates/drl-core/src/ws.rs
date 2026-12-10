@@ -1,19 +1,24 @@
-//! The frontend's WebSocket (`/ws`, docs/compat/CONTRACT.md §3.2) after the backend accepted the handshake: the core
-//! reads every message, answers calls to its own routes and sends plugin calls to the plugins (`plugins.rs`);
-//! everything else passes through unchanged.
+//! The frontend's WebSocket (`/ws`, docs/compat/CONTRACT.md §3.2): the core answers calls to its own routes and sends
+//! plugin calls to the plugins (`plugins.rs`). What is left goes to the backend over a connection of the core's own.
 
 use std::collections::{HashMap, HashSet};
+use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
 use futures_util::{SinkExt, StreamExt};
+use hyper::header::{self, HeaderValue};
+use hyper::upgrade::Upgraded;
+use hyper::{Request, Response, StatusCode};
+use hyper_util::rt::TokioIo;
 use serde_json::value::RawValue;
 use serde_json::{Value, json};
-use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::mpsc;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
 use tokio_tungstenite::tungstenite::protocol::{Role, WebSocketConfig};
 
+use crate::net;
 use crate::plugins::lock;
 use crate::routes::{RouteError, Routes};
 
@@ -97,7 +102,11 @@ impl LocalCalls {
             Some(CALL) => match self.call(routes, &msg) {
                 Answer::Now(reply) => vec![Out::Frontend(reply)],
                 Answer::Later => vec![],
-                Answer::Backend => vec![Out::Backend(text.to_owned())],
+                Answer::Backend => {
+                    let route = msg.get("route").map_or("", |r| r.get());
+                    eprintln!("core: call left to the backend: {route}");
+                    vec![Out::Backend(text.to_owned())]
+                }
             },
             Some(RECEIVED_RESPONSE) => match int(&msg, "id") {
                 Some(id) if self.replies.remove(&id).is_some() => vec![],
@@ -185,68 +194,165 @@ pub(crate) fn reply(id: i64, result: Result<Value, RouteError>) -> String {
     .to_string()
 }
 
-/// Runs one frontend connection until either side closes.
-pub async fn bridge<F, B>(
-    frontend: F,
-    backend: B,
+/// Accepts the frontend's connection; the token was checked.
+pub(crate) fn accept<B>(
+    mut req: Request<B>,
+    backend: SocketAddr,
     routes: Arc<Routes>,
     calls: Arc<Mutex<LocalCalls>>,
-) where
-    F: AsyncRead + AsyncWrite + Unpin,
-    B: AsyncRead + AsyncWrite + Unpin,
-{
-    // Decky has no size limit towards the frontend; a reply over the default 16 MiB would end the connection.
-    let no_limit = WebSocketConfig::default()
-        .max_message_size(None)
-        .max_frame_size(None);
-    let front = WebSocketStream::from_raw_socket(frontend, Role::Server, Some(no_limit)).await;
-    let back = WebSocketStream::from_raw_socket(backend, Role::Client, Some(no_limit)).await;
+) -> Option<Response<crate::Body>> {
+    let key = derive_accept_key(req.headers().get(header::SEC_WEBSOCKET_KEY)?.as_bytes());
+    let upgraded = hyper::upgrade::on(&mut req);
+    tokio::spawn(async move {
+        if let Ok(upgraded) = upgraded.await {
+            serve(upgraded, backend, routes, calls).await;
+        }
+    });
+    // compression is not offered: on loopback it gains nothing
+    let mut resp = Response::new(crate::full(Default::default()));
+    *resp.status_mut() = StatusCode::SWITCHING_PROTOCOLS;
+    for (name, value) in [
+        (header::CONNECTION, "upgrade"),
+        (header::UPGRADE, "websocket"),
+        (header::SEC_WEBSOCKET_ACCEPT, key.as_str()),
+    ] {
+        resp.headers_mut()
+            .insert(name, HeaderValue::from_str(value).ok()?);
+    }
+    Some(resp)
+}
+
+type Socket = WebSocketStream<TokioIo<Upgraded>>;
+
+/// Decky has no size limit towards the frontend; a message over the default 16 MiB would end the connection.
+fn no_limit() -> Option<WebSocketConfig> {
+    let config = WebSocketConfig::default();
+    Some(config.max_message_size(None).max_frame_size(None))
+}
+
+/// Connects to a WebSocket on this device.
+pub(crate) async fn connect(address: &str, path: &str) -> Result<Socket, String> {
+    let response = net::get_local(address, path, true).await?;
+    if response.status() != StatusCode::SWITCHING_PROTOCOLS {
+        return Err(format!("{address} refused: {}", response.status()));
+    }
+    let upgraded = hyper::upgrade::on(response).await;
+    let upgraded = TokioIo::new(upgraded.map_err(|e| e.to_string())?);
+    Ok(WebSocketStream::from_raw_socket(upgraded, Role::Client, no_limit()).await)
+}
+
+/// The connection to the backend, made when something has to go there.
+struct Backend {
+    address: String,
+    path: String,
+    socket: Option<Socket>,
+}
+
+impl Backend {
+    async fn open(&mut self) -> Result<&mut Socket, String> {
+        if self.socket.is_none() {
+            self.socket = Some(connect(&self.address, &self.path).await?);
+        }
+        self.socket.as_mut().ok_or_else(String::new)
+    }
+
+    async fn send(&mut self, text: String) -> Result<(), String> {
+        if self.socket.is_none() {
+            match serde_json::from_str::<Fields>(&text).ok().as_ref() {
+                // nothing of this connection's to acknowledge or keep there
+                Some(msg) if int(msg, "type") == Some(RECEIVED_RESPONSE) => return Ok(()),
+                Some(msg) if int(msg, "type") == Some(FULL_SYNC) => {
+                    if msg.get("messages").is_some_and(|m| m.get() == "[]") {
+                        return Ok(());
+                    }
+                }
+                // it must not take a call for one of an earlier page with the same number
+                _ => {
+                    let sync = format!(r#"{{"type":{FULL_SYNC},"messages":[]}}"#);
+                    let socket = self.open().await?;
+                    let sent = socket.send(Message::text(sync)).await;
+                    sent.map_err(|e| e.to_string())?;
+                }
+            }
+        }
+        let sent = self.open().await?.send(Message::text(text)).await;
+        sent.map_err(|e| e.to_string())
+    }
+
+    async fn next(&mut self) -> Option<Message> {
+        match &mut self.socket {
+            Some(socket) => socket.next().await?.ok(),
+            None => std::future::pending().await,
+        }
+    }
+}
+
+/// Runs one frontend connection until it closes, a newer one takes its place, or the backend ends its own.
+async fn serve(
+    frontend: Upgraded,
+    backend: SocketAddr,
+    routes: Arc<Routes>,
+    calls: Arc<Mutex<LocalCalls>>,
+) {
+    let io = TokioIo::new(frontend);
+    let mut front = WebSocketStream::from_raw_socket(io, Role::Server, no_limit()).await;
+    let mut back = Backend {
+        address: backend.to_string(),
+        path: format!("/ws?auth={}", routes.token().unwrap_or_default()),
+        socket: None,
+    };
     let (outbox, mut from_plugins) = mpsc::unbounded_channel();
     lock(&calls).attach(outbox);
-    let (mut front_tx, mut front_rx) = front.split();
-    let (mut back_tx, mut back_rx) = back.split();
     let mut events = routes.plugins().subscribe();
+    if routes.backend_sends_events()
+        && let Err(e) = back.open().await
+    {
+        eprintln!("core: cannot connect to the backend: {e}");
+    }
     loop {
         tokio::select! {
             event = events.recv() => {
-                match event {
-                    Ok(e) => if front_tx.send(Message::text(e)).await.is_err() { break },
-                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
-                    Err(_) => {} // closed: cannot happen while `routes` holds the sender
-                }
+                // an error: fell behind; it cannot be closed while `routes` holds the sender
+                if let Ok(event) = event && front.send(Message::text(event)).await.is_err() { break }
             }
-            // a newer connection took the outbox over: None, and this branch stays off
-            Some(text) = from_plugins.recv() => {
-                if front_tx.send(Message::text(text)).await.is_err() { break }
+            text = from_plugins.recv() => {
+                let Some(text) = text else { break }; // a newer connection, as in Decky
+                if front.send(Message::text(text)).await.is_err() { break }
             }
-            msg = front_rx.next() => {
-                let Some(Ok(msg)) = msg else { break };
-                let outs = match &msg {
-                    Message::Text(text) => lock(&calls).on_frontend(&routes, text),
-                    Message::Binary(_) => { if back_tx.send(msg).await.is_err() { break } continue }
-                    Message::Close(_) => { let _ = back_tx.send(msg).await; break }
-                    _ => continue, // pings are answered by each side's own socket
+            msg = front.next() => {
+                let text = match msg {
+                    Some(Ok(Message::Text(text))) if text != "close" => text,
+                    Some(Ok(Message::Ping(_) | Message::Pong(_) | Message::Binary(_))) => continue,
+                    _ => break,
                 };
+                let outs = lock(&calls).on_frontend(&routes, &text);
+                let mut failed = false;
                 for out in outs {
                     let sent = match out {
-                        Out::Backend(t) => back_tx.send(Message::text(t)).await,
-                        Out::Frontend(t) => front_tx.send(Message::text(t)).await,
+                        Out::Backend(t) => back.send(t).await,
+                        Out::Frontend(t) => front.send(Message::text(t)).await.map_err(|e| e.to_string()),
                     };
-                    if sent.is_err() { return }
+                    if let Err(e) = sent {
+                        eprintln!("core: the panel's connection failed: {e}");
+                        failed = true;
+                        break;
+                    }
                 }
+                if failed { break }
             }
-            msg = back_rx.next() => {
-                let Some(Ok(msg)) = msg else { break };
+            msg = back.next() => {
                 match msg {
-                    Message::Text(_) | Message::Binary(_) => if front_tx.send(msg).await.is_err() { break },
-                    Message::Close(_) => { let _ = front_tx.send(msg).await; break }
-                    _ => {}
+                    Some(Message::Ping(_) | Message::Pong(_)) => {}
+                    Some(msg @ Message::Text(_)) => if front.send(msg).await.is_err() { break },
+                    _ => break,
                 }
             }
         }
     }
-    let _ = front_tx.close().await;
-    let _ = back_tx.close().await;
+    let _ = front.close(None).await;
+    if let Some(mut socket) = back.socket {
+        let _ = socket.close(None).await;
+    }
 }
 
 #[cfg(test)]

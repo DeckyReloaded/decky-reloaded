@@ -83,6 +83,9 @@ impl Core {
 
         let root = (!names.is_empty()).then(|| dir.clone());
         let routes = drl_core::routes::Routes::new(root);
+        let hello = json!({"type": "hello", "protocol": 2, "token": "x", "user_agent": "x"});
+        let (backend, _) = drl_core::manager::Backend::new();
+        routes.manager().on_message(&backend, &hello);
         let (listener, path) = drl_core::host::bind(&dir).unwrap();
         tokio::spawn(drl_core::host::serve(listener, routes.manager()));
         let core = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -141,7 +144,7 @@ impl Core {
 
     async fn frontend(&self) -> Frontend {
         let mut s = TcpStream::connect(self.addr).await.unwrap();
-        s.write_all(b"GET /ws?auth=x HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+        s.write_all(b"GET /ws?auth=x HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
             .await
             .unwrap();
         read_head(&mut s).await;
@@ -588,6 +591,45 @@ async fn unknown_plugins_are_the_backends() {
     }
 }
 
+/// The installer and the updater take the token as the sign that the loader is ready.
+#[tokio::test]
+async fn the_token_only_once_all_plugins_are_started() {
+    let mut core = Core::start_in("token", &["A"]).await;
+    let get = async |addr| {
+        let mut s = TcpStream::connect(addr).await.unwrap();
+        let request = b"GET /auth/token HTTP/1.1\r\nHost: x\r\nOrigin: https://steamloopback.host\r\nConnection: close\r\n\r\n";
+        s.write_all(request).await.unwrap();
+        let mut answer = String::new();
+        let _ = timeout(Duration::from_secs(1), s.read_to_string(&mut answer)).await;
+        answer
+    };
+    // the fake backend's answer to everything, which is no answer here
+    assert!(!get(core.addr).await.starts_with("HTTP/1.1 200"));
+    core.report(json!({"type": "hello", "protocol": 3})).await;
+    core.asked().await;
+    let load = core.asked().await;
+    core.done(&load).await;
+    core.asked().await;
+    let answer = get(core.addr).await;
+    assert!(answer.starts_with("HTTP/1.1 200 OK\r\n"), "{answer}");
+    let cors = "access-control-allow-origin: https://steamloopback.host\r\n";
+    assert!(answer.contains(cors), "{answer}");
+    assert!(answer.ends_with("\r\n\r\nx"), "{answer}");
+}
+
+#[tokio::test]
+async fn a_newer_panel_takes_the_place_of_the_one_before() {
+    let core = Core::with_plugins("newer", &["A"]).await;
+    let mut old = core.frontend().await;
+    old.route(1, "no/such_route", json!([])).await;
+    assert_eq!(old.message().await, json!({"to_backend": 1}));
+    let mut new = core.frontend().await;
+    let ended = timeout(Duration::from_secs(5), old.0.next()).await.unwrap();
+    assert!(!matches!(ended, Some(Ok(Message::Text(_)))), "{ended:?}");
+    new.route(1, "utilities/ping", json!([])).await;
+    assert_eq!(new.message().await["id"], 1);
+}
+
 #[tokio::test]
 async fn one_operation_at_a_time_per_plugin() {
     let mut core = Core::with_plugins("queue", &["A", "B"]).await;
@@ -772,7 +814,7 @@ fn agree(mut core: Core, messages: usize) -> tokio::task::JoinHandle<(Core, Vec<
 async fn installs_updates_and_uninstalls() {
     let mut core = Core::with_plugins("installer", &["Kept", "Off"]).await;
     let agent = "DeckyReloaded/v1 (x)";
-    core.report(json!({"type": "hello", "protocol": 2, "token": "t", "user_agent": agent}))
+    core.report(json!({"type": "hello", "protocol": 2, "token": "x", "user_agent": agent}))
         .await;
     let mut page = core.frontend().await;
     page.route(1, "utilities/disable_plugin", json!(["Off"]))
@@ -895,7 +937,7 @@ async fn installs_updates_and_uninstalls() {
 #[tokio::test]
 async fn old_utilities_with_named_arguments() {
     let mut core = Core::with_plugins("legacy", &["A"]).await;
-    core.report(json!({"type": "hello", "protocol": 3, "token": "secret", "user_agent": "x"}))
+    core.report(json!({"type": "hello", "protocol": 3, "token": "x", "user_agent": "x"}))
         .await;
     let mut front = core.frontend().await;
     let route = "utilities/_call_legacy_utility";
@@ -910,7 +952,7 @@ async fn old_utilities_with_named_arguments() {
     let mut s = TcpStream::connect(core.addr).await.unwrap();
     let body = r#"{"key": "a", "default": 0}"#;
     let request = format!(
-        "POST /methods/get_setting HTTP/1.1\r\nHost: x\r\nX-Decky-Auth: secret\r\nConnection: close\r\n\
+        "POST /methods/get_setting HTTP/1.1\r\nHost: x\r\nX-Decky-Auth: x\r\nConnection: close\r\n\
          Content-Length: {}\r\n\r\n{body}",
         body.len()
     );
@@ -928,7 +970,8 @@ async fn old_utilities_with_named_arguments() {
 async fn files_of_plugins_and_nothing_else() {
     let mut core = Core::with_plugins("files", &["A"]).await;
     let panel = core.dir.join("panel");
-    let hello = json!({"type": "hello", "protocol": 3, "token": "secret", "user_agent": "x", "files": panel});
+    let hello =
+        json!({"type": "hello", "protocol": 3, "token": "x", "user_agent": "x", "files": panel});
     core.report(hello).await;
     for (file, text) in [
         ("panel/static/index.js", "panel"),

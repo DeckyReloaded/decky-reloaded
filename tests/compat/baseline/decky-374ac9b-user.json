@@ -580,6 +580,26 @@
       "status": 403,
       "type": "text/plain"
     },
+    "socket": {
+      "id": 900001,
+      "result": "pong",
+      "type": 1
+    },
+    "socket_bad_token": 403,
+    "socket_close": "CLOSE",
+    "socket_replaced": "CLOSE",
+    "token_for_others": {
+      "cors": null,
+      "is_token": true,
+      "status": 200,
+      "type": "text/plain; charset=utf-8"
+    },
+    "token_for_steam": {
+      "cors": "https://steamloopback.host",
+      "is_token": true,
+      "status": 200,
+      "type": "text/plain; charset=utf-8"
+    },
     "ws_bad_token": {
       "body": null,
       "status": 403,

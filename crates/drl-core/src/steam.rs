@@ -9,24 +9,21 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt, StreamExt};
-use http_body_util::{BodyExt, Empty};
-use hyper::body::Incoming;
-use hyper::{Method, Request, Response, StatusCode, header};
-use hyper_util::rt::TokioIo;
+use http_body_util::BodyExt;
+use hyper::{Method, StatusCode};
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::AbortHandle;
-use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
-use tokio_tungstenite::tungstenite::protocol::{Role, WebSocketConfig};
 
 use crate::manager::Manager;
-use crate::net::Client;
+use crate::net::{self, Client};
 use crate::plugins::lock;
 use crate::requests::Call;
 use crate::routes::RouteError;
 use crate::system::{Task, run};
+use crate::ws;
 
 /// Where Steam's browser answers, with `-cef-enable-debugging`.
 const ADDRESS: &str = "localhost:8080";
@@ -453,7 +450,7 @@ fn random_id() -> String {
 
 /// `Err`: Steam does not answer (yet). `Ok(Err)`: it answered something else.
 async fn list(address: &str) -> Result<Result<Vec<Tab>, String>, String> {
-    let response = get(address, "/json", false).await?;
+    let response = net::get_local(address, "/json", false).await?;
     let status = response.status();
     let body = response.into_body().collect().await;
     let body = body.map_err(|e| e.to_string())?.to_bytes();
@@ -475,27 +472,6 @@ async fn list(address: &str) -> Result<Result<Vec<Tab>, String>, String> {
         .map_err(|e| e.to_string()))
 }
 
-async fn get(address: &str, path: &str, upgrade: bool) -> Result<Response<Incoming>, String> {
-    let stream = TcpStream::connect(address).await;
-    let stream = stream.map_err(|e| e.to_string())?;
-    let _ = stream.set_nodelay(true);
-    let handshake = hyper::client::conn::http1::handshake(TokioIo::new(stream)).await;
-    let (mut sender, connection) = handshake.map_err(|e| e.to_string())?;
-    tokio::spawn(connection.with_upgrades());
-    let mut request = Request::get(path).header(header::HOST, address);
-    if upgrade {
-        request = request
-            .header(header::CONNECTION, "Upgrade")
-            .header(header::UPGRADE, "websocket")
-            .header(header::SEC_WEBSOCKET_VERSION, "13")
-            .header(header::SEC_WEBSOCKET_KEY, "dGhlIHNhbXBsZSBub25jZQ==");
-    }
-    let request = request.body(Empty::<bytes::Bytes>::new());
-    let request = request.map_err(|e| e.to_string())?;
-    let response = sender.send_request(request).await;
-    response.map_err(|e| e.to_string())
-}
-
 /// A connection to one tab. It ends when Steam closes it or every clone is gone.
 #[derive(Clone)]
 struct Session {
@@ -509,17 +485,7 @@ impl Session {
             .strip_prefix("ws://")
             .and_then(|rest| Some(rest.split_at(rest.find('/')?)))
             .ok_or("the tab cannot be debugged now")?; // another debugger has it
-        let response = get(address, path, true).await?;
-        if response.status() != StatusCode::SWITCHING_PROTOCOLS {
-            return Err(format!("Steam refused: {}", response.status()));
-        }
-        let upgraded = hyper::upgrade::on(response).await;
-        let upgraded = TokioIo::new(upgraded.map_err(|e| e.to_string())?);
-        let no_limit = WebSocketConfig::default()
-            .max_message_size(None)
-            .max_frame_size(None);
-        let mut socket =
-            WebSocketStream::from_raw_socket(upgraded, Role::Client, Some(no_limit)).await;
+        let mut socket = ws::connect(address, path).await?;
         let (commands, mut to_send) =
             mpsc::unbounded_channel::<(Value, Option<oneshot::Sender<Value>>)>();
         let (events, received) = mpsc::unbounded_channel();

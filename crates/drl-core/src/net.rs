@@ -10,10 +10,10 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use bytes::Bytes;
-use http_body_util::Full;
+use http_body_util::{Empty, Full};
 use hyper::body::Incoming;
 use hyper::header::{self, HeaderMap, HeaderValue};
-use hyper::{Method, Request, StatusCode};
+use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
@@ -445,6 +445,32 @@ fn named_headers(head: &[u8], headers: &HeaderMap) -> Vec<(String, String)> {
             (name.to_owned(), value)
         })
         .collect()
+}
+
+/// A plain request to a program on this device; with `upgrade` for a WebSocket.
+pub(crate) async fn get_local(
+    address: &str,
+    path: &str,
+    upgrade: bool,
+) -> Result<Response<Incoming>, String> {
+    let stream = TcpStream::connect(address).await;
+    let stream = stream.map_err(|e| e.to_string())?;
+    let _ = stream.set_nodelay(true);
+    let handshake = hyper::client::conn::http1::handshake(TokioIo::new(stream)).await;
+    let (mut sender, connection) = handshake.map_err(|e| e.to_string())?;
+    tokio::spawn(connection.with_upgrades());
+    let mut request = Request::get(path).header(header::HOST, address);
+    if upgrade {
+        request = request
+            .header(header::CONNECTION, "Upgrade")
+            .header(header::UPGRADE, "websocket")
+            .header(header::SEC_WEBSOCKET_VERSION, "13")
+            .header(header::SEC_WEBSOCKET_KEY, "dGhlIHNhbXBsZSBub25jZQ==");
+    }
+    let request = request.body(Empty::<Bytes>::new());
+    let request = request.map_err(|e| e.to_string())?;
+    let response = sender.send_request(request).await;
+    response.map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

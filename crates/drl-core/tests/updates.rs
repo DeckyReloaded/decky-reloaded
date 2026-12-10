@@ -145,7 +145,7 @@ printf '%s\n' \"$@\" >> {}
         tokio::time::sleep(Duration::from_millis(50)).await;
 
         let mut s = TcpStream::connect(addr).await.unwrap();
-        let upgrade = b"GET /ws?auth=x HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n";
+        let upgrade = b"GET /ws?auth=t HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
         s.write_all(upgrade).await.unwrap();
         read_head(&mut s).await;
         Self {

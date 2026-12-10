@@ -134,6 +134,25 @@ async def http_checks(base: str, token: str) -> dict:
         await get("bundle_auth", f"/plugins/{IIFE}/frontend_bundle", {"X-Decky-Auth": token})
         await get("ws_bad_token", "/ws?auth=wrong")
         await get("locale_no_auth", "/locales/en-US")
+        for name, headers in {"token_for_steam": {"Origin": "https://steamloopback.host"},
+                              "token_for_others": {"Origin": "https://example.com"}}.items():
+            async with s.get(base + "/auth/token", headers=headers) as r:
+                out[name] = {"status": r.status, "type": r.headers["Content-Type"], "is_token": await r.text() == token,
+                             "cors": r.headers.get("Access-Control-Allow-Origin")}
+        for name, auth in {"socket_bad_token": "?auth=wrong", "socket": f"?auth={token}"}.items():
+            try:
+                async with s.ws_connect(f"{base}/ws{auth}") as ws:
+                    await ws.send_json({"type": 0, "id": 900001, "route": "utilities/ping", "args": []})
+                    out[name] = await ws.receive_json()
+                    await ws.send_json({"type": 3, "id": 900001})
+                    async with s.ws_connect(f"{base}/ws{auth}"):  # a newer one takes its place
+                        out[name + "_replaced"] = (await ws.receive(timeout=5)).type.name
+                    if name == "socket":
+                        async with s.ws_connect(f"{base}/ws{auth}") as other:
+                            await other.send_str("close")
+                            out["socket_close"] = (await other.receive(timeout=5)).type.name
+            except aiohttp.WSServerHandshakeError as e:
+                out[name] = e.status
     return out
 
 

@@ -147,6 +147,23 @@ impl Routes {
         self.manager.identity()
     }
 
+    pub(crate) fn token(&self) -> Option<String> {
+        self.identity().map(|i| i.token)
+    }
+
+    /// Whether `/ws?<query>` has the token; a browser cannot send it as a header there.
+    pub(crate) fn may_connect(&self, query: Option<&str>) -> bool {
+        self.token().is_some_and(|token| {
+            let given = format!("auth={token}");
+            query.is_some_and(|q| q.split('&').any(|part| part == given))
+        })
+    }
+
+    /// The backend installs plugins or keeps their list itself, and tells the frontend about it.
+    pub(crate) fn backend_sends_events(&self) -> bool {
+        self.client.is_none() || !self.manager.ready()
+    }
+
     /// Whether the request may ask for anything but what everyone may (`csrf_middleware` in `helpers.py`).
     pub(crate) fn is_authorized(&self, headers: &hyper::HeaderMap) -> bool {
         let token = headers.get("x-decky-auth");

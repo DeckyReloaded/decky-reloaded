@@ -87,6 +87,10 @@ async fn start() -> SocketAddr {
 }
 
 async fn start_with(routes: drl_core::routes::Routes) -> SocketAddr {
+    let manager = routes.manager();
+    let hello =
+        serde_json::json!({"type": "hello", "protocol": 2, "token": "good", "user_agent": "x"});
+    manager.on_message(&drl_core::manager::Backend::new().0, &hello);
     let backend = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let backend_addr = backend.local_addr().unwrap();
     tokio::spawn(async move {
@@ -165,7 +169,7 @@ async fn forwards_request_bodies() {
 }
 
 #[tokio::test]
-async fn backend_refusal_reaches_the_client() {
+async fn a_wrong_token_is_refused() {
     let core = start().await;
     // A refused upgrade keeps the connection open, so read until the body.
     let resp = raw_until(
@@ -191,6 +195,14 @@ async fn upgrade(core: SocketAddr, request: &[u8]) -> TcpStream {
         head.starts_with("HTTP/1.1 101 Switching Protocols\r\n"),
         "{head}"
     );
+    if head.contains("sec-websocket-accept") {
+        // the answer to the key of RFC 6455 §1.3
+        assert!(
+            head.contains(": s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n"),
+            "{head}"
+        );
+        assert!(!head.contains("extensions"), "{head}");
+    }
     s
 }
 
@@ -199,7 +211,7 @@ async fn frontend_websocket_core_answers_its_routes_and_passes_the_rest() {
     let core = start().await;
     let s = upgrade(
         core,
-        b"GET /ws?auth=good HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Extensions: permessage-deflate\r\n\r\n",
+        b"GET /ws?auth=good HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Extensions: permessage-deflate\r\n\r\n",
     )
     .await;
     let mut ws = WebSocketStream::from_raw_socket(s, Role::Client, None).await;
@@ -227,7 +239,7 @@ async fn small_messages_are_sent_at_once() {
     let core = start().await;
     let s = upgrade(
         core,
-        b"GET /ws?auth=good HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n",
+        b"GET /ws?auth=good HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n",
     )
     .await;
     s.set_nodelay(true).unwrap();
@@ -255,12 +267,7 @@ async fn plugin_state_changes_reach_the_frontend_as_events() {
     let core = start_with(routes).await;
     let s = upgrade(
         core,
-        b"GET /ws?auth=good HTTP/1.1
-Host: x
-Upgrade: websocket
-Connection: Upgrade
-
-",
+        b"GET /ws?auth=good HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n",
     )
     .await;
     let mut ws = WebSocketStream::from_raw_socket(s, Role::Client, None).await;

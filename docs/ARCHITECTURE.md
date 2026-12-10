@@ -31,7 +31,7 @@ systemd (decky-reloaded.service, root)
 | Piece | Where | Notes |
 |---|---|---|
 | Public port, HTTP forwarding to the backend | `crates/drl-core/src/lib.rs` | everything not listed here is forwarded unchanged |
-| `/ws` read message by message | `ws.rs` | handshake and auth still checked by the backend; no permessage-deflate |
+| The panel's connection `/ws` and `/auth/token` | `ws.rs`, `lib.rs` | connects to the backend only when something has to go there; no permessage-deflate: [design/steam.md](design/steam.md) |
 | `utilities/ping` | `routes.rs` | |
 | `utilities/settings/get`, `utilities/settings/set` | `routes.rs`, crate `drl-settings` | `loader.json` is also written by the backend, so both re-read it before every use |
 | `utilities/filepicker_ls` | `filepicker.rs` | regex filters, odd argument types and non-UTF-8 names go to the backend |
@@ -54,8 +54,8 @@ go there, so its error messages stay the reference. Next steps: the table in [de
 
 ## Still in Python (backend)
 
-Plugin processes and watching their files (`loader.py`, `plugin/`), the remaining `utilities/*` routes and auth
-(`main.py`, `helpers.py`). `loader.py`, `injector.py` and the file routes still work without the core, for the
+Plugin processes and watching their files (`loader.py`, `plugin/`), and the calls the core leaves to it: routes that do not
+exist and arguments only Python can judge. `loader.py`, `injector.py` and the file routes still work without the core, for the
 contract test; `browser.py` and `updater.py` are only the way out for CPUs without the HTTPS client. At the end only the plugin host stays in Python, on an embedded CPython 3.14.
 
 ## Tests

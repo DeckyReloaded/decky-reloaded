@@ -122,6 +122,10 @@ Part A again, 2026-12-10, without Decky's backend (step 7 finished, commit `e9eb
 - DeckMTP and TS3 QuickAccess worked only on DeckyReloaded: they delete `LD_LIBRARY_PATH`, which released Decky always sets and
   Decky from source does not. The test sets it now.
 
+Part B on the code with all three fixed (commit `fecc425`), 401 plugins with real root: no regression. 360 work, 17 need the network to
+install, 23 are broken at source. Five differ, all known: Ally Companion, Legion Go 2 Controller, and AI Deck, Decky Easytier and SpoofDPI
+Armada without a `package.json`. With Proton VPN Decky itself took too long once; the second run was identical.
+
 ## What it does not prove
 
 - Plugin functions that need the network, a game, SteamOS services or hardware are only started, not exercised.

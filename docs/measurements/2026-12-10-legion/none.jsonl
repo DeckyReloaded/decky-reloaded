@@ -1,0 +1,4 @@
+{"run": 1, "stop_s": 0.03, "ready_s": 0.42, "plugins_s": 0.42, "processes": 2, "pss_mib": 44.4, "rss_mib": 56.1, "cgroup_mib": 31.6, "cpu_idle_pct": 0.0}
+{"run": 2, "stop_s": 0.03, "ready_s": 0.32, "plugins_s": 0.32, "processes": 2, "pss_mib": 44.9, "rss_mib": 56.6, "cgroup_mib": 32.3, "cpu_idle_pct": 0.0}
+{"run": 3, "stop_s": 0.03, "ready_s": 0.32, "plugins_s": 0.32, "processes": 2, "pss_mib": 44.5, "rss_mib": 56.2, "cgroup_mib": 31.8, "cpu_idle_pct": 0.0}
+{"label": "DeckyReloaded end of stage 1b, no plugins", "unit": "decky-reloaded", "plugins": 0, "runs": 3, "machine": "x86_64", "stop_s": 0.03, "ready_s": 0.32, "plugins_s": 0.32, "processes": 2, "pss_mib": 44.5, "rss_mib": 56.2, "cgroup_mib": 31.8, "cpu_idle_pct": 0.0}

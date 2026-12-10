@@ -73,7 +73,7 @@ def cgroup(unit: str) -> Path:
 
 def loaded_count(unit: str, since: float) -> int:
     log = sh("journalctl", "-u", unit, "--since", f"@{since:.0f}", "-o", "cat", "--no-pager")
-    return sum(1 for line in log.splitlines() if "]: Loaded " in line)
+    return sum(1 for line in log.splitlines() if "]: Loaded " in line or line.startswith("core: Loaded "))
 
 
 def ready() -> bool:

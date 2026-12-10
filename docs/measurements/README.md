@@ -11,7 +11,7 @@ installed and running (`plugin_loader` for Decky Loader, `decky-reloaded` for De
 | Value | How |
 |---|---|
 | `stop_s` | time of `systemctl stop`, plugins' `_unload` included |
-| `ready_s` | from `systemctl start` until `127.0.0.1:1337/auth/token` answers (the Python backend is up) |
+| `ready_s` | from `systemctl start` until `127.0.0.1:1337/auth/token` answers: Decky's backend is up, or DeckyReloaded has started every plugin |
 | `plugins_s` | from `systemctl start` until every enabled plugin is logged as `Loaded` |
 | `processes` | processes in the service's cgroup after 60 s |
 | `pss_mib` | sum of PSS of those processes (shared pages counted once): the main memory figure |

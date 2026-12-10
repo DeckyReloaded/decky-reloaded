@@ -32,7 +32,7 @@ is only the host.
 | 1 | supervisor: crash restart with limits | reports plugin exits, restarts a plugin when told | done |
 | 2 | plugin state in the panel (`drl/*` routes, events) | – | done |
 | 3 | plugin calls and events go core ↔ plugin process directly | tells the core where each plugin listens | done |
-| 4 | plugin list and load order, enable/disable, `loader/*` | starts/stops plugins when told | designed, next |
+| 4 | plugin list and load order, enable/disable, `loader/*` | starts/stops plugins when told | first of two commits done |
 | 5 | installer, updater, sources, remaining `utilities/*` (incl. `http_request`/`/fetch`) | – | |
 | 6 | CDP injection into Steam, WebSocket auth, HTTP files of the frontend | – | |
 | 7 | starts the host itself (embedded CPython), no PyInstaller | host only | |
@@ -103,8 +103,8 @@ As in the earlier pieces, whatever the backend would reject goes to the backend,
 
 - `pid` tells two processes of one plugin apart: on a reload the exit of the old process can be reported after the
   start of the new one, and must not remove the new one.
-- The backend waits up to 2 s for the core's `hello` before it loads plugins. Without it (no core, or version 1) the
-  backend keeps its own plugin connections, as in Decky. A backend of version 1 sends no `socket`, and the core then
+- The backend waits for the core's `hello` before any plugin is loaded. Without a core it keeps its own plugin
+  connections, as in Decky. A backend of version 1 sends no `socket`, and the core then
   forwards every call. The two files are updated together, so this only matters for a half-finished update.
 
 ### Plugin connection
@@ -158,7 +158,9 @@ end the connection, and the reconnected frontend would ask for the same reply ag
 
 ## Step 4: plugin list, loading, enable and disable (design)
 
-Status: design, not in the code yet.
+Status: the first of two commits is done: the core reads the plugins folder, starts the plugins and writes the default
+`pluginOrder` (`installed.rs`, `host.rs`). `loader/get_plugins`, the operations and everything below that needs them are
+design; until then the backend keeps its own list and `restart_plugin` stays.
 
 ### Who owns what
 
@@ -186,14 +188,15 @@ Per folder in the plugins folder that has a `plugin.json`, in the order the syst
 - `load_type` is 1 when `package.json` has `"type": "module"`, else 0. No `main.py`: passive, no process.
 - Two folders with the same `name`: the later one replaces the earlier one, as in Decky.
 
-The core reads all of them before it opens its port, so `loader/get_plugins` is complete from the first call; Decky
-answers with what it has loaded so far. The list keeps Decky's order: a plugin loaded again moves to the end.
+As in Decky, nobody sees a half-loaded list: the backend opens its port and injects the panel only after the core's
+`plugins_started`. The list keeps Decky's order: a plugin loaded again moves to the end.
 
 ### Channel (protocol version 3)
 
 | direction | type | fields | effect |
 |---|---|---|---|
 | core → backend | `load_plugin` | `id`, `folder`, `start` (bool) | makes the plugin from its folder and starts it; one of the same name is stopped first. `start: false`: disabled |
+| core → backend | `plugins_started` | | every plugin was asked for at start and answered: the backend opens its port |
 | core → backend | `stop_plugin` | `id`, `name` | stops the process, the plugin stays known |
 | backend → core | `import_plugin` | `id`, `folder` | the installer put a plugin there: load it like a reload |
 | backend → core | `plugin_removed` | `name` | the installer removed it |
@@ -206,6 +209,8 @@ answers with what it has loaded so far. The list keeps Decky's order: a plugin l
 - Both sides use this only when the other one said `protocol` 3 or higher, else step 3's behaviour stays. A backend
   without `DRL_HOST_SOCKET` loads plugins itself as in Decky; the contract test's Python front needs that. One with
   the socket waits for the core's `hello` before it decides, so plugins are never loaded by both.
+- A core that does not know the homebrew folder (neither `PRIVILEGED_PATH` nor `UNPRIVILEGED_PATH` is set) says 2.
+- A connection lost during the start: the next one goes on with the first plugin without an answer.
 
 ### Operations
 
@@ -241,7 +246,8 @@ Steam's interface reloads before that, the plugin is back in the panel without a
 
 ### Done when
 
-- The metadata of every plugin in `tests/compat/full-plugins.json` is the same from Rust and from `PluginWrapper`.
+- The metadata of every plugin in `tests/compat/full-plugins.json` is the same from Rust and from `PluginWrapper`
+  (`scripts/dev/metadata.sh`; 1102 plugins, no difference on 2026-12-09).
 - Tests: list order, broken and duplicate plugins; operations on one plugin in order; a restart dropped by a disable;
   an install during a reload; a backend of protocol 2.
 - The contract test is identical with both fronts; the full test, which also disables and enables every plugin, shows
@@ -249,7 +255,8 @@ Steam's interface reloads before that, the plugin is back in the panel without a
 - On the Legion: enable, disable, reload, install and uninstall of Brightness Bar from the panel, a Steam reload after
   a disable, start time not worse.
 
-Two commits: first the list, the start and `loader/get_plugins`; then the operations.
+Two commits: first reading the folder and the start; then `loader/get_plugins` and the operations, which belong
+together because each operation changes the list.
 
 ## Supervisor policy (step 1)
 

@@ -17,6 +17,13 @@ pub struct Routes {
     processes: Processes,
 }
 
+/// The folder with `plugins` and `settings` from the service environment, found like the backend finds it.
+pub fn privileged_path() -> Option<PathBuf> {
+    std::env::var_os("PRIVILEGED_PATH")
+        .or_else(|| std::env::var_os("UNPRIVILEGED_PATH"))
+        .map(PathBuf::from)
+}
+
 /// A route's failure, sent as the protocol's ERROR message.
 pub struct RouteError {
     pub name: &'static str,
@@ -42,11 +49,8 @@ impl Routes {
         self.processes.clone()
     }
 
-    /// From the service environment, the way the backend finds its privileged path.
     pub fn from_env() -> Self {
-        let root =
-            std::env::var_os("PRIVILEGED_PATH").or_else(|| std::env::var_os("UNPRIVILEGED_PATH"));
-        Self::new(root.map(|r| PathBuf::from(r).join("settings")))
+        Self::new(privileged_path().map(|r| r.join("settings")))
     }
 
     /// `Some` when the call is answered here, `None` when it goes to the backend.

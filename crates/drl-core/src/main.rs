@@ -64,6 +64,7 @@ async fn main() -> ExitCode {
                 listener,
                 routes.plugins(),
                 routes.processes(),
+                drl_core::routes::privileged_path(),
             ));
         }
         Err(e) => return fail(&format!("cannot open the backend channel: {e}")),

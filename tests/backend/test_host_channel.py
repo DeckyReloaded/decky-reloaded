@@ -30,14 +30,31 @@ class HostChannel(unittest.TestCase):
                 async def on_restart(name: str):
                     restarted.put_nowait(name)
 
-                task = asyncio.create_task(host_channel.run(sock, on_restart))
+                loads: list[tuple[str, bool]] = []
+
+                async def on_load(folder: str, start: bool):
+                    loads.append((folder, start))
+                    if folder == "broken":
+                        raise KeyError("flags")
+
+                task = asyncio.create_task(host_channel.run(sock, on_restart, on_load))
                 reader, writer = await asyncio.wait_for(connected.get(), 2)
                 read = lambda: asyncio.wait_for(reader.readline(), 2)  # noqa: E731
-                self.assertEqual(json.loads(await read()), {"type": "hello", "protocol": 2})
+                self.assertEqual(json.loads(await read()), {"type": "hello", "protocol": 3})
                 self.assertFalse(host_channel.core_takes_calls())
-                writer.write(json.dumps({"type": "hello", "protocol": 2}).encode() + b"\n")
-                await host_channel.wait_for_core(2)
+                writer.write(json.dumps({"type": "hello", "protocol": 3}).encode() + b"\n")
+                starting = asyncio.create_task(host_channel.core_starts_plugins())
+
+                for id, folder in ((1, "good"), (2, "broken")):
+                    writer.write(json.dumps({"type": "load_plugin", "id": id, "folder": folder, "start": True}).encode() + b"\n")
+                with self.assertLogs("host-channel", "ERROR"):
+                    self.assertEqual(json.loads(await read()), {"type": "done", "id": 1, "error": None})
+                    self.assertEqual(json.loads(await read()), {"type": "done", "id": 2, "error": "KeyError: 'flags'"})
+                self.assertEqual(loads, [("good", True), ("broken", True)])
                 self.assertTrue(host_channel.core_takes_calls())
+                self.assertFalse(starting.done())  # the backend's port stays closed until the last plugin
+                writer.write(b'{"type": "plugins_started"}\n')
+                self.assertTrue(await asyncio.wait_for(starting, 2))
 
                 w = wrapper()
                 with self.assertLogs("test-plugin", "ERROR"):
@@ -57,6 +74,8 @@ class HostChannel(unittest.TestCase):
                 reader, writer = await asyncio.wait_for(connected.get(), 3)
                 self.assertFalse(host_channel.core_takes_calls())
                 self.assertEqual(json.loads(await read())["type"], "hello")
+                writer.write(b'{"type": "hello", "protocol": 2}\n')  # an older core: the backend starts plugins
+                self.assertFalse(await asyncio.wait_for(host_channel.core_starts_plugins(), 2))
                 self.assertEqual(json.loads(await read()), started)
                 host_channel.plugin_exited("Test", 7, 0, True)
                 self.assertEqual(json.loads(await read())["pid"], 7)

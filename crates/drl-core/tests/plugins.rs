@@ -66,6 +66,7 @@ impl Core {
             listener,
             routes.plugins(),
             routes.processes(),
+            None,
         ));
         let core = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = core.local_addr().unwrap();

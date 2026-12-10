@@ -39,6 +39,7 @@ systemd (decky-reloaded.service, root)
 | `drl/plugin_states`, event `drl/plugin_state` | `supervisor.rs` | new API, DRL only |
 | `loader/call_plugin_method`, `loader/call_legacy_plugin_method`, event `loader/plugin_event` | `plugins.rs`, `ws.rs` | for plugins that run; calls the backend refuses (unknown, passive or stopped plugin, private method) still go to it |
 | Restart of crashed plugin backends (2 s, 10 s, 30 s, then stop) | `supervisor.rs`, `host.rs` | the backend reports exits and restarts when told |
+| Reading the plugins folder, starting the plugins at launch, default `pluginOrder` | `installed.rs`, `host.rs` | the core says what starts, the backend creates the process; later reloads, installs, enable and disable are still the backend's |
 | Process group handling of the backend | `main.rs` | |
 
 A call the core does not answer goes to the backend unchanged; calls whose arguments the backend would reject also
@@ -46,7 +47,7 @@ go there, so its error messages stay the reference. Next steps: the table in [de
 
 ## Still in Python (backend)
 
-Plugin loading, starting and stopping (`loader.py`, `plugin/`), installer and sources (`browser.py`), CDP injection
+Plugin processes and the list of plugins after the start (`loader.py`, `plugin/`), installer and sources (`browser.py`), CDP injection
 (`injector.py`), loader updater (`updater.py`), the remaining `utilities/*` routes, auth and the frontend's HTTP
 files (`main.py`, `helpers.py`). At the end only the plugin host stays in Python, on an embedded CPython 3.14.
 

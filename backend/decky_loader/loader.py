@@ -163,13 +163,30 @@ class Loader:
         with open(path.join(self.plugin_path, plugin.plugin_directory, "dist/index.js"), "r", encoding="utf-8") as bundle:
             return web.Response(text=bundle.read(), content_type="application/javascript")
 
+    def make_plugin(self, file: str, plugin_directory: str) -> PluginWrapper:
+        async def plugin_emitted_event(event: str, args: Any):
+            self.logger.debug(f"PLUGIN EMITTED EVENT: {event} with args {args}")
+            await self.ws.emit(f"loader/plugin_event", {"plugin": plugin.name, "event": event, "args": args})
+
+        plugin = PluginWrapper(file, plugin_directory, self.plugin_path, plugin_emitted_event)
+        return plugin
+
+    async def load_plugin(self, plugin_directory: str, start: bool):
+        """Asked by the DeckyReloaded core (host_channel), which decides what runs; fails if the plugin cannot load."""
+        plugin = self.make_plugin(path.join(self.plugin_path, plugin_directory, "main.py"), plugin_directory)
+        old = self.plugins.pop(plugin.name, None)
+        if old:
+            await old.stop()
+        plugin.disabled = not start
+        if start and plugin.passive:
+            self.logger.info(f"Plugin {plugin.get_display_name()} is passive")
+        self.plugins[plugin.name] = plugin.start() if start else plugin
+        if start:
+            self.logger.info(f"Loaded {plugin.get_display_name()}")
+
     async def import_plugin(self, file: str, plugin_directory: str, refresh: bool | None = False, batch: bool | None = False):
         try:
-            async def plugin_emitted_event(event: str, args: Any):
-                self.logger.debug(f"PLUGIN EMITTED EVENT: {event} with args {args}")
-                await self.ws.emit(f"loader/plugin_event", {"plugin": plugin.name, "event": event, "args": args})
-
-            plugin = PluginWrapper(file, plugin_directory, self.plugin_path, plugin_emitted_event)
+            plugin = self.make_plugin(file, plugin_directory)
             if hasattr(self.context, "utilities") and plugin.name in await self.context.utilities.get_setting("disabled_plugins",[]):
                 plugin.disabled = True
                 self.plugins[plugin.name] = plugin

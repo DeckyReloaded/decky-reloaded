@@ -23,7 +23,7 @@ use tokio_rustls::rustls::{ClientConfig, RootCertStore};
 use crate::plugins::lock;
 
 const CONNECT: Duration = Duration::from_secs(30);
-const MAX_REDIRECTS: usize = 10;
+pub const MAX_REDIRECTS: usize = 10;
 
 // ---- addresses ----
 
@@ -35,10 +35,13 @@ pub struct Url {
     port: u16,
     /// Path and query.
     target: String,
+    /// User and password from the address, as the header that carries them.
+    login: Option<String>,
 }
 
 impl Url {
-    /// `None`: not http(s), or with something only the backend supports (a password, an IPv6 or non-ASCII host).
+    /// `None`: not http(s), or no host.
+    /// shortcut: a host that is not ASCII counts as none; needs IDNA tables, worth them once a plugin asks such a one
     pub fn parse(text: &str) -> Option<Self> {
         let (scheme, rest) = text.trim().split_once("://")?;
         let tls = match scheme.to_ascii_lowercase().as_str() {
@@ -48,16 +51,38 @@ impl Url {
         };
         let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
         let (authority, target) = rest.split_at(end);
-        let (host, port) = match authority.split_once(':') {
-            Some((host, port)) => (host, port.parse().ok()?),
-            None => (authority, if tls { 443 } else { 80 }),
+        let (login, authority) = match authority.rsplit_once('@') {
+            Some((login, authority)) => (Some(login), authority),
+            None => (None, authority),
         };
-        let valid = |c: char| c.is_ascii_alphanumeric() || "-._".contains(c);
-        (!host.is_empty() && host.chars().all(valid)).then(|| Self {
+        let (host, port) = match authority.strip_prefix('[') {
+            Some(rest) => {
+                let (host, port) = rest.split_once(']')?;
+                host.parse::<std::net::Ipv6Addr>().ok()?;
+                match port {
+                    "" => (host, ""),
+                    port => (host, port.strip_prefix(':')?),
+                }
+            }
+            None => {
+                let (host, port) = authority.split_once(':').unwrap_or((authority, ""));
+                let valid = |c: char| c.is_ascii_alphanumeric() || "-._".contains(c);
+                if host.is_empty() || !host.chars().all(valid) {
+                    return None;
+                }
+                (host, port)
+            }
+        };
+        Some(Self {
             tls,
             host: host.to_ascii_lowercase(),
-            port,
+            port: match port {
+                "" if tls => 443,
+                "" => 80,
+                port => port.parse().ok()?,
+            },
             target: normalize(target),
+            login: login.map(basic),
         })
     }
 
@@ -84,16 +109,36 @@ impl Url {
     }
 
     fn host_header(&self) -> String {
+        let host = match self.host.contains(':') {
+            true => format!("[{}]", self.host),
+            false => self.host.clone(),
+        };
         match (self.tls, self.port) {
-            (true, 443) | (false, 80) => self.host.clone(),
-            (_, port) => format!("{}:{port}", self.host),
+            (true, 443) | (false, 80) => host,
+            (_, port) => format!("{host}:{port}"),
         }
     }
+}
 
-    /// `.local` names are found over mDNS by the system's resolver, which a static binary does not have.
-    pub fn needs_system_resolver(&self) -> bool {
-        self.host.ends_with(".local")
+/// The header for `user:password`, each percent-encoded.
+fn basic(login: &str) -> String {
+    let (user, password) = login.split_once(':').unwrap_or((login, ""));
+    let mut plain = decoded(user);
+    plain.push(b':');
+    plain.extend(decoded(password));
+    format!("Basic {}", data_encoding::BASE64.encode(&plain))
+}
+
+fn decoded(text: &str) -> Vec<u8> {
+    let bytes = text.as_bytes();
+    let (mut out, mut i) = (vec![], 0);
+    while i < bytes.len() {
+        let escaped = text.get(i + 1..i + 3).filter(|_| bytes[i] == b'%');
+        let escaped = escaped.and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        out.push(escaped.unwrap_or(bytes[i]));
+        i += if escaped.is_some() { 3 } else { 1 };
     }
+    out
 }
 
 fn normalize(target: &str) -> String {
@@ -216,20 +261,27 @@ impl Client {
         })
     }
 
-    /// Follows redirects like aiohttp. Every request has its own connection.
+    /// Follows redirects like aiohttp; with `None` the redirect is the reply. Every request has its own connection.
     pub async fn send(
         &self,
         mut method: Method,
         mut url: Url,
         mut headers: HeaderMap,
         mut body: Bytes,
+        max_redirects: Option<usize>,
     ) -> Result<Reply, Failure> {
         // shortcut: cookies set on the way go back only to the same host, not to other hosts of the domain; a full
         // cookie jar once a plugin's login needs it
         let mut cookies: Vec<(String, String)> = vec![];
         let own = headers.remove(header::COOKIE);
         let own = own.as_ref().and_then(|c| c.to_str().ok());
-        for _ in 0..=MAX_REDIRECTS {
+        for _ in 0..=max_redirects.unwrap_or(0) {
+            if let Some(login) = &url.login
+                && !headers.contains_key(header::AUTHORIZATION)
+                && let Ok(login) = HeaderValue::from_str(login)
+            {
+                headers.insert(header::AUTHORIZATION, login);
+            }
             let mut now = headers.clone();
             let same_host = cookies.iter().filter(|(host, _)| *host == url.host);
             let sent: Vec<&str> = own
@@ -245,11 +297,9 @@ impl Client {
                 .send_once(method.clone(), &url, now, body.clone())
                 .await?;
             let status = reply.status.as_u16();
-            let Some(location) = reply
-                .headers
-                .get(header::LOCATION)
-                .filter(|_| matches!(status, 301 | 302 | 303 | 307 | 308))
-            else {
+            let Some(location) = reply.headers.get(header::LOCATION).filter(|_| {
+                max_redirects.is_some() && matches!(status, 301 | 302 | 303 | 307 | 308)
+            }) else {
                 return Ok(reply);
             };
             let is_address = url.host.parse::<std::net::IpAddr>().is_ok();
@@ -361,10 +411,37 @@ fn cpu_supported() -> bool {
     false
 }
 
+/// A static program only asks the DNS server. Names the system finds in other ways, `.local` ones over mDNS for one, it
+/// asks the system's own program for.
+async fn lookup(host: &str, port: u16) -> io::Result<Vec<SocketAddr>> {
+    let mut asked = Err(io::ErrorKind::NotFound.into());
+    if !host.ends_with(".local") {
+        asked = tokio::net::lookup_host((host, port)).await;
+    }
+    let error = match asked {
+        Ok(addresses) => return Ok(addresses.collect()),
+        Err(e) => e,
+    };
+    let found = crate::system::run("getent", &["ahosts", "--", host]).await;
+    let mut addresses = vec![];
+    for line in found.unwrap_or_default().lines() {
+        let address = line.split_whitespace().next().and_then(|a| a.parse().ok());
+        if let Some(address) = address.map(|ip| SocketAddr::new(ip, port))
+            && !addresses.contains(&address)
+        {
+            addresses.push(address);
+        }
+    }
+    match addresses.is_empty() {
+        true => Err(error),
+        false => Ok(addresses),
+    }
+}
+
 /// The first address that answers; the next one starts when one fails or after 250 ms, so a broken IPv6 route does
 /// not cost the whole timeout.
 async fn connect(host: &str, port: u16) -> io::Result<TcpStream> {
-    let addresses: Vec<SocketAddr> = tokio::net::lookup_host((host, port)).await?.collect();
+    let addresses = lookup(host, port).await?;
     let mut attempts = tokio::task::JoinSet::new();
     let mut last = io::Error::new(io::ErrorKind::NotFound, "no address found");
     for address in addresses {
@@ -517,13 +594,27 @@ mod tests {
         for other in [
             "ftp://a.b/",
             "a.b/x",
-            "https://u:p@a.b/",
-            "https://[::1]/",
             "https://ż.pl/",
+            "https://[a.b]/",
+            "https://[::1]x/",
+            "https://u:p@/",
+            "https://a.b:c/",
             "https://",
         ] {
             assert_eq!(Url::parse(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn addresses_with_a_password_and_of_ipv6() {
+        let url = Url::parse("http://me:p%40ss:%C5%BC@[FE80::1]:8123/x").unwrap();
+        assert_eq!((url.host.as_str(), url.port), ("fe80::1", 8123));
+        assert_eq!(url.host_header(), "[fe80::1]:8123");
+        let login = "bWU6cEBzczrFvA=="; // me:p@ss:ż
+        assert_eq!(url.login, Some(format!("Basic {login}")));
+        let url = Url::parse("https://token@[::1]").unwrap();
+        assert_eq!((url.host_header(), url.port), ("[::1]".into(), 443));
+        assert_eq!(url.login.unwrap(), "Basic dG9rZW46"); // token:
     }
 
     #[test]

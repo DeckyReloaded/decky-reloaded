@@ -142,7 +142,8 @@ async def calls(call: Callable[..., Awaitable[Any]], server: str) -> dict[str, A
     out: dict[str, Any] = {}
 
     async def request(name: str, method: str, target: str, *options: Any) -> None:
-        answer = await call("utilities/http_request", method, server + target, *options)
+        address = server.replace("//", "//me:p%40ss@") if name == "password" else server
+        answer = await call("utilities/http_request", method, address + target, *options)
         if "result" in answer:
             answer["result"] = tidy(answer["result"], server)
         else:
@@ -158,6 +159,13 @@ async def calls(call: Callable[..., Awaitable[Any]], server: str) -> dict[str, A
     await request("form", "POST", "/echo", {"data": {"a": "ż"}})
     await request("unknown_option", "GET", "/echo", {"credentials": "include"})
     await request("timeout_null", "GET", "/echo", {}, None)
+    await request("timeout_zero", "GET", "/echo", {}, 0)
+    await request("timeout_part", "GET", "/echo", {}, 2.5)
+    await request("cookies", "GET", "/echo", {"cookies": {"a": "1", "b": "x"}})
+    await request("params_text", "GET", "/echo", {"params": "a=1&b=2"})
+    await request("stay", "GET", "/redirect/302?to=/echo", {"allow_redirects": False})
+    await request("password", "GET", "/echo")
+    await request("two_redirects", "GET", "/loop", {"max_redirects": 2})
     for name in ("gzip", "deflate", "raw-deflate", "latin2", "stream", "status", "empty"):
         await request(name, "GET", "/" + name)
     await request("not_text", "GET", "/binary")

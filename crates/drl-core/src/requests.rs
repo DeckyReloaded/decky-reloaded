@@ -10,7 +10,8 @@ use hyper::header::{self, HeaderMap, HeaderName, HeaderValue};
 use hyper::{Method, Request, Response, StatusCode};
 use serde_json::{Map, Value, json};
 
-use crate::net::{Client, Failure, Url, hex};
+use crate::legacy::truthy;
+use crate::net::{Client, Failure, MAX_REDIRECTS, Url, hex};
 use crate::routes::RouteError;
 use crate::{Body, plain, strip_hop_by_hop};
 
@@ -47,8 +48,7 @@ pub async fn fetch(
     let url = query_value(query, "auth")
         .filter(|token| *token == identity.token)
         .and_then(|_| query_value(query, "fetch_url"))
-        .and_then(|url| Url::parse(&unquote(&url, false))) // decoded twice, as in Decky
-        .filter(|url| !url.needs_system_resolver());
+        .and_then(|url| Url::parse(&unquote(&url, false))); // decoded twice, as in Decky
     let known = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD"];
     let (Some(url), true) = (url, known.contains(&request.method().as_str())) else {
         return Err(request);
@@ -61,7 +61,7 @@ pub async fn fetch(
         Ok(body) => body.to_bytes(),
         Err(_) => return Ok(plain(StatusCode::BAD_REQUEST, "Bad Request")),
     };
-    let sending = client.send(method, url, headers, body);
+    let sending = client.send(method, url, headers, body, Some(MAX_REDIRECTS));
     let reply = match tokio::time::timeout(TOTAL, sending).await {
         Ok(Ok(reply)) => reply,
         failed => {
@@ -192,6 +192,19 @@ pub(crate) fn allow_steam(headers: &mut HeaderMap, origin: Option<HeaderValue>) 
 
 // ---- utilities/http_request ----
 
+/// The options of aiohttp's `request` the core knows.
+const KNOWN: [&str; 7] = [
+    "headers",
+    "data",
+    "json",
+    "params",
+    "cookies",
+    "allow_redirects",
+    "max_redirects",
+];
+/// A timeout of 0 is none.
+const NO_LIMIT: Duration = Duration::from_secs(u32::MAX as u64);
+
 /// A call the core can make the way aiohttp does; with any other option or address the backend makes it.
 pub struct Call {
     method: Method,
@@ -199,6 +212,8 @@ pub struct Call {
     headers: HeaderMap,
     body: Bytes,
     total: Duration,
+    /// `None`: a redirect is the answer.
+    max_redirects: Option<usize>,
 }
 
 impl Call {
@@ -212,7 +227,13 @@ impl Call {
         let total = self.total;
         let reply = async {
             let reply = client
-                .send(self.method, self.url, self.headers, self.body)
+                .send(
+                    self.method,
+                    self.url,
+                    self.headers,
+                    self.body,
+                    self.max_redirects,
+                )
                 .await?;
             let body = reply.body.collect().await;
             let body = body.map_err(|e| Failure::new("ClientPayloadError", e))?;
@@ -233,16 +254,22 @@ impl Call {
         };
         let none = Map::new();
         let options = options.map_or(Some(&none), Value::as_object)?;
-        if options
-            .keys()
-            .any(|k| !["headers", "data", "json", "params"].contains(&k.as_str()))
-        {
+        if options.keys().any(|k| !KNOWN.contains(&k.as_str())) {
             return None;
         }
         let given = |key: &str| options.get(key).filter(|v| !v.is_null());
         let total = match timeout {
             None | Some(Value::Null) => TOTAL,
-            Some(seconds) => Duration::from_secs(seconds.as_u64().filter(|s| *s > 0)?),
+            Some(seconds) => match seconds.as_f64().filter(|s| *s >= 0.0)? {
+                0.0 => NO_LIMIT,
+                seconds => {
+                    Duration::try_from_secs_f64(seconds).map_or(NO_LIMIT, |t| t.min(NO_LIMIT))
+                }
+            },
+        };
+        let max_redirects = match given("max_redirects") {
+            None => MAX_REDIRECTS,
+            Some(max) => max.as_u64()?.min(100) as usize,
         };
         let mut headers = HeaderMap::new();
         if let Some(given) = given("headers") {
@@ -251,11 +278,32 @@ impl Call {
                 headers.insert(name, HeaderValue::from_str(value.as_str()?).ok()?);
             }
         }
-        if let Some(encodings) = headers.get(header::ACCEPT_ENCODING) {
-            let readable = |e: &str| ["gzip", "deflate", "identity"].contains(&e.trim());
-            if !encodings.to_str().ok()?.split(',').all(readable) {
-                return None;
-            }
+        if let Some(encodings) = headers.get_mut(header::ACCEPT_ENCODING) {
+            // often copied from a browser; what the core cannot unpack it does not ask for
+            let wanted = encodings.to_str().ok()?.split(',').map(str::trim);
+            let readable = wanted.filter(|e| {
+                let name = e.split(';').next().unwrap_or_default().trim_end();
+                ["gzip", "deflate", "identity"].contains(&name)
+            });
+            let readable = readable.collect::<Vec<_>>().join(", ");
+            *encodings = match readable.is_empty() {
+                true => HeaderValue::from_static("identity"),
+                false => HeaderValue::from_str(&readable).ok()?,
+            };
+        }
+        if let Some(cookies) = given("cookies") {
+            let pairs = cookies.as_object()?.iter().map(|(name, value)| {
+                let value = value
+                    .as_str()
+                    .map_or_else(|| value.to_string(), str::to_owned);
+                format!("{name}={value}")
+            });
+            let own = headers
+                .get(header::COOKIE)
+                .and_then(|c| c.to_str().ok())
+                .map(str::to_owned);
+            let all = own.into_iter().chain(pairs).collect::<Vec<_>>().join("; ");
+            headers.insert(header::COOKIE, HeaderValue::from_str(&all).ok()?);
         }
         let (body, kind): (Bytes, _) = match (given("data"), given("json")) {
             (None, None) => (Bytes::new(), None),
@@ -279,17 +327,25 @@ impl Call {
             Some(params) => {
                 let url = url.split('#').next().unwrap_or_default();
                 let sign = if url.contains('?') { '&' } else { '?' };
-                format!("{url}{sign}{}", form_text(params.as_object()?)?)
+                let params = match params {
+                    Value::String(params) => params.clone(),
+                    params => form_text(params.as_object()?)?,
+                };
+                format!("{url}{sign}{params}")
             }
         };
         let agent = HeaderValue::from_str(user_agent).ok()?;
         headers.entry(header::USER_AGENT).or_insert(agent);
         Some(Self {
             method: method.to_ascii_uppercase().parse().ok()?,
-            url: Url::parse(&url).filter(|url| !url.needs_system_resolver())?,
+            url: Url::parse(&url)?,
             headers: with_defaults(headers),
             body,
             total,
+            max_redirects: options
+                .get("allow_redirects")
+                .is_none_or(truthy)
+                .then_some(max_redirects),
         })
     }
 
@@ -306,7 +362,13 @@ impl Call {
 
     async fn reply(self, client: &Client) -> Result<Value, Failure> {
         let reply = client
-            .send(self.method, self.url, self.headers, self.body)
+            .send(
+                self.method,
+                self.url,
+                self.headers,
+                self.body,
+                self.max_redirects,
+            )
             .await?;
         let body = reply.body.collect().await;
         let body = body.map_err(|e| Failure::new("ClientPayloadError", e))?;
@@ -426,7 +488,6 @@ mod tests {
             json!({"params": {"a": true}}),
             json!({"credentials": "include"}),
             json!({"headers": {"X-A": 1}}),
-            json!({"headers": {"Accept-Encoding": "br"}}),
             json!({"data": ["1"]}),
             json!({"data": "1", "json": 1}),
         ] {
@@ -436,7 +497,19 @@ mod tests {
             );
         }
         assert!(parse(json!(["GET"])).is_none());
-        assert!(parse(json!(["GET", "http://printer.local/"])).is_none());
+        assert!(parse(json!(["GET", "http://printer.local/"])).is_some());
+        let options = json!({
+            "cookies": {"a": "1", "b": 2}, "allow_redirects": false,
+            "headers": {"Accept-Encoding": "gzip;q=1, br, zstd", "Cookie": "c=3"},
+        });
+        let ok = parse(json!(["GET", "https://a.b/", options, 0.5])).unwrap();
+        assert_eq!(ok.headers["cookie"], "c=3; a=1; b=2");
+        assert_eq!(ok.headers["accept-encoding"], "gzip;q=1");
+        assert_eq!((ok.max_redirects, ok.total.as_millis()), (None, 500));
+        let options = json!({"headers": {"Accept-Encoding": "br"}, "max_redirects": 2});
+        let ok = parse(json!(["GET", "https://a.b/", options, 0])).unwrap();
+        assert_eq!(ok.headers["accept-encoding"], "identity");
+        assert_eq!((ok.max_redirects, ok.total), (Some(2), NO_LIMIT));
     }
 
     #[test]

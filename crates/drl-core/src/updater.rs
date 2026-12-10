@@ -479,7 +479,13 @@ async fn get(
     let version = HeaderValue::from_static("2022-11-28");
     headers.insert("x-github-api-version", version);
     let stalled = |_| "the server stopped answering".to_owned();
-    let reply = client.send(Method::GET, address, headers, Default::default());
+    let reply = client.send(
+        Method::GET,
+        address,
+        headers,
+        Default::default(),
+        Some(crate::net::MAX_REDIRECTS),
+    );
     let reply = tokio::time::timeout(STALLED, reply)
         .await
         .map_err(stalled)?;

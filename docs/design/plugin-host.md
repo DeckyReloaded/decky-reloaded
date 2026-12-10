@@ -35,7 +35,7 @@ is only the host.
 | 4 | plugin list and load order, enable/disable, `loader/*` | starts/stops plugins when told | done |
 | 5 | installer, updater, sources, remaining `utilities/*` (incl. `http_request`/`/fetch`): [installer.md](installer.md) | the same as a fallback, until step 7 | done |
 | 6 | CDP injection into Steam, WebSocket auth, HTTP files of the frontend: [steam.md](steam.md) | the same as a fallback, until step 7 | done |
-| 7 | starts the host itself (embedded CPython), no PyInstaller: [python-host.md](python-host.md) | host only | piece a |
+| 7 | starts the host itself (embedded CPython), no PyInstaller: [python-host.md](python-host.md) | host only | pieces a, b |
 
 Supervisor work not tied to a step: resource limits, cleanup of plugins' child processes, safe mode (plan §4); they
 need the core to start plugin processes itself, so they come with or after step 4.

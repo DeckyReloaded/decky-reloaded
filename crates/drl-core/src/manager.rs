@@ -6,6 +6,8 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+#[cfg(target_os = "linux")]
+use std::time::Duration;
 use std::time::Instant;
 
 use drl_settings::Settings;
@@ -20,6 +22,7 @@ use crate::plugins::{CRASHED, Processes, STOPPED, lock};
 use crate::requests::Identity;
 use crate::routes::RouteError;
 use crate::supervisor::{DELAYS, Decision, PluginStates, Supervisor};
+use crate::system::Task;
 use crate::ws::reply;
 
 type Pending = HashMap<u64, oneshot::Sender<Result<(), String>>>;
@@ -302,7 +305,15 @@ impl Manager {
         };
         let name = plugin.name.clone();
         let disabled = self.is_disabled(&name);
-        if why == Why::FileChanged && !disabled && !plugin.debug && self.folder(&name).is_some() {
+        let loaded = {
+            let state = lock(&self.state);
+            let found = state.list.iter().find(|(p, _)| p.name == name);
+            found.map(|(p, _)| p.changed)
+        };
+        if why == Why::FileChanged && loaded == Some(plugin.changed) {
+            return; // installed or reloaded just now
+        }
+        if why == Why::FileChanged && !disabled && !plugin.debug && loaded.is_some() {
             return eprintln!(
                 "core: Plugin {name} is already loaded and has requested to not be re-loaded"
             );
@@ -535,6 +546,16 @@ impl Manager {
         {
             eprintln!("core: cannot prepare the plugins folder: {e}");
         }
+        if self.hosted() {
+            let debugging = self.settings(|s| s.get("cef_forward") == Some(&true.into()));
+            let route = match debugging {
+                Some(true) => "utilities/allow_remote_debugging",
+                _ => "utilities/disallow_remote_debugging",
+            };
+            if let Some(task) = Task::of(route) {
+                tokio::spawn(task.run());
+            }
+        }
         loop {
             let next = lock(&self.state)
                 .to_start
@@ -576,8 +597,51 @@ impl Manager {
         {
             crate::updater::channel(&self, &identity.version);
         }
+        #[cfg(target_os = "linux")]
+        if self.hosted() && std::env::var("LIVE_RELOAD").map_or(true, |v| v == "1") {
+            tokio::spawn(self.clone().reload_changed());
+        }
         // the backend opens its port now, so nobody sees half of the plugins
         backend.send(&json!({"type": "plugins_started"}));
+    }
+
+    /// Loads plugins again when their files change, and new ones. Not in the first seconds, as in Decky.
+    #[cfg(target_os = "linux")]
+    async fn reload_changed(self) {
+        const START: Duration = Duration::from_secs(10);
+        /// A plugin is copied file by file.
+        const QUIET: Duration = Duration::from_millis(500);
+        tokio::time::sleep(START).await;
+        let Some(plugins) = self.plugins_dir() else {
+            return;
+        };
+        let (send, mut changed) = mpsc::unbounded_channel();
+        if let Err(e) = crate::watcher::start(&plugins, send) {
+            return eprintln!("core: changes of plugin files are not noticed: {e}");
+        }
+        eprintln!("core: Hot reload enabled");
+        while let Some(folder) = changed.recv().await {
+            let mut folders = vec![folder];
+            while let Ok(Some(folder)) = tokio::time::timeout(QUIET, changed.recv()).await {
+                if !folders.contains(&folder) {
+                    folders.push(folder);
+                }
+            }
+            for folder in folders {
+                if !plugins.join(&folder).join("plugin.json").is_file() {
+                    continue;
+                }
+                match installed::read(&plugins, &folder) {
+                    Ok(plugin) => {
+                        let me = self.clone();
+                        self.queue(&plugin.name, async move {
+                            me.load(&folder, Why::FileChanged).await;
+                        });
+                    }
+                    Err(e) => eprintln!("core: Could not load {folder}: {e}"),
+                }
+            }
+        }
     }
 
     pub fn on_message(&self, backend: &Arc<Backend>, msg: &Value) {

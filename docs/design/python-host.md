@@ -1,6 +1,6 @@
 # The Python host: a whole CPython instead of PyInstaller
 
-Step 7 of [plugin-host.md](plugin-host.md). Status: piece a is done: the core runs plugins through
+Step 7 of [plugin-host.md](plugin-host.md). Status: pieces a and b are done: the core runs plugins through
 the host (`forkhost.py`) when it is started with `backend/host.py` instead of `main.py`. The old backend is still the default.
 
 After this step the core does everything but run plugins. Python is left with one small program, the host, which forks a
@@ -91,7 +91,7 @@ from [plugin-host.md](plugin-host.md), "Channel", protocol 4:
 
 | direction | type | fields | effect |
 |---|---|---|---|
-| host → core | `hello` | `protocol: 4`, `python`; until piece b also what the backend told: `token`, `user_agent`, `files`, `version`, `repo`, `branch`, `pr` | ready |
+| host → core | `hello` | `protocol: 4`, `python`; also what the backend told: `token`, `user_agent`, `files`, `version`, `repo`, `branch`, `pr` | ready |
 | core → host | `start` | `id`, `name`, `flags`, `file` (its `main.py`), `folder`, `plugins` (the folder of all plugins), `version`, `author`, `api_version` | forks the plugin |
 | core → host | `stop` | `pid` | SIGTERM, SIGKILL after 5 s |
 | host → core | `plugin_started`, `plugin_exited` | as in version 3, the first with the `id` of `start` | |
@@ -109,9 +109,8 @@ from [plugin-host.md](plugin-host.md), "Channel", protocol 4:
 | From the backend | Note |
 |---|---|
 | a plugin's folders in `settings`, `data`, `logs`, owners and modes | same owners and modes, checked by the contract and full tests |
-| watching the plugins folder | `inotify`; starts 10 s after the start, only `dist/index.js` and `main.py`, as now |
+| watching the plugins folder | `inotify`; starts 10 s after the start, only `dist/index.js`, `main.py` and `plugin.json`; copied files make one reload, not one each (`watcher.rs`) |
 | remote debugging on or off at the start (`cef_forward`) | |
-| the token, version, user agent | the version is built in |
 | what the system's Python adds to `sys.path` | asked once, as the normal user |
 | every call it still answers | see below |
 
@@ -122,12 +121,19 @@ refusals were left: operations on a plugin that is not loaded, and calls to one 
 The test calls few of the routes, so odd arguments need tests of their own.
 
 Done with piece a, because the contract test needs it: the refusals (`refusals.rs`), Steam's CORS questions, regular expressions
-in the file picker, `params` and forms in `http_request`. Left for piece b, refused by the core with the host:
+in the file picker, `params` and forms in `http_request`. With piece b:
 
-- addresses ending in `.local` (found by the system's resolver, which a static program lacks), with a password, IPv6 or
-  not ASCII;
-- other options of `http_request` (`cookies`, `allow_redirects`, …) and `Accept-Encoding` with `br`;
-- arguments of an unusual type.
+- names the core's own resolver does not find, `.local` ones for example, are asked of the system's `getent`; addresses may have a
+  password or be IPv6;
+- `http_request` knows `cookies`, `allow_redirects`, `max_redirects`, `params` as a text and any timeout. From
+  `Accept-Encoding` it leaves out what it cannot unpack (`br`, `zstd`), so the server answers with something else;
+- a number or text where Decky's Python takes it for true or false.
+
+Still refused: hosts that are not ASCII, and the rarer options of aiohttp (`auth`, `ssl`, `proxy`, …).
+
+**What stays with the host.** The panel's files, the token and the version still come with its `hello`: it is there 0.25 s after
+the start, and the files are packed next to it in piece c. Building them into the core would make every build of
+the core need the panel built first.
 
 **Owners.** As root, Decky sets the modes of a plugin's files through links, so a link in a plugin's folder changes a
 file anywhere. The core never follows one there: it first takes the folder from the top, so the user cannot put a link in a
@@ -144,7 +150,7 @@ them.
 | Piece | What | Works alone |
 |---|---|---|
 | a. host: done | host program, protocol 4, plugin folders, `sys.path`, refusals | the old backend stays the default, the host when the core is given `host.py`; contract test with both, full test on a sample |
-| b. the rest | file watcher, start, built-in files, calls left over | no call reaches Python any more |
+| b. the rest: done | file watcher, remote debugging at the start, calls left over | no call reaches Python any more |
 | c. packing | building `python-…`, releases, installer, updater, unit; Decky's backend and PyInstaller are deleted | |
 | d. proof | memory and start before and after, the full test, parts A and B | |
 

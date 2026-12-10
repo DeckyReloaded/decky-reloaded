@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::time::SystemTime;
 
 use serde_json::{Map, Value};
 
@@ -24,6 +25,8 @@ pub struct Plugin {
     pub flags: Value,
     pub author: Value,
     pub api_version: Value,
+    /// When the files that make the plugin were changed: a change already loaded needs no reload.
+    pub changed: [Option<SystemTime>; 3],
 }
 
 impl Plugin {
@@ -74,6 +77,11 @@ pub fn read(dir: &Path, folder: &str) -> Result<Plugin, String> {
         flags,
         author,
         api_version: plugin.get("api_version").cloned().unwrap_or(0.into()),
+        changed: ["plugin.json", "main.py", "dist/index.js"].map(|file| {
+            fs::metadata(root.join(file))
+                .and_then(|meta| meta.modified())
+                .ok()
+        }),
     })
 }
 
@@ -162,9 +170,13 @@ mod tests {
         ];
         put(&dir, "new", &files);
         put(&dir, "old", &[("plugin.json", GOOD)]);
+        let plugin = read(&dir, "new").unwrap();
+        assert!(plugin.changed[0].is_some() && plugin.changed[2].is_none());
+        let changed = plugin.changed;
         assert_eq!(
-            read(&dir, "new").unwrap(),
+            plugin,
             Plugin {
+                changed,
                 folder: "new".into(),
                 name: "New".into(),
                 version: json!("1.2.3"),

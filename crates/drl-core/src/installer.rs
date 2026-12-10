@@ -16,6 +16,7 @@ use serde_json::{Map, Value, json};
 
 use crate::host_user;
 use crate::installed::{self, Plugin};
+use crate::legacy::truthy;
 use crate::manager::Manager;
 use crate::net::{Client, Url};
 use crate::owners;
@@ -50,12 +51,12 @@ impl Request {
     fn new(fields: [Option<&Value>; 5]) -> Option<Self> {
         let [artifact, name, version, hash, source] = fields;
         let text = |value: Option<&Value>, default: &str| match value {
-            None => Some(default.to_owned()),
+            None | Some(Value::Null) => Some(default.to_owned()),
+            Some(Value::Number(n)) => Some(n.to_string()),
             Some(value) => value.as_str().map(str::to_owned),
         };
         let artifact = text(artifact, "")?;
-        let reachable = |url: &str| Url::parse(url).is_some_and(|url| !url.needs_system_resolver());
-        if !artifact.starts_with("file://") && !reachable(&artifact) {
+        if !artifact.starts_with("file://") && Url::parse(&artifact).is_none() {
             return None;
         }
         Some(Self {
@@ -184,7 +185,7 @@ impl Installer {
             ("utilities/uninstall_plugin", [Value::String(name), rest @ ..]) => {
                 let remove_data = match rest {
                     [] => false,
-                    [Value::Bool(remove_data)] => *remove_data,
+                    [remove_data] => truthy(remove_data),
                     _ => return false,
                 };
                 let dir = self.manager.plugins_dir();
@@ -851,7 +852,7 @@ mod tests {
     }
 
     #[test]
-    fn requests_the_backend_must_handle() {
+    fn what_can_be_installed() {
         let new = |artifact: Value, hash: Value| {
             Request::new([Some(&artifact), None, None, Some(&hash), None])
         };
@@ -859,7 +860,7 @@ mod tests {
         assert_eq!((ok.name.as_str(), ok.version.as_str()), ("No name", "dev"));
         assert_eq!((ok.hash.as_str(), ok.source), ("", Value::Null));
         assert!(new(json!(""), json!("")).is_none());
-        assert!(new(json!("https://nas.local/x.zip"), json!("")).is_none());
+        assert!(new(json!("https://nas.local/x.zip"), json!("")).is_some());
         assert!(new(json!(1), json!("")).is_none());
         assert!(new(json!("file:///x"), json!(true)).is_none());
     }

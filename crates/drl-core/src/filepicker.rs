@@ -8,7 +8,7 @@ use std::time::UNIX_EPOCH;
 
 use serde_json::{Value, json};
 
-use crate::legacy::python_repr;
+use crate::legacy::{python_repr, truthy};
 use crate::routes::RouteError;
 
 pub struct Query {
@@ -35,11 +35,7 @@ pub fn parse(args: &[Value]) -> Option<Query> {
         Value::String(s) => Some(Some(s.clone())),
         _ => None,
     };
-    let flag = |i: usize, default: bool| match args.get(i) {
-        None => Some(default),
-        Some(Value::Bool(b)) => Some(*b),
-        _ => None,
-    };
+    let flag = |i: usize, default: bool| args.get(i).map_or(default, truthy);
     let int = |i: usize, default: u64, min: u64| match args.get(i) {
         None => Some(default),
         Some(v) => v.as_u64().filter(|n| *n >= min),
@@ -64,10 +60,10 @@ pub fn parse(args: &[Value]) -> Option<Query> {
     let filter_for = opt_str(arg(6))?;
     Some(Query {
         path: opt_str(arg(0))?,
-        include_files: flag(1, true)?,
-        include_folders: flag(2, true)?,
+        include_files: flag(1, true),
+        include_folders: flag(2, true),
         include_ext,
-        include_hidden: flag(4, false)?,
+        include_hidden: flag(4, false),
         order,
         ascending_flag,
         filter_for,
@@ -290,7 +286,8 @@ mod tests {
         ];
         assert!(parse(&all).is_some());
         assert!(parse(&[json!(1)]).is_none()); // path of another type
-        assert!(parse(&after(1, json!(1))).is_none()); // a number for a flag
+        assert!(!parse(&after(1, json!(0))).unwrap().include_files); // as in Python
+        assert!(parse(&after(1, json!(1))).unwrap().include_files);
         assert!(parse(&after(5, json!("name"))).is_none()); // no "_" in order_by
         assert!(parse(&after(7, json!(0))).is_none()); // page 0
     }

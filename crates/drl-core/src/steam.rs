@@ -17,6 +17,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::AbortHandle;
 use tokio_tungstenite::tungstenite::Message;
 
+use crate::legacy::truthy;
 use crate::manager::Manager;
 use crate::net::{self, Client};
 use crate::plugins::lock;
@@ -99,10 +100,9 @@ impl Steam {
         args: &[Value],
     ) -> Option<impl Future<Output = Result<Value, RouteError>> + Send + 'static + use<>> {
         let call = match (route, args) {
-            (
-                "utilities/execute_in_tab",
-                [Value::String(tab), Value::Bool(wait), Value::String(code)],
-            ) => Ask::Execute(tab.clone(), *wait, code.clone()),
+            ("utilities/execute_in_tab", [Value::String(tab), wait, Value::String(code)]) => {
+                Ask::Execute(tab.clone(), truthy(wait), code.clone())
+            }
             ("utilities/inject_css_into_tab", [Value::String(tab), Value::String(css)]) => {
                 Ask::AddCss(tab.clone(), css.clone())
             }

@@ -23,6 +23,8 @@ pub mod steam;
 pub mod supervisor;
 mod system;
 pub mod updater;
+#[cfg(target_os = "linux")]
+mod watcher;
 pub mod ws;
 
 use std::convert::Infallible;

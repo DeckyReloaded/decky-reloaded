@@ -124,6 +124,18 @@ fn python_name(name: &str) -> String {
     format!("Utilities.{name}{suffix}()")
 }
 
+/// What Python takes for yes.
+pub(crate) fn truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(yes) => *yes,
+        Value::Number(n) => n.as_f64() != Some(0.0),
+        Value::String(text) => !text.is_empty(),
+        Value::Array(list) => !list.is_empty(),
+        Value::Object(map) => !map.is_empty(),
+    }
+}
+
 /// A text as Python shows it in errors.
 pub(crate) fn python_repr(text: &str) -> String {
     let text = text.replace('\\', "\\\\");

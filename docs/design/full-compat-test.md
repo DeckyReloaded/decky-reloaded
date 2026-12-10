@@ -140,6 +140,9 @@ other four fail because of their own code; nothing in them depends on the loader
 Safe mode did not help with the last one, as Steam's window hung and did not close. Since then the core restarts a window that hangs
 ([steam.md](steam.md)).
 
+The same day on the Steam beta (client 1796769581, the build with ES modules), DeckyReloaded `9e8f954`: all 19 installed panels,
+the settings, the store and safe mode after a window that hangs work as on stable.
+
 ## What it does not prove
 
 - Plugin functions that need the network, a game, SteamOS services or hardware are only started, not exercised.

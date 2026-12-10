@@ -60,6 +60,361 @@
   "iife_add": {
     "result": 2
   },
+  "install": {
+    "asked": [
+      {
+        "result": null
+      },
+      {
+        "args": [
+          "DRL Compat Zip",
+          "1.0.0",
+          "<id>",
+          "<hash>",
+          0
+        ],
+        "event": "loader/add_plugin_install_prompt"
+      },
+      {
+        "result": null
+      },
+      {
+        "args": [
+          "DRL Compat Zip",
+          "1.1.0",
+          "<id>",
+          "<hash>",
+          0
+        ],
+        "event": "loader/add_plugin_install_prompt"
+      },
+      {
+        "result": null
+      },
+      {
+        "args": [
+          "DRL Compat Other",
+          "0.1",
+          "<id>",
+          "<hash>",
+          0
+        ],
+        "event": "loader/add_plugin_install_prompt"
+      },
+      {
+        "result": null
+      },
+      {
+        "args": [
+          "<id>",
+          [
+            {
+              "artifact": "<server>/one.zip",
+              "hash": "<hash>",
+              "install_type": 0,
+              "name": "DRL Compat Zip",
+              "version": "1.0.0"
+            },
+            {
+              "artifact": "<server>/other.zip",
+              "hash": "<hash>",
+              "install_type": 0,
+              "name": "DRL Compat Other",
+              "version": "0.1"
+            }
+          ]
+        ],
+        "event": "loader/add_multiple_plugins_install_prompt"
+      },
+      {
+        "result": null
+      },
+      {
+        "args": [
+          "other",
+          "dev",
+          "<id>",
+          "",
+          0
+        ],
+        "event": "loader/add_plugin_install_prompt"
+      }
+    ],
+    "call": {
+      "result": 5
+    },
+    "cancelled": {
+      "result": null
+    },
+    "confirmed_twice": "KeyError",
+    "extra": "1.0.0",
+    "files": [
+      "bin drwxr-xr-x",
+      "bin/tool -rw-r--r--",
+      "dist drwxr-xr-x",
+      "dist/index.js -rw-r--r--",
+      "empty drwxr-xr-x",
+      "main.py -rw-r--r--",
+      "package.json -rw-r--r--",
+      "plugin.json -rw-r--r--",
+      "py_modules drwxr-xr-x",
+      "py_modules/compat_probe.py -rw-r--r--"
+    ],
+    "installed": {
+      "answer": {
+        "result": null
+      },
+      "events": [
+        {
+          "args": [
+            "DRL Compat Zip",
+            "1.0.0",
+            1,
+            true,
+            15000
+          ],
+          "event": "loader/import_plugin"
+        },
+        {
+          "args": [
+            "DRL Compat Zip"
+          ],
+          "event": "loader/plugin_download_finish"
+        },
+        {
+          "args": [
+            "DRL Compat Zip"
+          ],
+          "event": "loader/plugin_download_start"
+        }
+      ],
+      "plugins": [
+        {
+          "disabled": false,
+          "load_type": 1,
+          "name": "DRL Compat Zip",
+          "version": "1.0.0"
+        }
+      ],
+      "progress": [
+        "Store.download_progress_info.download_remote",
+        "Store.download_progress_info.download_zip",
+        "Store.download_progress_info.increment_count",
+        "Store.download_progress_info.installing_plugin",
+        "Store.download_progress_info.parse_zip",
+        "Store.download_progress_info.start"
+      ]
+    },
+    "left": [
+      "compat-iife",
+      "compat-noversion",
+      "compat-passive",
+      "compat-root",
+      "compat-v0",
+      "extra"
+    ],
+    "name_from_zip": {
+      "answer": {
+        "result": null
+      },
+      "events": [
+        {
+          "args": [
+            "DRL Compat Other",
+            "0.1",
+            1,
+            true,
+            15000
+          ],
+          "event": "loader/import_plugin"
+        },
+        {
+          "args": [
+            "DRL Compat Other"
+          ],
+          "event": "loader/plugin_download_finish"
+        },
+        {
+          "args": [
+            "other"
+          ],
+          "event": "loader/plugin_download_start"
+        }
+      ],
+      "plugins": [
+        {
+          "disabled": false,
+          "load_type": 1,
+          "name": "DRL Compat Other",
+          "version": "0.1"
+        },
+        {
+          "disabled": false,
+          "load_type": 1,
+          "name": "DRL Compat Zip",
+          "version": "1.0.0"
+        }
+      ],
+      "progress": [
+        "Store.download_progress_info.download_remote",
+        "Store.download_progress_info.download_zip",
+        "Store.download_progress_info.increment_count",
+        "Store.download_progress_info.installing_plugin",
+        "Store.download_progress_info.parse_zip",
+        "Store.download_progress_info.start"
+      ]
+    },
+    "several": {
+      "answer": {
+        "result": null
+      },
+      "events": [
+        {
+          "args": [
+            "DRL Compat Other",
+            "0.1",
+            1,
+            true,
+            15000
+          ],
+          "event": "loader/import_plugin"
+        },
+        {
+          "args": [
+            "DRL Compat Zip",
+            "1.0.0",
+            1,
+            true,
+            15000
+          ],
+          "event": "loader/import_plugin"
+        },
+        {
+          "args": [
+            "DRL Compat Other"
+          ],
+          "event": "loader/plugin_download_finish"
+        },
+        {
+          "args": [
+            "DRL Compat Zip"
+          ],
+          "event": "loader/plugin_download_finish"
+        },
+        {
+          "args": [
+            "DRL Compat Other"
+          ],
+          "event": "loader/plugin_download_start"
+        },
+        {
+          "args": [
+            "DRL Compat Zip"
+          ],
+          "event": "loader/plugin_download_start"
+        }
+      ],
+      "plugins": [
+        {
+          "disabled": false,
+          "load_type": 1,
+          "name": "DRL Compat Other",
+          "version": "0.1"
+        },
+        {
+          "disabled": false,
+          "load_type": 1,
+          "name": "DRL Compat Zip",
+          "version": "1.0.0"
+        }
+      ],
+      "progress": [
+        "Store.download_progress_info.download_remote",
+        "Store.download_progress_info.download_zip",
+        "Store.download_progress_info.increment_count",
+        "Store.download_progress_info.installing_plugin",
+        "Store.download_progress_info.parse_zip",
+        "Store.download_progress_info.start"
+      ]
+    },
+    "tool": true,
+    "uninstalled": [
+      {
+        "result": null
+      },
+      []
+    ],
+    "uninstalled_other": [
+      {
+        "result": null
+      },
+      [
+        {
+          "disabled": false,
+          "load_type": 1,
+          "name": "DRL Compat Zip",
+          "version": "1.0.0"
+        }
+      ]
+    ],
+    "uninstalled_twice": "AssertionError",
+    "updated": {
+      "answer": {
+        "result": null
+      },
+      "events": [
+        {
+          "args": [
+            "DRL Compat Zip",
+            "1.1.0",
+            1,
+            true,
+            15000
+          ],
+          "event": "loader/import_plugin"
+        },
+        {
+          "args": [
+            "DRL Compat Zip"
+          ],
+          "event": "loader/plugin_download_finish"
+        },
+        {
+          "args": [
+            "DRL Compat Zip"
+          ],
+          "event": "loader/plugin_download_start"
+        },
+        {
+          "args": [
+            "DRL Compat Zip"
+          ],
+          "event": "loader/unload_plugin"
+        }
+      ],
+      "plugins": [
+        {
+          "disabled": false,
+          "load_type": 1,
+          "name": "DRL Compat Zip",
+          "version": "1.1.0"
+        }
+      ],
+      "progress": [
+        "Store.download_progress_info.download_remote",
+        "Store.download_progress_info.download_zip",
+        "Store.download_progress_info.increment_count",
+        "Store.download_progress_info.installing_plugin",
+        "Store.download_progress_info.parse_zip",
+        "Store.download_progress_info.start",
+        "Store.download_progress_info.uninstalling_previous"
+      ]
+    },
+    "updated_call": {
+      "result": 7
+    },
+    "updated_files": true
+  },
   "legacy_utility": {
     "result": {
       "result": "pong",
@@ -70,6 +425,16 @@
     "compat-iife": [
       "main",
       "unload"
+    ],
+    "compat-other": [
+      "migration",
+      "main",
+      "unload",
+      "uninstall",
+      "migration",
+      "main",
+      "unload",
+      "uninstall"
     ],
     "compat-root": [
       "main",
@@ -83,6 +448,20 @@
       "migration",
       "main",
       "unload",
+      "migration",
+      "main",
+      "unload",
+      "uninstall"
+    ],
+    "compat-zip": [
+      "migration",
+      "main",
+      "unload",
+      "uninstall",
+      "migration",
+      "main",
+      "unload",
+      "uninstall",
       "migration",
       "main",
       "unload",
@@ -102,7 +481,9 @@
       "DRL Compat Passive",
       "DRL Compat Root",
       "DRL Compat V0"
-    ]
+    ],
+    "store": 2,
+    "store-url": ""
   },
   "log": {
     "could_not_load": 1,
@@ -1122,7 +1503,8 @@
     "compat-noversion",
     "compat-passive",
     "compat-root",
-    "compat-v0"
+    "compat-v0",
+    "extra"
   ],
   "plugins": [
     {
@@ -1246,19 +1628,22 @@
     "data/compat-passive",
     "data/compat-root",
     "data/compat-v0",
-    "data/compat-v1",
     "logs",
     "logs/compat-iife",
+    "logs/compat-other",
     "logs/compat-passive",
     "logs/compat-root",
     "logs/compat-v0",
     "logs/compat-v1",
+    "logs/compat-zip",
     "settings",
     "settings/compat-iife",
+    "settings/compat-other",
     "settings/compat-passive",
     "settings/compat-root",
     "settings/compat-v0",
     "settings/compat-v1",
+    "settings/compat-zip",
     "settings/loader.json"
   ],
   "unknown_plugin": {

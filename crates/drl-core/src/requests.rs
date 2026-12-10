@@ -193,6 +193,27 @@ pub struct Call {
 }
 
 impl Call {
+    /// A call of the core itself.
+    pub fn new(method: Method, url: &str, user_agent: &str) -> Option<Self> {
+        Self::parse(&[method.as_str().into(), url.into()], user_agent)
+    }
+
+    /// The whole body, unpacked.
+    pub async fn bytes(self, client: &Client) -> Result<(StatusCode, Vec<u8>), Failure> {
+        let total = self.total;
+        let reply = async {
+            let reply = client
+                .send(self.method, self.url, self.headers, self.body)
+                .await?;
+            let body = reply.body.collect().await;
+            let body = body.map_err(|e| Failure::new("ClientPayloadError", e))?;
+            Ok((reply.status, unpacked(&reply.headers, &body.to_bytes())?))
+        };
+        tokio::time::timeout(total, reply)
+            .await
+            .unwrap_or_else(|_| Err(Failure::new("TimeoutError", "it took too long")))
+    }
+
     /// `[method, url, extra_opts?, timeout?]`
     pub fn parse(args: &[Value], user_agent: &str) -> Option<Self> {
         let (method, url, options, timeout) = match args {
@@ -275,17 +296,19 @@ impl Call {
     }
 }
 
+fn text_header(headers: &HeaderMap, name: HeaderName) -> Option<&str> {
+    headers.get(name)?.to_str().ok()
+}
+
+fn unpacked(headers: &HeaderMap, body: &[u8]) -> Result<Vec<u8>, Failure> {
+    let packing = text_header(headers, header::CONTENT_ENCODING).unwrap_or_default();
+    unpack(&packing.to_ascii_lowercase(), body).map_err(|e| Failure::new("ContentEncodingError", e))
+}
+
 /// The body as aiohttp's `text()` reads it: unpacked, in the charset of `Content-Type`, else UTF-8.
 fn text(headers: &HeaderMap, body: &[u8]) -> Result<String, Failure> {
-    let header = |name| {
-        headers
-            .get(name)
-            .and_then(|v: &HeaderValue| v.to_str().ok())
-    };
-    let packing = header(header::CONTENT_ENCODING).unwrap_or_default();
-    let body = unpack(&packing.to_ascii_lowercase(), body)
-        .map_err(|e| Failure::new("ContentEncodingError", e))?;
-    let charset = header(header::CONTENT_TYPE)
+    let body = unpacked(headers, body)?;
+    let charset = text_header(headers, header::CONTENT_TYPE)
         .unwrap_or_default()
         .split(';')
         .filter_map(|p| p.split_once('='))

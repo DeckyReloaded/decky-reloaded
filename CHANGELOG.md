@@ -25,6 +25,8 @@ All notable changes to DeckyReloaded, newest first.
   and one that died in its first seconds, before the loader had connected to it, was not noticed at all. The plugin
   list in the settings shows when a plugin crashed and when it starts again, or that it was stopped after repeated
   crashes.
+- When a plugin cannot be installed, a notification says why: not a ZIP file, not a Decky plugin, packed wrong, the
+  source code instead of the release, a wrong checksum, a failed download. Before, the window just closed.
 
 ### 🔧 Changed
 
@@ -32,6 +34,7 @@ All notable changes to DeckyReloaded, newest first.
   and the log says what was not found; the loader and plugins keep running.
 - Developer settings: the text fields sit below their buttons, as in Decky Loader 4.0.
 - With React DevTools enabled, startup no longer shows a notice and waits 5 seconds.
+- Decky's store counts only installs of plugins found in that store; it no longer hears of plugins from other sources.
 - Plugins share one host process for the loader's own code, so each plugin's process uses about 20 MiB less memory
   (397 instead of 664 MiB with 18 plugins on a Legion Go 2). Plugins still run in their own processes.
 - The loader starts faster: the last of 19 plugins is loaded after 1.35 s instead of 1.8 s on a Legion Go 2.
@@ -41,6 +44,11 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🐛 Fixed
 
+- A failed plugin update (lost connection, wrong checksum, broken ZIP) keeps the installed version running. Before, the
+  old version could already be gone.
+- Updating a plugin keeps its place in the list and leaves it hidden, frozen or disabled if it was.
+- Uninstalling a plugin also removes its empty settings, data and log folders.
+- Error messages from the loader's backend are no longer empty in the panel.
 - When a plugin's backend process ends unexpectedly, the loader no longer keeps a CPU core busy until it restarts,
   and calls from the plugin's panel fail at once with an error instead of never returning.
 - A plugin that was turned off no longer comes back, with nothing in it working, when Steam's interface reloads.

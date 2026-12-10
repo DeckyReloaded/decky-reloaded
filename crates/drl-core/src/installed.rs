@@ -84,7 +84,7 @@ pub fn find(dir: &Path, name: &str) -> Option<String> {
     })
 }
 
-fn folders(dir: &Path) -> Vec<String> {
+pub(crate) fn folders(dir: &Path) -> Vec<String> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(e) => {
@@ -105,7 +105,7 @@ fn folders(dir: &Path) -> Vec<String> {
         .collect()
 }
 
-fn object(path: &Path) -> Result<Map<String, Value>, String> {
+pub(crate) fn object(path: &Path) -> Result<Map<String, Value>, String> {
     let file = path.file_name().unwrap_or_default().to_string_lossy();
     let bytes = fs::read(path).map_err(|e| format!("{file}: {e}"))?;
     serde_json::from_slice(&bytes).map_err(|e| format!("{file}: {e}"))

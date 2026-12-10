@@ -48,6 +48,13 @@ pub fn home(user: &str) -> Option<String> {
     Some(user.dir.to_string_lossy().into_owned())
 }
 
+/// User and group id of the user the loader works for.
+#[cfg(unix)]
+pub fn ids() -> Option<(u32, u32)> {
+    let user = nix::unistd::User::from_name(&name()?).ok()??;
+    Some((user.uid.as_raw(), user.gid.as_raw()))
+}
+
 #[cfg(not(unix))]
 pub fn home(_user: &str) -> Option<String> {
     None

@@ -184,10 +184,15 @@ async def main() -> None:
     # SystemExit: how the loader itself ends a plugin
     result["plugin_log_errors"] = sorted({e for f in (home / "logs").rglob("*") if f.is_file()
                                           for e in exceptions(f.read_text(errors="replace"))} - {"SystemExit"})
+    for kind in ("settings", "data", "logs"):  # DeckyReloaded removes the empty folders of an uninstalled plugin
+        for folder in (p for p in (home / kind).glob("*/") if not p.is_symlink() and not any(p.iterdir())):
+            folder.rmdir()
     result["files"] = tree(home)
     result["home_files"] = [p for p in tree(user_home) if not p.startswith("homebrew")]
     settings = home / "settings" / "loader.json"
     result["loader_settings"] = json.loads(settings.read_text()) if settings.exists() else None
+    if result["loader_settings"]:
+        result["loader_settings"].pop("drl_plugin_origins", None)  # only DeckyReloaded writes it
     subs = [(str(home), "$HOMEBREW"), (str(user_home), "$USER_HOME"), (str(port), "<port>")]
     Path(out).write_text(json.dumps(normalize(result, subs), sort_keys=True), encoding="utf-8")
 

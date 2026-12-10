@@ -62,11 +62,13 @@ async def request(type: str, **fields: Any) -> None:
         del _waiting[id]
 
 
-async def _answer(msg: dict[str, Any], on_load: LoadCallback, on_stop: StopCallback) -> None:
+async def _answer(msg: dict[str, Any], on_load: LoadCallback, on_stop: StopCallback, on_remove: StopCallback) -> None:
     error = None
     try:
         if msg["type"] == "load_plugin":
             await on_load(msg["folder"], msg["start"])
+        elif msg["type"] == "remove_plugin":
+            await on_remove(msg["name"])
         else:
             await on_stop(msg["name"])
     except Exception as e:
@@ -91,7 +93,7 @@ def socket_path() -> str | None:
     return environ.pop("DRL_HOST_SOCKET", None)
 
 
-async def run(path: str, on_load: LoadCallback, on_stop: StopCallback, **identity: str) -> None:
+async def run(path: str, on_load: LoadCallback, on_stop: StopCallback, on_remove: StopCallback, **identity: str) -> None:
     """Connects to the core and serves it until cancelled; reconnects after a lost connection. `identity`: what the
     core needs to answer requests in the backend's place (`token`, `user_agent`)."""
     global _writer, _core_protocol
@@ -120,8 +122,8 @@ async def run(path: str, on_load: LoadCallback, on_stop: StopCallback, **identit
                     waiting = _waiting.get(fields.get("id", 0))
                     if waiting is not None and not waiting.done():
                         waiting.set_result(None)
-                elif fields.get("type") in ("load_plugin", "stop_plugin"):  # not here: one may wait for another
-                    task = create_task(_answer(fields, on_load, on_stop))
+                elif fields.get("type") in ("load_plugin", "stop_plugin", "remove_plugin"):  # not here: one may wait for another
+                    task = create_task(_answer(fields, on_load, on_stop, on_remove))
                     _requests.add(task)
                     task.add_done_callback(_requests.discard)
         except OSError as e:

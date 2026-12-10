@@ -120,13 +120,15 @@ class Utilities:
             res["success"] = False
         return res
 
-    async def install_plugin(self, artifact: str="", name: str="No name", version: str="dev", hash: str="", install_type: PluginInstallType=PluginInstallType.INSTALL):
+    async def install_plugin(self, artifact: str="", name: str="No name", version: str="dev", hash: str="", install_type: PluginInstallType=PluginInstallType.INSTALL,
+                             source: str | None=None):
         return await self.context.plugin_browser.request_plugin_install(
             artifact=artifact,
             name=name,
             version=version,
             hash=hash,
-            install_type=install_type
+            install_type=install_type,
+            source=source
         )
 
     async def install_plugins(self, requests: List[PluginInstallRequest]):
@@ -140,7 +142,7 @@ class Utilities:
     async def cancel_plugin_install(self, request_id: str):
         return self.context.plugin_browser.cancel_plugin_install(request_id)
 
-    async def uninstall_plugin(self, name: str):
+    async def uninstall_plugin(self, name: str, remove_data: bool=False):  # remove_data: only in the core
         return await self.context.plugin_browser.uninstall_plugin(name)
 
     # Loosely based on https://gist.github.com/mosquito/4dbfacd51e751827cda7ec9761273e95#file-proxy-py

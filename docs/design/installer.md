@@ -1,7 +1,10 @@
 # Installer, updates and network in the core
 
-Step 5 of [plugin-host.md](plugin-host.md). After it the backend has no code that installs, downloads or updates.
-Status: piece a is done (`net.rs`, `requests.rs`); the rest is design, not in the code yet.
+Step 5 of [plugin-host.md](plugin-host.md).
+Status: pieces a (`net.rs`, `requests.rs`) and b (`installer.rs`) are done; c and d are design, not in the code yet.
+
+The backend keeps its installer (`browser.py`) as the way out for a CPU without the HTTPS client's instructions and
+for addresses the core does not support (below). It behaves as in Decky. It goes with step 7.
 
 ## What moves
 
@@ -27,7 +30,8 @@ aiohttp with `certifi` today.
   builds for x86_64 and arm64 stay as they are. The roots add the licence CDLA-Permissive-2.0 to `deny.toml`.
 - Its cost: a young library, and it needs `aes ssse3 avx avx2 adx bmi2 pclmulqdq` on x86_64 (Intel from 2014-2015, every
   AMD Zen) and `aes sha2 pmull neon` on arm64. The core checks this at start; on an older CPU the network routes stay
-  in the backend. That way out ends with step 7, so it has to be decided before then.
+  in the backend. That way out ends with step 7; from then on such CPUs are not supported (owner's decision, 2026-12-10)
+  and the installer and the updater refuse them before changing anything.
 - Tried 2026-12-10: GitHub (API, raw, release files), both plugin stores and their CDN, nightly.link, Steam,
   HowLongToBeat and SteamGridDB answer; expired, self-signed and wrong-host certificates are refused.
 - A new connection per request, redirects followed (at most 10), cookies kept only between the redirects of one request:
@@ -51,14 +55,29 @@ Events, progress numbers and the order of steps are Decky's (CONTRACT.md §1.5).
 goes away:
 
 1. Download or read the ZIP, check its SHA-256.
-2. Unpack into `plugins/.drl-install-<id>/` and find the plugin by name. The folder has no `plugin.json` of its own, so
-   neither the file watcher nor a start takes it for a plugin. What a crash leaves behind is removed at the next start.
-3. Download `remote_binary` files into it, check their SHA-256.
-4. Only now remove the old version: its backend stops with `_unload` and `_uninstall`, as in Decky.
-5. Move the new one in (same file system, so a rename), set owners and modes, load it.
+2. Unpack into `plugins/.drl-install-<n>/new` and find the plugin by name. The folder has no `plugin.json` of its own,
+   so neither the file watcher nor a start takes it for a plugin.
+3. Download `remote_binary` files into it, check their SHA-256 (progress 78, so the panel says what takes long), then set
+   modes and owners.
+4. Only now stop the old version: its backend runs `_unload` and `_uninstall`, as in Decky.
+5. Swap the folders by renaming (same file system): the old one goes to `.drl-install-<n>/old`, and back if the new one
+   cannot be moved in. Load the new one.
+
+What a crash leaves behind is cleaned up at the next start, before the plugins are listed: an old version whose
+replacement never arrived is put back.
 
 In Decky steps 1 to 3 partly come after 4: a wrong checksum or a lost connection during an update leaves the user
 without the plugin. A failure here leaves the old version installed and running.
+
+**Failures are answered.** In Decky a failed install only shows in the log and the window just closes. Here
+`confirm_plugin_install` fails with `InstallError` and `<name>: <reason>` (one line per plugin that failed; the others
+are installed), and the panel shows it in a notification. A wrong ZIP is told apart: not a ZIP or damaged, no plugin
+in it, packed without a folder or one folder too deep, more than one plugin, the source code instead of the release.
+The reasons are in English. They come after the user's yes: checking the file before the question is for stage 1c.
+
+**The store's install counter** only hears of plugins found in Decky's store (`source` is its address; owner's decision,
+2026-12-10). Decky reports every install from a URL, to the store chosen in the settings. Sent without
+`X-Decky-Version`: the store answers 426 to DeckyReloaded's 0.x.
 
 ZIP files, from the 1138 plugins of the full test: only "stored" and "deflate" are used; 37 have more than one folder at
 the top; some have names with a backslash, some have symbolic links. All as Python's `zipfile` does it: every top
@@ -98,16 +117,28 @@ Added to protocol version 3:
 | backend → core | `hello` | `token` | the token of `X-Decky-Auth` and `/fetch` |
 | core → backend | `remove_plugin` | `id`, `name` | stops the plugin with its `_uninstall` and forgets it |
 
-`import_plugin` is then only sent by the file watcher and `plugin_removed` is gone. The core ignores the watcher's
-messages about a plugin while it installs it, so the watcher no longer has to be switched off and on. (In Decky it
-stays off after a failed install, and an update loads the new version twice.)
+`import_plugin` then only comes from the file watcher, unless the backend's installer is in use, which also sends
+`plugin_removed`. The watcher stays on during an install: the new version is complete when it appears, and only plugins
+with the `debug` flag are reloaded for a change. (Decky switches it off; it stays off after a failed install, and an
+update loads the new version twice.)
 
 Installing and uninstalling run in the plugin's own queue (`manager.rs`), so a reload or disable waits for them.
 
 ## Loader updates
 
-As today (`updater.py`): both files are downloaded and checked before anything is replaced, the core and the loader
-binary together, then the service restarts. Testing builds (`download_testing_version`) have no published checksum;
+Design, not in the code yet. Routes, answers and events stay those of `updater.py`; what the code of today does wrong:
+
+| Today | In the core |
+|---|---|
+| The core is replaced before the loader is downloaded and checked: a lost connection in between leaves a new core with an old loader | core, loader and unit are all downloaded and checked first, then replaced by renaming, one right after the other |
+| The old files are gone | they stay as `.prev` until the next update. When the new version fails to start several times in a row, the old one is put back and a notification says so (owner's decision, 2026-12-10) |
+| `.loader.version` is written before the new loader is in place | written last |
+| The unit comes from the branch (`main`), so it can be newer than the release | from the release's tag |
+| A testing build replaces only `PluginLoader`, the core stays old | both come from the same build, or nothing is replaced |
+| A failed update is not in the log | logged, and answered with an error as now |
+
+Unchanged: the check every 6 hours (first after 30 s, off with `updateAutoCheck`), the release branches, the SELinux
+label, `KEEP_SYSTEMD_SERVICE`, mode 755, the restart without waiting for it. Testing builds have no published checksum;
 that stays as it is and only shows in developer mode.
 
 ## Done when

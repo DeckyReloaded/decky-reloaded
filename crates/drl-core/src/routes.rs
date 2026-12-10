@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use crate::installer::Installer;
 use crate::manager::Manager;
 use crate::plugins::{Processes, lock};
 use crate::supervisor::PluginStates;
@@ -12,6 +13,7 @@ use serde_json::Value;
 
 pub struct Routes {
     manager: Manager,
+    installer: Installer,
     /// `None`: the backend makes the requests to the internet.
     client: Option<net::Client>,
 }
@@ -41,8 +43,10 @@ impl RouteError {
 impl Routes {
     /// `root`: the folder with `plugins` and `settings`; unknown: their routes go to the backend.
     pub fn new(root: Option<PathBuf>) -> Self {
+        let manager = Manager::new(root);
         Self {
-            manager: Manager::new(root),
+            installer: Installer::new(manager.clone()),
+            manager,
             client: net::Client::new(),
         }
     }
@@ -55,7 +59,9 @@ impl Routes {
     /// Starts a call that is answered later; `false`: not one, or the backend's.
     pub(crate) fn start_call(&self, route: &str, args: &[Value], id: i64, token: u64) -> bool {
         if route != "utilities/http_request" {
-            return self.manager.start_call(route, args, id, token);
+            let network = || self.network();
+            return self.manager.start_call(route, args, id, token)
+                || self.installer.start_call(network, route, args, id, token);
         }
         let Some((client, identity)) = self.network() else {
             return false;

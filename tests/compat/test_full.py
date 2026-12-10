@@ -35,6 +35,13 @@ class Intended(unittest.TestCase):
         gone = {**drl, "disabled": {"plugins": [], "running": False}}
         self.assertIn("disabled.plugins", full.unintended(decky, gone))
 
+    def test_a_plugin_neither_can_install(self):
+        decky = {"install": {"result": None}, "loaded": {"plugins": []}, "files": ["plugins", "plugins/x"]}
+        drl = {"install": {"error": {"name": "InstallError"}}, "loaded": {"plugins": []}, "files": ["plugins"]}
+        self.assertEqual(full.unintended(decky, drl), {})
+        self.assertTrue(full.unintended(decky, {**drl, "files": ["plugins", "plugins/.drl-install-0"]}))
+        self.assertTrue(full.unintended({**decky, "loaded": {"plugins": [{"name": "X"}]}}, drl))
+
 
 class Repeats(unittest.TestCase):
     def run_with(self, *drl_runs):

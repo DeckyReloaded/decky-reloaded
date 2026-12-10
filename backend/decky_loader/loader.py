@@ -191,6 +191,12 @@ class Loader:
         plugin.disabled = True  # else it is back in the panel, without its backend, when Steam's UI reloads
         await plugin.stop()
 
+    async def remove_plugin(self, plugin_name: str):
+        """The core uninstalls the plugin or replaces it with another version."""
+        if plugin_name in self.plugins:
+            await self.plugins[plugin_name].stop(uninstall=True)
+            del self.plugins[plugin_name]
+
     async def import_plugin(self, file: str, plugin_directory: str, refresh: bool | None = False, batch: bool | None = False):
         try:
             if host_channel.core_has_plugins():

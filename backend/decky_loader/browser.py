@@ -15,17 +15,19 @@ from shutil import rmtree
 from time import time
 from zipfile import ZipFile
 from enum import IntEnum
-from typing import Dict, List, TypedDict
+from typing import Dict, List, NotRequired, TypedDict
 
 # Local modules
 from . import host_channel
 from .localplatform.localplatform import chown, chmod, get_chown_plugin_path
 from .loader import Loader, Plugins
-from .helpers import get_ssl_context, download_remote_binary_to_path, get_loader_version
+from .helpers import get_ssl_context, download_remote_binary_to_path
 from .enums import UserType
 from .settings import SettingsManager
 
 logger = getLogger("Browser")
+
+DECKY_STORE = "https://plugins.deckbrew.xyz/plugins"
 
 class PluginInstallType(IntEnum):
     INSTALL = 0
@@ -40,13 +42,15 @@ class PluginInstallRequest(TypedDict):
     version: str
     hash: str
     install_type: PluginInstallType
+    source: NotRequired[str]
 
 class PluginInstallContext:
-    def __init__(self, artifact: str, name: str, version: str, hash: str) -> None:
+    def __init__(self, artifact: str, name: str, version: str, hash: str, source: str | None = None) -> None:
         self.artifact = artifact
         self.name = name
         self.version = version
         self.hash = hash
+        self.source = source
 
 class PluginBrowser:
     def __init__(self, plugin_path: str, plugins: Plugins, loader: Loader, settings: SettingsManager) -> None:
@@ -172,7 +176,7 @@ class PluginBrowser:
             if self.loader.watcher:
                 self.loader.watcher.disabled = False
 
-    async def _install(self, artifact: str, name: str, version: str, hash: str):
+    async def _install(self, artifact: str, name: str, version: str, hash: str, source: str | None = None):
         await self.loader.ws.emit("loader/plugin_download_start", name)
         await self.loader.ws.emit("loader/plugin_download_info", 5, "Store.download_progress_info.start")
         # Will be set later in code
@@ -216,19 +220,13 @@ class PluginBrowser:
                     logger.fatal(f"Could not fetch from URL. {await res.text()}")
 
             await self.loader.ws.emit("loader/plugin_download_info", 70, "Store.download_progress_info.increment_count")
-            storeUrl = ""
-            match self.settings.getSetting("store", 0):
-                case 0: storeUrl = "https://plugins.deckbrew.xyz/plugins" # default
-                case 1: storeUrl = "https://testing.deckbrew.xyz/plugins" # testing
-                case 2: storeUrl = self.settings.getSetting("store-url", "https://plugins.deckbrew.xyz/plugins")  # custom
-                case _: storeUrl = "https://plugins.deckbrew.xyz/plugins"
-            logger.info(f"Incrementing installs for {name} from URL {storeUrl} (version {version})")
-            async with ClientSession() as client:
-                res = await client.post(storeUrl+f"/{name}/versions/{version}/increment?isUpdate={isInstalled}", headers={
-                    "X-Decky-Version": get_loader_version()
-                }, ssl=get_ssl_context())
-                if res.status != 200:
-                    logger.error(f"Server did not accept install count increment request. code: {res.status}")
+            if source == DECKY_STORE:  # what comes from other lists is none of its business
+                logger.info(f"Incrementing installs for {name} (version {version})")
+                async with ClientSession() as client:
+                    # no X-Decky-Version: the store refuses DeckyReloaded's 0.x
+                    res = await client.post(f"{DECKY_STORE}/{name}/versions/{version}/increment?isUpdate={isInstalled}", ssl=get_ssl_context())
+                    if res.status != 200:
+                        logger.error(f"Server did not accept install count increment request. code: {res.status}")
 
         await self.loader.ws.emit("loader/plugin_download_info", 75, "Store.download_progress_info.parse_zip")
         if res_zip and version == "dev":
@@ -308,24 +306,24 @@ class PluginBrowser:
             self.loader.watcher.disabled = False
         await self.loader.ws.emit("loader/plugin_download_finish", name)
 
-    async def request_plugin_install(self, artifact: str, name: str, version: str, hash: str, install_type: PluginInstallType):
+    async def request_plugin_install(self, artifact: str, name: str, version: str, hash: str, install_type: PluginInstallType, source: str | None = None):
         request_id = str(time())
-        self.install_requests[request_id] = PluginInstallContext(artifact, name, version, hash)
+        self.install_requests[request_id] = PluginInstallContext(artifact, name, version, hash, source)
 
         await self.loader.ws.emit("loader/add_plugin_install_prompt", name, version, request_id, hash, install_type)
 
     async def request_multiple_plugin_installs(self, requests: List[PluginInstallRequest]):
         request_id = str(time())
-        self.install_requests[request_id] = [PluginInstallContext(req['artifact'], req['name'], req['version'], req['hash']) for req in requests]
+        self.install_requests[request_id] = [PluginInstallContext(req['artifact'], req['name'], req['version'], req['hash'], req.get('source')) for req in requests]
 
         await self.loader.ws.emit("loader/add_multiple_plugins_install_prompt", request_id, requests)
 
     async def confirm_plugin_install(self, request_id: str):
         requestOrRequests = self.install_requests.pop(request_id)
         if isinstance(requestOrRequests, list):
-            [await self._install(req.artifact, req.name, req.version, req.hash) for req in requestOrRequests]
+            [await self._install(req.artifact, req.name, req.version, req.hash, req.source) for req in requestOrRequests]
         else:
-            await self._install(requestOrRequests.artifact, requestOrRequests.name, requestOrRequests.version, requestOrRequests.hash)
+            await self._install(requestOrRequests.artifact, requestOrRequests.name, requestOrRequests.version, requestOrRequests.hash, requestOrRequests.source)
 
     def cancel_plugin_install(self, request_id: str):
         self.install_requests.pop(request_id)

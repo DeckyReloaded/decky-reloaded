@@ -153,7 +153,7 @@ export async function requestPluginInstall(
   versionName = selectedVer.name,
 ) {
   const artifactUrl = selectedVer.artifact ?? pluginUrl(selectedVer.hash);
-  await installPlugin(artifactUrl, plugin, versionName, selectedVer.hash, installType);
+  await installPlugin(artifactUrl, plugin, versionName, selectedVer.hash, installType, selectedVer.source);
 }
 
 export async function requestMultiplePluginInstalls(requests: PluginInstallRequest[]) {
@@ -164,6 +164,7 @@ export async function requestMultiplePluginInstalls(requests: PluginInstallReque
       version: selectedVer.name,
       hash: selectedVer.hash,
       install_type: installType,
+      source: selectedVer.source,
     })),
   );
 }
@@ -194,7 +195,12 @@ export async function checkForPluginUpdates(plugins: (Plugin | DisabledPlugin)[]
       validate(curVer) &&
       compare(remoteVer, curVer, '>')
     ) {
-      updateMap.set(plugin.name, { name: remote.name, hash: remote.hash, artifact: remote.artifact });
+      updateMap.set(plugin.name, {
+        name: remote.name,
+        hash: remote.hash,
+        artifact: remote.artifact,
+        source: sourcePlugin.source,
+      });
     }
   }
   return updateMap;

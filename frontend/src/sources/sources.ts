@@ -6,6 +6,8 @@ export interface StorePluginVersion {
   name: string;
   hash: string;
   artifact: string | undefined | null;
+  // URL of the list it was found in, remembered by the core with the installed plugin
+  source?: string;
 }
 
 export interface StorePlugin {

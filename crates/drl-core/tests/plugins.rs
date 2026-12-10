@@ -691,3 +691,202 @@ async fn crashed_plugins_restart_unless_something_else_came_first() {
     assert_eq!(front.message().await["result"], json!({}));
     core.asks_nothing().await; // not B, and C ended as expected
 }
+
+fn zip_of(dir: &std::path::Path, name: &str, folder: &str, version: &str) -> String {
+    use std::io::Write;
+    let path = dir.join(format!("{folder}-{version}.zip"));
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    let plugin = format!(r#"{{"name": "{name}", "author": "x", "flags": []}}"#);
+    let package = format!(r#"{{"version": "{version}"}}"#);
+    for (file, text) in [("plugin.json", plugin), ("package.json", package)] {
+        let options = zip::write::SimpleFileOptions::default();
+        zip.start_file(format!("{folder}/{file}"), options).unwrap();
+        zip.write_all(text.as_bytes()).unwrap();
+    }
+    zip.finish().unwrap();
+    format!("file://{}", path.display())
+}
+
+impl Core {
+    fn settings(&self) -> Value {
+        let text = std::fs::read(self.dir.join("settings/loader.json")).unwrap();
+        serde_json::from_slice(&text).unwrap()
+    }
+
+    fn folders(&self) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(self.dir.join("plugins"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+}
+
+impl Frontend {
+    /// Asks for an install and says yes; the events until the answer, without the progress.
+    async fn install(&mut self, id: i64, args: Value) -> (Vec<Value>, Value) {
+        self.route(id, "utilities/install_plugin", args).await;
+        let question = self.message().await;
+        assert_eq!(question["event"], "loader/add_plugin_install_prompt");
+        assert_eq!(self.message().await["result"], Value::Null);
+        let request = json!([question["args"][2]]);
+        self.route(id + 1, "utilities/confirm_plugin_install", request)
+            .await;
+        self.until_answer(id + 1).await
+    }
+
+    async fn until_answer(&mut self, id: i64) -> (Vec<Value>, Value) {
+        let mut events = vec![];
+        loop {
+            let msg = self.message().await;
+            if msg["id"] == id {
+                return (events, msg);
+            }
+            if msg["event"] != "loader/plugin_download_info" {
+                events.push(json!([msg["event"], msg["args"]]));
+            }
+        }
+    }
+}
+
+/// The backend's side of one operation: agrees to everything the core asks for.
+fn agree(mut core: Core, messages: usize) -> tokio::task::JoinHandle<(Core, Vec<Value>)> {
+    tokio::spawn(async move {
+        let mut asked = vec![];
+        for _ in 0..messages {
+            let msg = core.asked().await;
+            core.done(&msg).await;
+            asked.push(json!([
+                msg["type"],
+                msg["folder"],
+                msg["name"],
+                msg["start"]
+            ]));
+        }
+        (core, asked)
+    })
+}
+
+#[tokio::test]
+async fn installs_updates_and_uninstalls() {
+    let mut core = Core::with_plugins("installer", &["Kept", "Off"]).await;
+    let agent = "DeckyReloaded/v1 (x)";
+    core.report(json!({"type": "hello", "protocol": 2, "token": "t", "user_agent": agent}))
+        .await;
+    let mut page = core.frontend().await;
+    page.route(1, "utilities/disable_plugin", json!(["Off"]))
+        .await;
+    let msg = core.asked().await;
+    core.done(&msg).await;
+    page.until_answer(1).await;
+    let hidden = json!(["hiddenPlugins", ["Kept", "Off"]]);
+    page.route(2, "utilities/settings/set", hidden).await;
+    page.until_answer(2).await;
+
+    // a new plugin, whose name only its plugin.json says
+    let zip = zip_of(&core.dir, "New One", "new-one", "1.0");
+    let backend = agree(core, 1);
+    let (events, answer) = page.install(10, json!([zip, "new-one-1.0", "dev"])).await;
+    assert_eq!(answer["result"], Value::Null, "{answer}");
+    assert_eq!(
+        events,
+        [
+            json!(["loader/plugin_download_start", ["new-one-1.0"]]),
+            json!(["loader/import_plugin", ["New One", "1.0", 0, true, 15000]]),
+            json!(["loader/plugin_download_finish", ["New One"]]),
+        ]
+    );
+    let (mut core, asked) = backend.await.unwrap();
+    assert_eq!(asked, [json!(["load_plugin", "new-one", null, true])]);
+    assert_eq!(core.folders(), ["kept", "new-one", "off"]);
+    let origin = &core.settings()["drl_plugin_origins"]["New One"];
+    assert_eq!(origin["version"], "1.0");
+    assert_eq!(origin["source"], Value::Null);
+    assert_eq!(origin["artifact"], zip);
+
+    // a wrong checksum: nothing is stopped or changed
+    let zip = zip_of(&core.dir, "Kept", "kept", "2.0");
+    let (events, answer) = page.install(20, json!([zip, "Kept", "2.0", "00", 2])).await;
+    let message = answer["error"]["message"].as_str().unwrap();
+    assert!(message.contains("SHA-256 Mismatch"), "{answer}");
+    assert_eq!(events, [json!(["loader/plugin_download_start", ["Kept"]])]);
+    core.asks_nothing().await;
+    assert_eq!(core.folders(), ["kept", "new-one", "off"]);
+
+    // a disabled plugin, which also gets another folder: stays disabled, hidden and in its place
+    let order = core.settings()["pluginOrder"].clone();
+    let zip = zip_of(&core.dir, "Off", "off-renamed", "2.0");
+    let backend = agree(core, 2);
+    let list = "https://list.example/plugins.json";
+    let (events, answer) = page
+        .install(30, json!([zip, "Off", "2.0", "", 2, list]))
+        .await;
+    assert_eq!(answer["result"], Value::Null, "{answer}");
+    assert_eq!(
+        events,
+        [
+            json!(["loader/plugin_download_start", ["Off"]]),
+            json!(["loader/unload_plugin", ["Off"]]),
+            json!(["loader/disable_plugin", ["Off", "2.0"]]),
+            json!(["loader/plugin_download_finish", ["Off"]]),
+        ]
+    );
+    let (core, asked) = backend.await.unwrap();
+    assert_eq!(
+        asked,
+        [
+            json!(["remove_plugin", null, "Off", null]),
+            json!(["load_plugin", "off-renamed", null, false]),
+        ]
+    );
+    assert_eq!(core.folders(), ["kept", "new-one", "off-renamed"]);
+    let settings = core.settings();
+    assert_eq!(settings["pluginOrder"], order);
+    assert_eq!(settings["disabled_plugins"], json!(["Off"]));
+    assert_eq!(settings["hiddenPlugins"], json!(["Kept", "Off"]));
+    assert_eq!(settings["drl_plugin_origins"]["Off"]["source"], list);
+
+    // uninstalling keeps what the plugin saved, unless the user wants it gone
+    for folder in ["kept", "off-renamed"] {
+        for (kind, file) in [("settings", "a.json"), ("data", ""), ("logs", "c.log")] {
+            let dir = core.dir.join(kind).join(folder);
+            std::fs::create_dir_all(&dir).unwrap();
+            if !file.is_empty() {
+                std::fs::write(dir.join(file), "").unwrap();
+            }
+        }
+    }
+    let backend = agree(core, 2);
+    page.route(40, "utilities/uninstall_plugin", json!(["Off", true]))
+        .await;
+    let (events, answer) = page.until_answer(40).await;
+    assert_eq!(answer["result"], Value::Null);
+    assert_eq!(events, [json!(["loader/unload_plugin", ["Off"]])]);
+    page.route(41, "utilities/uninstall_plugin", json!(["Kept"]))
+        .await;
+    page.until_answer(41).await;
+    let (core, _) = backend.await.unwrap();
+    assert_eq!(core.folders(), ["new-one"]);
+    let exists = |path: &str| core.dir.join(path).exists();
+    for kind in ["settings", "data", "logs"] {
+        assert!(!exists(&format!("{kind}/off-renamed")), "{kind}");
+    }
+    assert!(exists("settings/kept/a.json") && exists("logs/kept/c.log"));
+    assert!(!exists("data/kept"), "empty");
+    let settings = core.settings();
+    assert_eq!(settings["disabled_plugins"], json!([]));
+    assert_eq!(settings["hiddenPlugins"], json!([]));
+    assert_eq!(settings["pluginOrder"], json!(["New One"]));
+    let origins = settings["drl_plugin_origins"].as_object().unwrap();
+    assert_eq!(origins.len(), 1);
+    assert_eq!(page.plugins(50).await, json!([["New One", false]]));
+
+    // an unknown plugin and an unknown request are the backend's to refuse
+    page.route(60, "utilities/uninstall_plugin", json!(["Off"]))
+        .await;
+    assert_eq!(page.message().await["to_backend"], 60);
+    page.route(61, "utilities/confirm_plugin_install", json!(["1.2"]))
+        .await;
+    assert_eq!(page.message().await["to_backend"], 61);
+}

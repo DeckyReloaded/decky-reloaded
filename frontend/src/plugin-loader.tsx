@@ -354,6 +354,20 @@ class PluginLoader extends Logger {
     }
   }
 
+  // A failed install leaves the installed version as it was; without a word it would look like it worked
+  private async confirmPluginInstall(request_id: string) {
+    try {
+      await DeckyBackend.call<[string]>('utilities/confirm_plugin_install', request_id);
+    } catch (e) {
+      this.error('Install failed', e);
+      this.toaster.toast({
+        title: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="plugin_install_error" />,
+        body: e instanceof Error ? e.message : '' + e,
+        icon: <FaExclamationCircle />,
+      });
+    }
+  }
+
   public addPluginInstallPrompt(
     artifact: string,
     version: string,
@@ -368,7 +382,7 @@ class PluginLoader extends Logger {
         hash={hash}
         installType={install_type}
         disabled={this.deckyState.publicState().disabledPlugins.some((p) => p.name === artifact)}
-        onOK={() => DeckyBackend.call<[string]>('utilities/confirm_plugin_install', request_id)}
+        onOK={() => this.confirmPluginInstall(request_id)}
         onCancel={() => DeckyBackend.call<[string]>('utilities/cancel_plugin_install', request_id)}
       />,
     );
@@ -382,7 +396,7 @@ class PluginLoader extends Logger {
       <MultiplePluginsInstallModal
         requests={requests}
         disabledPlugins={this.deckyState.publicState().disabledPlugins}
-        onOK={() => DeckyBackend.call<[string]>('utilities/confirm_plugin_install', request_id)}
+        onOK={() => this.confirmPluginInstall(request_id)}
         onCancel={() => DeckyBackend.call<[string]>('utilities/cancel_plugin_install', request_id)}
       />,
     );
@@ -450,15 +464,16 @@ class PluginLoader extends Logger {
     this.errorBoundaryHook.deinit();
   }
 
-  public doDisablePlugin(name: string) {
+  // `version`: a disabled plugin was updated and stays disabled
+  public doDisablePlugin(name: string, version?: string) {
     const plugin = this.plugins.find((plugin) => plugin.name === name);
-    if (plugin == undefined) return;
+    if (plugin == undefined && version == undefined) return;
 
     plugin?.onDismount?.();
     this.plugins = this.plugins.filter((p) => p !== plugin);
     this.deckyState.setDisabledPlugins([
-      ...this.deckyState.publicState().disabledPlugins,
-      { name: plugin.name, version: plugin.version },
+      ...this.deckyState.publicState().disabledPlugins.filter((d) => d.name !== name),
+      { name, version: version ?? plugin?.version },
     ]);
     this.deckyState.setPlugins(this.plugins);
   }

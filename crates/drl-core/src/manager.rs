@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::installed::{self, Plugin};
+use crate::installer;
 use crate::plugins::{Processes, lock};
 use crate::requests::Identity;
 use crate::routes::RouteError;
@@ -140,7 +141,20 @@ impl Manager {
         lock(&self.state).identity.clone()
     }
 
-    fn is_disabled(&self, name: &str) -> bool {
+    pub(crate) fn root(&self) -> Option<PathBuf> {
+        self.root.clone()
+    }
+
+    pub(crate) fn plugins_dir(&self) -> Option<PathBuf> {
+        Some(self.root.as_ref()?.join("plugins"))
+    }
+
+    /// The core keeps the list of plugins, and it is complete.
+    pub(crate) fn ready(&self) -> bool {
+        lock(&self.state).ready
+    }
+
+    pub(crate) fn is_disabled(&self, name: &str) -> bool {
         self.settings(|s| disabled_plugins(s).iter().any(|n| n == name))
             .unwrap_or(false)
     }
@@ -233,7 +247,7 @@ impl Manager {
     // ---- operations: one at a time per plugin ----
 
     /// Runs `job` after the ones already waiting for this plugin; other plugins do not wait for it.
-    fn queue(&self, name: &str, job: impl Future<Output = ()> + Send + 'static) {
+    pub(crate) fn queue(&self, name: &str, job: impl Future<Output = ()> + Send + 'static) {
         let mut state = lock(&self.state);
         let queue = state.queues.entry(name.to_owned()).or_insert_with(|| {
             let (tx, mut jobs) = mpsc::unbounded_channel::<Job>();
@@ -245,6 +259,25 @@ impl Manager {
             tx
         });
         let _ = queue.send(Box::pin(job));
+    }
+
+    /// After the installer put a plugin into `folder`.
+    pub(crate) async fn load_again(&self, folder: &str) {
+        self.load(folder, Why::Asked).await;
+    }
+
+    /// The plugin is gone from the backend.
+    pub(crate) fn forget(&self, name: &str) {
+        lock(&self.state).list.retain(|(p, _)| p.name != name);
+        self.forget_crashes(name);
+        self.states.running(name);
+    }
+
+    /// The name of the plugin loaded from `folder`.
+    pub(crate) fn name_of(&self, folder: &str) -> Option<String> {
+        let state = lock(&self.state);
+        let (plugin, _) = state.list.iter().find(|(p, _)| p.folder == folder)?;
+        Some(plugin.name.clone())
     }
 
     /// Loads the plugin in `folder`, also one that runs already. Problems are only logged, as in Decky.
@@ -320,7 +353,7 @@ impl Manager {
     }
 
     /// A request to the backend connected now.
-    async fn ask(&self, msg: Value) -> Result<(), String> {
+    pub(crate) async fn ask(&self, msg: Value) -> Result<(), String> {
         let backend = lock(&self.state).backend.clone();
         let result = match backend {
             Some(backend) => backend.request(msg).await,
@@ -329,7 +362,7 @@ impl Manager {
         result.unwrap_or_else(|| Err("no connection to the backend".into()))
     }
 
-    fn event(&self, event: &str, args: Value) {
+    pub(crate) fn event(&self, event: &str, args: Value) {
         let text = json!({"type": 5, "event": event, "args": args}).to_string();
         lock(&self.processes.frontend).event(text);
     }
@@ -369,7 +402,10 @@ impl Manager {
         loop {
             let next = lock(&self.state)
                 .to_start
-                .get_or_insert_with(|| installed::scan(&root.join("plugins")).into())
+                .get_or_insert_with(|| {
+                    installer::clean_up(&root.join("plugins"));
+                    installed::scan(&root.join("plugins")).into()
+                })
                 .front()
                 .cloned();
             let Some(plugin) = next else { break };
@@ -423,11 +459,7 @@ impl Manager {
             }
             Some("done") => backend.done(msg),
             Some("import_plugin") => self.import(backend.clone(), msg),
-            Some("plugin_removed") => {
-                lock(&self.state).list.retain(|(p, _)| p.name != name);
-                self.forget_crashes(name);
-                self.states.running(name);
-            }
+            Some("plugin_removed") => self.forget(name),
             Some("plugin_started") if !name.is_empty() => {
                 if let Some(pid) = pid
                     && lock(&self.state).pids.insert(name.to_owned(), pid) == Some(pid)

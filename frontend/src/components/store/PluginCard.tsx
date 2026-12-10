@@ -76,7 +76,12 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
         setResolved(version);
       }
       const target = installTarget(storePlugin, version, installedPlugin?.name);
-      await requestPluginInstall(target.name, version, installType, target.versionName);
+      await requestPluginInstall(
+        target.name,
+        { ...version, source: storePlugin.source },
+        installType,
+        target.versionName,
+      );
     } catch (error) {
       console.error('Plugin install request failed', error);
       setBusy(false);

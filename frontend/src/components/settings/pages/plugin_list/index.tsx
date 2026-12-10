@@ -38,7 +38,8 @@ async function reinstallPlugin(pluginName: string, currentVersion?: string) {
   const latest = remotePlugin.hub ? await getLatestVersion(remotePlugin) : null;
   const versions = latest ? [latest] : remotePlugin.versions;
   const currentVersionData = versions.find((version) => versionFromTag(version.name) == currentVersion);
-  if (currentVersionData) requestPluginInstall(pluginName, currentVersionData, InstallType.REINSTALL);
+  if (!currentVersionData) return;
+  requestPluginInstall(pluginName, { ...currentVersionData, source: remotePlugin.source }, InstallType.REINSTALL);
 }
 
 type PluginTableData = PluginData & {

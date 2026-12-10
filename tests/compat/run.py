@@ -32,6 +32,7 @@ import aiohttp
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # not there with python -I
+import install  # noqa: E402
 import network  # noqa: E402
 
 REPO = HERE.parents[1]
@@ -143,7 +144,7 @@ async def wait_plugins(c: Client, seconds: float = 40) -> list:
         await asyncio.sleep(0.5)
 
 
-async def exercise(base: str, token: str) -> dict:
+async def exercise(base: str, token: str, home: Path) -> dict:
     r: dict = {}
     async with aiohttp.ClientSession() as s, s.ws_connect(f"{base}/ws?auth={token}") as ws:
         c = Client(ws)
@@ -180,7 +181,8 @@ async def exercise(base: str, token: str) -> dict:
         await asyncio.sleep(2)
         r["plugins_after_uninstall"] = sorted(p["name"] for p in (await call("loader/get_plugins"))["result"])
         await asyncio.sleep(1)
-        r["events"] = c.events
+        r["events"] = list(c.events)
+        r["install"] = await install.exercise(c, home / "plugins")
         c.reader.cancel()
     return r
 
@@ -202,12 +204,16 @@ def collect_files(home: Path) -> dict:
                   if "__pycache__" not in p.parts and p.parts[len(home.parts)] != "plugins"
                   and p.suffix != ".log")
     plugins = sorted(p.name for p in (home / "plugins").iterdir())
+    # DeckyReloaded removes the empty folders of an uninstalled plugin
+    tree = [p for p in tree if not (p.count("/") == 1 and (home / p).is_dir() and not any((home / p).iterdir())
+                                    and Path(p).name not in plugins)]
     lifecycle = {d.name: (d / "lifecycle.log").read_text().split()
                  for d in sorted((home / "settings").iterdir()) if (d / "lifecycle.log").exists()}
     loader_json = home / "settings" / "loader.json"
     settings = json.loads(loader_json.read_text()) if loader_json.exists() else None
     if settings and "pluginOrder" in settings:
         settings["pluginOrder"] = sorted(settings["pluginOrder"])  # initial order = os.listdir order
+        settings.pop("drl_plugin_origins", None)  # only DeckyReloaded writes it
     return {"tree": tree, "plugin_folders": plugins, "lifecycle": lifecycle, "loader_settings": settings}
 
 
@@ -241,6 +247,10 @@ async def main_async(args) -> dict:
     env = {k: v for k, v in os.environ.items() if not k.startswith(("DECKY_", "LIVE_RELOAD"))}
     env.update(UNPRIVILEGED_PATH=str(home), PRIVILEGED_PATH=str(home), UNPRIVILEGED_USER=user.pw_name,
                SERVER_PORT=str(port), LOG_LEVEL="INFO")
+    if os.geteuid() != 0:
+        # Without root the loader sees every new plugin folder as wrongly owned and fixes it on each load; its own file
+        # watcher takes that for a change and loads the plugin again, without end.
+        env["LIVE_RELOAD"] = "0"
     cmd = args.command
     if not cmd:
         # Private copy of the backend; `static/` (the built frontend) is not needed here.
@@ -257,7 +267,7 @@ async def main_async(args) -> dict:
         base = f"http://127.0.0.1:{port}"
         try:
             token = await wait_http(base, proc)
-            result = {"http": await http_checks(base, token), **await exercise(base, token)}
+            result = {"http": await http_checks(base, token), **await exercise(base, token, home)}
         except BaseException:
             log.flush()
             sys.stderr.write(log_path.read_text(errors="replace")[-4000:] + f"\n(log: {log_path})\n")

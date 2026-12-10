@@ -41,6 +41,7 @@ type installPluginArgs = [
   version?: string,
   hash?: string | boolean,
   installType?: InstallType,
+  source?: string,
 ];
 
 export let installPlugin = DeckyBackend.callable<installPluginArgs>('utilities/install_plugin');
@@ -52,6 +53,7 @@ type installPluginsArgs = [
     version?: string;
     hash?: string | boolean;
     installType?: InstallType;
+    source?: string;
   }[],
 ];
 

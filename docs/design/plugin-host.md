@@ -33,7 +33,7 @@ is only the host.
 | 2 | plugin state in the panel (`drl/*` routes, events) | – | done |
 | 3 | plugin calls and events go core ↔ plugin process directly | tells the core where each plugin listens | done |
 | 4 | plugin list and load order, enable/disable, `loader/*` | starts/stops plugins when told | done |
-| 5 | installer, updater, sources, remaining `utilities/*` (incl. `http_request`/`/fetch`): [installer.md](installer.md) | – | network done, installer next |
+| 5 | installer, updater, sources, remaining `utilities/*` (incl. `http_request`/`/fetch`): [installer.md](installer.md) | the same as a fallback, until step 7 | network and installer done, loader updates next |
 | 6 | CDP injection into Steam, WebSocket auth, HTTP files of the frontend | – | |
 | 7 | starts the host itself (embedded CPython), no PyInstaller | host only | |
 
@@ -171,9 +171,10 @@ backend keeps the processes: it loads and stops what the core tells it to, throu
 |---|---|
 | finding plugins at start (`import_plugins`), the default `pluginOrder` | creating a plugin's folders and fixing owners (`PluginWrapper`), step 7 |
 | `loader/get_plugins`, `loader/reload_plugin` | `/plugins/*` files, step 6 |
-| `utilities/enable_plugin`, `disable_plugin`, `set_all_plugins_disabled` | installer and uninstaller, step 5 |
-| events `loader/import_plugin`, `loader/disable_plugin` | event `loader/unload_plugin` (uninstall), step 5 |
-| deciding on restarts after a crash and on file changes | watching the files (the installer switches it off and on), step 5 |
+| `utilities/enable_plugin`, `disable_plugin`, `set_all_plugins_disabled` | |
+| installing and uninstalling ([installer.md](installer.md)) | the same as a fallback, step 7 |
+| events `loader/import_plugin`, `loader/disable_plugin`, `loader/unload_plugin` | |
+| deciding on restarts after a crash and on file changes | watching the files, step 7 |
 | | calls to plugins that do not run (step 3's fallback), step 7 |
 
 The backend still makes a `PluginWrapper` for a disabled plugin, without a process: its folders are created and its
@@ -198,8 +199,9 @@ As in Decky, nobody sees a half-loaded list: the backend opens its port and inje
 | core → backend | `load_plugin` | `id`, `folder`, `start` (bool) | makes the plugin from its folder and starts it; one of the same name is stopped first. `start: false`: disabled |
 | core → backend | `plugins_started` | | every plugin was asked for at start and answered: the backend opens its port |
 | core → backend | `stop_plugin` | `id`, `name` | stops the process, the plugin stays known as disabled |
-| backend → core | `import_plugin` | `id`, `folder`, `refresh` (bool) | load it like a reload: the installer put it there, or (`refresh`) the file watcher saw a change |
-| backend → core | `plugin_removed` | `name` | the installer removed it |
+| core → backend | `remove_plugin` | `id`, `name` | stops the process with `_unload` and `_uninstall`, then forgets the plugin |
+| backend → core | `import_plugin` | `id`, `folder`, `refresh` (bool) | load it like a reload: the backend's installer put it there, or (`refresh`) the file watcher saw a change |
+| backend → core | `plugin_removed` | `name` | the backend's installer removed it |
 | both | `done` | `id`, `error` (text or null) | the request with this `id` is finished |
 
 - `id` counts per direction. Requests are handled outside the reading loop, or the installer's `import_plugin` would
@@ -238,9 +240,8 @@ Steam's interface reloads before that, the plugin is back in the panel without a
 
 ### Risks
 
-- `loader.json` is written by two processes: enable and disable by the core, the installer's clean-up by the backend.
-  Both read the file right before writing, but nothing locks it, so an uninstall and a disable in the same moment can
-  lose one change. Already so for the settings routes; ends with step 5.
+- `loader.json` can be written by two processes: the core, and the backend when its own installer is used. Both read the
+  file right before writing, but nothing locks it, so two changes in the same moment can lose one. Ends with step 7.
 - JSON that Python reads and Rust does not (`NaN`, a lone surrogate) in `plugin.json` would lose the plugin. The check
   on all pinned plugins below shows whether that exists.
 

@@ -38,7 +38,12 @@ class HostChannel(unittest.TestCase):
                     if folder == "broken":
                         raise KeyError("flags")
 
-                task = asyncio.create_task(host_channel.run(sock, on_load, on_stop))
+                removed: list[str] = []
+
+                async def on_remove(name: str):
+                    removed.append(name)
+
+                task = asyncio.create_task(host_channel.run(sock, on_load, on_stop, on_remove))
                 reader, writer = await asyncio.wait_for(connected.get(), 2)
                 read = lambda: asyncio.wait_for(reader.readline(), 2)  # noqa: E731
                 self.assertEqual(json.loads(await read()), {"type": "hello", "protocol": 3})
@@ -67,6 +72,9 @@ class HostChannel(unittest.TestCase):
                 writer.write(json.dumps({"type": "stop_plugin", "id": 3, "name": "Test"}).encode() + b"\n")
                 self.assertEqual(json.loads(await read()), {"type": "done", "id": 3, "error": None})
                 self.assertEqual(stopped, ["Test"])
+                writer.write(json.dumps({"type": "remove_plugin", "id": 4, "name": "Test"}).encode() + b"\n")
+                self.assertEqual(json.loads(await read()), {"type": "done", "id": 4, "error": None})
+                self.assertEqual((stopped, removed), (["Test"], ["Test"]))
 
                 # an import goes to the core, which may ask for a load before it is done
                 self.assertTrue(host_channel.core_has_plugins())

@@ -46,7 +46,8 @@ dead and never answers, DeckyReloaded restarts it and answers with an error. Bot
 So is a plugin that only Decky has to kill on stop (a Decky bug fixed in DeckyReloaded); the report counts them and
 lists what else differs after the kill separately.
 
-Two differences DeckyReloaded makes on purpose are left out (`unintended` in `full.py`): events a plugin sends in its
+Differences DeckyReloaded makes on purpose are left out (`unintended` in `full.py`): a plugin that neither loader can
+install (Decky leaves its files behind and says nothing, DeckyReloaded removes them and answers with an error), events a plugin sends in its
 first 2 seconds, which Decky loses, and a plugin disabled while running, which Decky reports as enabled until it
 restarts.
 
@@ -94,10 +95,19 @@ Part A again, 2026-12-10, with the list of plugins and the operations in the cor
 numbers, no regression; SteamU and Legion Go 2 Controller differ as before. Part B on the same code (commit `4972614`):
 359 work, 17 need the network to install, 24 are broken at source, and only Legion Go 2 Controller differs.
 
+Part A again, 2026-12-10, with the installer in the core (step 5, piece b): the same numbers, no regression. SteamU and
+Legion Go 2 Controller differ as before, and 11 plugins without a `package.json`, all in DeckyReloaded's favour: Decky
+reports "Could not download remote binaries" for them and does not load them after the install, only later;
+DeckyReloaded loads them at once. They are AI Deck, Deck Localize, DeckFAQs, Decky Easytier, Decky Trailers,
+DeckyDiscordIntegration, Jelly Tunes, Roku Remote, SpeedHack, SpoofDPI Armada and Wake on Controller. Afterwards the
+core got two small changes the test does not reach: a failed uninstall, and which installs the store counts.
+
 ## What it does not prove
 
 - Plugin functions that need the network, a game, SteamOS services or hardware are only started, not exercised.
-- Plugins that download binaries on install (50) do not get them, so their install is not covered.
+- Plugins that download binaries on install do not get them, so their install is not covered. Since step 5 neither is
+  their start: DeckyReloaded removes what could not be installed completely, Decky leaves it behind. (39 plugins; the
+  other 11 that Decky reports this way are those without a `package.json` above.)
 - Panels outside the sample are not opened. Their files are served and compared, not run.
 - The loaders run from source, not as the released PyInstaller binary, and without the user's other plugins.
 - Without root (part A) the loader's own ownership changes are switched off (`CHOWN_PLUGIN_PATH=0`): in that mode they

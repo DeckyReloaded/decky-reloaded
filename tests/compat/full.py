@@ -80,7 +80,7 @@ def prepare_stage(stage: Path) -> None:
         (target / "backend/decky_loader/static").mkdir(exist_ok=True)
     shutil.copy(CORE, stage / "drl-core")
     (stage / "drl-core").chmod(0o755)
-    for script in ("run.py", "full_probe.py"):
+    for script in ("run.py", "install.py", "network.py", "full_probe.py"):
         shutil.copy(HERE / script, stage)
     subprocess.run([sys.executable, "-m", "compileall", "-q", str(stage)], check=True)
 
@@ -141,7 +141,13 @@ def differences(a, b, path: str = "") -> dict:
 
 
 def unintended(decky: dict, drl: dict) -> dict:
-    """`differences` without the two DeckyReloaded makes on purpose."""
+    """`differences` without those DeckyReloaded makes on purpose."""
+    # A plugin that cannot be installed: Decky leaves its files behind and says nothing, DeckyReloaded removes them and
+    # answers with an error.
+    failed = drl.get("install", {}).get("error", {}).get("name") == "InstallError"
+    empty = all(side.get("loaded", {}).get("plugins") == [] for side in (decky, drl))
+    if failed and empty and not any(f.startswith("plugins/") for f in drl["files"]):
+        return {}
     diff = differences(decky, drl)
     # What a plugin emits before Decky connects to it (up to 2 s) is lost there; "! ": the loader's own events.
     lost, extra = diff.get("events", ([], []))

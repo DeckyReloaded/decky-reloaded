@@ -1,0 +1,163 @@
+"""The Python host with real plugin processes; this test is the core.
+
+    python3.14 -W error -m unittest discover -s tests/backend
+"""
+
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+try:
+    import pwd
+except ImportError:  # Windows: skipped
+    pass
+
+BACKEND = Path(__file__).resolve().parents[2] / "backend"
+
+PLUGIN = """
+import asyncio, atexit, multiprocessing, os, signal, sys, time
+import decky
+from settings import SettingsManager
+atexit.register(lambda: print("atexit", file=open(decky.DECKY_PLUGIN_RUNTIME_DIR + "/atexit", "w")))
+
+class Plugin:
+    async def probe(self):
+        return {"name": __name__, "executable": os.path.basename(sys.executable), "argv": sys.argv[1:],
+                "library_path": [os.environ["LD_LIBRARY_PATH"], os.environ["LD_LIBRARY_PATH_ORIG"]],
+                "channel": os.environ.get("DRL_HOST_SOCKET"), "plugin": decky.DECKY_PLUGIN_NAME,
+                "handlers": signal.getsignal(signal.SIGCHLD) == signal.SIG_DFL,
+                "program": os.system("true"), "settings": SettingsManager.__name__}
+    async def child(self):
+        context = multiprocessing.get_context("spawn")
+        process = context.Process(target=time.sleep, args=[0])
+        process.start()
+        process.join(20)
+        return process.exitcode
+    async def hang(self):
+        time.sleep(60)
+    async def crash(self):
+        os._exit(7)
+    async def _unload(self):
+        open(decky.DECKY_PLUGIN_RUNTIME_DIR + "/unloaded", "w").close()
+"""
+
+
+@unittest.skipUnless(hasattr(os, "fork"), "processes are forked")
+class ForkHost(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name) / "homebrew"
+        listener = socket.socket(socket.AF_UNIX)
+        self.addCleanup(listener.close)
+        path = str(Path(self.tmp.name) / "core.sock")
+        listener.bind(path)
+        listener.listen()
+        env = {**os.environ, "DRL_HOST_SOCKET": path, "UNPRIVILEGED_PATH": str(self.home), "PRIVILEGED_PATH": str(self.home),
+               "PYTHONPATH": str(BACKEND), "UNPRIVILEGED_USER": pwd.getpwuid(os.getuid()).pw_name}
+        env.pop("LD_LIBRARY_PATH", None)
+        self.host = subprocess.Popen([sys.executable, "-m", "decky_loader.forkhost"], env=env)
+        self.addCleanup(self.host.wait)
+        self.addCleanup(self.host.terminate)  # not killed: that would leave the plugins running
+        listener.settimeout(20)
+        self.core, _ = listener.accept()
+        self.addCleanup(self.core.close)
+        self.core.settimeout(20)
+        self.lines = self.core.makefile("r", encoding="utf-8")
+        self.addCleanup(self.lines.close)
+        self.assertEqual(self.read(), {"type": "hello", "protocol": 4, "python": sys.version.split()[0]})
+
+    def read(self):
+        return json.loads(self.lines.readline())
+
+    def send(self, **msg):
+        self.core.sendall(json.dumps(msg).encode() + b"\n")
+
+    def start(self, name, source=PLUGIN):
+        folder = self.home / "plugins" / name
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "main.py").write_text(source)
+        for kind in ("settings", "data", "logs"):
+            (self.home / kind / name).mkdir(parents=True, exist_ok=True)
+        self.send(type="start", id=1, name=name, flags=[], file=str(folder / "main.py"), folder=name,
+                  plugins=str(folder.parent), version="1.0", author="x", api_version=1)
+        started = self.read()
+        self.assertEqual((started["type"], started["name"], started["label"]), ("plugin_started", name, f"{name} (v1.0)"))
+        return started
+
+    def call(self, started, method):
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(30)
+            for _ in range(200):
+                try:
+                    s.connect(started["socket"])
+                    break
+                except OSError:
+                    time.sleep(0.05)
+            s.sendall(json.dumps({"method": method, "args": [], "id": "1"}).encode() + b"\n")
+            if method in ("hang", "crash"):
+                time.sleep(0.3)
+                return None
+            with s.makefile("r", encoding="utf-8") as lines:
+                return json.loads(lines.readline())["res"]
+
+    def test_plugins_run_apart_and_end_when_asked(self):
+        a, b = self.start("A"), self.start("B")
+        self.assertEqual(self.call(a, "probe"), {
+            "name": "_", "executable": os.path.basename(sys.executable), "argv": [], "library_path": ["", ""], "channel": None,
+            "plugin": "A", "handlers": True, "program": 0, "settings": "SettingsManager"})
+        self.assertEqual(self.call(a, "child"), 0)
+        self.send(type="something newer")
+        self.send(type="stop", pid=a["pid"])
+        self.assertEqual(self.read(), {"type": "plugin_exited", "name": "A", "pid": a["pid"], "code": 0, "expected": True})
+        self.assertTrue((self.home / "data/A/unloaded").exists())
+        self.assertTrue((self.home / "data/A/atexit").exists())
+        self.assertEqual(self.call(b, "probe")["plugin"], "B")
+        self.send(type="stop", pid=a["pid"])  # gone: nothing happens, also not to another process with its number
+        self.call(b, "crash")
+        self.assertEqual(self.read(), {"type": "plugin_exited", "name": "B", "pid": b["pid"], "code": 7, "expected": False})
+
+    def test_a_plugin_that_does_not_end_is_killed(self):
+        a = self.start("A")
+        self.call(a, "hang")
+        asked = time.monotonic()
+        self.send(type="stop", pid=a["pid"])
+        ended = self.read()
+        self.assertEqual((ended["code"], ended["expected"]), (-signal.SIGKILL, True))
+        self.assertTrue(4.5 < time.monotonic() - asked < 8)
+
+    def test_one_broken_plugin_does_not_stop_the_others(self):
+        self.send(type="start", id=5, name="No file")
+        self.assertEqual(self.read(), {"type": "start_failed", "id": 5, "name": "No file", "error": "KeyError: 'flags'"})
+        broken = self.start("Broken", "import no_such_module")
+        self.assertEqual(self.read(), {"type": "plugin_exited", "name": "Broken", "pid": broken["pid"], "code": 0, "expected": False})
+        self.assertEqual(self.call(self.start("A"), "probe")["plugin"], "A")
+
+    def test_plugins_end_with_the_core_and_with_the_host(self):
+        for way in ("core", "host"):
+            with self.subTest(way):
+                if way == "host":
+                    self.doCleanups()
+                    self.setUp()
+                a = self.start("A")
+                self.call(a, "probe")
+                if way == "core":
+                    self.lines.close()
+                    self.core.close()
+                else:
+                    self.host.terminate()
+                self.assertEqual(self.host.wait(10), 0)
+                self.assertTrue((self.home / "data/A/unloaded").exists())
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(a["pid"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

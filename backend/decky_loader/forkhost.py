@@ -1,0 +1,174 @@
+"""The Python host (docs/design/python-host.md): forks a process for every plugin the core asks for, and ends it.
+
+    DRL_HOST_SOCKET=<the core's socket> python3.14 -m decky_loader.forkhost
+
+One thread without asyncio: a process can only be forked safely from one. Logging stays unconfigured, because plugins
+would inherit the configuration. The core sends `start` and `stop`, one JSON object per line."""
+
+import atexit
+import gc
+import os
+import selectors
+import signal
+import socket
+import sys
+import threading
+from json import dumps, loads
+from time import monotonic
+from traceback import print_exc
+from typing import Any, NoReturn
+
+from .helpers import get_system_pythonpaths
+from .localplatform.localsocket import LocalSocket
+from .plugin.sandboxed_plugin import SandboxedPlugin
+
+PROTOCOL = 4
+KILL_AFTER = 5  # seconds from SIGTERM to SIGKILL, as in Decky
+
+
+class Host:
+    def __init__(self, core: socket.socket) -> None:
+        self.core = core
+        self.plugins: dict[int, str] = {}  # running processes: pid and the plugin's name
+        self.ending: dict[int, float] = {}  # those asked to end, and when they are killed
+
+    def report(self, type: str, **fields: Any) -> None:
+        self.core.sendall((dumps({"type": type, **fields}, ensure_ascii=False) + "\n").encode())
+
+    def start(self, msg: dict[str, Any]) -> None:
+        plugin = SandboxedPlugin(msg["name"], False, msg["flags"], msg["file"], msg["folder"], msg["plugins"], msg["version"],
+                                 msg["author"], msg["api_version"])
+        plugin_socket = LocalSocket()
+        pid = os.fork()
+        if pid == 0:
+            self.run(plugin, plugin_socket)
+        self.plugins[pid] = plugin.name
+        self.report("plugin_started", id=msg["id"], name=plugin.name, pid=pid, socket=plugin_socket.socket_addr,
+                    label=plugin.get_display_name())
+
+    def run(self, plugin: SandboxedPlugin, plugin_socket: LocalSocket) -> NoReturn:
+        """The plugin's own process. Ends like an interpreter does, but without the host's part of the stack."""
+        code = 1
+        try:
+            signal.set_wakeup_fd(-1)
+            for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGCHLD):
+                signal.signal(signum, signal.SIG_DFL)
+            self.core.close()
+            plugin.initialize(plugin_socket)
+            code = 0
+        except SystemExit as e:
+            code = e.code if isinstance(e.code, int) else int(e.code is not None)
+        except BaseException:
+            print_exc()
+        finally:
+            try:
+                threading._shutdown()  # pyright: ignore # waits for the plugin's threads, as at every interpreter's end
+                atexit._run_exitfuncs()  # pyright: ignore[reportPrivateUsage]
+                sys.stdout.flush()
+                sys.stderr.flush()
+            finally:
+                os._exit(code & 0xFF)
+
+    def stop(self, pid: int) -> None:
+        """Only for processes not waited for yet: until then nobody else can get their pid."""
+        if pid in self.plugins and pid not in self.ending:
+            self.ending[pid] = monotonic() + KILL_AFTER
+            os.kill(pid, signal.SIGTERM)
+
+    def kill_late(self) -> None:
+        for pid, deadline in self.ending.items():
+            if monotonic() >= deadline:
+                print(f"core: plugin {self.plugins[pid]} still runs {KILL_AFTER} s after it was asked to stop, killing it",
+                      file=sys.stderr, flush=True)
+                os.kill(pid, signal.SIGKILL)
+                self.ending[pid] = float("inf")
+
+    def reap(self) -> list[tuple[int, str, int, bool]]:
+        """The plugin processes that ended: pid, name, exit code (negative: the signal), whether it was asked to."""
+        ended: list[tuple[int, str, int, bool]] = []
+        for pid in list(self.plugins):
+            done, status = os.waitpid(pid, os.WNOHANG)
+            if done:
+                expected = self.ending.pop(pid, None) is not None
+                ended.append((pid, self.plugins.pop(pid), os.waitstatus_to_exitcode(status), expected))
+        return ended
+
+    def wait_time(self) -> float | None:
+        deadlines = [d for d in self.ending.values() if d != float("inf")]
+        return max(0, min(deadlines) - monotonic()) if deadlines else None
+
+
+def serve(host: Host) -> None:
+    """Until the core is gone or the host is asked to end; then every plugin ends too."""
+    wakeup, wake = socket.socketpair()
+    for end in (wakeup, wake):
+        end.setblocking(False)
+    signal.set_wakeup_fd(wake.fileno(), warn_on_full_buffer=False)
+    asked_to_end = False
+
+    def on_signal(signum: int, _: Any) -> None:
+        nonlocal asked_to_end
+        asked_to_end = asked_to_end or signum != signal.SIGCHLD
+
+    for signum in (signal.SIGCHLD, signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, on_signal)
+    buffer = b""
+    with selectors.DefaultSelector() as ready:
+        ready.register(wakeup, selectors.EVENT_READ)
+        ready.register(host.core, selectors.EVENT_READ)
+        connected = True
+        while connected and not asked_to_end:
+            for key, _ in ready.select(host.wait_time()):
+                if key.fileobj is wakeup:
+                    wakeup.recv(4096)
+                    continue
+                data = host.core.recv(1 << 16)
+                connected = bool(data)
+                *lines, buffer = (buffer + data).split(b"\n")
+                for line in lines:
+                    handle(host, loads(line))
+            host.kill_late()
+            for pid, name, code, expected in host.reap():
+                host.report("plugin_exited", name=name, pid=pid, code=code, expected=expected)
+        ready.unregister(host.core)
+        for pid in host.plugins:
+            host.stop(pid)
+        while host.plugins:
+            if ready.select(host.wait_time()):
+                wakeup.recv(4096)
+            host.kill_late()
+            for pid, name, code, expected in host.reap():
+                try:
+                    host.report("plugin_exited", name=name, pid=pid, code=code, expected=expected)
+                except OSError:
+                    pass  # the core is gone
+
+
+def handle(host: Host, msg: dict[str, Any]) -> None:
+    if msg.get("type") == "start":
+        try:
+            host.start(msg)
+        except Exception as e:  # one plugin must not stop the others
+            host.report("start_failed", id=msg.get("id"), name=msg.get("name"), error=f"{type(e).__name__}: {e}")
+    elif msg.get("type") == "stop":
+        host.stop(msg["pid"])
+    # other types: the core may be newer
+
+
+def main() -> None:
+    core = socket.socket(socket.AF_UNIX)
+    # taken out, so plugins see the same environment as under Decky
+    core.connect(os.environ.pop("DRL_HOST_SOCKET"))
+    # PyInstaller always sets these in Decky, and some plugins delete or read them without asking. Empty does nothing.
+    for name in ("LD_LIBRARY_PATH", "LD_LIBRARY_PATH_ORIG"):
+        os.environ.setdefault(name, "")
+    sys.path.extend(get_system_pythonpaths())
+    host = Host(core)
+    host.report("hello", protocol=PROTOCOL, python=sys.version.split()[0])
+    gc.collect()
+    gc.freeze()  # what plugins share stays out of garbage collection, so they do not copy its memory pages
+    serve(host)
+
+
+if __name__ == "__main__":  # not when a plugin's `multiprocessing` imports the main module again
+    main()

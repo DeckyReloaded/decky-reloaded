@@ -80,8 +80,8 @@ def prepare_stage(stage: Path) -> None:
         (target / "backend/decky_loader/static").mkdir(exist_ok=True)
     shutil.copy(CORE, stage / "drl-core")
     (stage / "drl-core").chmod(0o755)
-    for script in ("run.py", "install.py", "network.py", "full_probe.py"):
-        shutil.copy(HERE / script, stage)
+    for script in HERE.glob("*.py"):  # the probe imports run.py, which imports most of the others
+        shutil.copy(script, stage)
     subprocess.run([sys.executable, "-m", "compileall", "-q", str(stage)], check=True)
 
 
@@ -253,7 +253,7 @@ def main() -> int:
         print(f"{state}: {sum(r['decky'] == state for r in report)}")
     print(f"killed by Decky on stop, not by DeckyReloaded: {sum(r.get('killed_by_decky', False) for r in report)}")
     print(f"DIFFERENT: {len(different)}" if different else f"IDENTICAL ({len(report)} plugins)")
-    return bool(different)
+    return bool(different) or any(r["decky"] == "not testable" for r in report)
 
 
 if __name__ == "__main__":

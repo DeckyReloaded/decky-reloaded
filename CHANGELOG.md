@@ -53,6 +53,8 @@ All notable changes to DeckyReloaded, newest first.
 - The crash screen's button for remote debugging and SSH turns SSH on as well. Before, it only said so.
 - Programs on the device can no longer read any file of the system, with root's rights, through the loader's addresses for
   plugin files.
+- Plugins that restart the loader by the name of Decky Loader's service (`plugin_loader`) restart DeckyReloaded, instead of
+  starting Decky Loader in its place. Going back to Decky Loader gives the name back.
 - A failed plugin update (lost connection, wrong checksum, broken ZIP) keeps the installed version running. Before, the
   old version could already be gone.
 - Updating a plugin keeps its place in the list and leaves it hidden, frozen or disabled if it was.

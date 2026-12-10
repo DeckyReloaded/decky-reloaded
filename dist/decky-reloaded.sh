@@ -12,7 +12,8 @@
 # The active loader always owns the real ~/homebrew, so plugins find their usual paths. Switching to
 # DeckyReloaded parks Decky Loader's folder untouched as ~/homebrew-decky and gives DeckyReloaded a copy;
 # going back parks DeckyReloaded's folder as ~/homebrew-reloaded and puts Decky's back exactly as it was.
-# The two services conflict in systemd, so they never run together.
+# Decky Loader's service name becomes another name of DeckyReloaded's service: plugins restart the loader by it, and
+# so the two never run together.
 set -euo pipefail
 
 REPO="${DRL_REPO:-DeckyReloaded/decky-reloaded}"
@@ -182,7 +183,6 @@ write_unit() {
 [Unit]
 Description=DeckyReloaded plugin loader
 After=network.target
-Conflicts=plugin_loader.service
 [Service]
 Type=simple
 User=root
@@ -198,6 +198,23 @@ Environment=LOG_LEVEL=INFO
 WantedBy=multi-user.target
 EOF
     mv -f "$UNIT_DIR/$UNIT.tmp" "$UNIT_DIR/$UNIT"
+}
+
+# Is plugin_loader.service our other name, not Decky Loader's own service?
+has_decky_name() { [ "$(readlink "$UNIT_DIR/$DECKY_UNIT" 2>/dev/null)" = "$UNIT" ]; }
+
+take_decky_name() {
+    has_decky_name && return 0
+    if [ -e "$UNIT_DIR/$DECKY_UNIT" ] || [ -L "$UNIT_DIR/$DECKY_UNIT" ]; then
+        mv -f "$UNIT_DIR/$DECKY_UNIT" "$DRL_DIR/$DECKY_UNIT.decky"
+    fi
+    ln -s "$UNIT" "$UNIT_DIR/$DECKY_UNIT"
+}
+
+give_decky_name_back() {
+    ! has_decky_name || rm -f "$UNIT_DIR/$DECKY_UNIT"
+    [ -e "$UNIT_DIR/$DECKY_UNIT" ] || [ ! -e "$DRL_DIR/$DECKY_UNIT.decky" ] \
+        || mv -f "$DRL_DIR/$DECKY_UNIT.decky" "$UNIT_DIR/$DECKY_UNIT"
 }
 
 healthy() {
@@ -250,8 +267,10 @@ cmd_install() {
             >"$DRL_DIR/decky-was-enabled"
     fi
 
-    say "Stopping Decky Loader"
-    "$SYSTEMCTL" disable --now "$DECKY_UNIT" >/dev/null 2>&1 || true
+    if ! has_decky_name; then
+        say "Stopping Decky Loader"
+        "$SYSTEMCTL" disable --now "$DECKY_UNIT" >/dev/null 2>&1 || true
+    fi
     "$SYSTEMCTL" stop "$UNIT" >/dev/null 2>&1 || true
 
     if ! switch_to_drl; then
@@ -278,6 +297,7 @@ cmd_install() {
     done
 
     write_unit
+    take_decky_name
     "$SYSTEMCTL" daemon-reload
     say "Starting DeckyReloaded"
     "$SYSTEMCTL" enable --now "$UNIT" >/dev/null
@@ -305,6 +325,7 @@ cmd_uninstall() {
     say "Stopping DeckyReloaded"
     "$SYSTEMCTL" disable --now "$UNIT" >/dev/null 2>&1 || true
     rm -f "$UNIT_DIR/$UNIT"
+    give_decky_name_back
     "$SYSTEMCTL" daemon-reload
     switch_to_decky
     start_decky_if_it_was_on
@@ -337,7 +358,7 @@ start_decky_if_it_was_on() {
 
 cmd_status() {
     "$SYSTEMCTL" is-active --quiet "$UNIT" && echo "DeckyReloaded: running" || echo "DeckyReloaded: not running"
-    "$SYSTEMCTL" is-active --quiet "$DECKY_UNIT" && echo "Decky Loader: running" || echo "Decky Loader: not running"
+    ! has_decky_name && "$SYSTEMCTL" is-active --quiet "$DECKY_UNIT" && echo "Decky Loader: running" || echo "Decky Loader: not running"
 }
 
 cmd_menu() {

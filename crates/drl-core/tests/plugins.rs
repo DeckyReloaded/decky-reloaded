@@ -976,6 +976,7 @@ async fn files_of_plugins_and_nothing_else() {
     for (file, text) in [
         ("panel/static/index.js", "panel"),
         ("data/a/x y.txt", "0123456789"),
+        ("plugins/a/dist/index.js", "a\r\nb\rc\n"),
         ("outside.txt", "secret"),
     ] {
         let file = core.dir.join(file);
@@ -987,6 +988,8 @@ async fn files_of_plugins_and_nothing_else() {
         ("/frontend/index.js", 200, "panel"),
         ("/static/index.js", 200, "panel"),
         ("/plugins/A/data/x%20y.txt", 206, "234"),
+        ("/plugins/A/dist/index.js", 200, "a\r\nb\rc\n"),
+        ("/plugins/A/frontend_bundle", 200, "a\nb\nc\n"),
         ("/plugins/A/data/../../outside.txt", 404, ""),
         ("/plugins/A/assets/..%2f..%2F..%2f..%2foutside.txt", 404, ""),
         (&outside, 404, ""),
@@ -997,7 +1000,9 @@ async fn files_of_plugins_and_nothing_else() {
         } else {
             ""
         };
-        let request = format!("GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n{range}\r\n");
+        let request = format!(
+            "GET {path} HTTP/1.1\r\nHost: x\r\nX-Decky-Auth: x\r\nConnection: close\r\n{range}\r\n"
+        );
         s.write_all(request.as_bytes()).await.unwrap();
         let mut answer = String::new();
         s.read_to_string(&mut answer).await.unwrap();

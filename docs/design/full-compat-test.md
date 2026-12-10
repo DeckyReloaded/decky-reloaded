@@ -102,6 +102,14 @@ DeckyReloaded loads them at once. They are AI Deck, Deck Localize, DeckFAQs, Dec
 DeckyDiscordIntegration, Jelly Tunes, Roku Remote, SpeedHack, SpoofDPI Armada and Wake on Controller. Afterwards the
 core got two small changes the test does not reach: a failed uninstall, and which installs the store counts.
 
+Part A again, 2026-12-10, with files, Steam's window and the panel's connection in the core (steps 5 and 6 finished): the same
+numbers and the same 13 plugins as in the last run, no regression. Before it, a try with four plugins found one: the
+core sent old-style panels with the line ends of the file, Decky always with `
+`. Fixed. Part B was not run on this code.
+
+The core left only refusals to the Python backend: reloading, disabling, enabling or uninstalling a plugin that is not
+loaded, and calls to one that is not loaded or has no `main.py`.
+
 ## What it does not prove
 
 - Plugin functions that need the network, a game, SteamOS services or hardware are only started, not exercised.

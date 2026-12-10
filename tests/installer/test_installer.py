@@ -130,7 +130,9 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual((self.drl_dir / "decky-was-enabled").read_text().strip(), "yes")
         unit = (self.root / "etc/systemd/system" / DRL).read_text()
         self.assertIn(f"Environment=UNPRIVILEGED_PATH={self.home}/homebrew\n", unit)
-        self.assertIn("Conflicts=plugin_loader.service\n", unit)
+        # plugins restart the loader by Decky Loader's name: it is our service now
+        self.assertEqual(os.readlink(self.root / "etc/systemd/system" / DECKY), DRL)
+        self.assertNotIn(DECKY, unit)  # a service cannot conflict with itself
         self.assertIn("ExecStart=/var/lib/decky-reloaded/drl-core -- /var/lib/decky-reloaded/PluginLoader\n", unit)
         self.assertEqual(self.user_file.read_text(), '{"keep": true}')
         self.assertTrue((self.home / "homebrew/services/PluginLoader").exists())
@@ -235,6 +237,7 @@ esac
         self.assertEqual(self.unit_state(DECKY), (True, True))
         self.assertEqual(self.unit_state(DRL), (False, False))
         self.assertFalse((self.root / "etc/systemd/system" / DRL).exists())
+        self.assertFalse((self.root / "etc/systemd/system" / DECKY).is_symlink())
         calls = (self.state / "calls").read_text().splitlines()
         self.assertLess(calls.index(f"disable --now {DRL}"), calls.index(f"enable --now {DECKY}"))
 
@@ -262,9 +265,16 @@ esac
     def test_uninstall_restores_decky_and_keeps_data(self):
         self.install_decky()
         self.serve_token()
-        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        unit = self.root / "etc/systemd/system" / DECKY
+        before = unit.read_text() + "# the user's own line\n"
+        unit.write_text(before)
+        for _ in range(2):  # the second one is an update and must not lose Decky Loader's service
+            self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        self.assertIn("Decky Loader: not running", self.run_script("status").stdout)
         r = self.run_script("uninstall")
         self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(unit.is_symlink())
+        self.assertEqual(unit.read_text(), before)
         self.assertEqual(self.unit_state(DECKY), (True, True))
         self.assertEqual(self.unit_state(DRL), (False, False))
         self.assertFalse(self.drl_dir.exists())
@@ -370,6 +380,8 @@ esac
         self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         self.assertTrue((self.hb / "plugins").is_dir())
         self.assertFalse(self.park("decky").exists())
+        self.assertEqual(self.run_script("uninstall").returncode, 0)
+        self.assertFalse(os.path.lexists(self.root / "etc/systemd/system" / DECKY))
 
     # Temporary admin password when the user has none (SteamOS default), like Decky Loader's installer.
 

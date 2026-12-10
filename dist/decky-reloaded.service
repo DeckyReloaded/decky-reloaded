@@ -1,7 +1,6 @@
 [Unit]
 Description=DeckyReloaded plugin loader
 After=network.target
-Conflicts=plugin_loader.service
 [Service]
 Type=simple
 User=root

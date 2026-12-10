@@ -168,7 +168,9 @@ fn respond(wanted: &Wanted, method: &Method, headers: &HeaderMap) -> Option<Resp
             return Some(response);
         }
         Kind::Bundle => {
+            // Python opens it as text, which makes every line end `\n`
             let text = fs::read_to_string(&path).ok()?;
+            let text = text.replace("\r\n", "\n").replace('\r', "\n");
             let mut response = Response::new(full(text.into()));
             let script = HeaderValue::from_static("application/javascript; charset=utf-8");
             response.headers_mut().insert(header::CONTENT_TYPE, script);
@@ -531,7 +533,7 @@ mod tests {
             |path: &str| below(folder, path).map(|p| p.strip_prefix(folder).unwrap().to_owned());
         assert_eq!(in_folder("x/../y.png"), Some("y.png".into()));
         assert_eq!(in_folder("./x//y..png"), Some("x/y..png".into()));
-        for path in ["/etc/passwd", "../b/x", "x/../../b", "..", "a b"] {
+        for path in ["/etc/passwd", "../b/x", "x/../../b", "..", "a\0b"] {
             assert_eq!(in_folder(path), None, "{path}");
         }
         assert_eq!(

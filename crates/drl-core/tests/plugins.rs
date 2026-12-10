@@ -738,6 +738,69 @@ async fn changed_files_load_a_plugin_again() {
 }
 
 #[tokio::test]
+async fn safe_mode_holds_plugins_back_until_they_are_turned_on() {
+    let mut core = Core::with_plugins("safe", &["A", "B", "C", "D"]).await;
+    let mut front = core.frontend().await;
+    front
+        .route(1, "utilities/disable_plugin", json!(["D"]))
+        .await;
+    let stop = core.asked_to_stop("D").await;
+    core.done(&stop).await;
+    assert_eq!(front.message().await["args"], json!(["D"]));
+    assert_eq!(front.message().await, null(1));
+    front.route(2, "drl/safe_mode", json!([])).await;
+    assert_eq!(front.message().await, null(2));
+
+    // Steam failed while the panel loaded B
+    core.manager.safe_mode.allow(core.dir.clone(), false);
+    front.route(3, "drl/loading_plugin", json!(["B"])).await;
+    assert_eq!(front.message().await, null(3));
+    let manager = core.manager.clone();
+    let entered = tokio::spawn(async move { manager.enter_safe_mode().await });
+    for _ in 0..3 {
+        let stop = core.asked().await;
+        assert_eq!(stop["type"], "stop");
+        core.done(&stop).await;
+    }
+    entered.await.unwrap();
+    front.route(4, "drl/safe_mode", json!([])).await;
+    let mode = json!({"reason": "steam", "plugin": "B"});
+    assert_eq!(front.message().await["result"], mode);
+    let all_off = json!([["A", true], ["B", true], ["C", true], ["D", true]]);
+    let mut plugins = front.plugins(5).await;
+    plugins
+        .as_array_mut()
+        .unwrap()
+        .sort_by_key(|p| p[0].to_string());
+    assert_eq!(plugins, all_off);
+    assert_eq!(core.disabled(), json!(["D"])); // the user's own choice is kept apart
+
+    // reloading does not start one, the user does
+    let _ = core.manager.call("loader/reload_plugin", &[json!("C")]);
+    core.asks_nothing().await;
+    front
+        .route(6, "utilities/enable_plugin", json!(["A"]))
+        .await;
+    let start = core.asked_to_start("A").await;
+    core.done(&start).await;
+    assert_eq!(front.message().await, import_event("A"));
+    assert_eq!(front.message().await, null(6));
+
+    // all but the one at fault
+    front.route(7, "drl/leave_safe_mode", json!(["B"])).await;
+    let over = json!({"type": 5, "event": "drl/safe_mode", "args": [null]});
+    let mut got = [front.message().await, front.message().await];
+    got.sort_by_key(|m| m["type"].as_i64());
+    assert_eq!(got, [null(7), over]);
+    let start = core.asked_to_start("C").await;
+    core.done(&start).await;
+    assert_eq!(front.message().await, import_event("C"));
+    assert_eq!(core.disabled(), json!(["D", "B"]));
+    core.asks_nothing().await;
+    assert!(!core.dir.join(".safe-mode").exists());
+}
+
+#[tokio::test]
 async fn crashed_plugins_restart_unless_something_else_came_first() {
     let mut core = Core::with_plugins("restart", &["A", "B", "C"]).await;
     let mut front = core.frontend().await;

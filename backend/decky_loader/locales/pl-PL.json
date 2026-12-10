@@ -280,6 +280,15 @@
             "header": "Aktualizacje"
         }
     },
+    "SafeMode": {
+        "title": "Tryb awaryjny",
+        "steam": "Steam zamknął się 3 razy z rzędu, więc pluginy są wyłączone.",
+        "loader": "DeckyReloaded 3 razy z rzędu się nie uruchomił, więc pluginy są wyłączone.",
+        "plugin": "Ostatnio ładował się: {{name}}.",
+        "no_plugin": "Żeby znaleźć winny plugin, włączaj je po kolei w ustawieniach.",
+        "all_but": "Włącz wszystkie oprócz: {{name}}",
+        "all": "Włącz wszystkie"
+    },
     "SettingsIndex": {
         "developer_title": "Deweloper",
         "general_title": "Ogólne",

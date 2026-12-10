@@ -249,6 +249,7 @@ class PluginLoader extends Logger {
       }
     }
     this.runCrashChecker();
+    const careful = await DeckyBackend.call<[], boolean>('drl/careful').catch(() => false);
     const plugins = await this.getPluginsFromBackend();
     const pluginLoadPromises = [];
     const disabledPlugins: DisabledPlugin[] = [];
@@ -258,15 +259,33 @@ class PluginLoader extends Logger {
         disabledPlugins.push({ name: plugin.name, version: plugin.version });
         this.deckyState.setDisabledPlugins(disabledPlugins);
       } else {
-        if (!this.hasPlugin(plugin.name))
-          pluginLoadPromises.push(this.importPlugin(plugin.name, plugin.version, plugin.load_type, false));
+        if (this.hasPlugin(plugin.name)) continue;
+        if (careful) await this.importAlone(plugin.name, plugin.version, plugin.load_type);
+        else pluginLoadPromises.push(this.importPlugin(plugin.name, plugin.version, plugin.load_type, false));
       }
     }
     await Promise.all(pluginLoadPromises);
     const loadEnd = performance.now();
     this.log(`Loaded ${plugins.length} plugins in ${loadEnd - loadStart}ms`);
+    if (careful) sleep(5000).then(() => this.loadingPlugin(null));
 
     this.checkPluginUpdates();
+  }
+
+  private loadingPlugin = DeckyBackend.callable<[name: string | null], void>('drl/loading_plugin');
+
+  // Steam's window closed again soon after the last time. The core hears which plugin is loading, so it can say which one
+  // was when that happens once more.
+  private async importAlone(name: string, version: string, loadType: PluginLoadType) {
+    const spExists = this.checkForSP();
+    await this.loadingPlugin(name);
+    await this.importPlugin(name, version, loadType, false).catch((e) => this.error(`Could not load ${name}`, e));
+    await sleep(1000);
+    if (spExists && !this.checkForSP()) {
+      this.error(`SP died after loading ${name}. Restarting webhelper.`);
+      await this.restartWebhelper();
+      await sleep(60000); // the next plugin would be taken for the one at fault
+    }
   }
 
   private async notifySupportStatus() {

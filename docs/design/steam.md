@@ -19,8 +19,9 @@ Status: done (`files.rs`, `steam.rs`, `ws.rs`).
 
 - The panel goes in after the plugins are loaded, as in Decky. A panel left by the
   loader before makes Steam's window restart first.
-- Steam's window closing within 60 s of the last time counts as a crash in a row: the fourth load in a row is the
-  fallback script, and then the loader stops itself.
+- Steam's window closing within 60 s of the last time counts as a crash in a row. After the third the plugins are held back
+  ([plugin-host.md](plugin-host.md), "Safe mode"); the fourth load in a row is the fallback script, and then the loader
+  stops itself.
 - One connection to the panel's tab stays open, for its events and for `resolve_scope`. Everything else opens its own.
 - `resolve_scope` fails while that connection is missing, as in Decky.
 - Different from Decky: `execute_in_tab` in a tab that does not exist answers `success: false` with the reason. Decky

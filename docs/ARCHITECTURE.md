@@ -40,6 +40,7 @@ systemd (decky-reloaded.service, root)
 | Restart of crashed plugin backends (2 s, 10 s, 30 s, then stop) | `supervisor.rs`, `manager.rs` | the host reports exits and starts the plugin again when told |
 | The list of plugins, what starts at launch, default `pluginOrder`; `loader/get_plugins`, `loader/reload_plugin`, `utilities/enable_plugin`, `disable_plugin`, `set_all_plugins_disabled`; events `loader/import_plugin`, `loader/disable_plugin` | `installed.rs`, `manager.rs` | the core says what starts and stops, the host creates and ends the process |
 | A plugin's files and folders: owners and modes | `owners.rs` | never follows a link in a plugin's folder |
+| Safe mode: no plugins after three failures in a row | `safe_mode.rs`, `manager.rs` | [design/plugin-host.md](design/plugin-host.md), "Safe mode" |
 | Warning about a plugin that takes over 1 GiB of memory | `memory.rs` | only says so |
 | Loading plugins again when their files change | `watcher.rs` | from 10 s after the start, as in Decky |
 | What nothing else takes: unknown routes and plugins, odd arguments | `refusals.rs` | in Decky's words |

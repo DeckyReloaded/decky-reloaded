@@ -36,7 +36,7 @@ backend" in the steps below is that one; its code is gone since step 7.
 | 6 | CDP injection into Steam, WebSocket auth, HTTP files of the frontend: [steam.md](steam.md) | the same as a fallback, until step 7 | done |
 | 7 | starts the host itself (embedded CPython), no PyInstaller: [python-host.md](python-host.md) | host only | done but the full test |
 
-Supervisor work not tied to a step: cleanup of plugins' child processes and memory warnings (both done, below), safe mode; they
+Supervisor work not tied to a step: cleanup of plugins' child processes, memory warnings and safe mode (all done, below); they
 need the core to start plugin processes itself, so they come with or after step 4.
 
 Each step ends with the contract test identical to Decky.
@@ -218,6 +218,29 @@ stopped or restarted (owner's decision, 2026-12-10).
   Cheap to read; memory the plugins share with the host counts for each, at most about 30 MiB.
 - Not counted: programs the plugin started apart, as above.
 - For comparison: 19 plugins on a Legion Go 2 take 10 to 40 MiB each.
+
+## Safe mode
+
+After three failures in a row the loader runs with every plugin held back, so the panel, the settings and uninstalling still work
+(`safe_mode.rs`, `manager.rs`). In Decky the loader stops itself instead.
+
+| Failure | Counted |
+|---|---|
+| `steam` | Steam's window closes within 60 s of the last time (`steam.rs`); not when the loader restarted it |
+| `loader` | a start that did not last 60 s with all plugins, unless the service was asked to stop (`.starts` in the program's folder) |
+
+- **Held back** is not disabled: `disabled_plugins` does not change. `loader/get_plugins` says `disabled: true`, so the panel needs
+  nothing new to show them as off. Reloading, updating and changed files do not start one; installing a new plugin does.
+- The list is in `.safe-mode`, so it holds over restarts, until every plugin was turned on, disabled or uninstalled, or the user
+  takes one of the buttons in the panel: all, or all except the one at fault, which is disabled.
+- **Who was at fault:** after the second failure the panel loads the plugins one by one, a second apart, and tells the core which
+  (`drl/careful`, `drl/loading_plugin`). What was loading at the third is named; it can be wrong when a plugin fails late.
+- Steam fails again with no plugin running: the fallback script, and the loader stops, as in Decky.
+- A new version on trial is not counted: there failing means going back to the version before
+  ([installer.md](installer.md), "Going back by itself").
+- Only where the loader is installed as a service; a loader run by hand has no safe mode.
+
+Routes: `drl/safe_mode` (null or `{reason, plugin}`; also an event), `drl/leave_safe_mode` (`[name or null]`).
 
 ## Supervisor policy (step 1)
 

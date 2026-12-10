@@ -311,6 +311,7 @@ impl Installer {
         let other = other.filter(|other| *other != plugin.name);
         if let Some(other) = &other {
             self.stop(other).await;
+            self.manager.let_go(other);
         }
         self.progress(90, "installing_plugin");
         if let Err(e) = stage.swap(&plugins, old.as_deref(), &plugin.folder) {
@@ -341,8 +342,8 @@ impl Installer {
         }
         eprintln!("core: installed {} {}", plugin.name, plugin.version);
         self.manager.load_again(&plugin.folder).await;
-        if self.manager.is_disabled(&plugin.name) {
-            // it stays disabled; the panel learns the new version
+        if self.manager.is_off(&plugin.name) {
+            // it stays off; the panel learns the new version
             let args = json!([plugin.name, plugin.version]);
             self.manager.event("loader/disable_plugin", args);
         }
@@ -384,6 +385,7 @@ impl Installer {
         let number = self.stages.fetch_add(1, Ordering::Relaxed);
         let stage = Stage::new(&plugins, number).map_err(|e| e.to_string())?;
         self.stop(name).await;
+        self.manager.let_go(name);
         // out of the way in one step; `stage` then deletes it
         if let Err(e) = fs::rename(plugins.join(&folder), stage.new_dir().join(&folder)) {
             self.manager.load_again(&folder).await; // still installed, so the panel must show it

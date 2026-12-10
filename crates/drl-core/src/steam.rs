@@ -34,7 +34,8 @@ const SHARED_CONTEXT: [&str; 4] = [
 ];
 /// Steam's window ending again within this time is one more crash in a row.
 const CRASH_LOOP: Duration = Duration::from_secs(60);
-/// Other crashes in a row than this get the loader's fallback script, the last before it gives up.
+/// After this many more crashes in a row the plugins are held back (safe mode); one more gets the loader's fallback script,
+/// the last before it gives up.
 const CRASHES_BEFORE_FALLBACK: u32 = 2;
 const CRASHES_BEFORE_GIVING_UP: u32 = 4;
 const DEVTOOLS_PORT: u16 = 8097;
@@ -254,14 +255,19 @@ impl Steam {
                 };
                 *lock(&me.main) = None;
                 match ended {
-                    Ended::Detached => continue,
+                    Ended::Detached | Ended::Restarted => continue,
                     Ended::Closed => {}
                     Ended::GaveUp => {
                         tokio::time::sleep(Duration::from_secs(1)).await;
                         return stop_loader().await;
                     }
                 }
-                if crashes.one_more(Instant::now()) > CRASHES_BEFORE_GIVING_UP {
+                let in_a_row = crashes.one_more(Instant::now());
+                me.manager.safe_mode.set_careful(in_a_row > 0);
+                if in_a_row == CRASHES_BEFORE_FALLBACK {
+                    me.manager.enter_safe_mode().await;
+                }
+                if in_a_row > CRASHES_BEFORE_GIVING_UP {
                     return stop_loader().await;
                 }
             }
@@ -283,7 +289,7 @@ impl Steam {
             drop(session);
             Task::RestartWebhelper.run().await;
             tokio::time::sleep(Duration::from_secs(1)).await;
-            return Ended::Closed;
+            return Ended::Restarted;
         }
         if self.inject(&session, crashes) == Ended::GaveUp {
             return Ended::GaveUp;
@@ -391,6 +397,8 @@ enum Ask {
 enum Ended {
     Detached,
     Closed,
+    /// The loader restarted it.
+    Restarted,
     /// Steam crashed too often with the panel.
     GaveUp,
 }

@@ -19,6 +19,7 @@ pub mod plugins;
 mod refusals;
 pub mod requests;
 pub mod routes;
+pub mod safe_mode;
 pub mod steam;
 pub mod supervisor;
 mod system;

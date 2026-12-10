@@ -82,6 +82,7 @@ async fn main() -> ExitCode {
         Err(e) => return fail(&format!("cannot open the host's socket: {e}")),
     }
     let manager = routes.manager();
+    manager.safe_mode.count_start();
     // Its own process group, like every plugin's: a stuck host is killed with its plugins.
     #[cfg(unix)]
     cmd.process_group(0);
@@ -110,6 +111,7 @@ async fn main() -> ExitCode {
             ExitCode::from(u8::try_from(code).unwrap_or(1))
         }
         _ = shutdown_signal() => {
+            manager.safe_mode.starts_well();
             stop(&mut child, &manager).await;
             ExitCode::SUCCESS
         }

@@ -102,6 +102,11 @@ impl Place {
         }
     }
 
+    /// The version before is still there, to go back to.
+    pub(crate) fn on_trial(&self) -> bool {
+        SLOTS.iter().all(|slot| self.file(slot).is_dir())
+    }
+
     /// The service file of the version before, until the new one works.
     fn old_unit(&self) -> PathBuf {
         self.file(&format!("{UNIT}.prev"))

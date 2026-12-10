@@ -6,9 +6,7 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-#[cfg(target_os = "linux")]
-use std::time::Duration;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use drl_settings::Settings;
 use serde_json::{Value, json};
@@ -21,10 +19,13 @@ use crate::owners;
 use crate::plugins::{CRASHED, Processes, STOPPED, lock};
 use crate::requests::Identity;
 use crate::routes::RouteError;
+use crate::safe_mode::SafeMode;
 use crate::supervisor::{DELAYS, Decision, PluginStates, Supervisor};
 use crate::system::Task;
 use crate::ws::reply;
 
+/// A loader that runs this long with its plugins has not failed to start.
+const WORKS_AFTER: Duration = Duration::from_secs(60);
 const GONE: &str = "the Python host is gone";
 
 type Pending = HashMap<u64, oneshot::Sender<Result<(), String>>>;
@@ -114,6 +115,7 @@ pub struct Manager {
     settings: Arc<Mutex<()>>,
     pub states: PluginStates,
     pub processes: Processes,
+    pub safe_mode: SafeMode,
 }
 
 impl Manager {
@@ -124,6 +126,7 @@ impl Manager {
             settings: Arc::default(),
             states: PluginStates::default(),
             processes: Processes::default(),
+            safe_mode: SafeMode::default(),
         }
     }
 
@@ -185,6 +188,15 @@ impl Manager {
                 let me = self.clone();
                 self.queue(name, async move { me.load(&folder, Why::Asked).await });
                 Some(Ok(Value::Null))
+            }
+            ("drl/safe_mode", []) => Some(Ok(self.safe_mode.value())),
+            ("drl/careful", []) => Some(Ok(self.safe_mode.careful().into())),
+            ("drl/loading_plugin", [Value::String(_) | Value::Null]) => {
+                self.safe_mode.set_loading(args[0].as_str());
+                Some(Ok(Value::Null))
+            }
+            ("drl/leave_safe_mode", [Value::String(_) | Value::Null]) => {
+                Some(self.leave_safe_mode(args[0].as_str()).map(|()| Value::Null))
             }
             // only the setting: it takes effect at the next start
             ("utilities/set_all_plugins_disabled", []) => {
@@ -289,7 +301,7 @@ impl Manager {
             Err(e) => return eprintln!("core: Could not load {folder}: {e}"),
         };
         let name = plugin.name.clone();
-        let disabled = self.is_disabled(&name);
+        let disabled = self.is_off(&name);
         let loaded = {
             let state = lock(&self.state);
             let found = state.list.iter().find(|(p, _)| p.name == name);
@@ -338,6 +350,7 @@ impl Manager {
             *disabled = true;
         }
         self.end(name, true).await;
+        self.let_go(name);
         self.forget_crashes(name);
         self.states.running(name); // nothing to show about it any more
         self.event("loader/disable_plugin", json!([name]));
@@ -356,7 +369,80 @@ impl Manager {
             }
         });
         settings_result(written)?;
+        self.let_go(name);
         self.load(folder, Why::Asked).await;
+        Ok(())
+    }
+
+    // ---- safe mode ----
+
+    /// Disabled by the user, or held back by safe mode.
+    pub(crate) fn is_off(&self, name: &str) -> bool {
+        self.is_disabled(name) || self.safe_mode.holds(name)
+    }
+
+    /// Safe mode no longer holds it back: turned on, disabled or uninstalled by the user.
+    pub(crate) fn let_go(&self, name: &str) {
+        if self.safe_mode.release(name) {
+            self.event("drl/safe_mode", json!([null]));
+        }
+    }
+
+    /// Steam failed again and again: ends every plugin and holds it back.
+    pub async fn enter_safe_mode(&self) {
+        let running: Vec<String> = {
+            let state = lock(&self.state);
+            let on = state.list.iter().filter(|(_, off)| !off);
+            on.map(|(p, _)| p.name.clone()).collect()
+        };
+        if !self.safe_mode.hold(&running) {
+            return;
+        }
+        eprintln!("core: safe mode, the plugins are held back until the user turns them on");
+        let mut ended = vec![];
+        for name in running {
+            let (me, plugin) = (self.clone(), name.clone());
+            let (tx, rx) = oneshot::channel::<()>();
+            ended.push(rx);
+            self.queue(&name, async move {
+                let _tx = tx; // dropped at the end
+                if !me.safe_mode.holds(&plugin) {
+                    return; // turned on again meanwhile
+                }
+                me.end(&plugin, true).await;
+                me.forget_crashes(&plugin);
+                me.states.running(&plugin);
+                let mut state = lock(&me.state);
+                if let Some((_, off)) = state.list.iter_mut().find(|(p, _)| p.name == plugin) {
+                    *off = true;
+                }
+            });
+        }
+        for ended in ended {
+            let _ = ended.await;
+        }
+    }
+
+    /// Turns on what safe mode held back; `except`: this one is disabled instead.
+    fn leave_safe_mode(&self, except: Option<&str>) -> Result<(), RouteError> {
+        if let Some(name) = except.filter(|name| !self.is_disabled(name)) {
+            settings_result(self.settings(|s| {
+                let mut disabled = disabled_plugins(s);
+                disabled.push(name.into());
+                s.set("disabled_plugins", disabled.into())
+            }))?;
+        }
+        for name in self.safe_mode.release_all() {
+            if let Some(folder) = self.folder(&name)
+                && except != Some(&name)
+            {
+                let me = self.clone();
+                self.queue(&name, async move { me.load(&folder, Why::Asked).await });
+            }
+        }
+        // not here: a call comes in with the frontend's lock held
+        let me = self.clone();
+        tokio::spawn(async move { me.event("drl/safe_mode", json!([null])) });
         Ok(())
     }
 
@@ -475,8 +561,12 @@ impl Manager {
             tokio::spawn(task.run());
         }
         installer::clean_up(&plugins);
-        for plugin in installed::scan(&plugins) {
-            let disabled = self.is_disabled(&plugin.name);
+        let found = installed::scan(&plugins);
+        let names = found.iter().map(|p| p.name.clone());
+        self.safe_mode
+            .plugins_found(names.filter(|name| !self.is_off(name)).collect());
+        for plugin in found {
+            let disabled = self.is_off(&plugin.name);
             match self.run(&plugin, !disabled, false).await {
                 Ok(()) => self.put(plugin, disabled),
                 Err(e) => eprintln!("core: Could not load {}: {e}", plugin.folder),
@@ -501,6 +591,11 @@ impl Manager {
         if let Some(identity) = self.identity() {
             crate::updater::channel(&self, &identity.version);
         }
+        let safe_mode = self.safe_mode.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(WORKS_AFTER).await;
+            safe_mode.starts_well();
+        });
         #[cfg(target_os = "linux")]
         tokio::spawn(crate::memory::watch(self.clone()));
         #[cfg(target_os = "linux")]

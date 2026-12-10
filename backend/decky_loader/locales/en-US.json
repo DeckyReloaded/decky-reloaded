@@ -260,6 +260,15 @@
             "header": "Updates"
         }
     },
+    "SafeMode": {
+        "title": "Safe mode",
+        "steam": "Steam closed 3 times in a row, so your plugins are off.",
+        "loader": "DeckyReloaded failed to start 3 times in a row, so your plugins are off.",
+        "plugin": "Loading at the time: {{name}}.",
+        "no_plugin": "To find the one at fault, turn them on one by one in the settings.",
+        "all_but": "Turn on all except {{name}}",
+        "all": "Turn on all"
+    },
     "SettingsIndex": {
         "developer_title": "Developer",
         "general_title": "General",

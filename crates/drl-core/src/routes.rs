@@ -159,8 +159,12 @@ impl Routes {
             .is_some_and(|i| token.is_some_and(|t| t == i.token.as_str()))
     }
 
-    /// Makes the core do the loader's own updates.
+    /// Makes the core do the loader's own updates, and safe mode possible.
     pub fn with_updates(mut self, place: Option<Place>) -> Self {
+        if let Some(place) = &place {
+            let safe_mode = &self.manager.safe_mode;
+            safe_mode.allow(place.dir.clone(), place.on_trial());
+        }
         self.updater = Updater::new(self.manager.clone(), place);
         self
     }

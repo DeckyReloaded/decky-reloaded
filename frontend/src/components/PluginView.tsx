@@ -7,6 +7,7 @@ import { FaBan, FaEyeSlash } from 'react-icons/fa';
 import { useDeckyState } from './DeckyState';
 import NotificationBadge from './NotificationBadge';
 import { useQuickAccessVisible } from './QuickAccessVisibleState';
+import SafeModeBox from './SafeModeBox';
 import TitleView from './TitleView';
 import UpdateBanner from './UpdateBanner';
 
@@ -76,6 +77,7 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
           overflowY: vr ? 'auto' : undefined,
         }}
       >
+        <SafeModeBox />
         <UpdateBanner />
         <PanelSection>
           {pluginList.map(({ name, icon }) => (

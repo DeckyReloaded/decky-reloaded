@@ -201,7 +201,12 @@
         "plugin_update_few": "Aktualizacje dostępne dla {{count}} pluginów!",
         "plugin_update_many": "Aktualizacje dostępne dla {{count}} pluginów!",
         "plugin_update_one": "Aktualizacje dostępne dla 1 pluginu!",
-        "plugin_update_other": "Aktualizacje dostępne dla {{count}} pluginów!"
+        "plugin_update_other": "Aktualizacje dostępne dla {{count}} pluginów!",
+        "update_error": "Aktualizacja nie powiodła się",
+        "update_undone": {
+            "title": "Cofnięto aktualizację do {{version}}",
+            "desc": "Nowa wersja się nie uruchomiła, więc DeckyReloaded wrócił do poprzedniej."
+        }
     },
     "PluginView": {
         "disabled_few": "{{count}} pluginy są wyłączone",

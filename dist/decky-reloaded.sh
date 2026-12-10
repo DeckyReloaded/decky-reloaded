@@ -123,6 +123,27 @@ asset_suffix() {
     esac
 }
 
+# An update keeps the version before, as the loader's own updates do (crates/drl-core/src/updater.rs).
+keep_previous() {
+    ln -f "$CORE" "$CORE.prev"
+    ln -f "$BIN" "$BIN.prev"
+    cp -f "$UNIT_DIR/$UNIT" "$DRL_DIR/$UNIT.prev"
+    [ ! -f "$DRL_DIR/.loader.version" ] || cp -f "$DRL_DIR/.loader.version" "$DRL_DIR/.loader.version.prev"
+}
+
+# Puts it back after the new version did not start; fails when that one does not start either.
+back_to_previous() {
+    "$SYSTEMCTL" stop "$UNIT" >/dev/null 2>&1 || true
+    mv -f "$CORE.prev" "$CORE"
+    mv -f "$BIN.prev" "$BIN"
+    mv -f "$DRL_DIR/$UNIT.prev" "$UNIT_DIR/$UNIT"
+    [ ! -f "$DRL_DIR/.loader.version.prev" ] || mv -f "$DRL_DIR/.loader.version.prev" "$DRL_DIR/.loader.version"
+    "$SYSTEMCTL" reset-failed "$UNIT" >/dev/null 2>&1 || true
+    "$SYSTEMCTL" daemon-reload
+    "$SYSTEMCTL" start "$UNIT" >/dev/null 2>&1 || true
+    healthy
+}
+
 fail_new() { rm -f "$BIN.new" "$CORE.new"; die "$@"; }
 
 # Sets RELEASE (JSON) and TAG to the newest stable release (or newest of any kind with --prerelease).
@@ -239,6 +260,11 @@ cmd_install() {
         die "could not copy ~/homebrew; Decky Loader is back as it was."
     fi
 
+    local updating=false
+    if [ -f "$CORE" ] && [ -f "$BIN" ] && [ -f "$UNIT_DIR/$UNIT" ]; then
+        updating=true
+        keep_previous
+    fi
     mv -f "$CORE.new" "$CORE"
     mv -f "$BIN.new" "$BIN"
     echo "$tag" >"$DRL_DIR/.loader.version"
@@ -257,6 +283,9 @@ cmd_install() {
     "$SYSTEMCTL" enable --now "$UNIT" >/dev/null
 
     if ! healthy; then
+        if [ "$updating" = true ] && back_to_previous; then
+            die "DeckyReloaded $tag did not start. The version before is running again."
+        fi
         printf 'DeckyReloaded did not start. Going back to Decky Loader.\n' >&2
         cmd_uninstall --keep-files
         exit 1

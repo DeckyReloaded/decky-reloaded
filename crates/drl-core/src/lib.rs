@@ -17,6 +17,7 @@ pub mod plugins;
 pub mod requests;
 pub mod routes;
 pub mod supervisor;
+pub mod updater;
 pub mod ws;
 
 use std::convert::Infallible;

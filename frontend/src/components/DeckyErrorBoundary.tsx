@@ -354,8 +354,8 @@ const DeckyErrorBoundary: FunctionComponent<DeckyErrorBoundaryProps> = ({ error,
                                   setSetVersionToUpdateTo('');
                                 }
                               } else {
-                                DeckyBackend.callable('updater/do_update')();
                                 setUpdateProgress(0);
+                                DeckyBackend.callable('updater/do_update')().catch(() => setUpdateProgress(-1));
                               }
                             }}
                           >

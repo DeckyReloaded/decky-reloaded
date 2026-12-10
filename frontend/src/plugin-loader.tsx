@@ -200,6 +200,7 @@ class PluginLoader extends Logger {
       .then(() => this.log('Initialized'))
       .then(() => {
         this.notifySupportStatus();
+        this.notifyFailedUpdate();
       }) // TODO safeguard this
       .then(() => sleep(30000)) // Internet might not immediately be up
       .then(() => this.checkPluginUpdates());
@@ -278,6 +279,35 @@ class PluginLoader extends Logger {
         onClick: () => Navigation.Navigate('/decky/settings'),
       });
     }
+  }
+
+  // The new version did not start and the core went back to this one
+  private async notifyFailedUpdate() {
+    const version = await DeckyBackend.call<[], string | null>('drl/failed_update').catch(() => null);
+    if (!version) return;
+    await this.routerHook.waitForUnlock();
+    this.toaster.toast({
+      title: (
+        <TranslationHelper
+          transClass={TranslationClass.PLUGIN_LOADER}
+          transText="update_undone.title"
+          i18nArgs={{ version }}
+        />
+      ),
+      body: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="update_undone.desc" />,
+      icon: <FaExclamationCircle />,
+    });
+  }
+
+  // Shows why an update (or the search for one) failed; without it the progress bar would stay forever
+  public updateFailed(error: unknown) {
+    this.error('Update failed', error);
+    this.deckyState.setIsLoaderUpdating(false);
+    this.toaster.toast({
+      title: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="update_error" />,
+      body: error instanceof Error ? error.message : '' + error,
+      icon: <FaExclamationCircle />,
+    });
   }
 
   public async getUserInfo() {

@@ -41,8 +41,10 @@ esac
 
 
 class Token(http.server.BaseHTTPRequestHandler):
+    works = staticmethod(lambda: True)
+
     def do_GET(self):
-        self.send_response(200 if self.path == "/auth/token" else 404)
+        self.send_response(200 if self.path == "/auth/token" and type(self).works() else 503)
         self.end_headers()
         self.wfile.write(b"token")
 
@@ -235,6 +237,27 @@ esac
         self.assertFalse((self.root / "etc/systemd/system" / DRL).exists())
         calls = (self.state / "calls").read_text().splitlines()
         self.assertLess(calls.index(f"disable --now {DRL}"), calls.index(f"enable --now {DECKY}"))
+
+    def test_failed_update_goes_back_to_the_version_before(self):
+        self.install_decky()
+        self.serve_token()
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        good = self.binary.read_bytes()
+        unit = self.root / "etc/systemd/system" / DRL
+        unit.write_text(unit.read_text() + "# of the version before\n")
+        self.binary.write_bytes(b"broken")
+        Token.works = lambda: (self.drl_dir / "PluginLoader").read_bytes() != b"broken"
+        try:
+            r = self.run_script("install", *self.local)
+        finally:
+            Token.works = lambda: True
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("version before is running again", r.stderr)
+        self.assertEqual((self.drl_dir / "PluginLoader").read_bytes(), good)
+        self.assertIn("# of the version before", unit.read_text())
+        self.assertEqual(self.unit_state(DRL), (True, True))
+        self.assertEqual(self.unit_state(DECKY), (False, False))
+        self.assertEqual([p.name for p in self.drl_dir.iterdir() if p.suffix in (".prev", ".new")], [])
 
     def test_uninstall_restores_decky_and_keeps_data(self):
         self.install_decky()

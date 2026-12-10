@@ -17,6 +17,7 @@ logger = getLogger("host-channel")
 _writer: StreamWriter | None = None
 _core_ready = Event()  # the core said hello: it connects to the plugins itself and takes their calls and events
 _core_protocol = 0
+_core_updates = False
 _plugins_started = Event()
 _requests: set[Task[None]] = set()  # the loop keeps only weak references to tasks
 _ids = count(1)
@@ -47,6 +48,11 @@ async def core_starts_plugins() -> bool:
 def core_has_plugins() -> bool:
     """The core keeps the list of plugins and decides what runs; the backend only does what it is told."""
     return _core_protocol >= 3
+
+
+def core_updates() -> bool:
+    """The core looks for new versions of the loader and installs them."""
+    return _core_updates
 
 
 async def request(type: str, **fields: Any) -> None:
@@ -95,8 +101,8 @@ def socket_path() -> str | None:
 
 async def run(path: str, on_load: LoadCallback, on_stop: StopCallback, on_remove: StopCallback, **identity: str) -> None:
     """Connects to the core and serves it until cancelled; reconnects after a lost connection. `identity`: what the
-    core needs to answer requests in the backend's place (`token`, `user_agent`)."""
-    global _writer, _core_protocol
+    core needs to answer requests in the backend's place."""
+    global _writer, _core_protocol, _core_updates
     while True:
         try:
             reader, writer = await open_unix_connection(path)
@@ -115,6 +121,7 @@ async def run(path: str, on_load: LoadCallback, on_stop: StopCallback, on_remove
                 fields: dict[str, Any] = msg  # pyright: ignore[reportUnknownVariableType]
                 if fields.get("type") == "hello":
                     _core_protocol = fields.get("protocol", 0)
+                    _core_updates = fields.get("updates") is True
                     _core_ready.set()
                 elif fields.get("type") == "plugins_started":
                     _plugins_started.set()

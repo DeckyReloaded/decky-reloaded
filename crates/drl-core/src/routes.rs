@@ -2,11 +2,13 @@
 //! arguments the backend would reject, still goes to the backend: its error messages stay the reference.
 
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 
 use crate::installer::Installer;
 use crate::manager::Manager;
 use crate::plugins::{Processes, lock};
 use crate::supervisor::PluginStates;
+use crate::updater::{Place, Updater};
 use crate::ws::reply;
 use crate::{filepicker, host_user, net, requests};
 use serde_json::Value;
@@ -14,6 +16,7 @@ use serde_json::Value;
 pub struct Routes {
     manager: Manager,
     installer: Installer,
+    updater: Updater,
     /// `None`: the backend makes the requests to the internet.
     client: Option<net::Client>,
 }
@@ -46,6 +49,7 @@ impl Routes {
         let manager = Manager::new(root);
         Self {
             installer: Installer::new(manager.clone()),
+            updater: Updater::new(manager.clone(), None),
             manager,
             client: net::Client::new(),
         }
@@ -61,7 +65,10 @@ impl Routes {
         if route != "utilities/http_request" {
             let network = || self.network();
             return self.manager.start_call(route, args, id, token)
-                || self.installer.start_call(network, route, args, id, token);
+                || self.installer.start_call(network, route, args, id, token)
+                || self
+                    .updater
+                    .start_call(self.client.as_ref(), route, args, id, token);
         }
         let Some((client, identity)) = self.network() else {
             return false;
@@ -75,6 +82,22 @@ impl Routes {
             lock(&frontend).finish(id, token, text);
         });
         true
+    }
+
+    /// Makes the core do the loader's own updates.
+    pub fn with_updates(mut self, place: Option<Place>) -> Self {
+        let place = place.filter(|_| self.client.is_some());
+        self.manager
+            .updates
+            .store(place.is_some(), Ordering::Relaxed);
+        self.updater = Updater::new(self.manager.clone(), place);
+        self
+    }
+
+    pub fn check_for_updates_regularly(&self) {
+        if let Some(client) = self.client.clone() {
+            self.updater.check_regularly(client);
+        }
     }
 
     pub fn manager(&self) -> Manager {
@@ -115,7 +138,10 @@ impl Routes {
                 let written = self.manager.settings(|s| s.set(key, value.clone()))?;
                 Some(written.map(|()| Value::Null).map_err(RouteError::io))
             }
-            _ => self.manager.call(route, args),
+            _ => self
+                .manager
+                .call(route, args)
+                .or_else(|| self.updater.call(route, args)),
         }
     }
 }

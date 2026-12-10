@@ -23,6 +23,13 @@ const STEAM_ORIGIN: &str = "https://steamloopback.host";
 pub struct Identity {
     pub token: String,
     pub user_agent: String,
+    /// Empty: the backend did not say, so it keeps the loader's updates.
+    pub version: String,
+    /// Where this build comes from, for updates.
+    pub repo: String,
+    pub branch: String,
+    /// Empty: not built from a pull request.
+    pub pr: String,
 }
 
 // ---- /fetch ----

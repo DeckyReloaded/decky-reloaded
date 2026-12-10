@@ -470,7 +470,7 @@ async fn download(client: &Client, url: &str, agent: &str) -> Result<Vec<u8>, St
     }
 }
 
-fn check_hash(data: &[u8], expected: &str) -> Result<(), String> {
+pub(crate) fn check_hash(data: &[u8], expected: &str) -> Result<(), String> {
     let sum: String = Sha256::hash(data)
         .as_ref()
         .iter()

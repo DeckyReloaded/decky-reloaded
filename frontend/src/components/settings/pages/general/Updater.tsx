@@ -150,13 +150,21 @@ export default function UpdaterSettings() {
               !versionInfo?.remote || versionInfo?.remote?.tag_name == versionInfo?.current
                 ? async () => {
                     setCheckingForUpdates(true);
-                    const verInfo = await checkForUpdates();
-                    setVersionInfo(verInfo);
+                    try {
+                      setVersionInfo(await checkForUpdates());
+                    } catch (e) {
+                      DeckyPluginLoader.updateFailed(e);
+                    }
                     setCheckingForUpdates(false);
                   }
                 : async () => {
                     setUpdateProgress(0);
-                    doUpdate();
+                    try {
+                      await doUpdate();
+                    } catch (e) {
+                      setUpdateProgress(-1);
+                      DeckyPluginLoader.updateFailed(e);
+                    }
                   }
             }
           >

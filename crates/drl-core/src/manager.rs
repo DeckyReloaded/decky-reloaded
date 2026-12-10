@@ -4,7 +4,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -111,6 +111,8 @@ pub struct Manager {
     settings: Arc<Mutex<()>>,
     pub states: PluginStates,
     pub processes: Processes,
+    /// The core looks for new versions of the loader, so the backend does not.
+    pub updates: Arc<AtomicBool>,
 }
 
 impl Manager {
@@ -121,6 +123,7 @@ impl Manager {
             settings: Arc::default(),
             states: PluginStates::default(),
             processes: Processes::default(),
+            updates: Arc::default(),
         }
     }
 
@@ -391,7 +394,8 @@ impl Manager {
     /// A backend connected: the first message says what the core does.
     pub fn connected(&self, backend: &Arc<Backend>) {
         let protocol = if self.root.is_some() { 3 } else { 2 };
-        backend.send(&json!({"type": "hello", "protocol": protocol}));
+        let updates = self.updates.load(Ordering::Relaxed);
+        backend.send(&json!({"type": "hello", "protocol": protocol, "updates": updates}));
         lock(&self.state).backend = Some(backend.clone());
     }
 
@@ -448,9 +452,14 @@ impl Manager {
                 if let (Some(token), Some(agent)) =
                     (msg["token"].as_str(), msg["user_agent"].as_str())
                 {
+                    let text = |key: &str| msg[key].as_str().unwrap_or_default().to_owned();
                     lock(&self.state).identity = Some(Identity {
                         token: token.to_owned(),
                         user_agent: agent.to_owned(),
+                        version: text("version"),
+                        repo: text("repo"),
+                        branch: text("branch"),
+                        pr: text("pr"),
                     });
                 }
                 if msg["protocol"].as_u64().unwrap_or(0) >= 3 {

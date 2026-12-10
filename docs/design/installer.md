@@ -1,7 +1,7 @@
 # Installer, updates and network in the core
 
 Step 5 of [plugin-host.md](plugin-host.md).
-Status: pieces a (`net.rs`, `requests.rs`) and b (`installer.rs`) are done; c and d are design, not in the code yet.
+Status: pieces a (`net.rs`, `requests.rs`), b (`installer.rs`) and c (`updater.rs`) are done; d is not started.
 
 The backend keeps its installer (`browser.py`) as the way out for a CPU without the HTTPS client's instructions and
 for addresses the core does not support (below). It behaves as in Decky. It goes with step 7.
@@ -126,12 +126,13 @@ Installing and uninstalling run in the plugin's own queue (`manager.rs`), so a r
 
 ## Loader updates
 
-Design, not in the code yet. Routes, answers and events stay those of `updater.py`; what the code of today does wrong:
+In `updater.rs`. Routes, answers and events stay those of `updater.py`, which remains for a CPU without the HTTPS client
+until step 7. What is different:
 
-| Today | In the core |
+| `updater.py` | In the core |
 |---|---|
 | The core is replaced before the loader is downloaded and checked: a lost connection in between leaves a new core with an old loader | core, loader and unit are all downloaded and checked first, then replaced by renaming, one right after the other |
-| The old files are gone | they stay as `.prev` until the next update. When the new version fails to start several times in a row, the old one is put back and a notification says so (owner's decision, 2026-12-10) |
+| The old files are gone | they stay as `.prev` until the next update. A version that does not start is replaced by the old one, and a notification says so (owner's decision, 2026-12-10; below) |
 | `.loader.version` is written before the new loader is in place | written last |
 | The unit comes from the branch (`main`), so it can be newer than the release | from the release's tag |
 | A testing build replaces only `PluginLoader`, the core stays old | both come from the same build, or nothing is replaced |
@@ -141,10 +142,30 @@ Unchanged: the check every 6 hours (first after 30 s, off with `updateAutoCheck`
 label, `KEEP_SYSTEMD_SERVICE`, mode 755, the restart without waiting for it. Testing builds have no published checksum;
 that stays as it is and only shows in developer mode.
 
+### Going back by itself
+
+The new version cannot be trusted to watch itself, so the old core does it from outside the service:
+`systemd-run --unit=decky-reloaded-update /var/lib/decky-reloaded/drl-core.prev --watch-update …`.
+
+1. It restarts the service and asks it for `/auth/token` once a second.
+2. Ten answers in a row: the version works.
+3. systemd gave up on the service, or there were no ten answers in a row within about 90 s: it stops the service, puts
+   core, loader, unit and `.loader.version` back, writes the version to `.update-failed` and starts the old one.
+4. The panel asks `drl/failed_update` at its start. It answers with that version once, then removes the file.
+
+Not noticed: a release that answers but has a broken panel, and one that does not start because the device was turned off
+before the watching ended. Without `systemd-run` the service is just restarted.
+
+`dist/decky-reloaded.sh` does the same when it updates an installed DeckyReloaded: back to the version before, and to
+Decky Loader only when that one does not start either.
+
+`DRL_GITHUB_TEST_URL` in the service's environment points all of this at a test server instead of GitHub.
+
 ## Done when
 
-- The contract test is identical with both fronts. It gets an install from a local HTTP server, an update, an update
-  with a wrong checksum (the old version keeps working) and `/fetch` with odd headers.
+- The contract test is identical with both fronts. It gets an install from a local HTTP server and `/fetch` with odd
+  headers. Updates of the loader need a systemd and are in `crates/drl-core/tests/updates.rs` instead: a new version, one
+  that does not start, wrong checksums, a testing build.
 - The full test shows no new difference. It installs through `file://`, so the network is covered by the point above
   and on the Legion.
 - Unit tests for the ZIP rules above against what Python's `zipfile` makes of the same files.

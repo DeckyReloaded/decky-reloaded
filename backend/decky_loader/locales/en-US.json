@@ -185,7 +185,12 @@
             "title": "Uninstall {{name}}"
         },
         "plugin_update_one": "Updates available for 1 plugin!",
-        "plugin_update_other": "Updates available for {{count}} plugins!"
+        "plugin_update_other": "Updates available for {{count}} plugins!",
+        "update_error": "The update failed",
+        "update_undone": {
+            "title": "Update to {{version}} undone",
+            "desc": "The new version did not start, so DeckyReloaded went back to the one before."
+        }
     },
     "PluginView": {
         "disabled_one": "1 plugin is disabled",

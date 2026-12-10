@@ -12,7 +12,7 @@ import zipfile
 
 from aiohttp import ClientSession
 
-from . import helpers
+from . import helpers, host_channel
 from .settings import SettingsManager
 if TYPE_CHECKING:
     from .main import PluginManager
@@ -98,6 +98,10 @@ class Updater:
             context.ws.add_route("updater/download_testing_version", self.download_testing_version)
             context.loop.create_task(self.version_reloader())
 
+    def identity(self) -> dict[str, str]:
+        """What the core needs to update the loader in the backend's place."""
+        return {"version": self.localVer, "repo": self.repo, "branch": self.git_branch, "pr": self.git_pr or ""}
+
     def get_branch(self, manager: SettingsManager):
         ver = manager.getSetting("branch", -1)
         logger.debug("current branch: %i" % ver)
@@ -167,7 +171,7 @@ class Updater:
         await sleep(30)
         while True:
             try:
-                if self.settings.getSetting("updateAutoCheck", True):
+                if self.settings.getSetting("updateAutoCheck", True) and not host_channel.core_updates():
                     await self.check_for_updates()
             except:
                 pass

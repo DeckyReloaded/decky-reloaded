@@ -20,6 +20,14 @@ fn fail(msg: &str) -> ExitCode {
 #[tokio::main]
 async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some((first, args)) = args.split_first()
+        && first == "--watch-update"
+    {
+        return match drl_core::updater::watch(args).await {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => fail(&e),
+        };
+    }
     let Some(("--", backend_cmd)) = args.split_first().map(|(a, rest)| (a.as_str(), rest)) else {
         return fail("usage: drl-core -- <backend command…>");
     };
@@ -43,7 +51,9 @@ async fn main() -> ExitCode {
         Err(e) => return fail(&format!("no free local port for the backend: {e}")),
     };
 
-    let routes = drl_core::routes::Routes::from_env();
+    let place = drl_core::updater::Place::from_env(&public);
+    let routes = drl_core::routes::Routes::from_env().with_updates(place);
+    routes.check_for_updates_regularly();
     // The backend sees the same environment as under Decky, except its own port (and the core channel, which it
     // takes out before plugins start).
     let mut cmd = Command::new(program);

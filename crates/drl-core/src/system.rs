@@ -6,6 +6,7 @@ use tokio::sync::Mutex;
 
 /// Forwards Steam's debugger port to the network.
 const REMOTE_DEBUGGER: &str = "steam-web-debug-portforward.service";
+const SSH: &str = "sshd.service";
 
 pub(crate) async fn run(program: &str, args: &[&str]) -> Result<String, String> {
     let output = Command::new(program).args(args).output().await;
@@ -26,9 +27,11 @@ pub(crate) fn has_systemd() -> bool {
     cfg!(target_os = "linux") && manager.is_some_and(|m| m == "systemd")
 }
 
+#[derive(Debug, PartialEq)]
 pub(crate) enum Task {
-    StartRemoteDebugging,
-    StopRemoteDebugging,
+    /// Until the next boot.
+    Start(&'static str),
+    Stop(&'static str),
     RestartWebhelper,
     CloseDebuggerPort,
 }
@@ -36,24 +39,27 @@ pub(crate) enum Task {
 impl Task {
     /// `None`: not one of these, or the backend's.
     pub(crate) fn of(route: &str) -> Option<Self> {
-        let task = match route {
-            // also the routes for SSH: Decky never starts or stops `sshd` (CONTRACT.md, Q12)
-            "utilities/allow_remote_debugging" | "utilities/start_ssh" | "utilities/stop_ssh" => {
-                Self::StartRemoteDebugging
-            }
-            "utilities/disallow_remote_debugging" => Self::StopRemoteDebugging,
+        Self::named(route).filter(|_| has_systemd())
+    }
+
+    fn named(route: &str) -> Option<Self> {
+        Some(match route {
+            "utilities/allow_remote_debugging" => Self::Start(REMOTE_DEBUGGER),
+            "utilities/disallow_remote_debugging" => Self::Stop(REMOTE_DEBUGGER),
+            // in Decky both start remote debugging instead (CONTRACT.md, Q12)
+            "utilities/start_ssh" => Self::Start(SSH),
+            "utilities/stop_ssh" => Self::Stop(SSH),
             "utilities/restart_webhelper" => Self::RestartWebhelper,
             "utilities/close_cef_socket" => Self::CloseDebuggerPort,
             _ => return None,
-        };
-        has_systemd().then_some(task)
+        })
     }
 
     /// The route's answer; a failure is only in the log, as in Decky.
     pub(crate) async fn run(self) -> serde_json::Value {
         let (done, answer) = match self {
-            Self::StartRemoteDebugging => (service("start", true).await, true.into()),
-            Self::StopRemoteDebugging => (service("stop", false).await, true.into()),
+            Self::Start(unit) => (service("start", unit, true).await, true.into()),
+            Self::Stop(unit) => (service("stop", unit, false).await, true.into()),
             Self::RestartWebhelper => {
                 let args = ["-s", "SIGTERM", "steamwebhelper"];
                 (run("killall", &args).await.map(drop), ().into())
@@ -67,12 +73,12 @@ impl Task {
     }
 }
 
-async fn service(verb: &str, unless_active: bool) -> Result<(), String> {
-    let active = run("systemctl", &["is-active", REMOTE_DEBUGGER]).await;
+async fn service(verb: &str, unit: &str, unless_active: bool) -> Result<(), String> {
+    let active = run("systemctl", &["is-active", unit]).await;
     if active.is_ok() == unless_active {
         return Ok(());
     }
-    run("systemctl", &[verb, REMOTE_DEBUGGER]).await.map(drop)
+    run("systemctl", &[verb, unit]).await.map(drop)
 }
 
 /// Steam does not close its debugger port when it restarts, so the next one could not open it: closes it from within
@@ -120,6 +126,18 @@ fn listening(lsof: &str) -> Option<(&str, &str)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ssh_is_not_remote_debugging() {
+        let named = |name: &str| Task::named(&format!("utilities/{name}"));
+        assert_eq!(named("start_ssh"), Some(Task::Start("sshd.service")));
+        assert_eq!(named("stop_ssh"), Some(Task::Stop("sshd.service")));
+        assert_eq!(
+            named("allow_remote_debugging"),
+            Some(Task::Start(REMOTE_DEBUGGER))
+        );
+        assert_eq!(named("http_request"), None);
+    }
 
     #[test]
     fn finds_the_debugger_port_of_steam() {

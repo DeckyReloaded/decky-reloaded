@@ -50,6 +50,7 @@ All notable changes to DeckyReloaded, newest first.
   could end up in different versions.
 - A failed DeckyReloaded update, or a failed search for one, shows the reason. Before, the progress bar stayed at 0%.
 - Testing builds replace the whole loader, not only one of its two parts.
+- The crash screen's button for remote debugging and SSH turns SSH on as well. Before, it only said so.
 - A failed plugin update (lost connection, wrong checksum, broken ZIP) keeps the installed version running. Before, the
   old version could already be gone.
 - Updating a plugin keeps its place in the list and leaves it hidden, frozen or disabled if it was.

@@ -34,9 +34,9 @@ esac
 async def system(call: Callable[..., Awaitable[Any]], folder: Path) -> dict[str, Any]:
     out: dict[str, Any] = {}
     calls = folder / "calls"
-    for route in ("disallow_remote_debugging", "allow_remote_debugging", "allow_remote_debugging", "start_ssh", "stop_ssh",
-                  "disallow_remote_debugging", "disallow_remote_debugging", "start_ssh", "restart_webhelper",
-                  "close_cef_socket"):
+    # not start_ssh and stop_ssh: in Decky they start remote debugging, which DeckyReloaded fixes (CONTRACT.md, Q12)
+    for route in ("disallow_remote_debugging", "allow_remote_debugging", "allow_remote_debugging",
+                  "disallow_remote_debugging", "disallow_remote_debugging", "restart_webhelper", "close_cef_socket"):
         calls.write_text("")
         answer = await call("utilities/" + route)
         out[f"{len(out)}_{route}"] = {"answer": answer, "asked": calls.read_text().splitlines()}

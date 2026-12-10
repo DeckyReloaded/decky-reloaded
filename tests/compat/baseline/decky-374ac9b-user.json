@@ -820,23 +820,7 @@
           "systemctl is-active steam-web-debug-portforward.service"
         ]
       },
-      "3_start_ssh": {
-        "answer": {
-          "result": true
-        },
-        "asked": [
-          "systemctl is-active steam-web-debug-portforward.service"
-        ]
-      },
-      "4_stop_ssh": {
-        "answer": {
-          "result": true
-        },
-        "asked": [
-          "systemctl is-active steam-web-debug-portforward.service"
-        ]
-      },
-      "5_disallow_remote_debugging": {
+      "3_disallow_remote_debugging": {
         "answer": {
           "result": true
         },
@@ -845,7 +829,7 @@
           "systemctl stop steam-web-debug-portforward.service"
         ]
       },
-      "6_disallow_remote_debugging": {
+      "4_disallow_remote_debugging": {
         "answer": {
           "result": true
         },
@@ -853,16 +837,7 @@
           "systemctl is-active steam-web-debug-portforward.service"
         ]
       },
-      "7_start_ssh": {
-        "answer": {
-          "result": true
-        },
-        "asked": [
-          "systemctl is-active steam-web-debug-portforward.service",
-          "systemctl start steam-web-debug-portforward.service"
-        ]
-      },
-      "8_restart_webhelper": {
+      "5_restart_webhelper": {
         "answer": {
           "result": null
         },
@@ -870,7 +845,7 @@
           "killall -s SIGTERM steamwebhelper"
         ]
       },
-      "9_close_cef_socket": {
+      "6_close_cef_socket": {
         "answer": {
           "result": null
         },

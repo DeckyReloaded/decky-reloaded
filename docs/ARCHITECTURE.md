@@ -43,7 +43,7 @@ systemd (decky-reloaded.service, root)
 | `utilities/install_plugin`, `install_plugins`, `confirm_plugin_install`, `cancel_plugin_install`, `uninstall_plugin` | `installer.rs` | a new version replaces the old one only when it is complete; the backend's `browser.py` stays for CPUs and addresses the HTTPS client does not support: [design/installer.md](design/installer.md) |
 | `updater/*`, the check every 6 hours, going back when a new version does not start, `drl/failed_update` (new API) | `updater.rs` | core, loader and unit are replaced together; `updater.py` stays for CPUs without the HTTPS client: [design/installer.md](design/installer.md) |
 | `/fetch`, `utilities/http_request` | `requests.rs`, `net.rs` | HTTPS with `rustls` and `graviola`; what stays in the backend: [design/installer.md](design/installer.md). On a CPU without AVX2 or ADX everything does |
-| Remote debugging, `utilities/restart_webhelper`, `close_cef_socket` | `system.rs` | only with systemd; else the backend |
+| Remote debugging, SSH, `utilities/restart_webhelper`, `close_cef_socket` | `system.rs` | only with systemd; else the backend |
 | `utilities/_call_legacy_utility`, `POST /methods/*` | `legacy.rs`, `routes.rs` | old utilities with named arguments; those that need CDP go to the backend |
 | Process group handling of the backend | `main.rs` | |
 

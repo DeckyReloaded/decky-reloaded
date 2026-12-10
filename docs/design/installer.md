@@ -166,7 +166,9 @@ Decky Loader only when that one does not start either.
 
 - `system.rs`: remote debugging on and off, `restart_webhelper`, `close_cef_socket`, with the same programs as Decky
   (`systemctl`, `killall`, `lsof`, `gdb`). Without systemd they stay in the backend, which also knows OpenRC.
-- `utilities/start_ssh` and `stop_ssh` start remote debugging and never touch `sshd`, as in Decky (CONTRACT.md, Q12).
+- `utilities/start_ssh` and `stop_ssh` start and stop `sshd` until the next boot, also in the backend. In Decky both start
+  remote debugging instead (CONTRACT.md, Q12), so the crash screen's button promised SSH and did not turn it on (owner's
+  decision, 2026-12-10). The contract test leaves these two out.
 - `legacy.rs`: the old utilities with named arguments, over WebSocket and `POST /methods/<name>`. Those that run code in
   a tab, and calls Python refuses, go to the backend until step 6.
 - Still in the backend: turning remote debugging on or off at the start (`cef_forward`), with the rest of the start in

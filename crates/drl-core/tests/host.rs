@@ -143,7 +143,10 @@ async fn core_runs_plugins_through_the_host() {
 
     // reloaded: the new process only after the old one ended, also when that one crashed just then
     let _ = manager.call("loader/reload_plugin", &[json!("A")]);
-    assert_eq!(read(&mut lines).await, json!({"type": "stop", "pid": 7}));
+    assert_eq!(
+        read(&mut lines).await,
+        json!({"type": "stop", "pid": 7, "clean": true})
+    );
     send(json!({"type": "plugin_exited", "name": "A", "pid": 7, "code": 1, "expected": false}))
         .await;
     let start = read(&mut lines).await;

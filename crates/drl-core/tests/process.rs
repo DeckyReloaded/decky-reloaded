@@ -1,6 +1,8 @@
 //! The core as the Python host's parent: start, SIGTERM forwarding, exit codes. Linux only.
 #![cfg(unix)]
 
+use std::io::Write;
+use std::os::unix::{net::UnixStream, process::CommandExt};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -132,6 +134,44 @@ fn processes_left_by_a_crashed_host_are_stopped() {
         );
         std::thread::sleep(Duration::from_millis(50));
     }
+}
+
+#[test]
+fn plugins_end_with_a_crashed_host() {
+    // the plugin's process leads a group of its own, the core knows it from the host
+    let dir = std::env::temp_dir().join(format!("drl-core-plugin-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (started, go) = (dir.join("started"), dir.join("go"));
+    let _ = std::fs::remove_file(&go);
+    let script = format!(
+        "echo \"$DRL_HOST_SOCKET\" > {s}; while [ ! -e {g} ]; do sleep 0.05; done; exit 3",
+        s = started.display(),
+        g = go.display()
+    );
+    let mut core = core()
+        .args(["--", "sh", "-c", &script])
+        .env("SERVER_PORT", free_port().to_string())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let socket = wait_for(&started);
+    let mut host = UnixStream::connect(socket.trim()).unwrap();
+    let mut plugin = Command::new("sleep")
+        .arg("60")
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    writeln!(
+        host,
+        r#"{{"type": "plugin_started", "name": "A", "pid": {}, "label": "A"}}"#,
+        plugin.id()
+    )
+    .unwrap();
+    std::thread::sleep(Duration::from_millis(300)); // the core reads it
+    std::fs::write(&go, "").unwrap();
+    use std::os::unix::process::ExitStatusExt;
+    assert_eq!(plugin.wait().unwrap().signal(), Some(15));
+    assert_eq!(core.wait().unwrap().code(), Some(3));
 }
 
 #[test]

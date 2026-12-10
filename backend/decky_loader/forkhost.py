@@ -32,6 +32,7 @@ class Host:
         self.core = core
         self.plugins: dict[int, str] = {}  # running processes: pid and the plugin's name
         self.ending: dict[int, float] = {}  # those asked to end, and when they are killed
+        self.clean: dict[int, dict[int, Program]] = {}  # the programs of those asked to end, to end with them
 
     def report(self, type: str, **fields: Any) -> None:
         self.core.sendall((dumps({"type": type, **fields}, ensure_ascii=False) + "\n").encode())
@@ -42,6 +43,7 @@ class Host:
         plugin_socket = LocalSocket()
         pid = os.fork()
         if pid == 0:
+            os.setpgid(0, 0)  # so what it leaves running can be found
             self.run(plugin, plugin_socket)
         self.plugins[pid] = plugin.name
         self.report("plugin_started", id=msg["id"], name=plugin.name, pid=pid, socket=plugin_socket.socket_addr,
@@ -70,10 +72,12 @@ class Host:
             finally:
                 os._exit(code & 0xFF)
 
-    def stop(self, pid: int) -> None:
+    def stop(self, pid: int, clean: bool = False) -> None:
         """Only for processes not waited for yet: until then nobody else can get their pid."""
         if pid in self.plugins and pid not in self.ending:
             self.ending[pid] = monotonic() + KILL_AFTER
+            if clean:
+                self.clean[pid] = programs(pid)
             os.kill(pid, signal.SIGTERM)
 
     def kill_late(self) -> None:
@@ -91,12 +95,49 @@ class Host:
             done, status = os.waitpid(pid, os.WNOHANG)
             if done:
                 expected = self.ending.pop(pid, None) is not None
-                ended.append((pid, self.plugins.pop(pid), os.waitstatus_to_exitcode(status), expected))
+                name = self.plugins.pop(pid)
+                before = self.clean.pop(pid, {})
+                left = programs(pid)
+                # What a plugin starts while it ends is its own clean-up.
+                end_programs(name, {p: left[p] for p in left if not expected or before.get(p) == left[p]})
+                ended.append((pid, name, os.waitstatus_to_exitcode(status), expected))
         return ended
 
     def wait_time(self) -> float | None:
         deadlines = [d for d in self.ending.values() if d != float("inf")]
         return max(0, min(deadlines) - monotonic()) if deadlines else None
+
+
+Program = tuple[str, str]  # when it started, so a number used again is noticed, and its name
+
+
+def programs(group: int) -> dict[int, Program]:
+    """What runs in a plugin's process group, by pid. Programs with a session or group of their own are not in it: they are
+    meant to stay."""
+    found: dict[int, Program] = {}
+    for entry in os.listdir("/proc"):
+        if entry.isdigit():
+            try:
+                with open(f"/proc/{entry}/stat", encoding="utf-8", errors="replace") as f:
+                    name, _, rest = f.read().partition("(")[2].rpartition(")")
+            except OSError:
+                continue  # ended meanwhile
+            fields = rest.split()  # from the third one of proc_pid_stat(5) on: state, ppid, pgrp, …, starttime
+            if int(fields[2]) == group and fields[0] != "Z":
+                found[int(entry)] = (fields[19], name)
+    return found
+
+
+def end_programs(plugin: str, left: dict[int, Program]) -> None:
+    """Never with SIGKILL: one of them may be giving a fan back to the firmware."""
+    if left:
+        names = ", ".join(sorted(name for _, name in left.values()))
+        print(f"core: ending what plugin {plugin} left running: {names}", file=sys.stderr, flush=True)
+    for pid in left:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass  # ended meanwhile
 
 
 def serve(host: Host) -> None:
@@ -152,7 +193,7 @@ def handle(host: Host, msg: dict[str, Any]) -> None:
         except Exception as e:  # one plugin must not stop the others
             host.report("start_failed", id=msg.get("id"), name=msg.get("name"), error=f"{type(e).__name__}: {e}")
     elif msg.get("type") == "stop":
-        host.stop(msg["pid"])
+        host.stop(msg["pid"], msg.get("clean", False))
     # other types: the core may be newer
 
 

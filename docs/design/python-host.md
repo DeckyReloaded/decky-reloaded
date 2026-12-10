@@ -101,7 +101,7 @@ from [plugin-host.md](plugin-host.md), "Channel", protocol 4:
 |---|---|---|---|
 | host → core | `hello` | `protocol: 4`, `python`, `token`, `user_agent`, `files`, `version`, `repo`, `branch`, `pr` | ready |
 | core → host | `start` | `id`, `name`, `flags`, `file` (its `main.py`), `folder`, `plugins` (the folder of all plugins), `version`, `author`, `api_version` | forks the plugin |
-| core → host | `stop` | `pid` | SIGTERM, SIGKILL after 5 s |
+| core → host | `stop` | `pid`, `clean` (bool) | SIGTERM, SIGKILL after 5 s; `clean`: its programs end too ([plugin-host.md](plugin-host.md), "Programs a plugin leaves running") |
 | host → core | `plugin_started` | `id` of `start`, `name`, `pid`, `socket` (path), `label` (name with version, for logs) | calls can go to it |
 | host → core | `plugin_exited` | `name`, `pid`, `code` (negative: the signal), `expected` (it was asked to end) | |
 | host → core | `start_failed` | `id`, `name`, `error` | no process was made |
@@ -110,8 +110,8 @@ from [plugin-host.md](plugin-host.md), "Channel", protocol 4:
 - Only the host signals plugin processes, because only it knows whether a pid was already reaped.
 - `uninstall` is still told through the plugin's own socket first; the core does that.
 - The core gone, or SIGTERM: the host ends every plugin, then itself. A host that was killed cannot do that, so the core ends them and starts over, and systemd starts the service again.
-- Each plugin starts as leader of its own process group. Cleaning up its child processes (plan §4) builds on this, after
-  the step.
+- Each plugin starts as leader of its own process group, which tells its programs from those of others
+  ([plugin-host.md](plugin-host.md), "Programs a plugin leaves running").
 
 ## What moved to the core
 

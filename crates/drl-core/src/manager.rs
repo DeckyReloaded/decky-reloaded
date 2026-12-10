@@ -306,7 +306,9 @@ impl Manager {
         if why != Why::Crashed {
             self.forget_crashes(&name);
         }
-        if let Err(e) = self.run(&plugin, !disabled).await {
+        // Changed files may be the work of a program the plugin started to update itself.
+        let clean = why != Why::FileChanged;
+        if let Err(e) = self.run(&plugin, !disabled, clean).await {
             return eprintln!("core: Could not load {folder}: {e}");
         }
         let args = json!([name, plugin.version, plugin.load_type, true, 15000]);
@@ -335,7 +337,7 @@ impl Manager {
         {
             *disabled = true;
         }
-        self.end(name).await;
+        self.end(name, true).await;
         self.forget_crashes(name);
         self.states.running(name); // nothing to show about it any more
         self.event("loader/disable_plugin", json!([name]));
@@ -359,14 +361,14 @@ impl Manager {
     }
 
     /// Runs the plugin instead of its process from before; without `start` only that one ends.
-    async fn run(&self, plugin: &Plugin, start: bool) -> Result<(), String> {
+    async fn run(&self, plugin: &Plugin, start: bool, clean: bool) -> Result<(), String> {
         let plugins = self.plugins_dir();
         let (dir, folder, home) = (plugins.clone(), plugin.folder.clone(), self.home());
         tokio::task::spawn_blocking(move || owners::prepare(&dir, &folder, &home))
             .await
             .map_err(|e| e.to_string())?
             .map_err(|e| e.to_string())?;
-        self.end(&plugin.name).await;
+        self.end(&plugin.name, clean).await;
         if !start {
             return Ok(());
         }
@@ -386,8 +388,9 @@ impl Manager {
         Ok(())
     }
 
-    /// Ends the plugin's process, if it has one, and waits for that; the host kills it after 5 s.
-    async fn end(&self, name: &str) {
+    /// Ends the plugin's process, if it has one, and waits for that; the host kills it after 5 s. With `clean` the
+    /// programs it leaves running are asked to end too.
+    async fn end(&self, name: &str, clean: bool) {
         let (tx, ended) = oneshot::channel();
         let (host, pid) = {
             let mut state = lock(&self.state);
@@ -399,7 +402,7 @@ impl Manager {
             (host, pid)
         };
         self.processes.stopped(name);
-        host.send(&json!({"type": "stop", "pid": pid}));
+        host.send(&json!({"type": "stop", "pid": pid, "clean": clean}));
         let _ = ended.await; // an error: the host is gone, and its plugins with it
     }
 
@@ -407,7 +410,12 @@ impl Manager {
     pub(crate) async fn end_for_good(&self, name: &str) {
         #[cfg(unix)]
         self.processes.announce_uninstall(name).await;
-        self.end(name).await;
+        self.end(name, true).await;
+    }
+
+    /// The process of every running plugin; each leads a group of its own.
+    pub fn pids(&self) -> Vec<i64> {
+        lock(&self.state).pids.values().copied().collect()
     }
 
     /// Why the plugin cannot take a call, in Decky's words; `None`: there is no such plugin.
@@ -469,7 +477,7 @@ impl Manager {
         installer::clean_up(&plugins);
         for plugin in installed::scan(&plugins) {
             let disabled = self.is_disabled(&plugin.name);
-            match self.run(&plugin, !disabled).await {
+            match self.run(&plugin, !disabled, false).await {
                 Ok(()) => self.put(plugin, disabled),
                 Err(e) => eprintln!("core: Could not load {}: {e}", plugin.folder),
             }

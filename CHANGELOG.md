@@ -25,6 +25,8 @@ All notable changes to DeckyReloaded, newest first.
   and one that died in its first seconds, before the loader had connected to it, was not noticed at all. The plugin
   list in the settings shows when a plugin crashed and when it starts again, or that it was stopped after repeated
   crashes.
+- What a plugin leaves running, such as a music player, ends when the plugin is disabled, uninstalled, reloaded or crashes.
+  Programs it started apart on purpose stay.
 - When a plugin cannot be installed, a notification says why: not a ZIP file, not a Decky plugin, packed wrong, the
   source code instead of the release, a wrong checksum, a failed download. Before, the window just closed.
 - When a new DeckyReloaded version does not start, the one before comes back by itself and a notification says so. The

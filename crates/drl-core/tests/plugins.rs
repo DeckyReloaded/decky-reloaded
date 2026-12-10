@@ -724,6 +724,7 @@ async fn changed_files_load_a_plugin_again() {
     core.asks_nothing().await;
     install(&core.dir, "A", r#"["debug"]"#);
     let stop = core.asked_to_stop("A").await;
+    assert_eq!(stop["clean"], false); // the plugin's own updater may have changed them
     core.done(&stop).await;
     let start = core.asked_to_start("A").await;
     core.done(&start).await;

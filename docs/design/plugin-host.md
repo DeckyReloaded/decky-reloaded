@@ -36,7 +36,7 @@ backend" in the steps below is that one; its code is gone since step 7.
 | 6 | CDP injection into Steam, WebSocket auth, HTTP files of the frontend: [steam.md](steam.md) | the same as a fallback, until step 7 | done |
 | 7 | starts the host itself (embedded CPython), no PyInstaller: [python-host.md](python-host.md) | host only | done but the full test |
 
-Supervisor work not tied to a step: resource limits, cleanup of plugins' child processes, safe mode (plan §4); they
+Supervisor work not tied to a step: cleanup of plugins' child processes (done, below), memory warnings, safe mode; they
 need the core to start plugin processes itself, so they come with or after step 4.
 
 Each step ends with the contract test identical to Decky.
@@ -189,6 +189,24 @@ Steam's interface reloads before that, the plugin is back in the panel without a
   no new difference.
 - On the Legion: enable, disable, reload and crash of Brightness Bar, a Steam reload after a disable, install, update
   and uninstall of a contract test plugin, start time not worse (2026-12-10: median 1.31 s for 19 plugins, 5 starts).
+
+## Programs a plugin leaves running
+
+Decky leaves them running: music goes on after its plugin was turned off, and a plugin that starts again finds its old
+program still there. Each plugin leads a process group of its own, and after it ended the host sends SIGTERM to the programs in
+that group.
+
+| What happens | Its programs |
+|---|---|
+| disabled, uninstalled, reloaded, updated, crashed | end |
+| loaded again because its files changed | stay: one of them may be changing the files |
+| the loader stops or restarts | stay, as in Decky: some plugins stop and start the loader from a script |
+
+- A program with a session or group of its own stays always (`start_new_session=True`, 177 published plugins use it): it is
+  meant to outlive the plugin.
+- A program the plugin starts after it was asked to end stays too: that is its own clean-up.
+- Never SIGKILL: such a program may be giving hardware back to the firmware.
+- When the host dies on its own, the core ends every plugin's group: SIGTERM, SIGKILL after 5 s.
 
 ## Supervisor policy (step 1)
 

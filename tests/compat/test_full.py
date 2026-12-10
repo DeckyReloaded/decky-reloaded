@@ -35,6 +35,11 @@ class Intended(unittest.TestCase):
         gone = {**drl, "disabled": {"plugins": [], "running": False}}
         self.assertIn("disabled.plugins", full.unintended(decky, gone))
 
+    def test_programs_left_running(self):
+        left, none = {"after_stop": ["mpv"]}, {"after_stop": []}
+        self.assertEqual(full.unintended(left, none), {})
+        self.assertIn("after_stop", full.unintended(none, left))
+
     def test_a_plugin_neither_can_install(self):
         decky = {"install": {"result": None}, "loaded": {"plugins": []}, "files": ["plugins", "plugins/x"]}
         drl = {"install": {"error": {"name": "InstallError"}}, "loaded": {"plugins": []}, "files": ["plugins"]}

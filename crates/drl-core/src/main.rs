@@ -5,6 +5,7 @@
 use std::process::ExitCode;
 use std::time::Duration;
 
+use drl_core::manager::Manager;
 use tokio::process::{Child, Command};
 
 /// Below the unit's TimeoutStopSec=15: systemd then kills only the core (KillMode=process), so the core must
@@ -80,7 +81,8 @@ async fn main() -> ExitCode {
         }
         Err(e) => return fail(&format!("cannot open the host's socket: {e}")),
     }
-    // Its own process group: a stuck host is killed with its plugins.
+    let manager = routes.manager();
+    // Its own process group, like every plugin's: a stuck host is killed with its plugins.
     #[cfg(unix)]
     cmd.process_group(0);
     let mut child = match cmd.spawn() {
@@ -96,7 +98,7 @@ async fn main() -> ExitCode {
 
     let code = tokio::select! {
         res = drl_core::serve(listener, routes) => {
-            stop(&mut child).await;
+            stop(&mut child, &manager).await;
             fail(&format!("server stopped: {}", res.err().map_or_else(String::new, |e| e.to_string())))
         }
         status = child.wait() => {
@@ -104,13 +106,11 @@ async fn main() -> ExitCode {
             eprintln!("core: the Python host exited with {code}");
             // Its plugin processes would outlive it and run twice after systemd restarts the service.
             #[cfg(unix)]
-            if let Some(pid) = host_pid {
-                end_group(pid).await;
-            }
+            end_groups(groups(host_pid, &manager)).await;
             ExitCode::from(u8::try_from(code).unwrap_or(1))
         }
         _ = shutdown_signal() => {
-            stop(&mut child).await;
+            stop(&mut child, &manager).await;
             ExitCode::SUCCESS
         }
     };
@@ -136,8 +136,19 @@ fn packed_host() -> std::io::Result<Vec<String>> {
     ])
 }
 
-/// SIGTERM to the host, then SIGKILL to its whole process group after the timeout.
-async fn stop(child: &mut Child) {
+/// The process groups of the host and of its plugins.
+#[cfg(unix)]
+fn groups(host: Option<nix::unistd::Pid>, manager: &Manager) -> Vec<nix::unistd::Pid> {
+    let plugins = manager.pids().into_iter().filter_map(|pid| {
+        let pid = i32::try_from(pid).ok().filter(|pid| *pid > 1)?;
+        Some(nix::unistd::Pid::from_raw(pid))
+    });
+    host.into_iter().chain(plugins).collect()
+}
+
+/// SIGTERM to the host, then SIGKILL to it and its plugins after the timeout.
+#[cfg_attr(not(unix), allow(unused_variables))]
+async fn stop(child: &mut Child, manager: &Manager) {
     #[cfg(unix)]
     let pid = child.id().map(|id| nix::unistd::Pid::from_raw(id as i32));
     #[cfg(unix)]
@@ -152,29 +163,30 @@ async fn stop(child: &mut Child) {
     {
         eprintln!("core: the Python host did not stop in {HOST_STOP_TIMEOUT:?}, killing it");
         #[cfg(unix)]
-        if let Some(pid) = pid {
-            let _ = nix::sys::signal::killpg(pid, nix::sys::signal::Signal::SIGKILL);
+        for group in groups(pid, manager) {
+            let _ = nix::sys::signal::killpg(group, nix::sys::signal::Signal::SIGKILL);
         }
         let _ = child.kill().await;
     }
 }
 
-/// What is left in the host's process group: SIGTERM (plugins run their `_unload`), SIGKILL after 5 s.
+/// What is left in these process groups: SIGTERM (plugins run their `_unload`), SIGKILL after 5 s.
 #[cfg(unix)]
-async fn end_group(pgid: nix::unistd::Pid) {
+async fn end_groups(mut groups: Vec<nix::unistd::Pid>) {
     use nix::sys::signal::{Signal, killpg};
-    if killpg(pgid, Signal::SIGTERM).is_err() {
-        return; // nothing left
-    }
+    groups.retain(|group| killpg(*group, Signal::SIGTERM).is_ok());
     let end = tokio::time::Instant::now() + Duration::from_secs(5);
     while tokio::time::Instant::now() < end {
-        if killpg(pgid, None).is_err() {
+        groups.retain(|group| killpg(*group, None).is_ok());
+        if groups.is_empty() {
             return;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     eprintln!("core: plugins still running 5 s after the Python host exited, killing them");
-    let _ = killpg(pgid, Signal::SIGKILL);
+    for group in groups {
+        let _ = killpg(group, Signal::SIGKILL);
+    }
 }
 
 async fn shutdown_signal() {

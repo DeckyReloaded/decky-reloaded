@@ -40,12 +40,19 @@ class Plugin:
         process.start()
         process.join(20)
         return process.exitcode
+    async def programs(self):
+        import subprocess
+        with_it = subprocess.Popen(["sleep", "60"])
+        apart = subprocess.Popen(["sleep", "60"], start_new_session=True)
+        return [with_it.pid, apart.pid]
     async def hang(self):
         time.sleep(60)
     async def crash(self):
         os._exit(7)
     async def _unload(self):
-        open(decky.DECKY_PLUGIN_RUNTIME_DIR + "/unloaded", "w").close()
+        import subprocess
+        with open(decky.DECKY_PLUGIN_RUNTIME_DIR + "/unloaded", "w") as f:
+            print(subprocess.Popen(["sleep", "60"]).pid, file=f)
 """
 
 
@@ -135,6 +142,32 @@ class ForkHost(unittest.TestCase):
         ended = self.read()
         self.assertEqual((ended["code"], ended["expected"]), (-signal.SIGKILL, True))
         self.assertTrue(4.5 < time.monotonic() - asked < 8)
+
+    def running(self, pid):
+        try:
+            return Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[0] != "Z"
+        except OSError:
+            return False
+
+    def test_programs_a_plugin_leaves_running_end_unless_they_are_apart(self):
+        # asked to end: the core says whether its programs end too; after a crash they always do
+        for way, ends in (("clean", True), ("stop", False), ("crash", True)):
+            with self.subTest(way):
+                a = self.start("A")
+                with_it, apart = self.call(a, "programs")
+                for pid in (with_it, apart):
+                    self.addCleanup(lambda pid=pid: self.running(pid) and os.kill(pid, signal.SIGKILL))
+                if way == "crash":
+                    self.call(a, "crash")
+                else:
+                    self.send(type="stop", pid=a["pid"], clean=way == "clean")
+                self.assertEqual(self.read()["type"], "plugin_exited")
+                time.sleep(0.5)
+                self.assertEqual((self.running(with_it), self.running(apart)), (not ends, True))
+                if way != "crash":  # started by `_unload`: the plugin's own clean-up
+                    cleaning = int((self.home / "data/A/unloaded").read_text())
+                    self.assertTrue(self.running(cleaning))
+                    os.kill(cleaning, signal.SIGKILL)
 
     def test_one_broken_plugin_does_not_stop_the_others(self):
         self.send(type="start", id=5, name="No file")

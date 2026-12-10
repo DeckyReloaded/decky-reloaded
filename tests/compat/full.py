@@ -102,7 +102,8 @@ def fetch(plugin: dict, zips: Path) -> None:
 
 def run_once(plugin: dict, loader: str, stage: Path, work: Path, logs: Path, settle: int) -> dict:
     python = "/media/venv/bin/python"
-    command = [python, "/media/stage/decky/backend/main.py"]
+    # PyInstaller sets both in a released Decky, and some plugins delete them without asking
+    command = ["env", "LD_LIBRARY_PATH=", "LD_LIBRARY_PATH_ORIG=", python, "/media/stage/decky/backend/main.py"]
     if loader == "drl":
         command = ["/media/stage/drl-core", "--", python, "/media/stage/drl/backend/host.py"]
     with tempfile.TemporaryDirectory(dir=work) as tmp:
@@ -157,6 +158,10 @@ def unintended(decky: dict, drl: dict) -> dict:
     plugins = decky.get("disabled", {}).get("plugins")
     if "disabled.plugins" in diff and isinstance(plugins, list) and diff["disabled.plugins"][1] == [{**p, "disabled": True} for p in plugins]:
         del diff["disabled.plugins"]
+    # DeckyReloaded ends the programs a plugin leaves running.
+    for key in ("uninstalled.programs", "after_stop"):
+        if key in diff and not diff[key][1]:
+            del diff[key]
     return diff
 
 

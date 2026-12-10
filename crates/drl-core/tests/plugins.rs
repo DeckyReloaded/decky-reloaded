@@ -922,3 +922,49 @@ async fn old_utilities_with_named_arguments() {
         "{answer}"
     );
 }
+
+/// Files come from the core: the backend here knows only the WebSocket.
+#[tokio::test]
+async fn files_of_plugins_and_nothing_else() {
+    let mut core = Core::with_plugins("files", &["A"]).await;
+    let panel = core.dir.join("panel");
+    let hello = json!({"type": "hello", "protocol": 3, "token": "secret", "user_agent": "x", "files": panel});
+    core.report(hello).await;
+    for (file, text) in [
+        ("panel/static/index.js", "panel"),
+        ("data/a/x y.txt", "0123456789"),
+        ("outside.txt", "secret"),
+    ] {
+        let file = core.dir.join(file);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    }
+    let outside = format!("/plugins/A/data/{}/outside.txt", core.dir.display());
+    for (path, status, body) in [
+        ("/frontend/index.js", 200, "panel"),
+        ("/static/index.js", 200, "panel"),
+        ("/plugins/A/data/x%20y.txt", 206, "234"),
+        ("/plugins/A/data/../../outside.txt", 404, ""),
+        ("/plugins/A/assets/..%2f..%2F..%2f..%2foutside.txt", 404, ""),
+        (&outside, 404, ""),
+    ] {
+        let mut s = TcpStream::connect(core.addr).await.unwrap();
+        let range = if status == 206 {
+            "Range: bytes=2-4\r\n"
+        } else {
+            ""
+        };
+        let request = format!("GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n{range}\r\n");
+        s.write_all(request.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        s.read_to_string(&mut answer).await.unwrap();
+        assert!(
+            answer.starts_with(&format!("HTTP/1.1 {status} ")),
+            "{path}: {answer}"
+        );
+        assert!(
+            answer.ends_with(&format!("\r\n\r\n{body}")),
+            "{path}: {answer}"
+        );
+    }
+}

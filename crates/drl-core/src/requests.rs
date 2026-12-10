@@ -30,6 +30,8 @@ pub struct Identity {
     pub branch: String,
     /// Empty: not built from a pull request.
     pub pr: String,
+    /// The folder with the panel's files (`static`, `locales`).
+    pub files: Option<std::path::PathBuf>,
 }
 
 // ---- /fetch ----

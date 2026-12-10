@@ -371,7 +371,7 @@ impl Manager {
     }
 
     /// The folder of a loaded plugin.
-    fn folder(&self, name: &str) -> Option<String> {
+    pub(crate) fn folder(&self, name: &str) -> Option<String> {
         let state = lock(&self.state);
         let (plugin, _) = state.list.iter().find(|(p, _)| p.name == name)?;
         Some(plugin.folder.clone())
@@ -460,6 +460,7 @@ impl Manager {
                         repo: text("repo"),
                         branch: text("branch"),
                         pr: text("pr"),
+                        files: msg["files"].as_str().map(PathBuf::from),
                     });
                 }
                 if msg["protocol"].as_u64().unwrap_or(0) >= 3 {

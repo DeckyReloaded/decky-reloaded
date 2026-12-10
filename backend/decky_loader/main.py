@@ -93,7 +93,7 @@ class PluginManager:
                 self.loop.create_task(service_stop(REMOTE_DEBUGGER_UNIT))
             if host_socket:
                 self.loop.create_task(host_channel.run(host_socket, self.plugin_loader.load_plugin, self.plugin_loader.stop_plugin,
-                                                           self.plugin_loader.remove_plugin, token=get_csrf_token(), user_agent=user_agent,
+                                                           self.plugin_loader.remove_plugin, token=get_csrf_token(), user_agent=user_agent, files=path.dirname(__file__),
                                                            **self.updater.identity()))
                 await self.load_plugins(has_core=True)  # the port opens after this: nobody sees half of the plugins
             else:

@@ -34,7 +34,7 @@ is only the host.
 | 3 | plugin calls and events go core ↔ plugin process directly | tells the core where each plugin listens | done |
 | 4 | plugin list and load order, enable/disable, `loader/*` | starts/stops plugins when told | done |
 | 5 | installer, updater, sources, remaining `utilities/*` (incl. `http_request`/`/fetch`): [installer.md](installer.md) | the same as a fallback, until step 7 | done |
-| 6 | CDP injection into Steam, WebSocket auth, HTTP files of the frontend | – | |
+| 6 | CDP injection into Steam, WebSocket auth, HTTP files of the frontend: [steam.md](steam.md) | the same as a fallback, until step 7 | files done |
 | 7 | starts the host itself (embedded CPython), no PyInstaller | host only | |
 
 Supervisor work not tied to a step: resource limits, cleanup of plugins' child processes, safe mode (plan §4); they
@@ -61,7 +61,7 @@ Backend → core:
 
 | type | fields | when |
 |---|---|---|
-| `hello` | `protocol: 3`, `token`, `user_agent`, `version`, `repo`, `branch`, `pr` | first message after connecting; the second and third are for `/fetch`, the rest (which build this is) for updates |
+| `hello` | `protocol: 3`, `token`, `user_agent`, `files` (folder of the panel's files), `version`, `repo`, `branch`, `pr` | first message after connecting; the next two are for `/fetch`, the last four (which build this is) for updates |
 | `plugin_started` | `name`, `pid`, `socket` (path), `label` (name with version, for logs) | a plugin process started; after a reconnect again for every running one, which does not reset its crash count |
 | `plugin_stopping` | `name`, `pid` | before the plugin gets SIGTERM |
 | `plugin_exited` | `name`, `pid`, `code` (number or null), `expected` (bool) | a plugin process ended; `expected` when it was being stopped or reloaded |

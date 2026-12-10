@@ -6,6 +6,7 @@
 //! process (`plugins.rs`), everything else passes through (`ws.rs`). Other upgrades become a byte-for-byte tunnel. Auth (`X-Decky-Auth`, `/ws?auth=`) is still checked by the backend.
 
 mod filepicker;
+mod files;
 #[cfg(unix)]
 pub mod host;
 mod host_user;
@@ -114,6 +115,9 @@ async fn forward(
             Ok(resp) => return Ok(resp),
             Err(req) => req,
         };
+    }
+    if !upgrade && let Some(resp) = files::answer(&local.routes, &req).await {
+        return Ok(resp);
     }
     let method = (req.method() == Method::POST).then(|| req.uri().path());
     let mut req = match method.and_then(|path| path.strip_prefix("/methods/")) {

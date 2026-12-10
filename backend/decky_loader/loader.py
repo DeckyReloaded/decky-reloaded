@@ -68,6 +68,13 @@ class FileChangeHandler(RegexMatchingEventHandler):
         self.logger.debug(f"file modified: {src_path}")
         self.maybe_reload(src_path)
 
+def file_below(folder: str | Path, name: str) -> str:
+    """The path of a requested file; 404 when it leaves the folder (in Decky any file of the system is served)."""
+    file = path.normpath(path.join(folder, name))
+    if not file.startswith(path.join(path.normpath(folder), "")):
+        raise web.HTTPNotFound() # pyright: ignore [reportUnknownMemberType]
+    return file
+
 class Loader:
     def __init__(self, server_instance: PluginManager, ws: WSRouter, plugin_path: str, loop: AbstractEventLoop, live_reload: bool = False) -> None:
         self.loop = loop
@@ -123,12 +130,12 @@ class Loader:
             self.live_reload = False
 
     async def handle_frontend_assets(self, request: web.Request):
-        file = Path(__file__).parent.joinpath("static").joinpath(request.match_info["path"])
+        file = file_below(Path(__file__).parent / "static", request.match_info["path"])
         return web.FileResponse(file, headers={"Cache-Control": "no-cache"})
 
     async def handle_frontend_locales(self, request: web.Request):
         req_lang = request.match_info["path"]
-        file = Path(__file__).parent.joinpath("locales").joinpath(req_lang)
+        file = file_below(Path(__file__).parent / "locales", req_lang)
         if exists(file):
             return web.FileResponse(file, headers={"Cache-Control": "no-cache", "Content-Type": "application/json"})
         else:
@@ -141,20 +148,20 @@ class Loader:
 
     async def handle_plugin_dist(self, request: web.Request):
         plugin = self.plugins[request.match_info["plugin_name"]]
-        file = path.join(self.plugin_path, plugin.plugin_directory, "dist", request.match_info["path"])
+        file = file_below(path.join(self.plugin_path, plugin.plugin_directory, "dist"), request.match_info["path"])
 
         return web.FileResponse(file, headers={"Cache-Control": "no-cache"})
 
     async def handle_plugin_frontend_assets(self, request: web.Request):
         plugin = self.plugins[request.match_info["plugin_name"]]
-        file = path.join(self.plugin_path, plugin.plugin_directory, "dist/assets", request.match_info["path"])
+        file = file_below(path.join(self.plugin_path, plugin.plugin_directory, "dist/assets"), request.match_info["path"])
 
         return web.FileResponse(file, headers={"Cache-Control": "no-cache"})
 
     async def handle_plugin_frontend_assets_from_data(self, request: web.Request):
         plugin = self.plugins[request.match_info["plugin_name"]]
         home = get_homebrew_path()
-        file = path.join(home, "data", plugin.plugin_directory, request.match_info["path"])
+        file = file_below(path.join(home, "data", plugin.plugin_directory), request.match_info["path"])
 
         return web.FileResponse(file, headers={"Cache-Control": "no-cache"})
 

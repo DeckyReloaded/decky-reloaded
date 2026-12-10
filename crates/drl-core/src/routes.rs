@@ -132,11 +132,16 @@ impl Routes {
         Some(legacy::answer(result))
     }
 
+    /// What the backend said about itself; `None`: not connected yet.
+    pub(crate) fn identity(&self) -> Option<requests::Identity> {
+        self.manager.identity()
+    }
+
     /// Whether the request may ask for anything but what everyone may (`csrf_middleware` in `helpers.py`).
     pub(crate) fn is_authorized(&self, headers: &hyper::HeaderMap) -> bool {
         let token = headers.get("x-decky-auth");
-        let identity = self.manager.identity();
-        identity.is_some_and(|i| token.is_some_and(|t| t == i.token.as_str()))
+        self.identity()
+            .is_some_and(|i| token.is_some_and(|t| t == i.token.as_str()))
     }
 
     /// Makes the core do the loader's own updates.

@@ -32,6 +32,7 @@ import aiohttp
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # not there with python -I
+import files  # noqa: E402
 import install  # noqa: E402
 import legacy  # noqa: E402
 import network  # noqa: E402
@@ -175,6 +176,7 @@ async def exercise(base: str, token: str, home: Path, programs: Path) -> dict:
         r["unknown_plugin"] = await m("DRL Compat Missing", "probe")
         r["legacy_utility"] = await call("utilities/_call_legacy_utility", "ping", {})
         r["network"] = await network.exercise(call, base, token)
+        r["files"] = await files.exercise(base, token, home, IIFE, "compat-iife")
         r["legacy"] = await legacy.exercise(call, base, token, home, programs, host_user().pw_name)
         r["v1_reload"] = await call("loader/reload_plugin", V1)
         await asyncio.sleep(4)

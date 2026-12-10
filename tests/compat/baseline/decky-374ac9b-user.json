@@ -30,6 +30,535 @@
       "event": "loader/unload_plugin"
     }
   ],
+  "files": {
+    ".hidden.png": {
+      "bytes": 3,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "3",
+        "Content-Type": "image/png",
+        "ETag": "\"17979cfe53f76500-3\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "png",
+      "status": 200
+    },
+    "a.tar.gz": {
+      "bytes": 2,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "2",
+        "Content-Type": "application/gzip",
+        "ETag": "\"17979cfe53f76500-2\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "gz",
+      "status": 200
+    },
+    "asset": {
+      "bytes": 6,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "6",
+        "Content-Type": "image/svg+xml",
+        "ETag": "\"17979cfe53f76500-6\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "<svg/>",
+      "status": 200
+    },
+    "asset_other_origin": {
+      "bytes": 6,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "no-cache",
+        "Content-Length": "6",
+        "Content-Type": "image/svg+xml",
+        "ETag": "\"17979cfe53f76500-6\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "<svg/>",
+      "status": 200
+    },
+    "bundle": {
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Content-Type": "application/javascript; charset=utf-8"
+      },
+      "status": 200
+    },
+    "bundle_no_token": {
+      "bytes": 9,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Content-Length": "9",
+        "Content-Type": "text/plain; charset=utf-8"
+      },
+      "start": "Forbidden",
+      "status": 403
+    },
+    "dist": {
+      "bytes": 2,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "2",
+        "Content-Type": "application/octet-stream",
+        "ETag": "\"17979cfe53f76500-2\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "{}",
+      "status": 200
+    },
+    "dots_inside": 200,
+    "folder": {
+      "bytes": 0,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache"
+      },
+      "start": "",
+      "status": 403
+    },
+    "frontend_missing": {
+      "bytes": 0,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache"
+      },
+      "start": "",
+      "status": 404
+    },
+    "head": {
+      "bytes": 0,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "1048576",
+        "Content-Type": "video/webm",
+        "ETag": "\"17979cfe53f76500-100000\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "",
+      "status": 200
+    },
+    "if_match": {
+      "bytes": 0,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache"
+      },
+      "start": "",
+      "status": 412
+    },
+    "link.png": {
+      "bytes": 6,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "6",
+        "Content-Type": "image/png",
+        "ETag": "\"17979cfe53f76500-6\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "<svg/>",
+      "status": 200
+    },
+    "locale": {
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Type": "application/json"
+      },
+      "status": 200
+    },
+    "locale_missing": {
+      "bytes": 2,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "2",
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "start": "{}",
+      "status": 200
+    },
+    "locale_no_token": {
+      "bytes": 9,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Content-Length": "9",
+        "Content-Type": "text/plain; charset=utf-8"
+      },
+      "start": "Forbidden",
+      "status": 403
+    },
+    "missing": {
+      "bytes": 0,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache"
+      },
+      "start": "",
+      "status": 404
+    },
+    "modified_etag": {
+      "bytes": 1048576,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "1048576",
+        "Content-Type": "video/webm",
+        "ETag": "\"17979cfe53f76500-100000\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;",
+      "status": 200
+    },
+    "names": {
+      "bytes": 5,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "5",
+        "Content-Type": "text/plain",
+        "ETag": "\"17979cfe53f76500-5\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "names",
+      "status": 200
+    },
+    "no_type.unknown": {
+      "bytes": 1,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "1",
+        "Content-Type": "application/octet-stream",
+        "ETag": "\"17979cfe53f76500-1\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "?",
+      "status": 200
+    },
+    "noext": {
+      "bytes": 0,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "0",
+        "Content-Type": "application/octet-stream",
+        "ETag": "\"17979cfe53f76500-0\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "",
+      "status": 200
+    },
+    "not_modified_date": {
+      "bytes": 0,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "ETag": "\"17979cfe53f76500-100000\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "",
+      "status": 304
+    },
+    "not_modified_etag": {
+      "bytes": 0,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "ETag": "\"17979cfe53f76500-100000\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "",
+      "status": 304
+    },
+    "not_modified_one_of": {
+      "bytes": 0,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "ETag": "\"17979cfe53f76500-100000\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "",
+      "status": 304
+    },
+    "other_folder": {
+      "bytes": 9,
+      "headers": {
+        "Content-Length": "9",
+        "Content-Type": "text/plain; charset=utf-8"
+      },
+      "start": "Forbidden",
+      "status": 403
+    },
+    "packed": {
+      "bytes": 36,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Encoding": "gzip",
+        "Content-Length": "36",
+        "Content-Type": "application/json",
+        "ETag": "\"17979cfe53f76500-24\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT",
+        "Vary": "Accept-Encoding"
+      },
+      "start": "\u001f\u008b\b\u0000\u0000\u0000\u0000\u0000\u0002\u00ff\u00abV*HL\u00ceNMQ\u00b2R()*M\u00ad\u0005\u0000\u00b9\u00d0\u00bbs\u0010\u0000\u0000\u0000",
+      "status": 200
+    },
+    "packed.json": {
+      "bytes": 17,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "17",
+        "Content-Type": "application/json",
+        "ETag": "\"17979cfe53f76500-11\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "{\"packed\": false}",
+      "status": 200
+    },
+    "post": {
+      "bytes": 23,
+      "headers": {
+        "Content-Length": "23",
+        "Content-Type": "text/plain; charset=utf-8"
+      },
+      "start": "405: Method Not Allowed",
+      "status": 405
+    },
+    "preflight": {
+      "bytes": 0,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Content-Length": "0"
+      },
+      "start": "",
+      "status": 200
+    },
+    "range": {
+      "bytes": 10,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "10",
+        "Content-Range": "bytes 10-19/1048576",
+        "Content-Type": "video/webm",
+        "ETag": "\"17979cfe53f76500-100000\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013",
+      "status": 206
+    },
+    "range_if_older": {
+      "bytes": 1048576,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "1048576",
+        "Content-Type": "video/webm",
+        "ETag": "\"17979cfe53f76500-100000\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;",
+      "status": 200
+    },
+    "range_if_same": {
+      "bytes": 2,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "2",
+        "Content-Range": "bytes 0-1/1048576",
+        "Content-Type": "video/webm",
+        "ETag": "\"17979cfe53f76500-100000\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "\u0000\u0001",
+      "status": 206
+    },
+    "range_outside": {
+      "bytes": 0,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Range": "bytes */1048576"
+      },
+      "start": "",
+      "status": 416
+    },
+    "range_past_the_end": {
+      "bytes": 6,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "6",
+        "Content-Range": "bytes 1048570-1048575/1048576",
+        "Content-Type": "video/webm",
+        "ETag": "\"17979cfe53f76500-100000\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "\u00fa\u00fb\u00fc\u00fd\u00fe\u00ff",
+      "status": 206
+    },
+    "range_several": {
+      "bytes": 0,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Range": "bytes */1048576"
+      },
+      "start": "",
+      "status": 416
+    },
+    "range_the_last": {
+      "bytes": 3,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "3",
+        "Content-Range": "bytes 1048573-1048575/1048576",
+        "Content-Type": "video/webm",
+        "ETag": "\"17979cfe53f76500-100000\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "\u00fd\u00fe\u00ff",
+      "status": 206
+    },
+    "range_to_the_end": {
+      "bytes": 6,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "6",
+        "Content-Range": "bytes 1048570-1048575/1048576",
+        "Content-Type": "video/webm",
+        "ETag": "\"17979cfe53f76500-100000\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "\u00fa\u00fb\u00fc\u00fd\u00fe\u00ff",
+      "status": 206
+    },
+    "range_wrong": {
+      "bytes": 0,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Range": "bytes */1048576"
+      },
+      "start": "",
+      "status": 416
+    },
+    "slash_encoded": {
+      "bytes": 5,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "5",
+        "Content-Type": "text/plain",
+        "ETag": "\"17979cfe53f76500-5\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "names",
+      "status": 200
+    },
+    "static_missing": {
+      "bytes": 0,
+      "headers": {},
+      "start": "",
+      "status": 404
+    },
+    "unknown_plugin": {
+      "bytes": 55,
+      "headers": {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Content-Length": "55",
+        "Content-Type": "text/plain; charset=utf-8"
+      },
+      "start": "500 Internal Server Error\n\nServer got itself in trouble",
+      "status": 500
+    },
+    "video": {
+      "bytes": 1048576,
+      "headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Origin": "https://steamloopback.host",
+        "Cache-Control": "no-cache",
+        "Content-Length": "1048576",
+        "Content-Type": "video/webm",
+        "ETag": "\"17979cfe53f76500-100000\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:21 GMT"
+      },
+      "start": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f !\"#$%&'()*+,-./0123456789:;",
+      "status": 200
+    }
+  },
   "http": {
     "bundle_auth": {
       "body": "(function () { return function (serverAPI) { return { title: null, content: null, icon: null }; }; })()\n",

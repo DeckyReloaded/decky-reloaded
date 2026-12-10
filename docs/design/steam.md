@@ -22,6 +22,9 @@ Status: done (`files.rs`, `steam.rs`, `ws.rs`).
 - Steam's window closing within 60 s of the last time counts as a crash in a row. After the third the plugins are held back
   ([plugin-host.md](plugin-host.md), "Safe mode"); the fourth load in a row is the fallback script, and then the loader
   stops itself.
+- Every 5 s the core asks the window for an answer. Without one for 60 s the window hangs, for example because of a plugin in an
+  endless loop: the core restarts it, and it counts as a crash that began when the window stopped answering. Time asleep does not
+  count. In Decky Steam stays frozen, again after every start.
 - One connection to the panel's tab stays open, for its events and for `resolve_scope`. Everything else opens its own.
 - `resolve_scope` fails while that connection is missing, as in Decky.
 - Different from Decky: `execute_in_tab` in a tab that does not exist answers `success: false` with the reason. Decky

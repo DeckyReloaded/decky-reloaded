@@ -48,7 +48,8 @@ class FakeSteam:
             if method == "Page.enable":
                 self.main = ws
             result = self.answer(id, method, params)
-            self.asked.append([id, method, self.tidy(params)])
+            if params.get("expression") != "'still there?'":  # DeckyReloaded looks for a window that hangs
+                self.asked.append([id, method, self.tidy(params)])
             if method == "Page.close":
                 del self.tabs[id]
                 break

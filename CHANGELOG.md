@@ -27,8 +27,9 @@ All notable changes to DeckyReloaded, newest first.
   crashes.
 - What a plugin leaves running, such as a music player, ends when the plugin is disabled, uninstalled, reloaded or crashes.
   Programs it started apart on purpose stay.
-- Safe mode: when Steam closes three times in a row, or the loader fails to start three times, it runs without plugins instead of
+- Safe mode: when Steam closes or freezes three times in a row, or the loader fails to start three times, it runs without plugins instead of
   stopping itself. The panel says which plugin was loading last and turns on all plugins, or all except that one, with one button.
+- A Steam interface that a plugin froze is restarted after a minute.
 - A notification when a plugin, with the programs it started, holds more than 1 GB of memory for 5 minutes or longer.
 - When a plugin cannot be installed, a notification says why: not a ZIP file, not a Decky plugin, packed wrong, the
   source code instead of the release, a wrong checksum, a failed download. Before, the window just closed.

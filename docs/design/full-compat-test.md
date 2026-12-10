@@ -137,7 +137,8 @@ other four fail because of their own code; nothing in them depends on the loader
 | PlayTime 3.3.2 | the panel stays empty when the plugin has no settings yet | expects an `Error` from `SteamClient.Storage`, Steam gives a plain object |
 | Deck Shelves 2.0.0 | Steam's page hangs | outside English and Portuguese it inserts its element before itself, and its own `MutationObserver` starts that again, without end |
 
-Safe mode does not help with the last one: Steam's window hangs, it does not close.
+Safe mode did not help with the last one, as Steam's window hung and did not close. Since then the core restarts a window that hangs
+([steam.md](steam.md)).
 
 ## What it does not prove
 

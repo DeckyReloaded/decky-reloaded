@@ -38,6 +38,10 @@ const CRASH_LOOP: Duration = Duration::from_secs(60);
 /// the last before it gives up.
 const CRASHES_BEFORE_FALLBACK: u32 = 2;
 const CRASHES_BEFORE_GIVING_UP: u32 = 4;
+/// How often Steam's window is asked whether it still runs, and how long it may take to answer. Time the device was
+/// asleep does not count.
+const ASK_EVERY: Duration = Duration::from_secs(5);
+const HANGS_AFTER: Duration = Duration::from_secs(60);
 const DEVTOOLS_PORT: u16 = 8097;
 
 #[derive(Clone, Debug)]
@@ -246,7 +250,13 @@ impl Steam {
                     }
                 };
                 let ended = match Session::open(&tab.socket).await {
-                    Ok((session, events)) => me.stay(session, events, crashes.in_a_row).await,
+                    Ok((session, events)) => {
+                        let asking = session.clone();
+                        tokio::select! {
+                            ended = me.stay(session, events, crashes.in_a_row) => ended,
+                            since = asking.hangs(ASK_EVERY, HANGS_AFTER) => Ended::Hung(since),
+                        }
+                    }
                     Err(e) => {
                         eprintln!("core: cannot connect to Steam's window: {e}");
                         tokio::time::sleep(Duration::from_secs(1)).await;
@@ -254,15 +264,21 @@ impl Steam {
                     }
                 };
                 *lock(&me.main) = None;
-                match ended {
+                let since = match ended {
                     Ended::Detached | Ended::Restarted => continue,
-                    Ended::Closed => {}
+                    Ended::Closed => Instant::now(),
+                    Ended::Hung(since) => {
+                        eprintln!("core: Steam's window hangs, restarting it");
+                        Task::RestartWebhelper.run().await;
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                        since
+                    }
                     Ended::GaveUp => {
                         tokio::time::sleep(Duration::from_secs(1)).await;
                         return stop_loader().await;
                     }
-                }
-                let in_a_row = crashes.one_more(Instant::now());
+                };
+                let in_a_row = crashes.one_more(since, Instant::now());
                 me.manager.safe_mode.set_careful(in_a_row > 0);
                 if in_a_row == CRASHES_BEFORE_FALLBACK {
                     me.manager.enter_safe_mode().await;
@@ -399,6 +415,8 @@ enum Ended {
     Closed,
     /// The loader restarted it.
     Restarted,
+    /// It has not answered since then.
+    Hung(Instant),
     /// Steam crashed too often with the panel.
     GaveUp,
 }
@@ -410,8 +428,9 @@ struct Crashes {
 }
 
 impl Crashes {
-    fn one_more(&mut self, now: Instant) -> u32 {
-        let soon = |last| now.duration_since(last) < CRASH_LOOP;
+    /// `since`: when the window stopped working, `now`: when it was over.
+    fn one_more(&mut self, since: Instant, now: Instant) -> u32 {
+        let soon = |last| since.duration_since(last) < CRASH_LOOP;
         self.in_a_row = match self.last.is_some_and(soon) {
             true => self.in_a_row + 1,
             false => 0,
@@ -548,6 +567,19 @@ impl Session {
         }
     }
 
+    /// Ends when the window does not answer any more, with the last time it was asked. Its scripts run in one thread, so
+    /// a plugin in an endless loop stops all of Steam's interface.
+    async fn hangs(&self, every: Duration, limit: Duration) -> Instant {
+        loop {
+            let asked = Instant::now();
+            let answer = self.ask("Runtime.evaluate", evaluation("'still there?'", false));
+            if tokio::time::timeout(limit, answer).await.is_err() {
+                return asked;
+            }
+            tokio::time::sleep(every).await;
+        }
+    }
+
     async fn has_panel(&self) -> bool {
         let code = "window['deckyHasLoaded'] !== null && window['deckyHasLoaded'] !== undefined";
         let found = self.ask("Runtime.evaluate", evaluation(code, false)).await;
@@ -629,8 +661,36 @@ mod tests {
     fn crashes_in_a_row() {
         let start = Instant::now();
         let mut crashes = Crashes::default();
-        let mut at = |seconds| crashes.one_more(start + Duration::from_secs(seconds));
+        let mut hung = |since, now| {
+            let at = |seconds| start + Duration::from_secs(seconds);
+            crashes.one_more(at(since), at(now))
+        };
+        let mut at = |seconds| hung(seconds, seconds);
         assert_eq!([at(0), at(30), at(89), at(200), at(201)], [0, 1, 2, 0, 1]);
+        // the minute until it counts as hung is not time it worked
+        assert_eq!([hung(300, 361), hung(370, 431), hung(500, 561)], [0, 1, 0]);
+    }
+
+    #[tokio::test]
+    async fn a_window_that_stops_answering() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}/", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let stream = listener.accept().await.unwrap().0;
+            let mut page = tokio_tungstenite::accept_async(stream).await.unwrap();
+            for id in 1..=3 {
+                page.next().await.unwrap().unwrap();
+                let answer = json!({"id": id, "result": {}}).to_string();
+                page.send(Message::text(answer)).await.unwrap();
+            }
+            while page.next().await.is_some() {}
+        });
+        let (session, _events) = Session::open(&url).await.unwrap();
+        let start = Instant::now();
+        let (every, limit) = (Duration::from_millis(50), Duration::from_millis(300));
+        let since = session.hangs(every, limit).await;
+        assert!(since.duration_since(start) >= every * 3);
+        assert!(since.elapsed() >= limit);
     }
 
     #[test]

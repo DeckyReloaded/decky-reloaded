@@ -226,7 +226,7 @@ After three failures in a row the loader runs with every plugin held back, so th
 
 | Failure | Counted |
 |---|---|
-| `steam` | Steam's window closes within 60 s of the last time (`steam.rs`); not when the loader restarted it |
+| `steam` | Steam's window closes or hangs within 60 s of the last time (`steam.rs`); not when the loader restarted it |
 | `loader` | a start that did not last 60 s with all plugins, unless the service was asked to stop (`.starts` in the program's folder) |
 
 - **Held back** is not disabled: `disabled_plugins` does not change. `loader/get_plugins` says `disabled: true`, so the panel needs

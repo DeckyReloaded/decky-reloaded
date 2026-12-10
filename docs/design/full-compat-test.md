@@ -126,6 +126,19 @@ Part B on the code with all three fixed (commit `fecc425`), 401 plugins with rea
 install, 23 are broken at source. Five differ, all known: Ally Companion, Legion Go 2 Controller, and AI Deck, Decky Easytier and SpoofDPI
 Armada without a `package.json`. With Proton VPN Decky itself took too long once; the second run was identical.
 
+Part C, 2026-12-10, DeckyReloaded `51ee500` on a Legion Go 2 (`scripts/dev/panels.py`): the 19 installed plugins and 31 official ones, 24
+new-style and 7 old-style, each installed, opened, looked at on a game's page and removed. All 19 panels open, and 27 of the 31. The
+other four fail because of their own code; nothing in them depends on the loader (read in their code, not run on Decky):
+
+| Plugin | What happens | Why |
+|---|---|---|
+| CheatDeck 1.1.6 | the panel shows the error | looks for `createElement` in a Steam module that does not contain it any more |
+| TabMaster 2.15.1 | the panel opens; it does not follow achievements | reads `appAchievementProgressCache.m_achievementProgress`, which is undefined in this Steam |
+| PlayTime 3.3.2 | the panel stays empty when the plugin has no settings yet | expects an `Error` from `SteamClient.Storage`, Steam gives a plain object |
+| Deck Shelves 2.0.0 | Steam's page hangs | outside English and Portuguese it inserts its element before itself, and its own `MutationObserver` starts that again, without end |
+
+Safe mode does not help with the last one: Steam's window hangs, it does not close.
+
 ## What it does not prove
 
 - Plugin functions that need the network, a game, SteamOS services or hardware are only started, not exercised.

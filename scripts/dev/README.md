@@ -12,6 +12,7 @@ run in WSL. Python always runs in WSL (Python 3.14 only).
 | `full-compat.sh` | WSL | the full compatibility test: real plugins, sandboxed, on Decky and on DeckyReloaded (about 40 minutes); ends with `IDENTICAL` or `DIFFERENT`. `--every 8`: a sample |
 | `metadata.sh` | WSL | does the core read and unpack plugins like Decky: every plugin the full test downloaded, Rust against `PluginWrapper` and Python's `zipfile` |
 | `../pack.sh` | WSL | the files of a release for one CPU, into `target/dev/release`: `bash scripts/pack.sh x86_64 target/x86_64-unknown-linux-musl/release/drl-core 0.1.0 target/dev/release`; `../check-release.sh` starts them (needs root) |
+| `panels.py` | a device with DeckyReloaded, Game Mode | part C of the full test: opens the panels of installed plugins, or installs, opens and removes the ones in a list; results and pictures in a folder |
 
 Each of the others ends with `ALL OK` or `FAIL: ...` and a matching exit code.
 

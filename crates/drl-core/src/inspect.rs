@@ -1,0 +1,350 @@
+//! Looks into a plugin's ZIP before anyone agreed to install it (docs/design/install-window.md). Nothing is unpacked:
+//! only the two JSON files are read, and the first bytes of every file, which say whether it is a program.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::io::{self, Cursor, Read};
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+use crate::installed;
+use crate::installer::{Refusal, binaries, plugin_folder};
+use crate::owners::has_flag;
+
+/// plugin.json and package.json: the largest real one has a few KB.
+const JSON_LIMIT: u64 = 1024 * 1024;
+
+/// What the install window says about the plugin in `zip`. `look` is an empty folder for the few files that takes; `name`
+/// and `version` are what was asked for.
+pub(crate) fn inspect(
+    zip: &[u8],
+    look: &Path,
+    name: &str,
+    version: &str,
+) -> Result<Value, Refusal> {
+    let programs = skeleton(zip, look)?;
+    let folder = plugin_folder(look, name, version)?;
+    let broken = |e| Refusal("broken", format!("the plugin's files are wrong: {e}"));
+    let plugin = installed::read(look, &folder).map_err(broken)?;
+    let dir = look.join(&folder);
+    let manifest = installed::object(&dir.join("plugin.json")).map_err(broken)?;
+    let downloads = binaries(&dir).map_err(broken)?;
+    let hosts: BTreeSet<&str> = downloads.iter().map(|b| host(&b.url)).collect();
+
+    let declared = manifest.get("decky_reloaded");
+    let permissions = declared.and_then(|d| texts(d.get("permissions")?));
+    let arch = match declared.and_then(|d| texts(d.get("arch")?)) {
+        Some(arch) => arch,
+        None => {
+            let own = programs.iter().filter(|(top, _)| *top == folder);
+            own.map(|(_, arch)| (*arch).to_owned()).collect()
+        }
+    };
+    Ok(json!({
+        "name": plugin.name,
+        "version": plugin.version,
+        "author": plugin.author,
+        "root": has_flag(&plugin.flags, "root"),
+        "backend": !plugin.passive,
+        "arch": arch,
+        "fits": fits(&arch, std::env::consts::ARCH),
+        "downloads": {"count": downloads.len(), "hosts": hosts},
+        "permissions": permissions,
+    }))
+}
+
+/// The files `plugin_folder` and `installed::read` ask about, put where `unpack` would put them: the JSON files with their
+/// content, the others empty. Returns the architectures of programs, each with the folder at the top it is in.
+fn skeleton(zip: &[u8], look: &Path) -> Result<BTreeSet<(String, &'static str)>, Refusal> {
+    let not_zip = |e| {
+        let text = format!("this is not a ZIP file, or it is damaged ({e})");
+        Refusal("not_zip", text)
+    };
+    let broken = |e: String| Refusal("broken", format!("the ZIP file is damaged: {e}"));
+    let mut archive = zip::ZipArchive::new(Cursor::new(zip)).map_err(not_zip)?;
+    let mut programs = BTreeSet::new();
+    for i in 0..archive.len() {
+        let entry = archive.by_index(i).map_err(|e| broken(e.to_string()))?;
+        let name = entry
+            .name()
+            .map_err(|e| broken(e.to_string()))?
+            .into_owned();
+        // as in `unpack`
+        let name = name.split('\0').next().unwrap_or_default();
+        let parts = name.split('/').filter(|p| !["", ".", ".."].contains(p));
+        let parts: Vec<&str> = parts.collect();
+        let file = !name.ends_with('/');
+        let put = |path: &[&str], data: &[u8]| {
+            let path = path
+                .iter()
+                .fold(look.to_owned(), |dir, part| dir.join(part));
+            path.parent()
+                .map_or(Ok(()), fs::create_dir_all)
+                .and_then(|()| fs::write(path, data))
+                .map_err(|e| broken(format!("{name}: {e}")))
+        };
+        match parts[..] {
+            [_, "plugin.json" | "package.json"] if file => {
+                let mut data = vec![];
+                let read = entry.take(JSON_LIMIT + 1).read_to_end(&mut data);
+                read.map_err(|e| broken(format!("{name}: {e}")))?;
+                if data.len() as u64 > JSON_LIMIT {
+                    return Err(broken(format!("{name} is too large")));
+                }
+                put(&parts, &data)?;
+                continue;
+            }
+            // packed wrong: at the top, or one folder too deep
+            ["plugin.json"] | [_, _, "plugin.json"] | [_, "main.py"] | [_, "dist", "index.js"]
+                if file =>
+            {
+                put(&parts, b"")?;
+            }
+            [top, "src", ..] if parts.len() > 2 || !file => {
+                let _ = fs::create_dir_all(look.join(top).join("src"));
+            }
+            _ => {}
+        }
+        if let (Some(top), true) = (parts.first(), file && parts.len() > 1) {
+            let mut head = vec![];
+            let read = entry.take(20).read_to_end(&mut head);
+            read.map_err(|e: io::Error| broken(format!("{name}: {e}")))?;
+            if let Some(arch) = elf_arch(&head) {
+                programs.insert(((*top).to_owned(), arch));
+            }
+        }
+    }
+    Ok(programs)
+}
+
+/// The architecture of a Linux program or library, from its first 20 bytes. The names are those of Rust and `uname -m`.
+fn elf_arch(head: &[u8]) -> Option<&'static str> {
+    let [0x7f, b'E', b'L', b'F', _, order, .., low, high] = head else {
+        return None;
+    };
+    let machine = match order {
+        2 => u16::from_be_bytes([*low, *high]),
+        _ => u16::from_le_bytes([*low, *high]),
+    };
+    match machine {
+        3 => Some("i386"),
+        40 => Some("arm"),
+        62 => Some("x86_64"),
+        183 => Some("aarch64"),
+        _ => None, // eBPF (247) and firmware for other chips run elsewhere
+    }
+}
+
+/// Whether one of the programs runs on `device`; a plugin without programs does. SteamOS on x86_64 runs i386 too.
+fn fits(arch: &[String], device: &str) -> bool {
+    arch.is_empty()
+        || arch
+            .iter()
+            .any(|a| a == device || (a == "i386" && device == "x86_64"))
+}
+
+/// A declared list; `None` when it is something else.
+fn texts(value: &Value) -> Option<Vec<String>> {
+    let list = value.as_array()?;
+    list.iter()
+        .map(|text| text.as_str().map(str::to_owned))
+        .collect()
+}
+
+fn host(url: &str) -> &str {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    rest.split('/').next().unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use std::path::PathBuf;
+
+    const PLUGIN: &str = r#"{"name": "A", "author": "me", "flags": ["root"]}"#;
+    const PACKAGE: &str = r#"{"version": "1.0", "type": "module"}"#;
+
+    fn zip_of(files: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut zip = zip::ZipWriter::new(Cursor::new(vec![]));
+        for (name, data) in files {
+            let options = zip::write::SimpleFileOptions::default();
+            zip.start_file(*name, options).unwrap();
+            zip.write_all(data).unwrap();
+        }
+        zip.finish().unwrap().into_inner()
+    }
+
+    fn look(zip: &[u8], name: &str, version: &str) -> Result<Value, &'static str> {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static NUMBER: AtomicU32 = AtomicU32::new(0);
+        let number = NUMBER.fetch_add(1, Ordering::Relaxed);
+        let dir: PathBuf =
+            std::env::temp_dir().join(format!("drl-inspect-{}-{number}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let result = inspect(zip, &dir, name, version).map_err(|e| e.0);
+        let _ = fs::remove_dir_all(&dir);
+        result
+    }
+
+    fn elf(machine: u8) -> Vec<u8> {
+        let mut head = b"\x7fELF\x02\x01\x01".to_vec();
+        head.resize(18, 0);
+        head.extend([machine, 0, 1, 0]);
+        head
+    }
+
+    #[test]
+    fn tells_what_is_in_a_plugin() {
+        let manifest = r#"{"name": "A", "author": "me", "flags": ["root"],
+            "decky_reloaded": {"permissions": ["network", "later"]}}"#;
+        let package = r#"{"version": "1.0", "remote_binary": [
+            {"name": "b", "url": "https://github.com/o/r/b", "sha256hash": "00"},
+            {"name": "c", "url": "https://github.com/o/r/c", "sha256hash": "00"}]}"#;
+        let (arm, intel) = (elf(183), elf(62));
+        let zip = zip_of(&[
+            ("a/plugin.json", manifest.as_bytes()),
+            ("a/package.json", package.as_bytes()),
+            ("a/main.py", b"import os"),
+            ("a/dist/index.js", b""),
+            ("a/bin/one", &arm),
+            ("a/bin/two", &intel),
+            ("a/bin/cut", b"\x7fELF"),
+            ("other/three", &elf(40)),
+        ]);
+        let expected = json!({
+            "name": "A", "version": "1.0", "author": "me", "root": true, "backend": true,
+            "arch": ["aarch64", "x86_64"], "fits": true, "permissions": ["network", "later"],
+            "downloads": {"count": 2, "hosts": ["github.com"]},
+        });
+        assert_eq!(look(&zip, "A", "1.0"), Ok(expected.clone()));
+        assert_eq!(look(&zip, "some-file", "dev"), Ok(expected));
+        assert_eq!(look(&zip, "B", "1.0"), Err("other_plugin"));
+    }
+
+    #[test]
+    fn a_wrong_declaration_is_none() {
+        for wrong in ["1", "[]", r#"{"permissions": "all", "arch": [1]}"#] {
+            let manifest = PLUGIN.replace("[\"root\"]", "[]");
+            let manifest = manifest.replace('}', &format!(r#", "decky_reloaded": {wrong}}}"#));
+            let found = look(&zip_of(&[("a/plugin.json", manifest.as_bytes())]), "A", "").unwrap();
+            assert_eq!(found["permissions"], Value::Null, "{wrong}");
+            assert_eq!(found["arch"], json!([]), "{wrong}");
+            assert_eq!(found["backend"], false);
+        }
+    }
+
+    #[test]
+    fn says_what_is_wrong() {
+        let (plugin, package) = (PLUGIN.as_bytes(), PACKAGE.as_bytes());
+        let large = vec![b' '; JSON_LIMIT as usize + 1];
+        type Files<'a> = &'a [(&'a str, &'a [u8])];
+        let cases: [(Files, &str); 9] = [
+            (&[("a/readme.txt", b"")], "not_plugin"),
+            (&[("plugin.json", plugin)], "packed_wrong"),
+            (&[("x/a/plugin.json", plugin)], "packed_wrong"),
+            (
+                &[("a/plugin.json", plugin), ("a/src/index.tsx", b"")],
+                "source_code",
+            ),
+            (
+                &[("a/plugin.json", plugin), ("b/plugin.json", plugin)],
+                "several_plugins",
+            ),
+            (&[("a/plugin.json", b"{")], "broken"),
+            (&[("a/plugin.json", &large)], "broken"),
+            (
+                &[("a/plugin.json", plugin), ("a/package.json", b"{}")],
+                "broken",
+            ),
+            (
+                &[
+                    ("a/plugin.json", plugin),
+                    ("a/package.json", br#"{"version": "1", "remote_binary": 5}"#),
+                ],
+                "broken",
+            ),
+        ];
+        for (files, code) in cases {
+            assert_eq!(look(&zip_of(files), "A", "dev"), Err(code), "{code}");
+        }
+        assert_eq!(look(b"<html>not found</html>", "A", "dev"), Err("not_zip"));
+        let whole = zip_of(&[("a/plugin.json", plugin), ("a/package.json", package)]);
+        assert_eq!(look(&whole[..60], "A", "dev"), Err("not_zip"));
+    }
+
+    /// Every plugin.zip under DRL_PLUGINS_DIR: looking must say what unpacking says.
+    #[test]
+    #[ignore = "needs the plugins of the full test, see scripts/dev/README.md"]
+    fn same_as_unpacking_on_real_plugins() {
+        use std::collections::BTreeMap;
+        let root = std::env::var("DRL_PLUGINS_DIR").expect("DRL_PLUGINS_DIR");
+        let out = std::env::temp_dir().join(format!("drl-unpacked-{}", std::process::id()));
+        let (mut counts, mut wrong) = (BTreeMap::<String, u32>::new(), 0);
+        let mut slowest = (std::time::Duration::ZERO, String::new());
+        for list in fs::read_dir(root).unwrap().flatten() {
+            for plugin in fs::read_dir(list.path()).unwrap().flatten() {
+                let Ok(zip) = fs::read(plugin.path().join("plugin.zip")) else {
+                    continue;
+                };
+                let name = plugin.path().display().to_string();
+                let start = std::time::Instant::now();
+                let looked = look(&zip, "", "dev");
+                slowest = slowest.max((start.elapsed(), name.clone()));
+                let _ = fs::remove_dir_all(&out);
+                fs::create_dir_all(&out).unwrap();
+                let unpacked = match crate::installer::unpack(&zip, &out) {
+                    Err(_) => Err("unpack"),
+                    Ok(()) => plugin_folder(&out, "", "dev")
+                        .map_err(|e| e.0)
+                        .and_then(|f| {
+                            binaries(&out.join(&f))
+                                .and_then(|_| installed::read(&out, &f))
+                                .map(|p| (p.name, p.version, !p.passive))
+                                .map_err(|_| "broken")
+                        }),
+                };
+                let same = match (&looked, &unpacked) {
+                    (Ok(l), Ok((name, version, backend))) => {
+                        l["name"] == *name && l["version"] == *version && l["backend"] == *backend
+                    }
+                    (Err(l), Err(u)) => {
+                        l == u || (*u == "unpack" && ["not_zip", "broken"].contains(l))
+                    }
+                    _ => false,
+                };
+                if !same {
+                    wrong += 1;
+                    println!("{name}: {looked:?} but {unpacked:?}");
+                }
+                let mut count = |what: String| *counts.entry(what).or_default() += 1;
+                match looked {
+                    Err(code) => {
+                        println!("{name}: {code}");
+                        count(format!("error {code}"));
+                    }
+                    Ok(found) => {
+                        count("fine".into());
+                        count(format!("root {}", found["root"]));
+                        count(format!("arch {}", found["arch"]));
+                        count(format!("downloads {}", found["downloads"]["count"] != 0));
+                    }
+                }
+            }
+        }
+        let _ = fs::remove_dir_all(&out);
+        println!("{counts:#?}\nslowest: {slowest:?}\n{wrong} different");
+        assert!(wrong == 0 && counts.contains_key("fine"));
+    }
+
+    #[test]
+    fn programs_for_this_device() {
+        let list = |arch: &[&str]| arch.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
+        assert!(fits(&[], "aarch64"));
+        assert!(fits(&list(&["aarch64", "x86_64"]), "aarch64"));
+        assert!(fits(&list(&["i386"]), "x86_64"));
+        assert!(!fits(&list(&["i386", "x86_64"]), "aarch64"));
+    }
+}

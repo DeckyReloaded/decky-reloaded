@@ -13,12 +13,12 @@ import { FaArrowDown, FaArrowUp, FaCheck, FaDownload, FaRecycle } from 'react-ic
 
 import logo from '../../../assets/plugin_store.png';
 import { DisabledPlugin, InstallType, Plugin } from '../../plugin';
-import { sourceLabel, versionFromTag } from '../../sources/sources';
+import { Release, SourceList, sourceLabel, versionFromTag } from '../../sources/sources';
 import {
   GithubRateLimitError,
   SourcePlugin,
   StorePluginVersion,
-  getLatestVersion,
+  findRelease,
   installTarget,
   requestPluginInstall,
 } from '../../store';
@@ -28,36 +28,42 @@ import ExternalLink from '../ExternalLink';
 interface PluginCardProps {
   storePlugin: SourcePlugin;
   installedPlugin: Plugin | DisabledPlugin | undefined;
+  lists: SourceList[];
+  repo?: string; // shown when another entry has the same name
+  otherAuthor: boolean; // another plugin than the installed one, under the same name
 }
 
-const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
+const PluginCard: FC<PluginCardProps> = ({ storePlugin, lists, repo, installedPlugin, otherAuthor }) => {
   const [selectedOption, setSelectedOption] = useState<number>(0);
   // DeckyHub entries have no versions until the newest release is looked up on install.
-  const [resolved, setResolved] = useState<StorePluginVersion | null>(null);
+  const [resolved, setResolved] = useState<Release | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const { updates } = useDeckyState();
-  const versions = resolved ? [resolved] : storePlugin.versions;
+  const versions = resolved ? [resolved.version] : storePlugin.versions;
+  const source = resolved?.plugin ?? storePlugin;
   const hubPending = !!storePlugin.hub && !resolved;
   const installedVersionIndex = versions.findIndex(
-    (version) => versionFromTag(version.name) === installedPlugin?.version,
+    (version) => !otherAuthor && versionFromTag(version.name) === installedPlugin?.version,
   );
-  const installType = hubPending
-    ? installedPlugin
-      ? updates?.has(installedPlugin.name)
+  const installType = otherAuthor
+    ? InstallType.OVERWRITE
+    : hubPending
+      ? installedPlugin
+        ? updates?.has(installedPlugin.name)
+          ? InstallType.UPDATE
+          : InstallType.REINSTALL
+        : InstallType.INSTALL
+      : // This assumes index in options is inverse to update order (i.e. newer updates are first)
+        installedPlugin && selectedOption < installedVersionIndex
         ? InstallType.UPDATE
-        : InstallType.REINSTALL
-      : InstallType.INSTALL
-    : // This assumes index in options is inverse to update order (i.e. newer updates are first)
-      installedPlugin && selectedOption < installedVersionIndex
-      ? InstallType.UPDATE
-      : installedPlugin && selectedOption === installedVersionIndex
-        ? InstallType.REINSTALL
-        : installedPlugin && selectedOption > installedVersionIndex
-          ? InstallType.DOWNGRADE
-          : installedPlugin // can happen if installed version is not in store
-            ? InstallType.OVERWRITE
-            : InstallType.INSTALL;
+        : installedPlugin && selectedOption === installedVersionIndex
+          ? InstallType.REINSTALL
+          : installedPlugin && selectedOption > installedVersionIndex
+            ? InstallType.DOWNGRADE
+            : installedPlugin // can happen if installed version is not in store
+              ? InstallType.OVERWRITE
+              : InstallType.INSTALL;
 
   const root = storePlugin.root;
   const selectedVersion: StorePluginVersion | undefined = versions[selectedOption];
@@ -67,21 +73,17 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
   const install = async () => {
     setFailure(null);
     try {
-      let version: StorePluginVersion | undefined = selectedVersion;
-      if (!version) {
+      let release: Release | null = selectedVersion && { plugin: source, version: selectedVersion };
+      if (!release) {
         setBusy(true);
-        version = (await getLatestVersion(storePlugin)) ?? undefined;
+        release = await findRelease(storePlugin, lists, installedPlugin?.name);
         setBusy(false);
-        if (!version) throw new Error(`No release found for ${storePlugin.name}`);
-        setResolved(version);
+        if (!release) throw new Error(`No release found for ${storePlugin.name}`);
+        setResolved(release);
       }
-      const target = installTarget(storePlugin, version, installedPlugin?.name);
-      await requestPluginInstall(
-        target.name,
-        { ...version, source: storePlugin.source },
-        installType,
-        target.versionName,
-      );
+      const { plugin, version } = release;
+      const target = installTarget(plugin, version, installedPlugin?.name);
+      await requestPluginInstall(target.name, { ...version, source: plugin.source }, installType, target.versionName);
     } catch (error) {
       console.error('Plugin install request failed', error);
       setBusy(false);
@@ -160,7 +162,8 @@ const PluginCard: FC<PluginCardProps> = ({ storePlugin, installedPlugin }) => {
             {storePlugin.author}
           </span>
           <span className="deckyStoreCardSource" style={{ fontSize: '13px', color: '#969696' }}>
-            {t('PluginCard.plugin_source', { source: sourceLabel(storePlugin.source) })}
+            {t('PluginCard.plugin_source', { source: sourceLabel(source.source) })}
+            {repo && ` · github.com/${repo}`}
             {storePlugin.ai && ` · ${t(`PluginCard.plugin_ai.${storePlugin.ai}`)}`}
             {selectedVersion && !selectedVersion.hash && ` · ${t('PluginCard.plugin_no_checksum')}`}
           </span>

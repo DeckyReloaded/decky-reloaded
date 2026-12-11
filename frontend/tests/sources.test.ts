@@ -10,13 +10,20 @@ import {
   RELEASE_FRESH_MS,
   detectFormat,
   fetchHubRelease,
+  firstRelease,
   findSourcePlugin,
   mergePlugins,
+  nameHubRepos,
+  newestUpdate,
   parseSource,
+  pluginOrigin,
+  repoOfUrl,
   resolveSources,
   selectHubRelease,
   sortPlugins,
   sourcesToSetting,
+  storeEntries,
+  updateSource,
   versionFromTag,
 } from '../src/sources/sources.ts';
 
@@ -307,4 +314,286 @@ test('DeckyHub releases are kept across restarts, revalidated by ETag and surviv
   store.set('drl-hub-releases', 'not json');
   reply = () => new Response(JSON.stringify(release), { status: 200 });
   assert.deepEqual(await fetchHubRelease(hubAsset, deps), expected);
+});
+
+// Cut from the real lists of 2026-12-10: Decky Extended goes on with CSS Loader of another author under the same name.
+const release = (repo: string, version: string) => ({
+  name: version,
+  hash: HASH,
+  artifact: `https://github.com/${repo}/releases/download/v${version}/plugin.zip`,
+});
+const onDeckysCdn = (version: string) => ({ name: version, hash: HASH });
+const CDN = `https://cdn.tzatzikiweeb.moe/file/steam-deck-homebrew/versions/${HASH}.zip`;
+const CSS_LOADER = 'DeckThemes/SDH-CssLoader';
+const CSS_LOADER_FORK = 'beallio/SDH-CssLoader';
+
+const hubList = {
+  url: DECKYHUB_URL,
+  plugins: parseSource(
+    {
+      schemaVersion: 1,
+      apps: [
+        hubApp({ name: 'CSS Loader', repo: CSS_LOADER, detect: { names: ['CSS Loader'] } }),
+        hubApp({ name: 'SteamDB Button', repo: 'EvkoSenk/steamdbDeckyButton', detect: { names: ['SteamDB Button'] } }),
+        hubApp({ name: 'Bluetooth', repo: 'Outpox/Bluetooth', detect: { names: ['Bluetooth'] } }),
+      ],
+    },
+    DECKYHUB_URL,
+  ),
+};
+const extendedList = {
+  url: DECKY_EXTENDED_URL,
+  plugins: parseSource(
+    [
+      storePlugin('CSS Loader', { versions: [release(CSS_LOADER_FORK, '2.1.4'), onDeckysCdn('2.1.3')] }),
+      storePlugin('steamdbDeckyButton', { versions: [release('evkosenk/steamdbDeckyButton', '1.0.0')] }),
+      storePlugin('Bluetooth', { versions: [onDeckysCdn('3.1.1')] }),
+    ],
+    DECKY_EXTENDED_URL,
+  ),
+};
+const down = (list: { url: string }) => ({ url: list.url, plugins: null });
+const from = (source: string, artifact: string) => ({ source, artifact });
+
+// "source repo[ moved]", "unavailable source" or "none"
+function update(name: string, origin: Parameters<typeof updateSource>[1], lists: Parameters<typeof updateSource>[2]) {
+  const result = updateSource(name, origin, lists);
+  if (result.state === 'none') return 'none';
+  if (result.state === 'unavailable') return `unavailable ${result.source}`;
+  return `${result.plugin.source} ${result.repo}${result.moved ? ' moved' : ''}`;
+}
+
+test('the repository comes from the address of the file only', () => {
+  assert.equal(repoOfUrl('https://github.com/Owner/a.b-c/releases/download/v1/x.zip'), 'Owner/a.b-c');
+  assert.equal(repoOfUrl('https://github.com/o/r/releases/latest/download/x.zip'), 'o/r');
+  for (const other of [
+    CDN,
+    'file:///home/deck/x.zip',
+    'https://github.com/o/r/archive/main.zip',
+    'https://github.com.evil.example/o/r/releases/download/v1/x.zip',
+    'https://evil.example/https://github.com/o/r/releases/download/v1/x.zip',
+    undefined,
+  ])
+    assert.equal(repoOfUrl(other), undefined, String(other));
+  const climbing = 'https://github.com/good/r/releases/download/../../../../bad/r/releases/download/v1/x.zip';
+  assert.equal(repoOfUrl(climbing), 'bad/r');
+});
+
+test('merge: plugins of one name and two authors stay apart, one plugin with two names does not', () => {
+  const shown = (lists: (typeof hubList)[], preferred = []) =>
+    mergePlugins(
+      lists.map((l) => l.plugins),
+      preferred,
+    ).map((p) => `${p.name} ${p.source === DECKYHUB_URL ? 'hub' : 'extended'}`);
+  assert.deepEqual(shown([hubList, extendedList]), [
+    'CSS Loader hub',
+    'SteamDB Button hub',
+    'Bluetooth hub',
+    'CSS Loader extended',
+  ]);
+  assert.deepEqual(shown([extendedList, hubList]), [
+    'CSS Loader extended',
+    'steamdbDeckyButton extended',
+    'Bluetooth extended',
+    'CSS Loader hub',
+  ]);
+  // the source an installed plugin comes from wins over the order
+  const bluetooth = extendedList.plugins[2];
+  assert.equal(
+    mergePlugins([hubList.plugins, extendedList.plugins], [bluetooth]).filter((p) => p.name === 'Bluetooth')[0],
+    bluetooth,
+  );
+  // a repository with two plugins does not say which one it is
+  const both = parseSource(
+    [
+      storePlugin('A', { versions: [release('o/mono', '1')] }),
+      storePlugin('B', { versions: [release('o/mono', '1')] }),
+    ],
+    STORE,
+  );
+  assert.equal(mergePlugins([both, both]).length, 2);
+});
+
+test('update source: the list a plugin was installed from, whatever the order', () => {
+  const origin = from(DECKY_EXTENDED_URL, CDN);
+  assert.equal(update('Bluetooth', origin, [hubList, extendedList]), `${DECKY_EXTENDED_URL} undefined`);
+  assert.equal(update('Bluetooth', undefined, [hubList, extendedList]), `${DECKYHUB_URL} Outpox/Bluetooth`);
+  // turned off: the next one that has it
+  assert.equal(update('Bluetooth', origin, [hubList]), `${DECKYHUB_URL} Outpox/Bluetooth`);
+  // not answering: no other one takes over
+  assert.equal(update('Bluetooth', origin, [hubList, down(extendedList)]), `unavailable ${DECKY_EXTENDED_URL}`);
+  assert.equal(update('Bluetooth', origin, [down(hubList), extendedList]), `${DECKY_EXTENDED_URL} undefined`);
+  assert.equal(update('Bluetooth', undefined, [down(hubList), extendedList]), `unavailable ${DECKYHUB_URL}`);
+  assert.equal(update('Unlisted', undefined, [hubList, extendedList]), 'none');
+  // gone from its list, which answers
+  const empty = { url: DECKY_EXTENDED_URL, plugins: [] };
+  assert.equal(update('Bluetooth', origin, [empty, hubList]), `${DECKYHUB_URL} Outpox/Bluetooth`);
+});
+
+test('update source: another author is told apart', () => {
+  // installed from Decky Extended while it was still the original
+  const original = from(DECKY_EXTENDED_URL, CDN);
+  assert.equal(update('CSS Loader', original, [hubList, extendedList]), `${DECKY_EXTENDED_URL} ${CSS_LOADER} moved`);
+  assert.equal(update('CSS Loader', original, [extendedList]), `${DECKY_EXTENDED_URL} ${CSS_LOADER_FORK}`);
+  assert.equal(update('CSS Loader', original, [down(hubList), extendedList]), `unavailable ${DECKYHUB_URL}`);
+  // taken over from Decky
+  assert.equal(update('CSS Loader', undefined, [hubList, extendedList]), `${DECKYHUB_URL} ${CSS_LOADER}`);
+  // the fork itself
+  const fork = from(DECKY_EXTENDED_URL, release(CSS_LOADER_FORK, '2.1.4').artifact);
+  assert.equal(update('CSS Loader', fork, [hubList, extendedList]), `${DECKY_EXTENDED_URL} ${CSS_LOADER_FORK}`);
+  assert.equal(update('CSS Loader', fork, [hubList]), `${DECKYHUB_URL} ${CSS_LOADER_FORK} moved`);
+  // from its release page: the list with the same author, not the first one
+  assert.equal(
+    update('CSS Loader', { ...fork, source: '' }, [hubList, extendedList]),
+    `${DECKY_EXTENDED_URL} ${CSS_LOADER_FORK}`,
+  );
+});
+
+test('update source: a ZIP file, and a plugin whose name only the repository finds', () => {
+  const zip = from('', 'file:///home/deck/Bluetooth.zip');
+  assert.equal(update('Bluetooth', zip, [hubList, extendedList]), `${DECKYHUB_URL} Outpox/Bluetooth moved`);
+  const button = from(DECKY_EXTENDED_URL, release('evkosenk/steamdbDeckyButton', '1.0.0').artifact);
+  assert.equal(update('steamdbDeckyButton', button, [hubList]), `${DECKYHUB_URL} evkosenk/steamdbDeckyButton`);
+});
+
+test('origins of the wrong type count as none', () => {
+  for (const wrong of [null, [], 'x', { A: 1 }, { A: {} }, { A: { artifact: 5 } }, {}])
+    assert.equal(pluginOrigin(wrong, 'A'), undefined);
+  assert.deepEqual(pluginOrigin({ A: { artifact: CDN, source: null } }, 'A'), { artifact: CDN, source: '' });
+});
+
+test('store: installed plugins show the entry they are updated from, another author says so', () => {
+  const entries = (origins: object, installed: string[]) =>
+    storeEntries([hubList, extendedList], installed, origins).map(
+      (e) =>
+        `${e.plugin.name} ${e.plugin.source === DECKYHUB_URL ? 'hub' : 'extended'}` +
+        `${e.installed ? ' installed' : ''}${e.otherAuthor ? ' other' : ''}`,
+    );
+  assert.deepEqual(entries({}, ['CSS Loader']), [
+    'CSS Loader hub installed',
+    'SteamDB Button hub',
+    'Bluetooth hub',
+    'CSS Loader extended installed other',
+  ]);
+  const origins = {
+    'CSS Loader': from(DECKY_EXTENDED_URL, release(CSS_LOADER_FORK, '2.1.4').artifact),
+    Bluetooth: from(DECKY_EXTENDED_URL, CDN),
+  };
+  assert.deepEqual(entries(origins, ['CSS Loader', 'Bluetooth']), [
+    'CSS Loader extended installed',
+    'Bluetooth extended installed',
+    'CSS Loader hub installed other',
+    'SteamDB Button hub',
+  ]);
+});
+
+test('store: two plugins of one name say who writes them', () => {
+  const repos = storeEntries([hubList, extendedList], [], {}).map((e) => `${e.plugin.name} ${e.repo}`);
+  assert.deepEqual(repos, [
+    `CSS Loader ${CSS_LOADER}`,
+    'SteamDB Button undefined',
+    'Bluetooth undefined',
+    `CSS Loader ${CSS_LOADER_FORK}`,
+  ]);
+});
+
+test('a release without a file: the next list with the same plugin, never a fork', async () => {
+  const find = async (name: string, lists: Parameters<typeof firstRelease>[1]) => {
+    const plugin = hubList.plugins.find((p) => p.name === name)!;
+    const found = await firstRelease(plugin, lists, name, async (p) => (p.hub ? null : p.versions[0]));
+    return found && `${found.plugin.source} ${found.version.name}`;
+  };
+  const bluetooth = extendedList.plugins.find((p) => p.name === 'Bluetooth')!;
+  const extended = `${DECKY_EXTENDED_URL} ${bluetooth.versions[0].name}`;
+  assert.equal(await find('Bluetooth', [hubList, extendedList]), extended);
+  assert.equal(await find('Bluetooth', [extendedList, hubList]), extended);
+  assert.equal(await find('CSS Loader', [hubList, extendedList]), null);
+  assert.equal(await find('Bluetooth', [hubList, { url: STORE, plugins: null }, extendedList]), null);
+  const first = await firstRelease(bluetooth, [hubList], 'Bluetooth', async (p) => p.versions[0]);
+  assert.equal(first?.plugin, bluetooth);
+});
+
+test('updates: the newest version of the same author, from its own source when several have it', async () => {
+  const origins = {
+    hub: from(DECKYHUB_URL, release('Outpox/Bluetooth', '3.1.0').artifact),
+    extended: from(DECKY_EXTENDED_URL, 'https://cdn.example/other.zip'),
+  };
+  const find = async (
+    name: string,
+    version: string,
+    origin: Parameters<typeof newestUpdate>[1],
+    tag: string | null | Error,
+    lists: Parameters<typeof newestUpdate>[2] = [hubList, extendedList],
+  ) => {
+    const found = await newestUpdate({ name, version }, origin, lists, async (p) => {
+      if (!p.hub) return p.versions[0];
+      if (tag instanceof Error) throw tag;
+      return tag ? release(p.hub.repo, tag) : null;
+    });
+    const labels: Record<string, string> = { [DECKYHUB_URL]: 'hub', [DECKY_EXTENDED_URL]: 'extended' };
+    return found && `${labels[found.plugin.source]} ${found.version.name}${found.moved ? ' moved' : ''}`;
+  };
+  // Bluetooth: 3.1.1 in Decky Extended
+  assert.equal(await find('Bluetooth', '3.1.0', origins.hub, '3.1.0'), 'extended 3.1.1');
+  assert.equal(await find('Bluetooth', '3.1.0', origins.extended, '3.2.0'), 'hub 3.2.0');
+  assert.equal(await find('Bluetooth', '3.1.0', origins.hub, '3.1.1'), 'hub 3.1.1');
+  assert.equal(await find('Bluetooth', '3.1.0', origins.extended, '3.1.1'), 'extended 3.1.1');
+  assert.equal(await find('Bluetooth', '3.1.0', undefined, '3.1.1'), 'hub 3.1.1');
+  assert.equal(await find('Bluetooth', '3.2.0', origins.hub, '3.2.0'), null);
+  // no number, no file, GitHub's limit: the others still count
+  for (const tag of ['nightly', null, new Error('limit')])
+    assert.equal(await find('Bluetooth', '3.1.0', origins.hub, tag), 'extended 3.1.1');
+  // a source does not answer
+  assert.equal(await find('Bluetooth', '3.1.0', origins.hub, null, [down(hubList), extendedList]), null);
+  assert.equal(await find('Bluetooth', '3.1.0', origins.hub, '3.2.0', [hubList, down(extendedList)]), 'hub 3.2.0');
+  const ownDown = from(DECKY_EXTENDED_URL, release('Outpox/Bluetooth', '3.1.0').artifact);
+  assert.equal(await find('Bluetooth', '3.1.0', ownDown, '3.2.0', [hubList, down(extendedList)]), 'hub 3.2.0');
+  // over a ZIP file
+  assert.equal(await find('Bluetooth', '3.1.0', from('', 'file:///tmp/b.zip'), '3.2.0'), 'hub 3.2.0 moved');
+  // a fork never is an ordinary update, and the original never one of the fork
+  const original = from(DECKYHUB_URL, release(CSS_LOADER, '2.1.3').artifact);
+  assert.equal(await find('CSS Loader', '2.1.3', original, '2.1.3'), null);
+  assert.equal(await find('CSS Loader', '2.1.3', from(DECKY_EXTENDED_URL, CDN), '2.1.3'), 'extended 2.1.4 moved');
+  const fork = from(DECKY_EXTENDED_URL, release(CSS_LOADER_FORK, '2.1.2').artifact);
+  assert.equal(await find('CSS Loader', '2.1.2', fork, '9.0.0'), 'extended 2.1.4');
+  // a list cannot push a file of its own over another list's plugin
+  const other = (name: string, version: object) => ({
+    url: STORE,
+    plugins: parseSource([storePlugin(name, { versions: [version] })], STORE),
+  });
+  const ownFile = { name: '99.0.0', hash: HASH, artifact: 'https://example.com/b.zip' };
+  for (const version of [ownFile, release('someone/Bluetooth', '99.0.0')])
+    assert.equal(await find('Bluetooth', '3.1.1', origins.hub, '3.1.1', [hubList, other('Bluetooth', version)]), null);
+  // what is on Decky's CDN is not the fork's
+  const cdn = other('CSS Loader', onDeckysCdn('9.0.0'));
+  assert.equal(await find('CSS Loader', '2.1.4', fork, '2.1.3', [hubList, extendedList, cdn]), null);
+  // the plugin in release 3.2.0 calls itself 3.1.1
+  const same = from(DECKYHUB_URL, release('Outpox/Bluetooth', '3.2.0').artifact);
+  assert.equal(await find('Bluetooth', '3.1.1', same, '3.2.0'), null);
+});
+
+test('store: an installed plugin shows the entry its update is from', () => {
+  const updates = new Map([['Bluetooth', { source: DECKY_EXTENDED_URL }]]);
+  const sources = storeEntries([hubList, extendedList], ['Bluetooth'], {}, updates)
+    .filter((e) => e.plugin.name === 'Bluetooth')
+    .map((e) => [e.plugin.source, e.installed, e.otherAuthor]);
+  assert.deepEqual(sources, [[DECKY_EXTENDED_URL, 'Bluetooth', false]]);
+});
+
+test('a repository renamed on GitHub is not another author', async () => {
+  const [plugin] = parseSource({ schemaVersion: 1, apps: [hubApp({ repo: 'owner/old-name' })] }, DECKYHUB_URL);
+  const lists = [{ url: DECKYHUB_URL, plugins: [plugin] }];
+  const artifact = 'https://github.com/owner/new-name/releases/download/v1/x.zip';
+  const saved = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => void saved.set(key, value),
+  };
+  const releases = [{ tag_name: 'v1', assets: [{ name: 'x.zip', browser_download_url: artifact }] }];
+  const fetch = async () => new Response(JSON.stringify(releases));
+  await fetchHubRelease(plugin.hub!, { fetch, storage, now: () => 1 });
+  const origin = from(DECKYHUB_URL, artifact);
+  assert.equal(update('Hub App', origin, lists), `${DECKYHUB_URL} owner/new-name moved`);
+  nameHubRepos([plugin], storage);
+  assert.equal(update('Hub App', origin, lists), `${DECKYHUB_URL} owner/new-name`);
 });

@@ -15,9 +15,9 @@ import { useTranslation } from 'react-i18next';
 
 import logo from '../../../assets/plugin_store.png';
 import Logger from '../../logger';
-import { findSourcePlugin, sourceLabel } from '../../sources/sources';
+import { sortPlugins, sourceLabel, storeEntries } from '../../sources/sources';
 import { findInSteam } from '../../steam-ui';
-import { SortDirections, SortOptions, SourceLoadResult, SourcePlugin, loadSourcePlugins } from '../../store';
+import { SortDirections, SortOptions, SourceLoadResult, getOrigins, loadSources } from '../../store';
 import { useDeckyState } from '../DeckyState';
 import ExternalLink from '../ExternalLink';
 import PluginCard from './PluginCard';
@@ -93,37 +93,56 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
   const [selectedSort, setSort] = useState<[SortOptions, SortDirections]>(dropdownSortOptions[0].data);
   // const [selectedFilter, setFilter] = useState<number>(filterOptions[0].data);
   const [searchFieldValue, setSearchValue] = useState<string>('');
-  const [pluginList, setPluginList] = useState<SourcePlugin[] | null>(null);
+  const [lists, setLists] = useState<SourceLoadResult['lists'] | null>(null);
+  // null until they are read: the store would show other entries for installed plugins first
+  const [origins, setOrigins] = useState<{ value: unknown } | null>(null);
   const [loadErrors, setLoadErrors] = useState<SourceLoadResult['errors']>([]);
   const [retryCount, setRetryCount] = useState(0);
+  const { installedPlugins, updates } = useDeckyState();
+
+  useEffect(() => {
+    getOrigins()
+      .catch(() => null)
+      .then((value) => setOrigins({ value }));
+  }, [installedPlugins]);
+
+  const pluginList = useMemo(() => {
+    if (!lists || !origins) return null;
+    const entries = storeEntries(
+      lists,
+      installedPlugins.map((p) => p.name),
+      origins.value,
+      updates,
+    );
+    const byPlugin = new Map(entries.map((entry) => [entry.plugin, entry]));
+    return sortPlugins([...byPlugin.keys()], selectedSort[0], selectedSort[1]).map((plugin) => byPlugin.get(plugin)!);
+  }, [lists, origins, installedPlugins, updates, selectedSort]);
+
+  useEffect(() => setPluginCount(pluginList?.length ?? null), [pluginList, setPluginCount]);
 
   useEffect(() => {
     const controller = new AbortController();
-    setPluginList(null);
-    setPluginCount(null);
+    setLists(null);
     setLoadErrors([]);
     (async () => {
       try {
-        const res = await loadSourcePlugins(selectedSort[0], selectedSort[1], retryCount > 0);
+        const res = await loadSources(selectedSort[0], selectedSort[1], retryCount > 0);
         if (controller.signal.aborted) return;
         logger.debug('got data!', res);
         res.errors.forEach(({ source, error }) => logger.error(`Failed to load plugin source ${source.url}`, error));
         setLoadErrors(res.errors);
-        setPluginList(res.plugins);
-        setPluginCount(res.plugins.length);
+        setLists(res.lists);
       } catch (error) {
         if (controller.signal.aborted) return;
         logger.error('Failed to load the plugin sources', error);
         setLoadErrors([
           { source: { url: '', enabled: true }, error: error instanceof Error ? error : new Error(String(error)) },
         ]);
-        setPluginList([]);
+        setLists([]);
       }
     })();
     return () => controller.abort();
-  }, [selectedSort, retryCount, setPluginCount]);
-
-  const { installedPlugins } = useDeckyState();
+  }, [selectedSort, retryCount]);
 
   return (
     <>
@@ -230,7 +249,7 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
           </div>
         ) : (
           pluginList
-            .filter((plugin: SourcePlugin) => {
+            .filter(({ plugin }) => {
               return (
                 plugin.name.toLowerCase().includes(searchFieldValue.toLowerCase()) ||
                 plugin.description.toLowerCase().includes(searchFieldValue.toLowerCase()) ||
@@ -238,13 +257,14 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
                 plugin.tags.some((tag: string) => tag.toLowerCase().includes(searchFieldValue.toLowerCase()))
               );
             })
-            .map((plugin: SourcePlugin) => (
+            .map(({ plugin, repo, installed, otherAuthor }) => (
               <PluginCard
                 key={`${plugin.source}_${plugin.id}_${plugin.name}`}
                 storePlugin={plugin}
-                installedPlugin={installedPlugins.find((installedPlugin) =>
-                  findSourcePlugin([plugin], installedPlugin.name),
-                )}
+                lists={lists ?? []}
+                repo={repo}
+                installedPlugin={installedPlugins.find((p) => p.name === installed)}
+                otherAuthor={otherAuthor}
               />
             ))
         )}

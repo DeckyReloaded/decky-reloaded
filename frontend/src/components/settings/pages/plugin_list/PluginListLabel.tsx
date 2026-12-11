@@ -4,13 +4,21 @@ import { FaBan, FaExclamationTriangle, FaEyeSlash, FaLock, FaRedo, FaStore } fro
 
 import { PluginState, useSecondsUntil } from './usePluginStates';
 
+export interface PluginSourceInfo {
+  place: string;
+  unavailable?: string; // the source that did not answer
+  other?: string; // an update from somewhere else
+}
+
+const line = { fontSize: '0.8rem', color: '#dcdedf', display: 'flex', alignItems: 'center', gap: '10px' };
+
 interface PluginListLabelProps {
   frozen: boolean;
   hidden: boolean;
   disabled: boolean;
   name: string;
   version?: string;
-  source?: string;
+  source: PluginSourceInfo | null;
   state?: PluginState;
 }
 
@@ -81,18 +89,22 @@ const PluginListLabel: FC<PluginListLabelProps> = ({ name, frozen, hidden, versi
           {t('PluginListLabel.disabled')}
         </div>
       )}
-      {source && (
-        <div
-          style={{
-            fontSize: '0.8rem',
-            color: '#dcdedf',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-          }}
-        >
+      {source?.place && (
+        <div style={line}>
           <FaStore />
-          {t('PluginCard.plugin_source', { source })}
+          {source.place}
+        </div>
+      )}
+      {source?.unavailable && (
+        <div style={line}>
+          <FaExclamationTriangle />
+          {source.unavailable}
+        </div>
+      )}
+      {source?.other && (
+        <div style={{ ...line, color: '#fee75c' }}>
+          <FaExclamationTriangle />
+          {source.other}
         </div>
       )}
     </div>

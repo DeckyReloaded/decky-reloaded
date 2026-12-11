@@ -99,8 +99,11 @@ with the new panel (stage 1c); until then the argument is never set and nothing 
 
 `loader.json`, key `drl_plugin_origins`: `{name: {"artifact", "source", "version", "time"}}`, written after an install.
 `source` is the list the panel found the plugin in, a new optional sixth argument of `install_plugin` and a field of
-the requests in `install_plugins`; null for a ZIP or URL. Nothing reads it yet: one source of updates per plugin
-(stage 1c) needs it. Plugins installed earlier have no entry.
+the requests in `install_plugins`; null for a ZIP or URL. The panel reads it to
+keep a plugin with one source of updates: [sources.md](sources.md). Plugins installed earlier have no entry.
+
+About 120 plugins update themselves through `install_plugin`, often from a file they downloaded first. That keeps the `source`, and for
+a file the `artifact` too; without an entry before, a file writes none. The user's own file or address has the version `dev`.
 
 ## Other operations
 

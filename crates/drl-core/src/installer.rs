@@ -7,18 +7,19 @@ use std::io::{self, Cursor};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use drl_settings::Settings;
 use graviola::hashing::{Hash, Sha256};
 use hyper::Method;
 use serde_json::{Map, Value, json};
 
+use crate::inspect::inspect;
 use crate::installed::{self, Plugin};
 use crate::legacy::truthy;
 use crate::manager::Manager;
 use crate::net::{Client, Url};
-use crate::owners;
+use crate::owners::{self, has_flag};
 use crate::plugins::lock;
 use crate::requests::Call;
 use crate::routes::RouteError;
@@ -34,6 +35,8 @@ const NAME_LISTS: [&str; 4] = [
 ];
 const ORIGINS: &str = "drl_plugin_origins";
 const STAGE: &str = ".drl-install-";
+/// How long a checked file waits for the user's answer.
+const PATIENCE: Duration = Duration::from_secs(3600);
 
 #[derive(Clone, Debug, PartialEq)]
 struct Request {
@@ -71,11 +74,28 @@ impl Request {
     }
 }
 
+/// A request and what came of looking into its file, if anyone asked for that.
+#[derive(Clone)]
+struct Waiting {
+    request: Request,
+    checked: Checked,
+}
+
+#[derive(Clone)]
+enum Checked {
+    No,
+    /// The window said why, so the user's yes was not for this one.
+    Refused(String),
+    /// The file the user is asked about, and since when.
+    Ready(Arc<Stage>, Instant),
+    Expired,
+}
+
 #[derive(Clone)]
 pub struct Installer {
     manager: Manager,
     /// Waiting for the user's yes, by the id sent with the question.
-    requests: Arc<Mutex<HashMap<String, Vec<Request>>>>,
+    requests: Arc<Mutex<HashMap<String, Vec<Waiting>>>>,
     stages: Arc<AtomicU64>,
 }
 
@@ -162,17 +182,51 @@ impl Installer {
                 };
                 let client = client.clone();
                 tokio::spawn(async move {
-                    let mut failed = vec![];
-                    for request in requests {
-                        if let Err(e) = me.install(&client, &identity.user_agent, &request).await {
-                            eprintln!("core: {} was not installed: {e}", request.name);
-                            failed.push(format!("{}: {e}", request.name));
+                    let (mut failed, mut refused) = (vec![], vec![]);
+                    let all = requests.len();
+                    for waiting in requests {
+                        let name = &waiting.request.name;
+                        if let Checked::Refused(e) = &waiting.checked {
+                            refused.push(format!("{name}: {e}"));
+                            continue;
                         }
+                        if let Err(e) = me.install(&client, &identity.user_agent, &waiting).await {
+                            eprintln!("core: {name} was not installed: {e}");
+                            failed.push(format!("{name}: {e}"));
+                        }
+                    }
+                    if refused.len() == all {
+                        failed = refused;
                     }
                     answer(match failed.is_empty() {
                         true => Ok(()),
                         false => Err(failed.join("\n")),
                     });
+                });
+            }
+            // where a waiting install comes from; the event that asks the user has Decky's arguments, without it
+            ("drl/install_request", [Value::String(request)]) => {
+                let waiting = lock(&self.requests);
+                let found = match waiting.get(request).map(Vec::as_slice) {
+                    Some([Waiting { request: r, .. }]) => {
+                        json!({"artifact": r.artifact, "source": r.source})
+                    }
+                    _ => Value::Null,
+                };
+                drop(waiting);
+                // later: the caller holds the panel's connection
+                tokio::spawn(async move {
+                    lock(&me.manager.processes.frontend).finish(id, token, reply(id, Ok(found)));
+                });
+            }
+            ("drl/check_install", [Value::String(request)]) => {
+                let Some(identity) = self.manager.identity() else {
+                    return false;
+                };
+                let (client, request) = (client.clone(), request.clone());
+                tokio::spawn(async move {
+                    let found = me.check(&client, &identity.user_agent, &request).await;
+                    lock(&me.manager.processes.frontend).finish(id, token, reply(id, Ok(found)));
                 });
             }
             ("utilities/cancel_plugin_install", [Value::String(request)]) => {
@@ -218,7 +272,11 @@ impl Installer {
             micros += 1;
         };
         args[place] = id.clone().into();
-        waiting.insert(id, requests);
+        let requests = requests.into_iter().map(|request| Waiting {
+            request,
+            checked: Checked::No,
+        });
+        waiting.insert(id, requests.collect());
         drop(waiting);
         self.manager.event(event, args);
     }
@@ -229,29 +287,123 @@ impl Installer {
         self.manager.event("loader/plugin_download_info", args);
     }
 
+    // ---- looking into the files before the user agrees ----
+
+    /// What the install window says about every plugin of a waiting request (docs/design/install-window.md). The files are kept
+    /// for the install, so what was looked at is what gets installed. Null: nobody waits for that any more.
+    async fn check(&self, client: &Client, agent: &str, id: &str) -> Value {
+        let requests: Vec<Request> = {
+            let mut waiting = lock(&self.requests);
+            for old in waiting.values_mut().flatten() {
+                if matches!(&old.checked, Checked::Ready(_, since) if since.elapsed() > PATIENCE) {
+                    old.checked = Checked::Expired;
+                }
+            }
+            let Some(asked) = waiting.get(id) else {
+                return Value::Null;
+            };
+            asked.iter().map(|w| w.request.clone()).collect()
+        };
+        let (mut answer, mut checked) = (vec![], vec![]);
+        for request in &requests {
+            let (mut found, state) = match self.look_into(client, agent, request).await {
+                Ok((found, stage)) => (found, Checked::Ready(Arc::new(stage), Instant::now())),
+                Err(Refusal(code, text)) => {
+                    eprintln!("core: {} cannot be installed: {text}", request.name);
+                    let error = json!({"code": code, "text": text});
+                    let found = json!({
+                        "name": request.name, "version": request.version, "error": error,
+                    });
+                    (found, Checked::Refused(text))
+                }
+            };
+            found["artifact"] = request.artifact.clone().into();
+            found["source"] = request.source.clone();
+            answer.push(found);
+            checked.push(state);
+        }
+        match lock(&self.requests).get_mut(id) {
+            Some(waiting) => {
+                for (waiting, checked) in waiting.iter_mut().zip(checked) {
+                    waiting.checked = checked;
+                }
+                answer.into()
+            }
+            None => Value::Null, // answered meanwhile; the files go with `checked`
+        }
+    }
+
+    async fn look_into(
+        &self,
+        client: &Client,
+        agent: &str,
+        request: &Request,
+    ) -> Result<(Value, Stage), Refusal> {
+        let zip = match request.artifact.strip_prefix("file://") {
+            Some(path) => read_file(path).await,
+            None => download(client, &request.artifact, agent).await,
+        };
+        let zip = zip.map_err(|e| Refusal("download", e))?;
+        check_hash(&zip, &request.hash).map_err(|e| Refusal("checksum", e))?;
+        let plugins = self.manager.plugins_dir();
+        let number = self.stages.fetch_add(1, Ordering::Relaxed);
+        let (name, version) = (request.name.clone(), request.version.clone());
+        let checksum = if request.hash.is_empty() {
+            "missing"
+        } else {
+            "ok"
+        };
+        let looked = tokio::task::spawn_blocking(move || {
+            let disk = |e: io::Error| Refusal("disk", format!("cannot save the file: {e}"));
+            let stage = Stage::new(&plugins, number).map_err(disk)?;
+            fs::write(stage.zip(), &zip).map_err(disk)?;
+            let look = stage.0.join("look");
+            fs::create_dir(&look).map_err(disk)?;
+            let mut found = inspect(&zip, &look, &name, &version)?;
+            let _ = fs::remove_dir_all(&look);
+            let installed = found["name"]
+                .as_str()
+                .and_then(|name| installed::find(&plugins, name))
+                .and_then(|folder| installed::read(&plugins, &folder).ok());
+            found["installed"] = installed.map_or(Value::Null, |plugin| {
+                json!({"version": plugin.version, "root": has_flag(&plugin.flags, "root")})
+            });
+            found["checksum"] = checksum.into();
+            Ok((found, stage))
+        });
+        looked.await.map_err(|e| Refusal("broken", e.to_string()))?
+    }
+
     // ---- installing ----
 
-    async fn install(&self, client: &Client, agent: &str, request: &Request) -> Result<(), String> {
+    async fn install(&self, client: &Client, agent: &str, waiting: &Waiting) -> Result<(), String> {
+        let request = &waiting.request;
         let name = &request.name;
         let plugins = self.manager.plugins_dir();
         self.manager
             .event("loader/plugin_download_start", json!([name]));
         self.progress(5, "start");
+        let checked = match &waiting.checked {
+            Checked::Ready(stage, _) => Some(read_file(&stage.zip().to_string_lossy()).await?),
+            Checked::Expired => return Err("the question is too old, start again".into()),
+            Checked::No | Checked::Refused(_) => None,
+        };
         let zip = match request.artifact.strip_prefix("file://") {
             Some(path) => {
                 eprintln!("core: installing {name} {} from a file", request.version);
                 self.progress(10, "open_zip");
-                let read = tokio::task::spawn_blocking({
-                    let path = path.to_owned();
-                    move || fs::read(path)
-                });
-                let read = read.await.map_err(|e| e.to_string())?;
-                read.map_err(|e| format!("cannot read {path}: {e}"))?
+                match checked {
+                    Some(zip) => zip,
+                    None => read_file(path).await?,
+                }
             }
             None => {
                 eprintln!("core: installing {name} {} from its URL", request.version);
                 self.progress(10, "download_zip");
-                let zip = download(client, &request.artifact, agent).await?;
+                let zip = match checked {
+                    Some(zip) => zip,
+                    None => download(client, &request.artifact, agent).await?,
+                };
                 self.progress(70, "increment_count");
                 let update = installed::find(&plugins, name).is_some();
                 self.count_install(client.clone(), agent, request, update);
@@ -269,7 +421,7 @@ impl Installer {
         });
         let unpacked = unpacked.await.map_err(|e| e.to_string())?;
         unpacked.map_err(|e| e.to_string())?;
-        let folder = plugin_folder(&stage.new_dir(), request)?;
+        let folder = plugin_folder(&stage.new_dir(), name, &request.version).map_err(|e| e.1)?;
         let plugin = installed::read(&stage.new_dir(), &folder)
             .map_err(|e| format!("the plugin's files are wrong: {e}"))?;
 
@@ -330,8 +482,12 @@ impl Installer {
             }
             let mut origins = origins(s);
             let time = SystemTime::now().duration_since(UNIX_EPOCH);
+            let before = origins.get(&plugin.name);
+            let Some((artifact, source)) = came_from(request, before) else {
+                return Ok(());
+            };
             let origin = json!({
-                "artifact": request.artifact, "source": request.source, "version": plugin.version,
+                "artifact": artifact, "source": source, "version": plugin.version,
                 "time": time.unwrap_or_default().as_secs(),
             });
             origins.insert(plugin.name.clone(), origin);
@@ -440,6 +596,22 @@ fn origins(settings: &Settings) -> Map<String, Value> {
     }
 }
 
+/// The address and the list to remember. Many plugins update themselves, often from a file they downloaded: that does
+/// not change where they came from. `None`: such a file, and nothing is known about the plugin.
+fn came_from(request: &Request, before: Option<&Value>) -> Option<(Value, Value)> {
+    let artifact = Value::from(request.artifact.clone());
+    // version "dev": the user picked the file or typed the address
+    if !request.source.is_null() || request.version == "dev" {
+        return Some((artifact, request.source.clone()));
+    }
+    let file = request.artifact.starts_with("file://");
+    match before {
+        Some(before) if file => Some((before["artifact"].clone(), before["source"].clone())),
+        Some(before) => Some((artifact, before["source"].clone())),
+        None => (!file).then_some((artifact, Value::Null)),
+    }
+}
+
 /// Removes a folder or a link to one, never what the link points to.
 fn remove(path: &Path) -> io::Result<()> {
     if fs::symlink_metadata(path)?.is_dir() {
@@ -456,6 +628,15 @@ fn counter(request: &Request, update: bool) -> Option<String> {
     let update = if update { "True" } else { "False" };
     (request.source == DECKY_STORE)
         .then(|| format!("{DECKY_STORE}/{name}/versions/{version}/increment?isUpdate={update}"))
+}
+
+async fn read_file(path: &str) -> Result<Vec<u8>, String> {
+    let read = tokio::task::spawn_blocking({
+        let path = path.to_owned();
+        move || fs::read(path)
+    });
+    let read = read.await.map_err(|e| e.to_string())?;
+    read.map_err(|e| format!("cannot read {path}: {e}"))
 }
 
 async fn download(client: &Client, url: &str, agent: &str) -> Result<Vec<u8>, String> {
@@ -479,9 +660,13 @@ pub(crate) fn check_hash(data: &[u8], expected: &str) -> Result<(), String> {
     Err("SHA-256 Mismatch, the file is not the one that was published".into())
 }
 
+/// Why a file cannot be installed: a code for the panel, which has it in the user's language, and the text for the log.
+#[derive(Debug)]
+pub(crate) struct Refusal(pub(crate) &'static str, pub(crate) String);
+
 /// The folder of the plugin that was asked for. Version "dev": the only plugin there is, whatever its name. The errors
 /// are for someone who picked a wrong or badly packed ZIP.
-fn plugin_folder(dir: &Path, request: &Request) -> Result<String, String> {
+pub(crate) fn plugin_folder(dir: &Path, name: &str, version: &str) -> Result<String, Refusal> {
     let mut folders = installed::folders(dir);
     if folders.is_empty() {
         let deeper = || {
@@ -489,39 +674,67 @@ fn plugin_folder(dir: &Path, request: &Request) -> Result<String, String> {
             let mut tops = tops.map(|top| top.path()).filter(|top| top.is_dir());
             tops.any(|top| !installed::folders(&top).is_empty())
         };
-        return Err(if dir.join("plugin.json").is_file() {
-            "the ZIP is packed wrong: the plugin's files must be inside a folder, not at the top"
+        let (code, text) = if dir.join("plugin.json").is_file() {
+            let text = "the ZIP is packed wrong: the plugin's files must be inside a folder, not at the top";
+            ("packed_wrong", text)
         } else if deeper() {
-            "the ZIP is packed wrong: the plugin's folder must be at the top, not inside another one"
+            let text = "the ZIP is packed wrong: the plugin's folder must be at the top, not inside another one";
+            ("packed_wrong", text)
         } else {
-            "this is not a Decky plugin: there is no plugin.json in the ZIP"
-        }
-        .into());
+            let text = "this is not a Decky plugin: there is no plugin.json in the ZIP";
+            ("not_plugin", text)
+        };
+        return Err(Refusal(code, text.into()));
     }
-    let folder = if request.version != "dev" {
-        installed::find(dir, &request.name)
-            .ok_or_else(|| format!("there is no plugin called \"{}\" in the ZIP", request.name))?
+    let folder = if version != "dev" {
+        installed::find(dir, name).ok_or_else(|| {
+            let text = format!("there is no plugin called \"{name}\" in the ZIP");
+            Refusal("other_plugin", text)
+        })?
     } else if folders.len() == 1 {
         folders.remove(0)
     } else {
-        return Err("there is more than one plugin in the ZIP".into());
+        let text = "there is more than one plugin in the ZIP";
+        return Err(Refusal("several_plugins", text.into()));
     };
     // GitHub offers the source code next to the real download
     let plugin = dir.join(&folder);
     if plugin.join("src").is_dir() && !plugin.join("dist/index.js").is_file() {
-        return Err(
-            "this is the plugin's source code, not a plugin ready to install: dist/index.js is missing"
-                .into(),
-        );
+        let text = "this is the plugin's source code, not a plugin ready to install: dist/index.js is missing";
+        return Err(Refusal("source_code", text.into()));
     }
     Ok(folder)
 }
 
 /// Downloads the files `package.json` lists in `remote_binary` into the plugin's `bin`.
 async fn remote_binaries(client: &Client, agent: &str, plugin: &Path) -> Result<(), String> {
+    for Binary { name, url, hash } in binaries(plugin)? {
+        eprintln!("core: downloading {name} from {url}");
+        let data = download(client, &url, agent)
+            .await
+            .and_then(|data| check_hash(&data, &hash).map(|()| data))
+            .map_err(|e| format!("{name}: {e}"))?;
+        let path = plugin.join("bin").join(&name);
+        let written = path
+            .parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|()| fs::write(&path, data));
+        written.map_err(|e| format!("{name}: {e}"))?;
+    }
+    Ok(())
+}
+
+pub(crate) struct Binary {
+    name: String,
+    pub(crate) url: String,
+    hash: String,
+}
+
+/// What `package.json` of the plugin in `plugin` lists in `remote_binary`.
+pub(crate) fn binaries(plugin: &Path) -> Result<Vec<Binary>, String> {
     let package = plugin.join("package.json");
     if !package.is_file() {
-        return Ok(());
+        return Ok(vec![]);
     }
     let package = installed::object(&package)?;
     let binaries = match package.get("remote_binary") {
@@ -529,6 +742,7 @@ async fn remote_binaries(client: &Client, agent: &str, plugin: &Path) -> Result<
         None => &[],
         Some(_) => return Err("\"remote_binary\" in package.json is not a list".into()),
     };
+    let mut found = vec![];
     for binary in binaries {
         let field = |key: &str| {
             let text = binary.get(key).and_then(Value::as_str);
@@ -542,24 +756,18 @@ async fn remote_binaries(client: &Client, agent: &str, plugin: &Path) -> Result<
         if hash.is_empty() {
             return Err(format!("{name} has no SHA-256"));
         }
-        eprintln!("core: downloading {name} from {url}");
-        let data = download(client, url, agent)
-            .await
-            .and_then(|data| check_hash(&data, hash).map(|()| data))
-            .map_err(|e| format!("{name}: {e}"))?;
-        let path = plugin.join("bin").join(name);
-        let written = path
-            .parent()
-            .map_or(Ok(()), fs::create_dir_all)
-            .and_then(|()| fs::write(&path, data));
-        written.map_err(|e| format!("{name}: {e}"))?;
+        found.push(Binary {
+            name: name.to_owned(),
+            url: url.to_owned(),
+            hash: hash.to_owned(),
+        });
     }
-    Ok(())
+    Ok(found)
 }
 
 /// Unpacks every entry the way Python's `ZipFile.extractall` does: a link becomes a small text file, a backslash is
 /// part of the name, and `..` and absolute paths cannot lead out of `dir`.
-fn unpack(zip: &[u8], dir: &Path) -> io::Result<()> {
+pub(crate) fn unpack(zip: &[u8], dir: &Path) -> io::Result<()> {
     let mut archive = zip::ZipArchive::new(Cursor::new(zip))
         .map_err(|e| io::Error::other(format!("this is not a ZIP file, or it is damaged ({e})")))?;
     for i in 0..archive.len() {
@@ -606,6 +814,11 @@ impl Stage {
 
     fn old_dir(&self) -> PathBuf {
         self.0.join("old")
+    }
+
+    /// The file itself, while the user is asked about it.
+    fn zip(&self) -> PathBuf {
+        self.0.join("plugin.zip")
     }
 
     /// Takes `old` and whatever else is called `folder` out of the plugins folder and puts the new files there; when
@@ -678,6 +891,31 @@ mod tests {
     use super::*;
     use std::io::Write;
 
+    #[test]
+    fn plugins_that_update_themselves_keep_their_origin() {
+        let request = |artifact: &str, version: &str, source: Value| {
+            let [a, n, v] = [artifact, "A", version].map(Value::from);
+            Request::new([Some(&a), Some(&n), Some(&v), None, Some(&source)]).unwrap()
+        };
+        let (list, github) = ("https://list.example", "https://github.com/o/r/b.zip");
+        let before = json!({"artifact": "https://github.com/o/r/a.zip", "source": list});
+        let after = |r: &Request, before| came_from(r, before).map(|(a, s)| json!([a, s]));
+        let file = request("file:///tmp/a.zip", "1.1", Value::Null);
+        let kept = json!(["https://github.com/o/r/a.zip", list]);
+        assert_eq!(after(&file, Some(&before)), Some(kept));
+        assert_eq!(after(&file, None), None);
+        let url = request(github, "1.1", Value::Null);
+        assert_eq!(after(&url, Some(&before)), Some(json!([github, list])));
+        assert_eq!(after(&url, None), Some(json!([github, null])));
+        // the user's own file, and an update from a list
+        let own = request("file:///tmp/a.zip", "dev", Value::Null);
+        let expected = json!(["file:///tmp/a.zip", null]);
+        assert_eq!(after(&own, Some(&before)), Some(expected));
+        let other = request(github, "1.1", "https://other.example".into());
+        let expected = json!([github, "https://other.example"]);
+        assert_eq!(after(&other, Some(&before)), Some(expected));
+    }
+
     fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("drl-installer-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -749,7 +987,7 @@ mod tests {
         let plugin = r#"{"name": "Real Name", "author": "a", "flags": []}"#;
         let zip = zip_of(&[("p/plugin.json", plugin), ("p/x/plugin.json", "{}")]);
         unpack(&zip, &dir).unwrap();
-        let find = |name, version| plugin_folder(&dir, &request(name, version));
+        let find = |name, version| plugin_folder(&dir, name, version).map_err(|e| e.1);
         assert_eq!(find("Real Name", "1.0").as_deref(), Ok("p"));
         assert!(find("file name", "1.0").is_err());
         assert_eq!(find("file name", "dev").as_deref(), Ok("p"));
@@ -788,7 +1026,7 @@ mod tests {
             let dir = temp_dir("wrong");
             unpack(&zip_of(&files), &dir).unwrap();
             for version in ["dev", "1.0"] {
-                let error = plugin_folder(&dir, &request("X", version)).unwrap_err();
+                let error = plugin_folder(&dir, "X", version).unwrap_err().1;
                 assert!(error.contains(expected), "{files:?}: {error}");
             }
             let _ = fs::remove_dir_all(&dir);

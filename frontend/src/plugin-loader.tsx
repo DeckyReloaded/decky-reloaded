@@ -40,7 +40,7 @@ import { NotificationService } from './notification-service';
 import { DisabledPlugin, InstallType, Plugin, PluginLoadType } from './plugin';
 import { isEsmSteam, refreshSteamLookups, startFeature } from './steam-ui';
 import { deinitSteamFixes, initSteamFixes } from './steamfixes';
-import { PluginUpdateMapping, checkForPluginUpdates } from './store';
+import { InstallDetails, PluginUpdateMapping, checkForPluginUpdates, installDetails } from './store';
 import { getVersionInfo } from './updater';
 import { getPluginDisplayName } from './utils/pluginHelpers';
 import { getSetting, setSetting } from './utils/settings';
@@ -395,10 +395,11 @@ class PluginLoader extends Logger {
     try {
       const frozenPlugins = this.deckyState.publicState().frozenPlugins;
 
-      const updates = await checkForPluginUpdates(
+      const { updates, otherUpdates } = await checkForPluginUpdates(
         this.deckyState.publicState().installedPlugins.filter((p) => !frozenPlugins.includes(p.name)),
       );
       this.deckyState.setUpdates(updates);
+      this.deckyState.setOtherUpdates(otherUpdates);
       return updates;
     } catch (error) {
       this.error('Failed to check for plugin updates', error);
@@ -440,15 +441,32 @@ class PluginLoader extends Logger {
     }
   }
 
-  public addPluginInstallPrompt(
+  // The window opens without them when they cannot be found out
+  private async installDetails(name: string, artifact: string, source?: unknown): Promise<InstallDetails | undefined> {
+    const installed = this.deckyState.publicState().installedPlugins.some((p) => p.name === name);
+    try {
+      return await installDetails(name, installed, artifact, typeof source === 'string' ? source : null);
+    } catch (e) {
+      this.error(`Could not find out where ${name} comes from`, e);
+      return undefined;
+    }
+  }
+
+  public async addPluginInstallPrompt(
     artifact: string,
     version: string,
     request_id: string,
     hash: string,
     install_type: number,
   ) {
+    const request = await DeckyBackend.call<[string], { artifact: string; source: string | null } | null>(
+      'drl/install_request',
+      request_id,
+    ).catch(() => null);
+    const details = request && (await this.installDetails(artifact, request.artifact, request.source));
     showModal(
       <PluginInstallModal
+        details={details ?? undefined}
         artifact={artifact}
         version={version}
         hash={hash}
@@ -460,12 +478,21 @@ class PluginLoader extends Logger {
     );
   }
 
-  public addMultiplePluginsInstallPrompt(
+  public async addMultiplePluginsInstallPrompt(
     request_id: string,
-    requests: { name: string; version: string; hash: string; install_type: InstallType }[],
+    requests: {
+      name: string;
+      version: string;
+      hash: string;
+      install_type: InstallType;
+      artifact: string;
+      source?: string;
+    }[],
   ) {
+    const details = await Promise.all(requests.map((r) => this.installDetails(r.name, r.artifact, r.source)));
     showModal(
       <MultiplePluginsInstallModal
+        details={details}
         requests={requests}
         disabledPlugins={this.deckyState.publicState().disabledPlugins}
         onOK={() => this.confirmPluginInstall(request_id)}

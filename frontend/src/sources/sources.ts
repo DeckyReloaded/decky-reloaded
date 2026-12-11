@@ -2,6 +2,8 @@
 // Pure code (no Steam, no backend) so it can be tested with plain Node.
 // Everything read from a source is untrusted: only typed, validated fields are kept.
 
+import { compare, validate } from 'compare-versions';
+
 export interface StorePluginVersion {
   name: string;
   hash: string;
@@ -35,6 +37,7 @@ export interface SourcePlugin extends StorePlugin {
   root: boolean;
   ai?: AiUse;
   hub?: HubAsset;
+  hubRepo?: string; // the repository's name now, when its last release said so; the list may know an older one
   downloads?: number;
   updated?: string;
 }
@@ -229,24 +232,278 @@ function keys(plugin: SourcePlugin): string[] {
   return [plugin.name, ...plugin.aliases].map(nameKey);
 }
 
+// owner/name of the GitHub repository a file is downloaded from. Only the address counts, not what a list says.
+export function repoOfUrl(value: unknown): string | undefined {
+  if (!isHttpUrl(value)) return undefined;
+  const url = new URL(value); // also resolves `..`
+  if (url.host !== 'github.com') return undefined;
+  return url.pathname.match(/^\/([\w.-]+\/[\w.-]+)\/releases\/(?:latest\/)?download\//)?.[1];
+}
+
+// github.com/owner/name or the host of an address; nothing for a file on the device.
+export function placeOfArtifact(artifact: string): string | undefined {
+  const repo = repoOfUrl(artifact);
+  if (repo) return `github.com/${repo}`;
+  return isHttpUrl(artifact) ? new URL(artifact).host : undefined;
+}
+
+// A list can hold versions of two authors under one name, so the newest version decides.
+export function pluginRepo(plugin: SourcePlugin): string | undefined {
+  return plugin.hubRepo ?? plugin.hub?.repo ?? repoOfUrl(plugin.versions[0]?.artifact);
+}
+
+// An unknown repository differs from none.
+export function reposDiffer(a: string | undefined, b: string | undefined): boolean {
+  return !!a && !!b && a.toLowerCase() !== b.toLowerCase();
+}
+
 // Lists in the user's source order; a plugin already listed by an earlier source is skipped.
-export function mergePlugins(lists: SourcePlugin[][]): SourcePlugin[] {
-  const seen = new Set<string>();
-  const merged: SourcePlugin[] = [];
+// `preferred`: entries that win over the order.
+export function mergePlugins(lists: SourcePlugin[][], preferred: SourcePlugin[] = []): SourcePlugin[] {
+  // A repository with several plugins in one list does not say which of them a plugin is.
+  const shared = new Set<string>();
   for (const list of lists) {
+    const inList = new Set<string>();
     for (const plugin of list) {
-      const k = keys(plugin);
-      if (k.some((key) => seen.has(key))) continue;
-      k.forEach((key) => seen.add(key));
-      merged.push(plugin);
+      const repo = pluginRepo(plugin)?.toLowerCase();
+      if (repo) (inList.has(repo) ? shared : inList).add(repo);
     }
+  }
+  const byName = new Map<string, SourcePlugin[]>();
+  const repos = new Set<string>();
+  const merged: SourcePlugin[] = [];
+  for (const plugin of [...preferred, ...lists.flat()]) {
+    const repo = pluginRepo(plugin)?.toLowerCase();
+    const names = keys(plugin);
+    if (names.some((name) => byName.get(name)?.some((other) => !reposDiffer(repo, pluginRepo(other))))) continue;
+    // shortcut: two lists with one plugin each of a shared repository count as the same plugin, compare file names when one does
+    if (repo && !shared.has(repo) && repos.has(repo)) continue;
+    for (const name of names) byName.set(name, [...(byName.get(name) ?? []), plugin]);
+    if (repo) repos.add(repo);
+    merged.push(plugin);
   }
   return merged;
 }
 
-export function findSourcePlugin(plugins: SourcePlugin[], installedName: string): SourcePlugin | undefined {
+// The entry of one list for an installed plugin: by name, or by its repository when the name is not there or another author's.
+export function findSourcePlugin(
+  plugins: SourcePlugin[],
+  installedName: string,
+  repo?: string,
+): SourcePlugin | undefined {
   const key = nameKey(installedName);
-  return plugins.find((p) => keys(p).includes(key));
+  const named = plugins.find((p) => keys(p).includes(key));
+  if (!repo || (named && !reposDiffer(repo, pluginRepo(named)))) return named;
+  const sameRepo = plugins.filter((p) => pluginRepo(p)?.toLowerCase() === repo.toLowerCase());
+  return sameRepo.length === 1 ? sameRepo[0] : named;
+}
+
+// What the core remembers of an installed plugin (`drl_plugin_origins` in loader.json).
+export interface PluginOrigin {
+  artifact: string;
+  source: string; // URL of the list, '' for a ZIP or URL
+}
+
+export function pluginOrigin(origins: unknown, name: string): PluginOrigin | undefined {
+  const origin = isObject(origins) ? origins[name] : undefined;
+  if (!isObject(origin) || !str(origin.artifact)) return undefined;
+  return { artifact: str(origin.artifact), source: str(origin.source) };
+}
+
+// An enabled source in the user's order; `plugins` is null when it did not load.
+export interface SourceList {
+  url: string;
+  plugins: SourcePlugin[] | null;
+}
+
+export type UpdateSource =
+  // `moved`: the update comes from somewhere else than the installed plugin; `repo`: where that one is from, if known
+  | { state: 'found'; plugin: SourcePlugin; repo?: string; moved: boolean }
+  | { state: 'unavailable'; source: string }
+  | { state: 'none' };
+
+// The one source an installed plugin is updated from: docs/design/sources.md.
+export function updateSource(name: string, origin: PluginOrigin | undefined, lists: SourceList[]): UpdateSource {
+  const known = repoOfUrl(origin?.artifact);
+  const own = lists.find((list) => list.url === origin?.source);
+  if (own && !own.plugins) return { state: 'unavailable', source: own.url };
+
+  let plugin = own?.plugins ? findSourcePlugin(own.plugins, name, known) : undefined;
+  if (!plugin) {
+    let otherAuthor: SourcePlugin | undefined;
+    for (const list of lists) {
+      if (!list.plugins) return { state: 'unavailable', source: list.url };
+      const found = findSourcePlugin(list.plugins, name, known);
+      if (!found) continue;
+      if (!reposDiffer(known, pluginRepo(found))) {
+        plugin = found;
+        break;
+      }
+      otherAuthor ??= found;
+    }
+    plugin ??= otherAuthor;
+  }
+  if (!plugin) return { state: 'none' };
+
+  let repo = known;
+  if (!repo && pluginRepo(plugin)) {
+    const result = installedRepo(name, origin, lists);
+    if (result.state === 'unavailable') return result;
+    repo = result.repo;
+  }
+  const fromFile = !!origin && !origin.source && !known;
+  return { state: 'found', plugin, repo, moved: fromFile || reposDiffer(repo, pluginRepo(plugin)) };
+}
+
+// Where an installed plugin is from; without an address that says so, the first list that knows a plugin of its name does.
+export function installedRepo(
+  name: string,
+  origin: PluginOrigin | undefined,
+  lists: SourceList[],
+): { state: 'found'; repo?: string } | { state: 'unavailable'; source: string } {
+  const known = repoOfUrl(origin?.artifact);
+  if (known) return { state: 'found', repo: known };
+  for (const list of lists) {
+    if (!list.plugins) return { state: 'unavailable', source: list.url };
+    const found = findSourcePlugin(list.plugins, name);
+    const repo = found && pluginRepo(found);
+    if (repo) return { state: 'found', repo };
+  }
+  return { state: 'found' };
+}
+
+export interface Release {
+  plugin: SourcePlugin; // the entry the version is from
+  version: StorePluginVersion;
+}
+
+// The newest version with a file. DeckyHub lists plugins whose GitHub releases have none; the next list with the same
+// plugin then counts, never one with another author's. A list that did not load ends the search.
+export async function firstRelease(
+  plugin: SourcePlugin,
+  lists: SourceList[],
+  name: string,
+  newest: (plugin: SourcePlugin) => Promise<StorePluginVersion | null>,
+): Promise<Release | null> {
+  const version = await newest(plugin);
+  if (version) return { plugin, version };
+  const repo = pluginRepo(plugin);
+  for (const list of lists) {
+    if (!list.plugins) return null;
+    if (list.url === plugin.source) continue;
+    const other = findSourcePlugin(list.plugins, name, repo);
+    if (!other || reposDiffer(repo, pluginRepo(other))) continue;
+    const version = await newest(other);
+    if (version) return { plugin: other, version };
+  }
+  return null;
+}
+
+export interface Update extends Release {
+  repo?: string; // where the installed plugin is from, if known
+  moved: boolean; // as in UpdateSource
+}
+
+// The newest update of an installed plugin: docs/design/sources.md, "The newest version". Of equal versions the one from the
+// plugin's own source counts, then the first in the user's order.
+export async function newestUpdate(
+  installed: { name: string; version?: string },
+  origin: PluginOrigin | undefined,
+  lists: SourceList[],
+  newest: (plugin: SourcePlugin) => Promise<StorePluginVersion | null>,
+): Promise<Update | null> {
+  const { name } = installed;
+  const base = updateSource(name, origin, lists);
+  if (base.state === 'none') return null;
+  const from = installedRepo(name, origin, lists);
+  const repo = from.state === 'found' ? from.repo : undefined;
+  // Without knowing who wrote the installed plugin, another list could not be told from a fork
+  if (base.state === 'unavailable' && !repo) return null;
+
+  // Decky's CDN has the plugins of Decky's store: those of the author whom the lists name first
+  const listed = installedRepo(name, undefined, lists);
+  const onDeckysCdn = listed.state === 'found' && !reposDiffer(repo, listed.repo);
+  const sameAuthor = (plugin: SourcePlugin) => {
+    const other = pluginRepo(plugin);
+    return other ? !!repo && !reposDiffer(repo, other) : onDeckysCdn && plugin.versions[0]?.artifact === null;
+  };
+
+  const own = base.state === 'found' ? base.plugin : undefined;
+  const otherAuthor = !!own && reposDiffer(repo, pluginRepo(own));
+  const entries = own && !otherAuthor ? [own] : [];
+  for (const list of lists) {
+    const plugin = list.plugins ? findSourcePlugin(list.plugins, name, repo) : undefined;
+    if (plugin && plugin !== own && sameAuthor(plugin)) entries.push(plugin);
+  }
+
+  const current = installed.version || '0.0.0';
+  if (!validate(current)) return null;
+  const best = async (candidates: SourcePlugin[]) => {
+    let found: Release | null = null;
+    for (const plugin of candidates) {
+      let version: StorePluginVersion | null;
+      try {
+        version = await newest(plugin);
+      } catch (error) {
+        console.warn(`Could not check ${name} for updates in ${plugin.source}`, error);
+        continue;
+      }
+      if (!version || version.name === installed.version || isInstalledFile(version, origin)) continue;
+      const number = versionFromTag(version.name);
+      const least: string = found ? versionFromTag(found.version.name) : current;
+      if (validate(number) && compare(number, least, '>')) found = { plugin, version };
+    }
+    return found;
+  };
+  const update = await best(entries);
+  if (update) return { ...update, repo, moved: !!origin && !origin.source && !repoOfUrl(origin.artifact) };
+  const other = own && otherAuthor ? await best([own]) : null;
+  return other && { ...other, repo, moved: true };
+}
+
+// A release can have a higher number than the plugin in it; without this it would be offered again and again.
+function isInstalledFile(version: StorePluginVersion, origin: PluginOrigin | undefined): boolean {
+  if (!origin) return false;
+  return version.artifact ? version.artifact === origin.artifact : origin.artifact.includes(version.hash);
+}
+
+export interface StoreEntry {
+  plugin: SourcePlugin;
+  repo?: string; // set when another entry has the same name: who writes it, whatever the list says
+  installed?: string; // name of the installed plugin it is, or whose place it would take
+  otherAuthor: boolean; // it would take the place of another author's plugin
+}
+
+// The store: one entry per plugin, for an installed one from the source it is updated from.
+// `updates`: the source of the update that was found for an installed plugin
+export function storeEntries(
+  lists: SourceList[],
+  installed: string[],
+  origins: unknown,
+  updates?: Map<string, { source?: string }> | null,
+): StoreEntry[] {
+  const own = new Map<SourcePlugin, string>();
+  for (const name of installed) {
+    const source = updateSource(name, pluginOrigin(origins, name), lists);
+    const newer = lists.find((list) => list.url === updates?.get(name)?.source)?.plugins;
+    const plugin = newer && findSourcePlugin(newer, name, source.state === 'found' ? source.repo : undefined);
+    if (plugin) own.set(plugin, name);
+    else if (source.state === 'found' && !source.moved) own.set(source.plugin, name);
+  }
+  const loaded = lists.map((list) => list.plugins ?? []);
+  const merged = mergePlugins(loaded, [...own.keys()]);
+  const times = new Map<string, number>();
+  for (const plugin of merged) for (const key of new Set(keys(plugin))) times.set(key, (times.get(key) ?? 0) + 1);
+  return merged.map((plugin) => {
+    const repo = keys(plugin).some((key) => times.get(key)! > 1) ? pluginRepo(plugin) : undefined;
+    const ownName = own.get(plugin);
+    if (ownName) return { plugin, repo, installed: ownName, otherAuthor: false };
+    const name = installed.find((n) => findSourcePlugin([plugin], n));
+    if (!name) return { plugin, repo, otherAuthor: false };
+    const from = installedRepo(name, pluginOrigin(origins, name), lists);
+    const current = from.state === 'found' ? from.repo : undefined;
+    return { plugin, repo, installed: name, otherAuthor: reposDiffer(current, pluginRepo(plugin)) };
+  });
 }
 
 export function sortPlugins(plugins: SourcePlugin[], by: string | null, direction: string | null): SourcePlugin[] {
@@ -356,6 +613,14 @@ function isRateLimited(response: Response): boolean {
 function resetTime(response: Response): Date | null {
   const reset = Number(response.headers.get('x-ratelimit-reset'));
   return reset > 0 ? new Date(reset * 1000) : null;
+}
+
+// A repository renamed on GitHub: the list says the old name, the files come from the new one.
+export function nameHubRepos(plugins: SourcePlugin[], storage: ReleaseDeps['storage']): void {
+  const releases = load(storage);
+  for (const plugin of plugins) {
+    if (plugin.hub) plugin.hubRepo = repoOfUrl(releases[JSON.stringify(plugin.hub)]?.version?.artifact);
+  }
 }
 
 export async function fetchHubRelease(hub: HubAsset, deps: ReleaseDeps): Promise<StorePluginVersion | null> {

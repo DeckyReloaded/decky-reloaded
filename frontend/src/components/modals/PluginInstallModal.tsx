@@ -3,6 +3,8 @@ import { FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { InstallType, InstallTypeTranslationMapping } from '../../plugin';
+import { InstallDetails } from '../../store';
+import InstallSource from './InstallSource';
 import PluginInstallProgress from './PluginInstallProgress';
 
 interface PluginInstallModalProps {
@@ -11,6 +13,7 @@ interface PluginInstallModalProps {
   hash: string;
   installType: InstallType;
   disabled?: boolean;
+  details?: InstallDetails;
   onOK(): void;
   onCancel(): void;
   closeModal?(): void;
@@ -22,6 +25,7 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
   hash,
   installType,
   disabled,
+  details,
   onOK,
   onCancel,
   closeModal,
@@ -118,7 +122,8 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
           disabled ? `${description} ${t('PluginInstallModal.disabled')}` : description
         }
       </div>
-      {hash == 'False' && <span style={{ color: 'red' }}>{t('PluginInstallModal.no_hash')}</span>}
+      {details && <InstallSource details={details} />}
+      {(!hash || hash == 'False') && <span style={{ color: 'red' }}>{t('PluginInstallModal.no_hash')}</span>}
       {loading && <PluginInstallProgress percentage={percentage} operationText={downloadInfo} />}
     </ConfirmModal>
   );

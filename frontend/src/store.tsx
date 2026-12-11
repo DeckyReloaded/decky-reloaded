@@ -1,18 +1,21 @@
-import { compare, validate } from 'compare-versions';
-
 import { DisabledPlugin, InstallType, Plugin, installPlugin, installPlugins } from './plugin';
 import {
   SourceEntry,
+  SourceList,
   SourcePlugin,
   StorePluginVersion,
   fetchHubRelease,
-  findSourcePlugin,
-  mergePlugins,
+  firstRelease,
+  installedRepo,
+  nameHubRepos,
+  newestUpdate,
   parseSource,
+  pluginOrigin,
+  pluginRepo,
+  repoOfUrl,
+  reposDiffer,
   resolveSources,
-  sortPlugins,
   sourcesToSetting,
-  versionFromTag,
 } from './sources/sources';
 import { getSetting, setSetting } from './utils/settings';
 
@@ -39,6 +42,14 @@ export interface PluginInstallRequest {
 // name: version
 export type PluginUpdateMapping = Map<string, StorePluginVersion>;
 
+// An update from somewhere else than the installed plugin; `author`: the repository, when it is another author's
+export type OtherUpdateMapping = Map<string, StorePluginVersion & { author?: string }>;
+
+export interface PluginUpdates {
+  updates: PluginUpdateMapping;
+  otherUpdates: OtherUpdateMapping;
+}
+
 export class StoreRequestError extends Error {
   constructor(public readonly status: number) {
     super(`Plugin store request failed (HTTP ${status})`);
@@ -47,7 +58,7 @@ export class StoreRequestError extends Error {
 }
 
 export interface SourceLoadResult {
-  plugins: SourcePlugin[];
+  lists: SourceList[];
   errors: { source: SourceEntry; error: Error }[];
 }
 
@@ -78,15 +89,17 @@ async function fetchSource(source: SourceEntry, query: string, force: boolean) {
     if (deckyApi) headers['X-Decky-Version'] = (await window.DeckyPluginLoader.updateVersion()).current;
     const response = await fetch(url, { method: 'GET', headers });
     if (!response.ok) throw new StoreRequestError(response.status);
-    return parseSource(await response.json(), source.url);
+    const plugins = parseSource(await response.json(), source.url);
+    nameHubRepos(plugins, localStorage);
+    return plugins;
   })();
   listCache.set(url, { time: Date.now(), list });
   list.catch(() => listCache.delete(url));
   return list;
 }
 
-// Plugins of all enabled sources, merged in the user's order. A failing source only adds an error.
-export async function loadSourcePlugins(
+// All enabled sources in the user's order. A failing one has no plugins and adds an error.
+export async function loadSources(
   sort_by: SortOptions | null = null,
   sort_direction: SortDirections | null = null,
   force = false,
@@ -96,14 +109,17 @@ export async function loadSourcePlugins(
   sort_direction && query.set('sort_direction', sort_direction);
   const sources = (await getSources()).filter((s) => s.enabled);
   const results = await Promise.allSettled(sources.map((s) => fetchSource(s, String(query), force)));
-  const lists: SourcePlugin[][] = [];
   const errors: SourceLoadResult['errors'] = [];
-  results.forEach((result, i) => {
-    if (result.status === 'fulfilled') lists.push(result.value);
-    else errors.push({ source: sources[i], error: toError(result.reason) });
+  const lists = results.map((result, i) => {
+    if (result.status === 'fulfilled') return { url: sources[i].url, plugins: result.value };
+    errors.push({ source: sources[i], error: toError(result.reason) });
+    return { url: sources[i].url, plugins: null };
   });
-  return { plugins: sortPlugins(mergePlugins(lists), sort_by, sort_direction), errors };
+  return { lists, errors };
 }
+
+// Where the installed plugins came from, written by the core; read it with `pluginOrigin`.
+export const getOrigins = () => getSetting<unknown>('drl_plugin_origins', null);
 
 function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
@@ -126,8 +142,14 @@ export async function getLatestVersion(plugin: SourcePlugin): Promise<StorePlugi
     releaseRequests.set(key, request);
     request.finally(() => releaseRequests.delete(key)).catch(() => {});
   }
-  return request;
+  const version = await request;
+  nameHubRepos([plugin], localStorage);
+  return version;
 }
+
+// `name`: the installed plugin's, when there is one
+export const findRelease = (plugin: SourcePlugin, lists: SourceList[], name = plugin.name) =>
+  firstRelease(plugin, lists, name, getLatestVersion);
 
 // Name and version to send to the backend for a source plugin.
 export function installTarget(
@@ -169,41 +191,51 @@ export async function requestMultiplePluginInstalls(requests: PluginInstallReque
   );
 }
 
-export async function checkForPluginUpdates(plugins: (Plugin | DisabledPlugin)[]): Promise<PluginUpdateMapping> {
-  const { plugins: available, errors } = await loadSourcePlugins();
-  if (available.length === 0 && errors.length > 0) throw errors[0].error;
-  const updateMap = new Map<string, StorePluginVersion>();
+export async function checkForPluginUpdates(plugins: (Plugin | DisabledPlugin)[]): Promise<PluginUpdates> {
+  const [{ lists, errors }, origins] = await Promise.all([loadSources(), getOrigins()]);
+  if (errors.length > 0 && lists.every((list) => !list.plugins?.length)) throw errors[0].error;
+  const updates: PluginUpdateMapping = new Map();
+  const otherUpdates: OtherUpdateMapping = new Map();
   for (let plugin of plugins) {
-    const sourcePlugin = findSourcePlugin(available, plugin.name);
-    if (!sourcePlugin) continue;
-    let remote: StorePluginVersion | null;
-    try {
-      remote = await getLatestVersion(sourcePlugin);
-    } catch (error) {
-      console.warn(`Could not check ${plugin.name} for updates`, error);
-      continue;
-    }
-    //FIXME: Ugly hack since plugin.version might be null during evaluation,
-    //so this will set the older version possible
-    const curVer = plugin.version ? plugin.version : '0.0.0';
-    const remoteVer = remote ? versionFromTag(remote.name) : '';
-
-    if (
-      remote &&
-      plugin.version != remote.name &&
-      validate(remoteVer) &&
-      validate(curVer) &&
-      compare(remoteVer, curVer, '>')
-    ) {
-      updateMap.set(plugin.name, {
-        name: remote.name,
-        hash: remote.hash,
-        artifact: remote.artifact,
-        source: sourcePlugin.source,
-      });
-    }
+    const found = await newestUpdate(plugin, pluginOrigin(origins, plugin.name), lists, getLatestVersion);
+    if (!found) continue;
+    const { name, hash, artifact } = found.version;
+    const update = { name, hash, artifact, source: found.plugin.source };
+    if (found.moved) {
+      const repo = pluginRepo(found.plugin);
+      otherUpdates.set(plugin.name, { ...update, author: reposDiffer(found.repo, repo) ? repo : undefined });
+    } else updates.set(plugin.name, update);
   }
-  return updateMap;
+  return { updates, otherUpdates };
+}
+
+export interface InstallDetails {
+  artifact: string;
+  source: string | null; // the list, null for a ZIP or URL
+  // Set when it takes the place of a plugin from somewhere else: that one's repository, or the file it was installed from
+  replaces?: { repo: string } | { artifact: string };
+}
+
+// What an install window says about where the plugin comes from.
+export async function installDetails(
+  name: string,
+  installed: boolean,
+  artifact: string,
+  source: string | null,
+): Promise<InstallDetails> {
+  const details: InstallDetails = { artifact, source };
+  if (!installed) return details;
+  const origin = pluginOrigin(await getOrigins(), name);
+  const known = repoOfUrl(origin?.artifact);
+  if (source && origin && !origin.source && !known) return { ...details, replaces: { artifact: origin.artifact } };
+  const repo = repoOfUrl(artifact);
+  if (!repo) return details;
+  let current = known;
+  if (!current) {
+    const from = installedRepo(name, origin, (await loadSources()).lists);
+    if (from.state === 'found') current = from.repo;
+  }
+  return current && reposDiffer(current, repo) ? { ...details, replaces: { repo: current } } : details;
 }
 
 function pluginUrl(hash: string) {

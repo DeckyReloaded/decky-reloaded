@@ -2,7 +2,7 @@ import { FC, ReactNode, createContext, useContext, useEffect, useState } from 'r
 
 import { DEFAULT_NOTIFICATION_SETTINGS, NotificationSettings } from '../notification-service';
 import { DisabledPlugin, Plugin } from '../plugin';
-import { PluginUpdateMapping } from '../store';
+import { OtherUpdateMapping, PluginUpdateMapping } from '../store';
 import { VerInfo } from '../updater';
 
 interface PublicDeckyState {
@@ -15,6 +15,7 @@ interface PublicDeckyState {
   hiddenPlugins: string[];
   activePlugin: Plugin | null;
   updates: PluginUpdateMapping | null;
+  otherUpdates: OtherUpdateMapping | null;
   hasLoaderUpdate?: boolean;
   isLoaderUpdating: boolean;
   versionInfo: VerInfo | null;
@@ -37,6 +38,7 @@ export class DeckyState {
   private _hiddenPlugins: string[] = [];
   private _activePlugin: Plugin | null = null;
   private _updates: PluginUpdateMapping | null = null;
+  private _otherUpdates: OtherUpdateMapping | null = null;
   private _hasLoaderUpdate: boolean = false;
   private _isLoaderUpdating: boolean = false;
   private _versionInfo: VerInfo | null = null;
@@ -56,6 +58,7 @@ export class DeckyState {
       hiddenPlugins: this._hiddenPlugins,
       activePlugin: this._activePlugin,
       updates: this._updates,
+      otherUpdates: this._otherUpdates,
       hasLoaderUpdate: this._hasLoaderUpdate,
       isLoaderUpdating: this._isLoaderUpdating,
       versionInfo: this._versionInfo,
@@ -111,8 +114,14 @@ export class DeckyState {
     this.notifyUpdate();
   }
 
+  // Plugins replace this one to add their own updates: its arguments stay as they are in Decky
   setUpdates(updates: PluginUpdateMapping) {
     this._updates = updates;
+    this.notifyUpdate();
+  }
+
+  setOtherUpdates(otherUpdates: OtherUpdateMapping) {
+    this._otherUpdates = otherUpdates;
     this.notifyUpdate();
   }
 

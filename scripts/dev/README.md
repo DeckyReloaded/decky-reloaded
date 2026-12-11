@@ -29,3 +29,7 @@ PowerShell: `wsl -e bash scripts/dev/<script>` in the repository folder.
 - WSL Ubuntu with `python3.14` (e.g. the deadsnakes PPA) and `python3-pip-whl` (for `/usr/share/python-wheels`);
   the scripts create their own venvs under `~/.cache/`.
 - Node 26 (as CI) and pnpm 10 (`npx -y pnpm@10 install` in `frontend/`).
+
+`inspect.rs` against unpacking, on every downloaded plugin of the full test (about 2 minutes; after `cargo test --release -p drl-core --lib --target
+x86_64-unknown-linux-musl --no-run`, in WSL):
+`DRL_PLUGINS_DIR=../.work/plugins target/x86_64-unknown-linux-musl/release/deps/drl_core-<hash> --ignored --nocapture same_as_unpacking`.

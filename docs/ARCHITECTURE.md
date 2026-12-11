@@ -44,7 +44,7 @@ systemd (decky-reloaded.service, root)
 | Warning about a plugin that takes over 1 GiB of memory | `memory.rs` | only says so |
 | Loading plugins again when their files change | `watcher.rs` | from 10 s after the start, as in Decky |
 | What nothing else takes: unknown routes and plugins, odd arguments | `refusals.rs` | in Decky's words |
-| `utilities/install_plugin`, `install_plugins`, `confirm_plugin_install`, `cancel_plugin_install`, `uninstall_plugin` | `installer.rs` | a new version replaces the old one only when it is complete: [design/installer.md](design/installer.md) |
+| `utilities/install_plugin`, `install_plugins`, `confirm_plugin_install`, `cancel_plugin_install`, `uninstall_plugin`; `drl/install_request`, `drl/check_install` (new API) | `installer.rs`, `inspect.rs` | a new version replaces the old one only when it is complete: [design/installer.md](design/installer.md); looking into a file before the user agrees: [design/install-window.md](design/install-window.md) |
 | `updater/*`, the check every 6 hours, going back when a new version does not start, `drl/failed_update` (new API) | `updater.rs` | the whole program is replaced at once: [design/installer.md](design/installer.md) |
 | Steam's window (CDP): loading the panel, `execute_in_tab`, CSS, tab ids, module scopes, React DevTools | `steam.rs` | [design/steam.md](design/steam.md) |
 | Files of the panel and of plugins: `/frontend`, `/static`, `/locales`, `/plugins/*` | `files.rs` | cannot leave the folder they name, unlike in Decky: [design/steam.md](design/steam.md) |
@@ -52,6 +52,9 @@ systemd (decky-reloaded.service, root)
 | Remote debugging, SSH, `utilities/restart_webhelper`, `close_cef_socket` | `system.rs` | only with systemd |
 | `utilities/_call_legacy_utility`, `POST /methods/*` | `legacy.rs`, `routes.rs` | old utilities with named arguments |
 | Process group handling of the host | `main.rs` | |
+
+The plugin lists, and which of them a plugin is updated from, are in the panel (`frontend/src/sources/`):
+[design/sources.md](design/sources.md).
 
 Next steps: the table in [design/plugin-host.md](design/plugin-host.md).
 

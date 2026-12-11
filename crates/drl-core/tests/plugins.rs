@@ -1012,6 +1012,80 @@ async fn installs_updates_and_uninstalls() {
     assert_eq!(origins.len(), 1);
     assert_eq!(page.plugins(50).await, json!([["New One", false]]));
 
+    // where a waiting install comes from, until the user answers
+    let asked = json!(["https://a.example/b.zip", "B", "1.0", "", 0, list]);
+    page.route(55, "utilities/install_plugin", asked).await;
+    let id = page.message().await["args"][2].clone();
+    page.until_answer(55).await;
+    for (call, expected) in [
+        (
+            56,
+            json!({"artifact": "https://a.example/b.zip", "source": list}),
+        ),
+        (58, Value::Null),
+    ] {
+        page.route(call, "drl/install_request", json!([id])).await;
+        assert_eq!(page.until_answer(call).await.1["result"], expected);
+        page.route(call + 1, "utilities/cancel_plugin_install", json!([id]))
+            .await;
+        page.until_answer(call + 1).await;
+    }
+
+    // looking into the files first: one is wrong, the other is installed as it was looked at
+    let zip = zip_of(&core.dir, "Looked", "looked", "3.0");
+    let path = zip.strip_prefix("file://").unwrap().to_owned();
+    let bad = core.dir.join("bad.zip");
+    std::fs::write(&bad, "<html>").unwrap();
+    let bad = format!("file://{}", bad.display());
+    let wanted = |name: &str, artifact: &str| json!({"name": name, "version": "3.0", "hash": "", "artifact": artifact});
+    let asked = json!([[wanted("Looked", &zip), wanted("Bad", &bad)]]);
+    page.route(70, "utilities/install_plugins", asked).await;
+    let id = page.message().await["args"][0].clone();
+    page.until_answer(70).await;
+    page.route(71, "drl/check_install", json!([id])).await;
+    let found = page.until_answer(71).await.1["result"].clone();
+    assert_eq!(found[0]["name"], "Looked");
+    assert_eq!(found[0]["installed"], Value::Null);
+    assert_eq!(found[0]["checksum"], "missing");
+    assert_eq!(found[1]["error"]["code"], "not_zip");
+    std::fs::remove_file(path).unwrap(); // not read again
+    let host = agree(core, 1);
+    page.route(72, "utilities/confirm_plugin_install", json!([id]))
+        .await;
+    let answer = page.until_answer(72).await.1;
+    assert_eq!(answer["result"], Value::Null, "{answer}");
+    let (core, _) = host.await.unwrap();
+    assert_eq!(
+        core.folders(),
+        ["looked", "new-one"],
+        "and no waiting files"
+    );
+
+    // looked at and cancelled
+    let zip = zip_of(&core.dir, "Looked", "looked", "4.0");
+    page.route(
+        73,
+        "utilities/install_plugin",
+        json!([zip, "some file", "dev"]),
+    )
+    .await;
+    let id = page.message().await["args"][2].clone();
+    page.until_answer(73).await;
+    page.route(74, "drl/check_install", json!([id])).await;
+    let found = page.until_answer(74).await.1["result"][0].clone();
+    assert_eq!(
+        found["installed"],
+        json!({"version": "3.0", "root": false}),
+        "{found}"
+    );
+    assert_eq!(core.folders().len(), 3, "the waiting file");
+    page.route(75, "utilities/cancel_plugin_install", json!([id]))
+        .await;
+    page.until_answer(75).await;
+    assert_eq!(core.folders(), ["looked", "new-one"]);
+    page.route(76, "drl/check_install", json!([id])).await;
+    assert_eq!(page.until_answer(76).await.1["result"], Value::Null);
+
     // an unknown plugin and an unknown request
     page.route(60, "utilities/uninstall_plugin", json!(["Off"]))
         .await;

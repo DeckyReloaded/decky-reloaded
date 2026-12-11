@@ -35,9 +35,18 @@ All notable changes to DeckyReloaded, newest first.
   source code instead of the release, a wrong checksum, a failed download. Before, the window just closed.
 - When a new DeckyReloaded version does not start, the one before comes back by itself and a notification says so. The
   installer does the same.
+- The plugin list and every install window say where a plugin comes from: its source, a ZIP file or its GitHub repository.
+- An update from another author than the installed plugin, or over one installed from a ZIP file, is shown separately and left out of
+  "Update all"; the install window says who wrote the installed and the new version. Some lists go on with other people's plugins under the
+  same name.
 
 ### 🔧 Changed
 
+- A plugin is updated from the source that has its newest version, and from the one it was installed from when several have it. Only files
+  of the same author count.
+- The store shows plugins of different authors with the same name separately, each with its GitHub repository, and a plugin with two names once.
+- When a source lists a plugin whose release has no file, the next source with the same plugin is used. Before, such a plugin could not be
+  installed or updated.
 - When a Steam update breaks one loader feature (toasts, the Quick Access tab, routes), only that feature stops
   and the log says what was not found; the loader and plugins keep running.
 - Developer settings: the text fields sit below their buttons, as in Decky Loader 4.0.
@@ -56,6 +65,9 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🐛 Fixed
 
+- The warning about a missing checksum also shows for plugins from a source, not only for some.
+- "Reinstall" says why when it cannot: the source is not answering or no longer has that version.
+- Names with `&`, `/` or an apostrophe no longer show as codes in the panel's texts.
 - A DeckyReloaded update that fails halfway (lost connection, wrong checksum) changes nothing. Before, its two parts
   could end up in different versions.
 - A failed DeckyReloaded update, or a failed search for one, shows the reason. Before, the progress bar stayed at 0%.

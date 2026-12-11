@@ -7,6 +7,7 @@ mod files;
 #[cfg(unix)]
 pub mod host;
 mod host_user;
+pub mod inspect;
 pub mod installed;
 pub mod installer;
 mod legacy;

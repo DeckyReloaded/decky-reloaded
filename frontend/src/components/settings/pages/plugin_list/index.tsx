@@ -11,35 +11,64 @@ import {
   ReorderableList,
   showContextMenu,
 } from '@decky/ui';
+import { TFunction } from 'i18next';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaDownload, FaEllipsisH, FaRecycle } from 'react-icons/fa';
 
 import { InstallType, enablePlugin } from '../../../../plugin';
-import { findSourcePlugin, sourceLabel, versionFromTag } from '../../../../sources/sources';
 import {
-  SourcePlugin,
+  placeOfArtifact,
+  pluginOrigin,
+  pluginRepo,
+  reposDiffer,
+  sourceLabel,
+  updateSource,
+  versionFromTag,
+} from '../../../../sources/sources';
+import {
+  OtherUpdateMapping,
+  SourceLoadResult,
   StorePluginVersion,
-  getLatestVersion,
-  loadSourcePlugins,
+  findRelease,
+  getOrigins,
+  loadSources,
   requestMultiplePluginInstalls,
   requestPluginInstall,
 } from '../../../../store';
 import { useSetting } from '../../../../utils/hooks/useSetting';
 import { getPluginDisplayName } from '../../../../utils/pluginHelpers';
 import { useDeckyState } from '../../../DeckyState';
-import PluginListLabel from './PluginListLabel';
+import PluginListLabel, { PluginSourceInfo } from './PluginListLabel';
 import { usePluginStates } from './usePluginStates';
 
-async function reinstallPlugin(pluginName: string, currentVersion?: string) {
-  const { plugins } = await loadSourcePlugins();
-  const remotePlugin = findSourcePlugin(plugins, pluginName);
-  if (!remotePlugin) return;
-  const latest = remotePlugin.hub ? await getLatestVersion(remotePlugin) : null;
-  const versions = latest ? [latest] : remotePlugin.versions;
-  const currentVersionData = versions.find((version) => versionFromTag(version.name) == currentVersion);
-  if (!currentVersionData) return;
-  requestPluginInstall(pluginName, { ...currentVersionData, source: remotePlugin.source }, InstallType.REINSTALL);
+async function reinstallPlugin(pluginName: string, currentVersion: string | undefined, t: TFunction) {
+  const say = (body: string) => DeckyPluginLoader.toaster.toast({ title: pluginName, body });
+  const [{ lists }, origins] = await Promise.all([loadSources(), getOrigins()]);
+  const source = updateSource(pluginName, pluginOrigin(origins, pluginName), lists);
+  if (source.state === 'unavailable') {
+    return say(t('PluginSource.unavailable_short', { source: sourceLabel(source.source) }));
+  }
+  if (source.state === 'found' && !reposDiffer(source.repo, pluginRepo(source.plugin))) {
+    let { plugin } = source;
+    let versions = plugin.versions;
+    if (source.plugin.hub) {
+      try {
+        const release = await findRelease(plugin, lists, pluginName);
+        if (!release) return say(t('PluginCard.plugin_release_failed'));
+        plugin = release.plugin;
+        versions = plugin.hub ? [release.version] : plugin.versions;
+      } catch (error) {
+        console.error(`Could not look up the release of ${pluginName}`, error);
+        return say(t('PluginCard.plugin_release_failed'));
+      }
+    }
+    const current = versions.find((version) => versionFromTag(version.name) == currentVersion);
+    if (current) {
+      return requestPluginInstall(pluginName, { ...current, source: plugin.source }, InstallType.REINSTALL);
+    }
+  }
+  say(t('PluginSource.version_gone', { version: currentVersion }));
 }
 
 type PluginTableData = PluginData & {
@@ -52,6 +81,7 @@ type PluginTableData = PluginData & {
   onHide(): void;
   onShow(): void;
   isDeveloper: boolean;
+  otherUpdate?: StorePluginVersion;
 };
 
 const reloadPluginBackend = DeckyBackend.callable<[pluginName: string], void>('loader/reload_plugin');
@@ -64,8 +94,20 @@ function PluginInteractables(props: { entry: ReorderableEntry<PluginTableData> }
     return null;
   }
 
-  const { name, update, version, onHide, onShow, hidden, onFreeze, onUnfreeze, frozen, isDeveloper, disabled } =
-    props.entry.data;
+  const {
+    name,
+    update,
+    otherUpdate,
+    version,
+    onHide,
+    onShow,
+    hidden,
+    onFreeze,
+    onUnfreeze,
+    frozen,
+    isDeveloper,
+    disabled,
+  } = props.entry.data;
 
   const showCtxMenu = (e: MouseEvent | GamepadEvent) => {
     showContextMenu(
@@ -140,11 +182,19 @@ function PluginInteractables(props: { entry: ReorderableEntry<PluginTableData> }
             <FaDownload style={{ paddingLeft: '1rem' }} />
           </div>
         </DialogButton>
+      ) : otherUpdate ? (
+        <DialogButton
+          style={{ height: '40px', minWidth: '60px', marginRight: '10px' }}
+          onClick={() => requestPluginInstall(name, otherUpdate, InstallType.UPDATE)}
+          onOKButton={() => requestPluginInstall(name, otherUpdate, InstallType.UPDATE)}
+        >
+          <div style={{ minWidth: '180px' }}>{t('PluginSource.show')}</div>
+        </DialogButton>
       ) : (
         <DialogButton
           style={{ height: '40px', minWidth: '60px', marginRight: '10px' }}
-          onClick={() => reinstallPlugin(name, version)}
-          onOKButton={() => reinstallPlugin(name, version)}
+          onClick={() => reinstallPlugin(name, version, t)}
+          onOKButton={() => reinstallPlugin(name, version, t)}
         >
           <div style={{ display: 'flex', minWidth: '180px', justifyContent: 'space-between', alignItems: 'center' }}>
             {t('PluginListIndex.reinstall')}
@@ -176,11 +226,46 @@ type PluginData = {
   version?: string;
 };
 
+// What the list says about where a plugin comes from and where its updates do
+function sourceInfo(
+  name: string,
+  { lists, origins }: { lists: SourceLoadResult['lists']; origins: unknown },
+  update: StorePluginVersion | undefined,
+  other: ReturnType<OtherUpdateMapping['get']>,
+  t: TFunction,
+): PluginSourceInfo {
+  const origin = pluginOrigin(origins, name);
+  const updates = updateSource(name, origin, lists);
+  const from =
+    origin && (origin.source ? sourceLabel(origin.source) : placeOfArtifact(origin.artifact) ?? t('PluginSource.zip'));
+  // The newest version can be in another list than the plugin's own
+  const nextSource = (other ?? update)?.source ?? (updates.state === 'found' && updates.plugin.source);
+  const next = nextSource && nextSource !== origin?.source ? sourceLabel(nextSource) : null;
+  return {
+    place: [
+      from && t('PluginCard.plugin_source', { source: from }),
+      next && t(from ? 'PluginSource.updates_from' : 'PluginSource.updates_only', { source: next }),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    unavailable:
+      updates.state === 'unavailable' && !update
+        ? t('PluginSource.unavailable', { source: sourceLabel(updates.source) })
+        : undefined,
+    other:
+      other &&
+      (other.author
+        ? t('PluginSource.other_author', { version: other.name, author: other.author })
+        : t('PluginSource.other_source', { version: other.name, source: sourceLabel(other.source ?? '') })),
+  };
+}
+
 export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
   const {
     installedPlugins,
     disabledPlugins,
     updates,
+    otherUpdates,
     pluginOrder,
     setPluginOrder,
     frozenPlugins,
@@ -198,10 +283,10 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
     DeckyPluginLoader.checkPluginUpdates();
   }, [installedPlugins, frozenPlugins]);
 
-  const [sourcePlugins, setSourcePlugins] = useState<SourcePlugin[]>([]);
+  const [sources, setSources] = useState<{ lists: SourceLoadResult['lists']; origins: unknown } | null>(null);
   useEffect(() => {
-    loadSourcePlugins()
-      .then((res) => setSourcePlugins(res.plugins))
+    Promise.all([loadSources(), getOrigins()])
+      .then(([{ lists }, origins]) => setSources({ lists, origins }))
       .catch((error) => console.error('Failed to load plugin sources', error));
   }, [installedPlugins]);
 
@@ -220,7 +305,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
       installedPlugins.map(({ name, version }) => {
         const frozen = frozenPlugins.includes(name);
         const hidden = hiddenPlugins.includes(name);
-        const sourcePlugin = findSourcePlugin(sourcePlugins, name);
+        const otherUpdate = frozen ? undefined : otherUpdates?.get(name);
 
         return {
           label: (
@@ -230,7 +315,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
               hidden={hidden}
               version={version}
               disabled={disabledPlugins.find((p) => p.name == name) !== undefined}
-              source={sourcePlugin && sourceLabel(sourcePlugin.source)}
+              source={sources && sourceInfo(name, sources, updates?.get(name), otherUpdate, t)}
               state={pluginStates[name]}
             />
           ),
@@ -243,6 +328,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
             isDeveloper,
             version,
             update: updates?.get(name),
+            otherUpdate,
             onFreeze: () => frozenPluginsService.update([...frozenPlugins, name]),
             onUnfreeze: () => frozenPluginsService.update(frozenPlugins.filter((pluginName) => name !== pluginName)),
             onHide: () => hiddenPluginsService.update([...hiddenPlugins, name]),
@@ -254,11 +340,12 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
   }, [
     installedPlugins,
     updates,
+    otherUpdates,
     hiddenPlugins,
     disabledPlugins,
     sortPlugins,
     sortedPlugins,
-    sourcePlugins,
+    sources,
     pluginStates,
   ]);
 

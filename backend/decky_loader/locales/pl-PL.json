@@ -212,6 +212,22 @@
             "desc": "Nowa wersja się nie uruchomiła, więc DeckyReloaded wrócił do poprzedniej."
         }
     },
+    "PluginSource": {
+        "author_changes": "Zmiana autora",
+        "downloaded_from": "Pobierane z: {{place}}",
+        "installed_from": "Zainstalowany: {{place}}",
+        "new_from": "Nowa wersja: {{place}}",
+        "other_author": "Wersja {{version}} od innego autora: {{author}}",
+        "other_source": "Wersja {{version}} ze źródła {{source}}",
+        "show": "Pokaż",
+        "source_changes": "Zmiana źródła",
+        "unavailable": "{{source}} nie odpowiada, nie sprawdzono aktualizacji",
+        "unavailable_short": "{{source}} nie odpowiada",
+        "updates_from": "aktualizacje: {{source}}",
+        "updates_only": "Aktualizacje: {{source}}",
+        "version_gone": "Źródło nie ma już wersji {{version}}",
+        "zip": "plik ZIP"
+    },
     "PluginView": {
         "disabled_few": "{{count}} pluginy są wyłączone",
         "disabled_many": "{{count}} pluginów jest wyłączonych",

@@ -26,7 +26,7 @@ declare global {
       lng: navigator.language,
       fallbackLng: 'en-US',
       interpolation: {
-        escapeValue: true,
+        escapeValue: false, // React escapes; twice shows `/` and `&` as codes
       },
       returnEmptyString: false,
       backend: {

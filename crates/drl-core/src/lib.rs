@@ -81,6 +81,7 @@ pub async fn serve(listener: TcpListener, routes: routes::Routes) -> Infallible 
         let routes = routes.clone();
         tokio::spawn(async move {
             let service = service_fn(move |req| answer(routes.clone(), req));
+            // a timeout: nothing was asked on the connection for a while
             if let Err(e) = http1::Builder::new()
                 .timer(TokioTimer::new())
                 .header_read_timeout(IDLE)
@@ -88,6 +89,7 @@ pub async fn serve(listener: TcpListener, routes: routes::Routes) -> Infallible 
                 .with_upgrades()
                 .await
                 && !e.is_incomplete_message()
+                && !e.is_timeout()
             {
                 eprintln!("core: connection error: {e}");
             }

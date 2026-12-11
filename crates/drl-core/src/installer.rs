@@ -222,6 +222,17 @@ impl Installer {
                     Ok(json!(sizes.flatten().reduce(|a, b| a + b)))
                 })
             }
+            // the end of its newest log, tokens hidden; null: no log (docs/design/report.md)
+            ("drl/plugin_log", [Value::String(name)]) => {
+                let name = name.clone();
+                blocking(move || {
+                    let Some(folder) = installed::find(&me.manager.plugins_dir(), &name) else {
+                        return Ok(Value::Null);
+                    };
+                    let logs = me.manager.home().join("logs");
+                    crate::report::plugin_log(&logs, &folder).map_err(RouteError::io)
+                })
+            }
             ("drl/update_sources", []) => blocking(move || Ok(me.update_sources())),
             ("drl/check_install", [Value::String(request)]) => {
                 let identity = self.manager.identity()?;

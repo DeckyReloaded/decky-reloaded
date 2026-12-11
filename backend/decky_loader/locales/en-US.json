@@ -562,5 +562,18 @@
     "UpdateBanner": {
         "title": "DeckyReloaded update available",
         "desc": "Version {{ver}} is ready. Open settings to install it."
+    },
+    "PluginLog": {
+        "button": "Log",
+        "close": "Close",
+        "copied": "Log copied.",
+        "copy": "Copy",
+        "copy_failed": "The log could not be copied.",
+        "empty": "The plugin has not written anything to its log since the loader started.",
+        "failed": "The log could not be read.",
+        "file": "~/homebrew/logs/{{file}}, the end. Tokens are hidden.",
+        "none": "This plugin has no log.",
+        "reading": "Reading the log…",
+        "title": "Log: {{name}}"
     }
 }

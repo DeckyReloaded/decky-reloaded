@@ -1,4 +1,4 @@
-import { ConfirmModal } from '@decky/ui';
+import { ConfirmModal, showModal } from '@decky/ui';
 import { FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,6 +7,7 @@ import { PluginInfo, getOrigins } from '../../store';
 import { PanelError } from '../DeckyState';
 import { PanelErrorLine } from '../settings/pages/plugin_list/PluginListLabel';
 import PluginFacts from './PluginFacts';
+import PluginLogModal from './PluginLogModal';
 
 // "Information" of an installed plugin: what the install window says, without a question.
 interface PluginInfoModalProps {
@@ -33,12 +34,12 @@ const PluginInfoModal: FC<PluginInfoModalProps> = ({ name, panelError, closeModa
 
   return (
     <ConfirmModal
-      bAlertDialog
       closeModal={closeModal}
-      onOK={closeModal}
+      onOK={() => showModal(<PluginLogModal name={name} />)}
       onCancel={closeModal}
       strTitle={info?.version ? `${name} ${info.version}` : name}
-      strOKButtonText={t('PluginFacts.close')}
+      strOKButtonText={t('PluginLog.button')}
+      strCancelButtonText={t('PluginFacts.close')}
     >
       {panelError && (
         <>

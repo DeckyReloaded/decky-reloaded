@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use regex_lite::Regex;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const KEEP: usize = 5;
 const LONGEST: usize = 256 * 1024;
@@ -140,15 +140,9 @@ fn plugin_logs(logs: &Path) -> String {
     folders.sort_unstable();
     let mut text = String::new();
     for folder in folders {
-        let newest = fs::read_dir(&folder)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|e| e.file_type().is_ok_and(|kind| kind.is_file()))
-            .filter(|e| e.path().extension().is_some_and(|ext| ext == "log"))
-            .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok());
-        let Some(newest) = newest else { continue };
-        let path = newest.path();
+        let Some(path) = newest_log(&folder) else {
+            continue;
+        };
         let end = open_below(logs, &path).and_then(tail);
         let end = end.unwrap_or_else(|e| format!("({e})"));
         text += &format!(
@@ -157,6 +151,38 @@ fn plugin_logs(logs: &Path) -> String {
         );
     }
     text
+}
+
+/// The log a plugin wrote last: the one of this start, or its own file if it keeps one.
+fn newest_log(folder: &Path) -> Option<PathBuf> {
+    let newest = fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|kind| kind.is_file()))
+        .filter(|e| e.path().extension().is_some_and(|ext| ext == "log"))
+        .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok());
+    newest.map(|e| e.path())
+}
+
+/// The end of one plugin's newest log, tokens hidden: `{file, text}`, or null when it has none. `folder` is the
+/// plugin's folder name, as `installed::find` gives it.
+pub(crate) fn plugin_log(logs: &Path, folder: &str) -> io::Result<Value> {
+    let dir = logs.join(folder);
+    // a link in place of the folder would lead out of the logs
+    if !fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir()) {
+        return Ok(Value::Null);
+    }
+    let Some(path) = newest_log(&dir) else {
+        return Ok(Value::Null);
+    };
+    let text = hidden(&tail(open_below(logs, &path)?)?);
+    let file = path
+        .strip_prefix(logs)
+        .unwrap_or(&path)
+        .to_string_lossy()
+        .into_owned();
+    Ok(json!({"file": file, "text": text}))
 }
 
 /// The folder is the user's: a folder in it may become a link to where only root may read a moment later, so the file
@@ -323,7 +349,32 @@ mod tests {
         assert!(open_below(&logs, &logs.join("Plugin/pipe.log")).is_err());
         let path = save(&logs, Kind::Full, "2026-12-11 10.00.00", "", &json!([])).unwrap();
         assert!(!fs::read_to_string(path).unwrap().contains("secret"));
+        assert_eq!(plugin_log(&logs, "Linked").unwrap(), Value::Null);
         fs::remove_dir_all(&logs).unwrap();
         fs::remove_dir_all(&elsewhere).unwrap();
+    }
+
+    #[test]
+    fn one_plugin_log_is_its_newest_without_tokens() {
+        let logs = folder("one");
+        fs::create_dir_all(logs.join("Plugin")).unwrap();
+        fs::write(logs.join("Plugin/2026-01-01 00.00.00.log"), "old start").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let token = format!("ghp_{}", "a".repeat(30));
+        fs::write(
+            logs.join("Plugin/2026-01-02 00.00.00.log"),
+            format!("new start {token}"),
+        )
+        .unwrap();
+        let log = plugin_log(&logs, "Plugin").unwrap();
+        assert_eq!(
+            log["file"],
+            format!("Plugin{}2026-01-02 00.00.00.log", std::path::MAIN_SEPARATOR)
+        );
+        assert_eq!(log["text"], "new start [hidden]");
+        fs::create_dir_all(logs.join("Quiet")).unwrap();
+        assert_eq!(plugin_log(&logs, "Quiet").unwrap(), Value::Null);
+        assert_eq!(plugin_log(&logs, "Missing").unwrap(), Value::Null);
+        fs::remove_dir_all(&logs).unwrap();
     }
 }

@@ -7,6 +7,7 @@ All notable changes to DeckyReloaded, newest first.
 ### ✨ Added
 
 - Restart DeckyReloaded on the Developer page, with a second press to confirm.
+- A plugin's log in its menu: Information → Log shows the end of its log from this start, with tokens hidden, and can copy it.
 - DeckyReloaded's own logo in the settings, notifications and crash screens, in place of Decky Loader's.
 - Installs on systems where `/opt` is read-only, such as Armada: Python goes to `/var/opt/decky-reloaded` there.
 - `decky-reloaded.sh status` tells when Decky Loader's installer (also `ujust setup-decky` on Bazzite) was run while

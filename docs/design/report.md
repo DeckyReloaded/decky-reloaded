@@ -17,6 +17,17 @@ shorter report is in [crash-screen.md](crash-screen.md); both are written by `re
 GitHub tokens (`ghp_…`, `github_pat_…`) and anything sent as `Bearer …` in the logs become `[hidden]`. Plugins can write anything
 else in their logs, so the panel asks to look through the file before passing it on.
 
+## One plugin's log
+
+A plugin's menu → Information → Log (owner's decision, 2026-12-11) shows the end of the plugin's newest `.log` in
+`~/homebrew/logs/<its folder>` (this start's file, or its own file when it keeps one): the same 300 lines / 32 KiB, with
+the same tokens hidden. `drl/plugin_log(name)` answers `{file, text}`, or null when the plugin has no folder or no log.
+It is in Steam's scroll panel; up and down on the d-pad or the left stick scroll it, and at its ends the focus moves to
+the buttons. The right stick does not scroll it (shortcut: Steam does not take this panel for its own; look again with
+the next change to scrolling panels). Copy puts the text, as shown, on
+the clipboard. What a plugin prints rather than logs goes to the loader's journal without the plugin's name, so it is
+not here.
+
 ## Safety
 
 The core runs as root and `~/homebrew/logs` is the user's:
@@ -28,4 +39,4 @@ The core runs as root and `~/homebrew/logs` is the user's:
 
 ## Tests
 
-`report.rs`: what is kept, the end of each plugin's log, hidden tokens, links and FIFOs (Linux).
+`report.rs`: what is kept, the end of each plugin's log, one plugin's newest log, hidden tokens, links and FIFOs (Linux).

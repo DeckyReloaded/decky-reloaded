@@ -594,5 +594,18 @@
         "button_processing": "Poczekaj {{timer}} s",
         "desc_repo": "Nikt z DeckyReloaded nie sprawdza jego pluginów. Mogą np. wykraść konto Steam albo uszkodzić urządzenie. Dodaj tylko, jeśli ufasz autorowi.",
         "title_repo": "Dodać źródło {{name}}?"
+    },
+    "PluginLog": {
+        "button": "Log",
+        "close": "Zamknij",
+        "copied": "Skopiowano log.",
+        "copy": "Kopiuj",
+        "copy_failed": "Nie udało się skopiować logu.",
+        "empty": "Plugin nie zapisał nic w logu od startu loadera.",
+        "failed": "Nie udało się odczytać logu.",
+        "file": "~/homebrew/logs/{{file}}, koniec pliku. Tokeny są ukryte.",
+        "none": "Ten plugin nie ma logu.",
+        "reading": "Czytanie logu…",
+        "title": "Log: {{name}}"
     }
 }

@@ -40,7 +40,7 @@ import {
 } from '../../../../store';
 import { useSetting } from '../../../../utils/hooks/useSetting';
 import { getPluginDisplayName } from '../../../../utils/pluginHelpers';
-import { useDeckyState } from '../../../DeckyState';
+import { PanelError, useDeckyState } from '../../../DeckyState';
 import { originPlace } from '../../../modals/PluginFacts';
 import PluginInfoModal from '../../../modals/PluginInfoModal';
 import PluginListLabel, { PluginSourceInfo } from './PluginListLabel';
@@ -88,6 +88,7 @@ type PluginTableData = PluginData & {
   onShow(): void;
   isDeveloper: boolean;
   otherUpdate?: StorePluginVersion;
+  panelError?: PanelError;
 };
 
 const reloadPluginBackend = DeckyBackend.callable<[pluginName: string], void>('loader/reload_plugin');
@@ -104,6 +105,7 @@ function PluginInteractables(props: { entry: ReorderableEntry<PluginTableData> }
     name,
     update,
     otherUpdate,
+    panelError,
     version,
     onHide,
     onShow,
@@ -131,7 +133,7 @@ function PluginInteractables(props: { entry: ReorderableEntry<PluginTableData> }
             {t('PluginListIndex.reload')}
           </MenuItem>
         )}
-        <MenuItem onSelected={() => showModal(<PluginInfoModal name={name} />)}>
+        <MenuItem onSelected={() => showModal(<PluginInfoModal name={name} panelError={panelError} />)}>
           {t('PluginFacts.information')}
         </MenuItem>
         <MenuItem
@@ -279,6 +281,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
     disabledPlugins,
     updates,
     otherUpdates,
+    panelErrors,
     pluginOrder,
     setPluginOrder,
     frozenPlugins,
@@ -336,6 +339,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
               disabled={disabledPlugins.find((p) => p.name == name) !== undefined}
               source={sources && sourceInfo(name, sources, updates?.get(name), otherUpdate, t)}
               state={pluginStates[name]}
+              panelError={panelErrors.get(name)}
             />
           ),
           position: sortPlugins ? sortedPlugins.findIndex((p) => p.name === name) : pluginOrder.indexOf(name),
@@ -348,6 +352,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
             version,
             update: updates?.get(name),
             otherUpdate,
+            panelError: panelErrors.get(name),
             onFreeze: () => frozenPluginsService.update([...frozenPlugins, name]),
             onUnfreeze: () => frozenPluginsService.update(frozenPlugins.filter((pluginName) => name !== pluginName)),
             onHide: () => hiddenPluginsService.update([...hiddenPlugins, name]),
@@ -360,6 +365,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
     installedPlugins,
     updates,
     otherUpdates,
+    panelErrors,
     hiddenPlugins,
     disabledPlugins,
     sortPlugins,

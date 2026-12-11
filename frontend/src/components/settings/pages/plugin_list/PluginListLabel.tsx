@@ -2,6 +2,7 @@ import { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaBan, FaExclamationTriangle, FaEyeSlash, FaLock, FaRedo, FaStore } from 'react-icons/fa';
 
+import { PanelError } from '../../../DeckyState';
 import { PluginState, useSecondsUntil } from './usePluginStates';
 
 export interface PluginSourceInfo {
@@ -20,9 +21,30 @@ interface PluginListLabelProps {
   version?: string;
   source: PluginSourceInfo | null;
   state?: PluginState;
+  panelError?: PanelError;
 }
 
-const PluginListLabel: FC<PluginListLabelProps> = ({ name, frozen, hidden, version, disabled, source, state }) => {
+// Also in "Information"
+export const PanelErrorLine: FC<{ error: PanelError }> = ({ error }) => {
+  const { t } = useTranslation();
+  return (
+    <div style={{ ...line, color: '#fee75c' }}>
+      <FaExclamationTriangle />
+      {error.opened ? t('PluginListLabel.panel_error') : t('PluginListLabel.panel_broken')}
+    </div>
+  );
+};
+
+const PluginListLabel: FC<PluginListLabelProps> = ({
+  name,
+  frozen,
+  hidden,
+  version,
+  disabled,
+  source,
+  state,
+  panelError,
+}) => {
   const { t } = useTranslation();
   const seconds = useSecondsUntil(state?.state === 'restarting' ? state.at : undefined);
   return (
@@ -89,6 +111,7 @@ const PluginListLabel: FC<PluginListLabelProps> = ({ name, frozen, hidden, versi
           {t('PluginListLabel.disabled')}
         </div>
       )}
+      {panelError && <PanelErrorLine error={panelError} />}
       {source?.place && (
         <div style={line}>
           <FaStore />

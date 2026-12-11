@@ -4,10 +4,18 @@ import { useTranslation } from 'react-i18next';
 
 import { pluginOrigin } from '../../sources/sources';
 import { PluginInfo, getOrigins } from '../../store';
+import { PanelError } from '../DeckyState';
+import { PanelErrorLine } from '../settings/pages/plugin_list/PluginListLabel';
 import PluginFacts from './PluginFacts';
 
 // "Information" of an installed plugin: what the install window says, without a question.
-const PluginInfoModal: FC<{ name: string; closeModal?(): void }> = ({ name, closeModal }) => {
+interface PluginInfoModalProps {
+  name: string;
+  panelError?: PanelError;
+  closeModal?(): void;
+}
+
+const PluginInfoModal: FC<PluginInfoModalProps> = ({ name, panelError, closeModal }) => {
   const [info, setInfo] = useState<PluginInfo | null>();
   const { t } = useTranslation();
 
@@ -32,6 +40,12 @@ const PluginInfoModal: FC<{ name: string; closeModal?(): void }> = ({ name, clos
       strTitle={info?.version ? `${name} ${info.version}` : name}
       strOKButtonText={t('PluginFacts.close')}
     >
+      {panelError && (
+        <>
+          <PanelErrorLine error={panelError} />
+          <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '0.7rem' }}>{panelError.text}</pre>
+        </>
+      )}
       {info ? <PluginFacts info={info} /> : info === null ? t('PluginFacts.error.broken') : t('PluginFacts.checking')}
     </ConfirmModal>
   );

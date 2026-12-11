@@ -5,6 +5,12 @@ import { DisabledPlugin, Plugin } from '../plugin';
 import { OtherUpdateMapping, PluginUpdateMapping } from '../store';
 import { VerInfo } from '../updater';
 
+// What the panel of a plugin threw: while it was loaded, or (`opened`) when the user opened it
+export interface PanelError {
+  text: string;
+  opened: boolean;
+}
+
 interface PublicDeckyState {
   plugins: Plugin[];
   disabledPlugins: DisabledPlugin[];
@@ -16,6 +22,7 @@ interface PublicDeckyState {
   activePlugin: Plugin | null;
   updates: PluginUpdateMapping | null;
   otherUpdates: OtherUpdateMapping | null;
+  panelErrors: Map<string, PanelError>;
   hasLoaderUpdate?: boolean;
   isLoaderUpdating: boolean;
   versionInfo: VerInfo | null;
@@ -39,6 +46,7 @@ export class DeckyState {
   private _activePlugin: Plugin | null = null;
   private _updates: PluginUpdateMapping | null = null;
   private _otherUpdates: OtherUpdateMapping | null = null;
+  private _panelErrors = new Map<string, PanelError>();
   private _hasLoaderUpdate: boolean = false;
   private _isLoaderUpdating: boolean = false;
   private _versionInfo: VerInfo | null = null;
@@ -59,6 +67,7 @@ export class DeckyState {
       activePlugin: this._activePlugin,
       updates: this._updates,
       otherUpdates: this._otherUpdates,
+      panelErrors: this._panelErrors,
       hasLoaderUpdate: this._hasLoaderUpdate,
       isLoaderUpdating: this._isLoaderUpdating,
       versionInfo: this._versionInfo,
@@ -125,6 +134,22 @@ export class DeckyState {
     this.notifyUpdate();
   }
 
+  setPanelError(name: string, error: unknown, opened = false) {
+    // The stack begins with the message. Enough to send to the author, not a wall of text
+    const text = (error instanceof Error ? error.stack || `${error}` : String(error)).slice(0, 500);
+    this._panelErrors = new Map(this._panelErrors).set(name, { text, opened });
+    this.notifyUpdate();
+  }
+
+  // `onlyOpened`: the panel opened well, which says nothing about one that could not be loaded
+  clearPanelError(name: string, onlyOpened = false) {
+    const error = this._panelErrors.get(name);
+    if (!error || (onlyOpened && !error.opened)) return;
+    this._panelErrors = new Map(this._panelErrors);
+    this._panelErrors.delete(name);
+    this.notifyUpdate();
+  }
+
   setHasLoaderUpdate(hasUpdate: boolean) {
     this._hasLoaderUpdate = hasUpdate;
     this.notifyUpdate();
@@ -154,6 +179,8 @@ interface DeckyStateContext extends PublicDeckyState {
   setVersionInfo(versionInfo: VerInfo): void;
   setIsLoaderUpdating(hasUpdate: boolean): void;
   setActivePlugin(name: string): void;
+  setPanelError(name: string, error: unknown, opened?: boolean): void;
+  clearPanelError(name: string, onlyOpened?: boolean): void;
   setPluginOrder(pluginOrder: string[]): void;
   setDisabledPlugins(disabled: DisabledPlugin[]): void;
   setSortPlugins(sortPlugins: boolean): void;
@@ -193,6 +220,8 @@ export const DeckyStateContextProvider: FC<Props> = ({ children, deckyState }) =
   const setIsLoaderUpdating = deckyState.setIsLoaderUpdating.bind(deckyState);
   const setVersionInfo = deckyState.setVersionInfo.bind(deckyState);
   const setActivePlugin = deckyState.setActivePlugin.bind(deckyState);
+  const setPanelError = deckyState.setPanelError.bind(deckyState);
+  const clearPanelError = deckyState.clearPanelError.bind(deckyState);
   const closeActivePlugin = deckyState.closeActivePlugin.bind(deckyState);
   const setPluginOrder = deckyState.setPluginOrder.bind(deckyState);
   const setDisabledPlugins = deckyState.setDisabledPlugins.bind(deckyState);
@@ -205,6 +234,8 @@ export const DeckyStateContextProvider: FC<Props> = ({ children, deckyState }) =
         setIsLoaderUpdating,
         setVersionInfo,
         setActivePlugin,
+        setPanelError,
+        clearPanelError,
         closeActivePlugin,
         setPluginOrder,
         setDisabledPlugins,

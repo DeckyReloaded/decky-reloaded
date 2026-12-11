@@ -92,8 +92,9 @@ made harmless.
   `logs` when they are empty;
 - with `remove_data`: these three folders with their content.
 
-Files a plugin wrote elsewhere are only known to the plugin (`_uninstall`). The question in the uninstall window comes
-with the new panel (stage 1c); until then the argument is never set and nothing the user could miss is deleted.
+With `remove_data` the route fails when something could not be deleted; without it, it answers as in Decky. The question is in the
+uninstall window: [uninstall-and-broken.md](uninstall-and-broken.md). Files a plugin wrote elsewhere are only known to the plugin
+(`_uninstall`).
 
 ### Where a plugin came from
 

@@ -77,6 +77,11 @@
             "update_other": "Update {{count}} plugins"
         }
     },
+    "PanelCrashed": {
+        "desc": "The plugin may still work in the background. The error itself is in the settings: Plugins, then Information in the plugin's menu.",
+        "disable": "Turn the plugin off",
+        "retry": "Try again"
+    },
     "PluginCard": {
         "plugin_ai": {
             "no": "AI: no",
@@ -201,6 +206,8 @@
     "PluginListLabel": {
         "disabled": "Plugin disabled",
         "hidden": "Hidden from the quick access menu",
+        "panel_broken": "Does not work: its panel cannot be loaded",
+        "panel_error": "Its panel showed an error",
         "restarting": "Crashed, starting again…",
         "restarting_in": "Crashed, starting again in {{seconds}} s",
         "stopped": "Stopped after {{count}} crashes. Reload it from the … menu"
@@ -265,6 +272,12 @@
         "updates_only": "Updates: {{source}}",
         "version_gone": "The source no longer has version {{version}}",
         "zip": "ZIP file"
+    },
+    "PluginUninstall": {
+        "elsewhere": "Files the plugin saved elsewhere stay.",
+        "incomplete": "{{name}} was not uninstalled completely",
+        "kept": "Off: they are kept for when you install it again.",
+        "remove_data": "Also delete its settings, data and logs ({{size}})"
     },
     "PluginView": {
         "disabled_one": "1 plugin is disabled",

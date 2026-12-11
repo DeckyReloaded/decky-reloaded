@@ -26,6 +26,8 @@ use crate::requests::Call;
 use crate::routes::RouteError;
 use crate::ws::reply;
 
+/// The folders in the loader's home where every plugin has one of its own, which an update and an uninstall keep.
+const DATA: [&str; 3] = ["settings", "data", "logs"];
 const DECKY_STORE: &str = "https://plugins.deckbrew.xyz/plugins";
 /// What a plugin's entry in loader.json is removed from when the plugin is.
 const NAME_LISTS: [&str; 4] = [
@@ -239,6 +241,23 @@ impl Installer {
                     lock(&me.manager.processes.frontend).finish(id, token, reply(id, Ok(found)));
                 });
             }
+            // the size of what uninstalling keeps; null: there is nothing
+            ("drl/plugin_data", [Value::String(name)]) => {
+                let name = name.clone();
+                tokio::task::spawn_blocking(move || {
+                    let folder = installed::find(&me.manager.plugins_dir(), &name);
+                    let home = me.manager.home();
+                    let sizes = folder
+                        .iter()
+                        .flat_map(|folder| DATA.map(|kind| size_of(&home.join(kind).join(folder))));
+                    let size = sizes.flatten().reduce(|a, b| a + b);
+                    lock(&me.manager.processes.frontend).finish(
+                        id,
+                        token,
+                        reply(id, Ok(json!(size))),
+                    );
+                });
+            }
             ("drl/update_sources", []) => {
                 tokio::task::spawn_blocking(move || {
                     let sources = me.update_sources();
@@ -272,10 +291,12 @@ impl Installer {
                 }
                 let plugin = name.clone();
                 self.manager.queue(name, async move {
-                    if let Err(e) = me.uninstall(&plugin, remove_data).await {
-                        eprintln!("core: {plugin} was not uninstalled: {e}");
+                    let done = me.uninstall(&plugin, remove_data).await;
+                    if let Err(e) = &done {
+                        eprintln!("core: {plugin} was not uninstalled completely: {e}");
                     }
-                    answer(Ok(())); // as in Decky; the plugin's place in the panel shows it
+                    // without the data as in Decky; the plugin's place in the panel shows it
+                    answer(if remove_data { done } else { Ok(()) });
                 });
             }
             _ => return false,
@@ -678,7 +699,8 @@ impl Installer {
             eprintln!("core: cannot write the settings of {name}: {e}");
         }
         let home = self.manager.home();
-        for kind in ["settings", "data", "logs"] {
+        let mut left = vec![];
+        for kind in DATA {
             let dir = home.join(kind).join(&folder);
             let removed = match remove_data {
                 true => remove(&dir),
@@ -687,10 +709,13 @@ impl Installer {
             if let Err(e) = removed
                 && e.kind() != io::ErrorKind::NotFound
             {
-                eprintln!("core: cannot remove {}: {e}", dir.display());
+                left.push(format!("cannot remove {}: {e}", dir.display()));
             }
         }
-        Ok(())
+        match left.is_empty() {
+            true => Ok(()),
+            false => Err(left.join("; ")),
+        }
     }
 }
 
@@ -715,6 +740,17 @@ fn came_from(request: &Request, before: Option<&Value>) -> Option<(Value, Value)
         Some(before) => Some((artifact, before["source"].clone())),
         None => (!file).then_some((artifact, Value::Null)),
     }
+}
+
+/// Of all files in `path`, without following links; `None`: there are none.
+fn size_of(path: &Path) -> Option<u64> {
+    let found = fs::symlink_metadata(path).ok()?;
+    if !found.is_dir() {
+        return Some(found.len());
+    }
+    let entries = fs::read_dir(path).ok()?.flatten();
+    let sizes = entries.filter_map(|entry| size_of(&entry.path()));
+    sizes.reduce(|a, b| a + b)
 }
 
 /// Removes a folder or a link to one, never what the link points to.

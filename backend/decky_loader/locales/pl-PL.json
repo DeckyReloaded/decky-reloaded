@@ -89,6 +89,11 @@
             "update_other": "Zaktualizuj {{count}} pluginów"
         }
     },
+    "PanelCrashed": {
+        "desc": "Plugin może dalej działać w tle. Treść błędu jest w ustawieniach: Pluginy, a w menu pluginu Informacje.",
+        "disable": "Wyłącz plugin",
+        "retry": "Spróbuj ponownie"
+    },
     "PluginCard": {
         "plugin_ai": {
             "no": "AI: nie",
@@ -225,6 +230,8 @@
     "PluginListLabel": {
         "disabled": "Plugin wyłączony",
         "hidden": "Ukryty w menu szybkiego dostępu",
+        "panel_broken": "Nie działa: nie można załadować panelu",
+        "panel_error": "Panel pokazał błąd",
         "restarting": "Padł, uruchamiam ponownie…",
         "restarting_in": "Padł, uruchamiam ponownie za {{seconds}} s",
         "stopped": "Zatrzymany po {{count}} awariach. Przeładuj w menu „…”"
@@ -291,6 +298,12 @@
         "updates_only": "Aktualizacje: {{source}}",
         "version_gone": "Źródło nie ma już wersji {{version}}",
         "zip": "plik ZIP"
+    },
+    "PluginUninstall": {
+        "elsewhere": "Pliki, które plugin zapisał gdzie indziej, zostaną.",
+        "incomplete": "{{name}}: nie wszystko usunięto",
+        "kept": "Wyłączone: zostaną na wypadek ponownej instalacji.",
+        "remove_data": "Usuń też ustawienia, dane i logi ({{size}})"
     },
     "PluginView": {
         "disabled_few": "{{count}} pluginy są wyłączone",

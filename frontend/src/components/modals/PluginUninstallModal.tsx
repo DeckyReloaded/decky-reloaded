@@ -1,5 +1,8 @@
-import { ConfirmModal, Spinner } from '@decky/ui';
-import { FC, useState } from 'react';
+import { ConfirmModal, Spinner, ToggleField } from '@decky/ui';
+import { filesize } from 'filesize';
+import { FC, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { FaExclamationCircle } from 'react-icons/fa';
 
 import { uninstallPlugin } from '../../plugin';
 import { DeckyState } from '../DeckyState';
@@ -22,12 +25,32 @@ const PluginUninstallModal: FC<PluginUninstallModalProps> = ({
   closeModal,
 }) => {
   const [uninstalling, setUninstalling] = useState<boolean>(false);
+  // Bytes in its settings, data and logs; null: there are none, or it is not known yet
+  const [size, setSize] = useState<number | null>(null);
+  const [removeData, setRemoveData] = useState<boolean>(false);
+  const { t } = useTranslation();
+
+  useEffect(() => {
+    DeckyBackend.call<[string], number | null>('drl/plugin_data', name)
+      .then(setSize)
+      .catch((e) => console.error(`Could not look for the data of ${name}`, e));
+  }, [name]);
+
   return (
     <ConfirmModal
       closeModal={closeModal}
       onOK={async () => {
         setUninstalling(true);
-        await uninstallPlugin(name);
+        try {
+          await (removeData ? uninstallPlugin(name, true) : uninstallPlugin(name));
+        } catch (e) {
+          console.error(`${name} was not uninstalled completely`, e);
+          DeckyPluginLoader.toaster.toast({
+            title: t('PluginUninstall.incomplete', { name }),
+            body: e instanceof Error ? e.message : `${e}`,
+            icon: <FaExclamationCircle />,
+          });
+        }
         deckyState.setDisabledPlugins(deckyState.publicState().disabledPlugins.filter((d) => d.name !== name));
         // uninstalling a plugin resets the hidden setting for it server-side
         // we invalidate here so if you re-install it, you won't have an out-of-date hidden filter
@@ -46,6 +69,18 @@ const PluginUninstallModal: FC<PluginUninstallModalProps> = ({
       strOKButtonText={buttonText}
     >
       {description}
+      {size !== null && (
+        <div style={{ marginTop: '12px' }}>
+          <ToggleField
+            label={t('PluginUninstall.remove_data', { size: filesize(size, { standard: 'jedec', round: 0 }) })}
+            description={removeData ? t('PluginUninstall.elsewhere') : t('PluginUninstall.kept')}
+            checked={removeData}
+            disabled={uninstalling}
+            bottomSeparator="none"
+            onChange={setRemoveData}
+          />
+        </div>
+      )}
     </ConfirmModal>
   );
 };

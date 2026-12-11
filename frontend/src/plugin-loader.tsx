@@ -576,6 +576,7 @@ class PluginLoader extends Logger {
   public doDisablePlugin(name: string, version?: string) {
     const plugin = this.plugins.find((plugin) => plugin.name === name);
     if (plugin == undefined && version == undefined) return;
+    this.deckyState.clearPanelError(name);
 
     plugin?.onDismount?.();
     this.plugins = this.plugins.filter((p) => p !== plugin);
@@ -587,6 +588,7 @@ class PluginLoader extends Logger {
   }
 
   public unloadPlugin(name: string, skipStateUpdate: boolean = false) {
+    this.deckyState.clearPanelError(name);
     const plugin = this.plugins.find((plugin) => plugin.name === name);
     plugin?.onDismount?.();
     this.plugins = this.plugins.filter((p) => p !== plugin);
@@ -710,6 +712,7 @@ class PluginLoader extends Logger {
       if (e === timeoutException) throw timeoutException;
 
       this.error(`Error loading plugin ${getPluginDisplayName(name, version)}`, e);
+      this.deckyState.setPanelError(name, e);
 
       const TheError: FC<{}> = () => (
         <PanelSection>

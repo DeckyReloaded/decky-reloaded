@@ -996,10 +996,22 @@ async fn installs_updates_and_uninstalls() {
             let dir = core.dir.join(kind).join(folder);
             std::fs::create_dir_all(&dir).unwrap();
             if !file.is_empty() {
-                std::fs::write(dir.join(file), "").unwrap();
+                std::fs::write(dir.join(file), "12345").unwrap();
             }
         }
     }
+    #[cfg(unix)]
+    {
+        let big = core.dir.join("big");
+        std::fs::write(&big, "x".repeat(99999)).unwrap();
+        std::os::unix::fs::symlink(&big, core.dir.join("data/kept/link")).unwrap();
+        page.route(38, "drl/plugin_data", json!(["Kept"])).await;
+        let size = page.until_answer(38).await.1["result"].as_u64().unwrap();
+        assert!((10..9999).contains(&size), "{size}");
+        std::fs::remove_file(core.dir.join("data/kept/link")).unwrap();
+    }
+    page.route(39, "drl/plugin_data", json!(["New One"])).await;
+    assert_eq!(page.until_answer(39).await.1["result"], Value::Null);
     let host = agree(core, 1);
     page.route(40, "utilities/uninstall_plugin", json!(["Off", true]))
         .await;

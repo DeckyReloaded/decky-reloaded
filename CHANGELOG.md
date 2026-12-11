@@ -51,8 +51,12 @@ All notable changes to DeckyReloaded, newest first.
 - A public list of harmful plugins: one that is on it cannot be installed, and an installed one is turned off once, with a notification that
   says why. The loader only reads the list and sends nothing.
 
+- The uninstall window can also delete the plugin's settings, data and logs, and says how much that is. Off by default.
+- The plugin list says when a plugin's panel cannot be loaded or showed an error; "Information" has the error, to send to the author.
+
 ### 🔧 Changed
 
+- A plugin whose panel fails when it is opened stays on; its panel says so, with a button to try again and one to turn it off. Before, the loader turned such a plugin off.
 - A plugin is updated from the source that has its newest version, and from the one it was installed from when several have it. Only files
   of the same author count.
 - Installing from a ZIP file or an address moved to the general settings, without developer mode. The warning is in the install window.

@@ -99,7 +99,7 @@ class ErrorBoundaryHook extends Logger {
       }
       // yoinked from valve error boundary
       if (this.state.error && this.props.errorKey == this.state.lastErrorKey) {
-        if (this.props._deckyContained) hook.noteContainedCrash(this.state.error);
+        if (this.props._deckyContained) hook.noteContainedCrash(this.state.error, this.props._deckyOnCrash);
         else if (hook.recoverFromPluginCrash(this)) return null;
         const store = Object.getPrototypeOf(this)?.constructor?.sm_ErrorReportingStore || errorReportingStore;
 
@@ -147,11 +147,12 @@ class ErrorBoundaryHook extends Logger {
   }
 
   /** A crash inside UI a plugin added through the loader API: it stays there, the log says whose it was. */
-  private noteContainedCrash(error: ValveReactErrorInfo) {
+  private noteContainedCrash(error: ValveReactErrorInfo, onCrash?: (error: unknown) => void) {
     if (this.crashActions.has(error)) return;
     this.crashActions.set(error, 'show');
     const [source] = getLikelyErrorSourceFromValveReactError(error);
     this.warn(`UI added by ${source} crashed and was contained`, error?.error);
+    if (onCrash) sleep(0).then(() => onCrash(error?.error)); // not during render
   }
 
   private async recover(action: CrashAction, plugin: string, boundary: any) {

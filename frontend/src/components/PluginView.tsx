@@ -1,15 +1,23 @@
-import { ButtonItem, ErrorBoundary, Focusable, PanelSection, PanelSectionRow, joinClassNames } from '@decky/ui';
+import { ButtonItem, Focusable, PanelSection, PanelSectionRow, joinClassNames } from '@decky/ui';
 import { vrDashboardClasses } from '@decky/ui-esm';
-import { FC, useMemo } from 'react';
+import { FC, PropsWithChildren, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaBan, FaEyeSlash } from 'react-icons/fa';
 
 import { useDeckyState } from './DeckyState';
 import NotificationBadge from './NotificationBadge';
+import PanelCrashed from './PanelCrashed';
+import PluginBoundary from './PluginBoundary';
 import { useQuickAccessVisible } from './QuickAccessVisibleState';
 import SafeModeBox from './SafeModeBox';
 import TitleView from './TitleView';
 import UpdateBanner from './UpdateBanner';
+
+// Its effect runs only when the whole panel was drawn.
+const Opened: FC<PropsWithChildren<{ onOpened(): void }>> = ({ children, onOpened }) => {
+  useEffect(onOpened, []);
+  return <>{children}</>;
+};
 
 const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
   const {
@@ -22,9 +30,12 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
     sortPlugins,
     setActivePlugin,
     closeActivePlugin,
+    setPanelError,
+    clearPanelError,
   } = useDeckyState();
   const visible = useQuickAccessVisible();
   const { t } = useTranslation();
+  const [attempt, setAttempt] = useState(0); // another key draws the panel from the start
 
   const pluginList = useMemo(() => {
     console.log('updating PluginView after changes');
@@ -56,7 +67,21 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
       >
         <TitleView />
         <div style={{ paddingTop: '16px', overflowY: vr ? 'auto' : undefined }}>
-          <ErrorBoundary>{(visible || activePlugin.alwaysRender) && activePlugin.content}</ErrorBoundary>
+          <PluginBoundary
+            key={attempt}
+            onCrash={(error) => setPanelError(activePlugin.name, error, true)}
+            fallback={
+              <PanelCrashed
+                name={activePlugin.name}
+                onRetry={() => setAttempt(attempt + 1)}
+                onDisabled={closeActivePlugin}
+              />
+            }
+          >
+            {(visible || activePlugin.alwaysRender) && (
+              <Opened onOpened={() => clearPanelError(activePlugin.name, true)}>{activePlugin.content}</Opened>
+            )}
+          </PluginBoundary>
         </div>
       </Focusable>
     );

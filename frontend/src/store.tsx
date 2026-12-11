@@ -80,6 +80,7 @@ export async function saveSources(list: SourceEntry[]): Promise<void> {
 }
 
 const LIST_CACHE_MS = 5 * 60 * 1000;
+const LIST_TIMEOUT_MS = 30 * 1000;
 const listCache = new Map<string, { time: number; list: Promise<SourcePlugin[]> }>();
 
 async function fetchSource(source: SourceEntry, query: string, force: boolean) {
@@ -91,7 +92,8 @@ async function fetchSource(source: SourceEntry, query: string, force: boolean) {
   const list = (async () => {
     const headers: Record<string, string> = {};
     if (deckyApi) headers['X-Decky-Version'] = (await window.DeckyPluginLoader.updateVersion()).current;
-    const response = await fetch(url, { method: 'GET', headers });
+    // a server that takes the question and never answers must not hold up the other lists
+    const response = await fetch(url, { method: 'GET', headers, signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
     if (!response.ok) throw new StoreRequestError(response.status);
     const plugins = parseSource(await response.json(), source.url);
     nameHubRepos(plugins, localStorage);

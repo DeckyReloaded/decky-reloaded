@@ -292,6 +292,13 @@ impl Manager {
         state.list.iter().map(|(p, _)| p.clone()).collect()
     }
 
+    /// The plugins the panel loads.
+    pub(crate) fn turned_on(&self) -> Vec<String> {
+        let state = lock(&self.state);
+        let on = state.list.iter().filter(|(_, off)| !off);
+        on.map(|(p, _)| p.name.clone()).collect()
+    }
+
     /// The name of the plugin loaded from `folder`.
     pub(crate) fn name_of(&self, folder: &str) -> Option<String> {
         let state = lock(&self.state);
@@ -301,10 +308,13 @@ impl Manager {
 
     /// Loads the plugin in `folder`, also one that runs already. Problems are only logged, as in Decky.
     async fn load(&self, folder: &str, why: Why) {
-        let plugin = match installed::read(&self.plugins_dir(), folder) {
-            Ok(plugin) => plugin,
-            Err(e) => return eprintln!("core: Could not load {folder}: {e}"),
-        };
+        if let Err(e) = self.try_load(folder, why).await {
+            eprintln!("core: Could not load {folder}: {e}");
+        }
+    }
+
+    async fn try_load(&self, folder: &str, why: Why) -> Result<(), String> {
+        let plugin = installed::read(&self.plugins_dir(), folder)?;
         let name = plugin.name.clone();
         let disabled = self.is_off(&name);
         let loaded = {
@@ -313,26 +323,26 @@ impl Manager {
             found.map(|(p, _)| p.changed)
         };
         if why == Why::FileChanged && loaded == Some(plugin.changed) {
-            return; // installed or reloaded just now
+            return Ok(()); // installed or reloaded just now
         }
         if why == Why::FileChanged && !disabled && !plugin.debug && loaded.is_some() {
-            return eprintln!(
+            eprintln!(
                 "core: Plugin {name} is already loaded and has requested to not be re-loaded"
             );
+            return Ok(());
         }
         if why != Why::Crashed {
             self.forget_crashes(&name);
         }
         // Changed files may be the work of a program the plugin started to update itself.
         let clean = why != Why::FileChanged;
-        if let Err(e) = self.run(&plugin, !disabled, clean).await {
-            return eprintln!("core: Could not load {folder}: {e}");
-        }
+        self.run(&plugin, !disabled, clean).await?;
         let args = json!([name, plugin.version, plugin.load_type, true, 15000]);
         self.put(plugin, disabled);
         if !disabled {
             self.event("loader/import_plugin", args);
         }
+        Ok(())
     }
 
     pub(crate) async fn disable(&self, name: &str) -> Result<(), RouteError> {
@@ -344,15 +354,14 @@ impl Manager {
             disabled.push(name.into());
             s.set("disabled_plugins", disabled.into()).map(|()| true)
         });
-        if !settings_result(changed)? {
+        let changed = settings_result(changed)?;
+        let was_on = {
+            let mut state = lock(&self.state);
+            let found = state.list.iter_mut().find(|(p, _)| p.name == name);
+            found.is_some_and(|(_, disabled)| !std::mem::replace(disabled, true))
+        };
+        if !changed && !was_on {
             return Ok(());
-        }
-        if let Some((_, disabled)) = lock(&self.state)
-            .list
-            .iter_mut()
-            .find(|(p, _)| p.name == name)
-        {
-            *disabled = true;
         }
         self.end(name, true).await;
         self.let_go(name);
@@ -395,11 +404,7 @@ impl Manager {
 
     /// Steam failed again and again: ends every plugin and holds it back.
     pub async fn enter_safe_mode(&self) {
-        let running: Vec<String> = {
-            let state = lock(&self.state);
-            let on = state.list.iter().filter(|(_, off)| !off);
-            on.map(|(p, _)| p.name.clone()).collect()
-        };
+        let running = self.turned_on();
         if !self.safe_mode.hold(&running) {
             return;
         }
@@ -436,6 +441,13 @@ impl Manager {
                 disabled.push(name.into());
                 s.set("disabled_plugins", disabled.into())
             }))?;
+        }
+        if let Some(name) = except {
+            // the user may have turned it on by now
+            let (me, plugin) = (self.clone(), name.to_owned());
+            self.queue(name, async move {
+                let _ = me.disable(&plugin).await;
+            });
         }
         for name in self.safe_mode.release_all() {
             if let Some(folder) = self.folder(&name)
@@ -749,8 +761,14 @@ impl Manager {
             }
             state.restarts.remove(name);
         }
-        if let Some(folder) = self.folder(name) {
-            self.load(&folder, Why::Crashed).await;
+        let Some(folder) = self.folder(name) else {
+            return;
+        };
+        if let Err(e) = self.try_load(&folder, Why::Crashed).await {
+            eprintln!("core: Could not load {folder}: {e}");
+            // it is not going to be tried again by itself
+            let crashes = lock(&self.state).supervisor.crashes(name);
+            self.states.stopped(name, crashes);
         }
     }
 }

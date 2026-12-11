@@ -7,6 +7,7 @@ Type=simple
 User=root
 Restart=always
 KillMode=process
+OOMPolicy=continue
 TimeoutStopSec=15
 ExecStart=/var/lib/decky-reloaded/app/drl-core
 WorkingDirectory=/var/lib/decky-reloaded

@@ -84,6 +84,8 @@ export class DeckyState {
   setPlugins(plugins: Plugin[]) {
     this._plugins = plugins;
     this._installedPlugins = [...plugins, ...this._disabledPlugins];
+    // loaded again: its new panel; gone: the list
+    this._activePlugin = plugins.find((plugin) => plugin.name === this._activePlugin?.name) ?? null;
     this.notifyUpdate();
   }
 

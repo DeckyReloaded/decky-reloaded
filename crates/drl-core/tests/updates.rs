@@ -90,6 +90,7 @@ struct Loader {
     server: String,
     front: WebSocketStream<TcpStream>,
     calls: i64,
+    place: Place,
     /// Keeps the channel open.
     _host: UnixStream,
 }
@@ -150,7 +151,7 @@ printf '%s\n' \"$@\" >> {}
             steady: 2,
             patience: 3,
         };
-        let routes = drl_core::routes::Routes::new(dir.clone()).with_updates(Some(place));
+        let routes = drl_core::routes::Routes::new(dir.clone()).with_updates(Some(place.clone()));
         let (listener, socket) = drl_core::host::bind(&dir).unwrap();
         tokio::spawn(drl_core::host::serve(listener, routes.manager()));
         let core = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -164,7 +165,7 @@ printf '%s\n' \"$@\" >> {}
         tokio::time::sleep(Duration::from_millis(50)).await;
 
         let mut s = TcpStream::connect(addr).await.unwrap();
-        let upgrade = b"GET /ws?auth=t HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+        let upgrade = b"GET /ws?auth=t HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
         s.write_all(upgrade).await.unwrap();
         read_head(&mut s).await;
         Self {
@@ -173,6 +174,7 @@ printf '%s\n' \"$@\" >> {}
             server,
             front: WebSocketStream::from_raw_socket(s, Role::Client, None).await,
             calls: 0,
+            place,
             _host: host,
         }
     }
@@ -351,6 +353,37 @@ async fn a_version_that_does_not_start_is_replaced_by_the_old_one() {
         let (_, answer) = me.call("drl/failed_update", json!([])).await;
         assert_eq!(answer["result"], expected);
     }
+}
+
+/// The old program comes back and the service starts, whatever else fails.
+#[tokio::test]
+async fn starts_the_old_version_also_without_its_service_file() {
+    let mut me = with_release("no-unit", "broken", "python-2").await;
+    me.call("updater/check_for_updates", json!([])).await;
+    me.call("updater/do_update", json!([])).await;
+    let old = me.dir.join("decky-reloaded.service.prev");
+    std::fs::remove_file(&old).unwrap();
+    std::fs::create_dir(&old).unwrap();
+    me.watch().await;
+    assert_eq!(me.installed()[0], "core v1");
+    let [asked, unit] = me.read(["systemctl.log", "etc/decky-reloaded.service"]);
+    assert!(asked.ends_with("daemon-reload\nstart\ndecky-reloaded\n"));
+    assert!(unit.starts_with("[Service]"));
+}
+
+#[tokio::test]
+async fn a_version_is_on_trial_only_for_a_while() {
+    let mut me = with_release("trial", "core v2", "python-1").await;
+    assert!(!me.place.on_trial());
+    me.call("updater/check_for_updates", json!([])).await;
+    me.call("updater/do_update", json!([])).await;
+    assert!(me.place.on_trial());
+    let earlier = std::process::Command::new("touch")
+        .args(["-h", "-d", "20 minutes ago"])
+        .arg(me.dir.join("app"))
+        .status();
+    assert!(earlier.unwrap().success());
+    assert!(!me.place.on_trial());
 }
 
 #[tokio::test]

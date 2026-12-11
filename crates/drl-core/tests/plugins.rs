@@ -187,7 +187,7 @@ impl Core {
 
     async fn frontend(&self) -> Frontend {
         let mut s = TcpStream::connect(self.addr).await.unwrap();
-        s.write_all(b"GET /ws?auth=x HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
+        s.write_all(b"GET /ws?auth=x HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
             .await
             .unwrap();
         read_head(&mut s).await;
@@ -660,7 +660,7 @@ async fn the_token_only_once_all_plugins_are_started() {
     let mut core = Core::start_in("token", &["A"]).await;
     let get = async |addr| {
         let mut s = TcpStream::connect(addr).await.unwrap();
-        let request = b"GET /auth/token HTTP/1.1\r\nHost: x\r\nOrigin: https://steamloopback.host\r\nConnection: close\r\n\r\n";
+        let request = b"GET /auth/token HTTP/1.1\r\nHost: localhost\r\nOrigin: https://steamloopback.host\r\nConnection: close\r\n\r\n";
         s.write_all(request).await.unwrap();
         let mut answer = String::new();
         let _ = timeout(Duration::from_secs(1), s.read_to_string(&mut answer)).await;
@@ -806,6 +806,34 @@ async fn safe_mode_holds_plugins_back_until_they_are_turned_on() {
     assert_eq!(core.disabled(), json!(["D", "B"]));
     core.asks_nothing().await;
     assert!(!core.dir.join(".safe-mode").exists());
+
+    // the one at fault was turned on by hand before
+    let manager = core.manager.clone();
+    let entered = tokio::spawn(async move { manager.enter_safe_mode().await });
+    for _ in 0..2 {
+        let stop = core.asked().await;
+        core.done(&stop).await;
+    }
+    entered.await.unwrap();
+    front
+        .route(8, "utilities/enable_plugin", json!(["A"]))
+        .await;
+    let start = core.asked_to_start("A").await;
+    core.done(&start).await;
+    front.route(9, "drl/leave_safe_mode", json!(["A"])).await;
+    let mut asked = vec![];
+    for _ in 0..2 {
+        let msg = core.asked().await;
+        let name = match msg["type"] == "stop" {
+            true => core.name_of(&msg["pid"]).as_str().unwrap().to_owned(),
+            false => msg["name"].as_str().unwrap().to_owned(),
+        };
+        asked.push(format!("{} {name}", msg["type"].as_str().unwrap()));
+        core.done(&msg).await;
+    }
+    asked.sort();
+    assert_eq!(asked, ["start C", "stop A"]);
+    assert_eq!(core.disabled(), json!(["D", "B", "A"]));
 }
 
 #[tokio::test]
@@ -1136,7 +1164,7 @@ async fn old_utilities_with_named_arguments() {
     let mut s = TcpStream::connect(core.addr).await.unwrap();
     let body = r#"{"key": "a", "default": 0}"#;
     let request = format!(
-        "POST /methods/get_setting HTTP/1.1\r\nHost: x\r\nX-Decky-Auth: x\r\nConnection: close\r\n\
+        "POST /methods/get_setting HTTP/1.1\r\nHost: localhost\r\nX-Decky-Auth: x\r\nConnection: close\r\n\
          Content-Length: {}\r\n\r\n{body}",
         body.len()
     );
@@ -1180,7 +1208,7 @@ async fn files_of_plugins_and_nothing_else() {
             ""
         };
         let request = format!(
-            "GET {path} HTTP/1.1\r\nHost: x\r\nX-Decky-Auth: x\r\nConnection: close\r\n{range}\r\n"
+            "GET {path} HTTP/1.1\r\nHost: localhost\r\nX-Decky-Auth: x\r\nConnection: close\r\n{range}\r\n"
         );
         s.write_all(request.as_bytes()).await.unwrap();
         let mut answer = String::new();

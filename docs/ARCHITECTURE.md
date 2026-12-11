@@ -25,6 +25,10 @@ systemd (decky-reloaded.service, root)
   loader over `ws://127.0.0.1:1337/ws` (protocol in CONTRACT.md §3.2).
 - `drl-core` starts the host it was packed with; `drl-core -- python3.14 backend/drl_host.py` starts another one (tests).
 
+**Who may ask the loader.** Every program on the device may: `/auth/token` gives the token to all, as in Decky, and plugins count on it. Web
+pages may not: other origins cannot read the answers, and a request whose `Host` is neither an address nor `localhost` is refused
+(`is_local` in `lib.rs`), so a page cannot get around that with a name of its own (DNS rebinding).
+
 ## What is in Rust
 
 | Piece | Where | Notes |
@@ -32,7 +36,7 @@ systemd (decky-reloaded.service, root)
 | Public port | `crates/drl-core/src/lib.rs` | |
 | The panel's connection `/ws` and `/auth/token` | `ws.rs`, `lib.rs` | no permessage-deflate: [design/steam.md](design/steam.md) |
 | `utilities/ping` | `routes.rs` | |
-| `utilities/settings/get`, `utilities/settings/set` | `routes.rs`, crate `drl-settings` | `loader.json` is read again before every use: people and plugins change it too |
+| `utilities/settings/get`, `utilities/settings/set` | `routes.rs`, crate `drl-settings` | `loader.json` is read again before every use: people and plugins change it too. A broken one is kept as `loader.json.broken` |
 | `utilities/filepicker_ls` | `filepicker.rs` | odd argument types count as in Python; a name that is not UTF-8 is listed but cannot be picked |
 | `utilities/get_user_info` | `host_user.rs` | the user is guessed from `/etc/passwd` like in Decky |
 | `drl/plugin_states`, event `drl/plugin_state` | `supervisor.rs` | new API, DRL only |
@@ -50,7 +54,7 @@ systemd (decky-reloaded.service, root)
 | `drl/save_report`: the crash screen's report as a file (new API) | `report.rs` | [design/crash-screen.md](design/crash-screen.md) |
 | `updater/*`, the check every 6 hours, going back when a new version does not start, `drl/failed_update` (new API) | `updater.rs` | the whole program is replaced at once: [design/installer.md](design/installer.md) |
 | Steam's window (CDP): loading the panel, `execute_in_tab`, CSS, tab ids, module scopes, React DevTools | `steam.rs` | [design/steam.md](design/steam.md) |
-| Files of the panel and of plugins: `/frontend`, `/static`, `/locales`, `/plugins/*` | `files.rs` | cannot leave the folder they name, unlike in Decky: [design/steam.md](design/steam.md) |
+| Files of the panel and of plugins: `/frontend`, `/static`, `/locales`, `/plugins/*` | `files.rs` | a request cannot leave the folder it names, unlike in Decky; links can, but not to files only root may read: [design/steam.md](design/steam.md) |
 | `/fetch`, `utilities/http_request` | `requests.rs`, `net.rs` | HTTPS with `rustls` and `graviola`: [design/installer.md](design/installer.md). Needs a CPU with AVX2 and ADX |
 | Remote debugging, SSH, `utilities/restart_webhelper`, `close_cef_socket` | `system.rs` | only with systemd |
 | `utilities/_call_legacy_utility`, `POST /methods/*` | `legacy.rs`, `routes.rs` | old utilities with named arguments |
@@ -78,5 +82,5 @@ Next steps: the table in [design/plugin-host.md](design/plugin-host.md).
 | Real plugins on Decky and on DeckyReloaded, sandboxed ([design/full-compat-test.md](design/full-compat-test.md)) | `tests/compat/full.py` | `scripts/dev/full-compat.sh`, before a stage checkpoint |
 | Python host and installer unit tests | `tests/backend/`, `tests/installer/` | `scripts/dev/test-backend.sh`, CI |
 | Core unit and integration tests | `crates/*/src`, `crates/drl-core/tests/` | `scripts/dev/check-rust.sh`, CI |
-| Frontend | `frontend/tests/` | `pnpm test` (not in CI yet) |
+| Frontend | `frontend/tests/` | `pnpm test`, CI |
 | Startup, memory and call latency measurements | `scripts/measure-loader.py`, results in `docs/measurements/` | on a device |

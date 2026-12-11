@@ -34,6 +34,7 @@ pub mod ws;
 
 use std::convert::Infallible;
 use std::sync::Arc;
+use std::time::Duration;
 
 use bytes::Bytes;
 use http_body_util::combinators::BoxBody;
@@ -43,7 +44,7 @@ use hyper::header::{self, HeaderMap, HeaderName};
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode};
-use hyper_util::rt::TokioIo;
+use hyper_util::rt::{TokioIo, TokioTimer};
 use tokio::net::TcpListener;
 
 pub(crate) type Body = BoxBody<Bytes, hyper::Error>;
@@ -58,11 +59,22 @@ const HOP_BY_HOP: [HeaderName; 6] = [
     header::TRANSFER_ENCODING,
 ];
 
+/// A connection that asks for nothing this long is closed, as in Decky (aiohttp's keep-alive).
+const IDLE: Duration = Duration::from_secs(75);
+
 /// Serves connections from `listener` until the task is dropped.
-pub async fn serve(listener: TcpListener, routes: routes::Routes) -> std::io::Result<()> {
+pub async fn serve(listener: TcpListener, routes: routes::Routes) -> Infallible {
     let routes = Arc::new(routes);
     loop {
-        let (stream, _) = listener.accept().await?;
+        let stream = match listener.accept().await {
+            Ok((stream, _)) => stream,
+            Err(e) => {
+                // e.g. too many open files, when a program leaves its connections open: no reason to stop the plugins
+                eprintln!("core: cannot accept a connection: {e}");
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                continue;
+            }
+        };
         // most messages are small, and without it one sent right after another waits for the receiver's delayed ACK
         // (about 40 ms)
         let _ = stream.set_nodelay(true);
@@ -70,6 +82,8 @@ pub async fn serve(listener: TcpListener, routes: routes::Routes) -> std::io::Re
         tokio::spawn(async move {
             let service = service_fn(move |req| answer(routes.clone(), req));
             if let Err(e) = http1::Builder::new()
+                .timer(TokioTimer::new())
+                .header_read_timeout(IDLE)
                 .serve_connection(TokioIo::new(stream), service)
                 .with_upgrades()
                 .await
@@ -85,6 +99,9 @@ async fn answer(
     routes: Arc<routes::Routes>,
     req: Request<Incoming>,
 ) -> Result<Response<Body>, Infallible> {
+    if !is_local(req.headers().get(header::HOST)) {
+        return Ok(plain(StatusCode::FORBIDDEN, "Forbidden"));
+    }
     if req.uri().path() == "/ws" && req.headers().contains_key(header::UPGRADE) {
         if !routes.may_connect(req.uri().query()) {
             return Ok(plain(StatusCode::FORBIDDEN, "Forbidden"));
@@ -121,6 +138,23 @@ fn auth_token(routes: &routes::Routes, headers: &HeaderMap) -> Option<Response<B
     *resp.body_mut() = full(token.into());
     requests::allow_steam(resp.headers_mut(), headers.get(header::ORIGIN).cloned());
     Some(resp)
+}
+
+/// Whether the loader was asked for by an address or as `localhost`. Any other name may be a web page's own that its
+/// DNS server points at this device (DNS rebinding): the browser would let that page read the token.
+fn is_local(host: Option<&header::HeaderValue>) -> bool {
+    let Some(host) = host else {
+        return true; // not a browser
+    };
+    let Ok(host) = host.to_str() else {
+        return false;
+    };
+    let name = match host.rsplit_once(':') {
+        Some((name, port)) if port.bytes().all(|b| b.is_ascii_digit()) => name,
+        _ => host,
+    };
+    let address = name.trim_start_matches('[').trim_end_matches(']');
+    name.eq_ignore_ascii_case("localhost") || address.parse::<std::net::IpAddr>().is_ok()
 }
 
 async fn legacy_method(

@@ -161,7 +161,9 @@ fn respond(wanted: &Wanted, method: &Method, headers: &HeaderMap) -> Option<Resp
         }
         Kind::Bundle => {
             // Python opens it as text, which makes every line end `\n`
-            let text = fs::read_to_string(&path).ok()?;
+            let mut text = String::new();
+            let mut file = open(&wanted.folder, &path).ok()?;
+            file.read_to_string(&mut text).ok()?;
             let text = text.replace("\r\n", "\n").replace('\r', "\n");
             let mut response = Response::new(full(text.into()));
             let script = HeaderValue::from_static("application/javascript; charset=utf-8");
@@ -209,7 +211,7 @@ fn respond(wanted: &Wanted, method: &Method, headers: &HeaderMap) -> Option<Resp
             return Some(response);
         }
     };
-    let mut opened = match File::open(&file) {
+    let mut opened = match open(&wanted.folder, &file) {
         Ok(file) => file,
         Err(e) => return status(refusal(&e)),
     };
@@ -232,6 +234,27 @@ fn respond(wanted: &Wanted, method: &Method, headers: &HeaderMap) -> Option<Resp
         *response.body_mut() = streamed(opened, length);
     }
     Some(response)
+}
+
+/// A link may lead out of the folder, but not to what only root may read: `data` is the user's, and these files are
+/// sent to everyone on this device.
+fn open(folder: &Path, path: &Path) -> std::io::Result<File> {
+    let file = File::open(path)?;
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::fd::AsRawFd;
+        use std::os::unix::fs::MetadataExt;
+        let meta = file.metadata()?;
+        if meta.uid() == 0 && meta.mode() & 0o004 == 0 {
+            let real = fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd()))?;
+            if !real.starts_with(fs::canonicalize(folder)?) {
+                return Err(ErrorKind::PermissionDenied.into());
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = folder;
+    Ok(file)
 }
 
 fn refusal(e: &std::io::Error) -> StatusCode {
@@ -546,6 +569,27 @@ mod tests {
             Some("..//etc/ż%zz")
         );
         assert_eq!(decoded("%ff"), None);
+    }
+
+    /// Run with `owners.rs`'s by scripts/dev/check-rust.sh.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "needs root"]
+    fn links_to_files_only_their_owners_may_read_are_refused() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let root = std::env::temp_dir().join(format!("drl-files-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let folder = root.join("data");
+        fs::create_dir_all(&folder).unwrap();
+        for (name, mode) in [("secret", 0o600), ("public", 0o644), ("data/own", 0o600)] {
+            fs::write(root.join(name), name).unwrap();
+            fs::set_permissions(root.join(name), fs::Permissions::from_mode(mode)).unwrap();
+        }
+        symlink(root.join("secret"), folder.join("a")).unwrap();
+        symlink(root.join("public"), folder.join("b")).unwrap();
+        let opened = ["a", "b", "own"].map(|name| open(&folder, &folder.join(name)).is_ok());
+        assert_eq!(opened, [false, true, true]);
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

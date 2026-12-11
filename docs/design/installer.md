@@ -58,7 +58,7 @@ goes away:
    cannot be moved in. Load the new one.
 
 What a crash leaves behind is cleaned up at the next start, before the plugins are listed: an old version whose
-replacement never arrived is put back.
+replacement never arrived (it is still in `new`) is put back.
 
 In Decky steps 1 to 3 partly come after 4: a wrong checksum or a lost connection during an update leaves the user
 without the plugin. A failure here leaves the old version installed and running.
@@ -74,7 +74,7 @@ The reasons are in English. They come after the user's yes: checking the file be
 `X-Decky-Version`: the store answers 426 to DeckyReloaded's 0.x.
 
 ZIP files, from the 1138 plugins of the full test: only "stored" and "deflate" are used; 37 have more than one folder at
-the top; some have names with a backslash, some have symbolic links. All as Python's `zipfile` does it: every top
+the top, but none has two plugins, so a ZIP with two is refused; some have names with a backslash, some have symbolic links. All as Python's `zipfile` does it: every top
 folder is unpacked, a backslash is part of the name, a link becomes a small text file, `..` and absolute paths are
 made harmless.
 
@@ -139,11 +139,12 @@ The new version cannot be trusted to watch itself, so the old core does it from 
 1. It restarts the service and asks it for `/auth/token` once a second.
 2. Ten answers in a row: the version works, and the one before is removed.
 3. systemd gave up on the service, or there were no ten answers in a row within about 90 s: it stops the service, puts
-   the link and the unit back, writes the version to `.update-failed` and starts the old one.
+   the link and the unit back, writes the version to `.update-failed` and starts the old one. An error on the way is logged, the
+   start is tried all the same.
 4. The panel asks `drl/failed_update` at its start. It answers with that version once, then removes the file.
 
 Not noticed: a release that answers but has a broken panel, and one that does not start because the device was turned off
-before the watching ended. Without `systemd-run` the service is just restarted.
+before the watching ended. Safe mode counts that one's starts again after 10 minutes. Without `systemd-run` the service is just restarted.
 
 `dist/decky-reloaded.sh` does the same when it updates an installed DeckyReloaded: back to the version before, and to
 Decky Loader only when that one does not start either.

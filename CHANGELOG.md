@@ -99,6 +99,28 @@ All notable changes to DeckyReloaded, newest first.
 
 - The screen after Steam crashed several times in a row is there again, and Steam restarts after it. It looked for Steam's window by an old
   name, so nothing happened.
+- Sorting the store by downloads or date works for plugins that are in several sources. Only 12 of 1168 had a number before, because the
+  source shown first often has none. Plugins no source knows a number or date for come last.
+- A web page can no longer take over the loader by pointing its own name at the device (DNS rebinding). The loader only answers when it is
+  asked by an address or as `localhost`.
+- A ZIP with a second plugin in it is refused. The install window only told about one, and the other was installed without a question, also
+  with root.
+- A damaged settings file of the loader is kept as `loader.json.broken`. Before, the next change of a setting replaced it, and the plugin order,
+  the hidden and the disabled plugins were gone.
+- Safe mode also starts when only Steam's window crashes and not all of Steam's browser, and when many plugins are installed.
+- A plugin that runs out of memory no longer takes down the loader and all other plugins with it.
+- A plugin that is turned off while its panel loads stays off. One that fails while it is turned off, updated or uninstalled no longer stays
+  in the menu.
+- After an update or a restart of a plugin its open panel is the new one.
+- The store offers the update, not "Installed", for a plugin older than all versions in the list, and after the install window was cancelled.
+- A source that takes the question and never answers no longer holds up the store and the search for updates.
+- The file picker says when a folder does not exist or cannot be opened. Before, the files of the last folder stayed. A slow or huge folder
+  no longer holds up the plugins.
+- A folder of the system that a link in `~/homebrew/data`, `settings` or `logs` leads to no longer becomes the user's, and files only root may
+  read are not sent through such links.
+- Switching from Decky Loader copies `~/homebrew` also when it, or a big folder in it, is a link, for example to an SD card. Before, both
+  loaders used the same files. A switch that was interrupted is put right the next time.
+- Going back after a failed update starts the loader also when the disk is full.
 - Dates and times in the file picker, the notifications and the store are written as in the panel's language.
 - The warning about a missing checksum also shows for plugins from a source, not only for some.
 - "Reinstall" says why when it cannot: the source is not answering or no longer has that version.

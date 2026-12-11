@@ -31,7 +31,7 @@ struct State {
     limit: Option<[u64; 3]>,
     /// The code to type at GitHub, and until when.
     code: Option<(String, Instant)>,
-    /// Counts the codes; an older one is not waited for any more.
+    /// Counts the attempts and cancels; an older attempt is not waited for any more.
     attempt: u64,
     /// Why the last attempt failed, as the panel's texts name it.
     failure: Option<&'static str>,
@@ -110,6 +110,11 @@ impl Github {
         if lock(&self.state).token.is_some() {
             return Ok(self.value());
         }
+        let attempt = {
+            let mut state = lock(&self.state);
+            state.attempt += 1;
+            state.attempt
+        };
         let form = format!("client_id={CLIENT_ID}");
         let answer = self.sign_in(client, "login/device/code", form).await?;
         let got = answer.json();
@@ -119,13 +124,15 @@ impl Github {
         };
         let valid = Duration::from_secs(got["expires_in"].as_u64().unwrap_or(900).min(3600));
         let until = Instant::now() + valid;
-        let attempt = {
+        {
             let mut state = lock(&self.state);
-            state.attempt += 1;
+            if state.attempt != attempt {
+                drop(state);
+                return Ok(self.value()); // the window was closed before the code came
+            }
             state.code = Some((code.to_owned(), until));
             state.failure = None;
-            state.attempt
-        };
+        }
         let interval = got["interval"].as_u64().unwrap_or(5);
         let (me, client, device) = (self.clone(), client.clone(), device.to_owned());
         tokio::spawn(async move {
@@ -607,6 +614,24 @@ mod tests {
         let (url, ..) = fake(vec![("404 Not Found", "{}".into())]).await;
         let (github, _dir) = github("no-code", &url);
         assert!(github.connect(&Client::new()).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_code_that_comes_after_cancelling_is_not_shown() {
+        let (url, _, asked) = fake(vec![code(), token()]).await;
+        let (github, _dir) = github("early", &url);
+        let connecting = {
+            let github = github.clone();
+            tokio::spawn(async move { github.connect(&Client::new()).await })
+        };
+        while lock(&github.state).attempt == 0 {
+            tokio::task::yield_now().await;
+        }
+        github.cancel();
+        let shown = connecting.await.unwrap().unwrap();
+        assert_eq!(shown["code"], Value::Null);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(lock(&asked).len(), 1);
     }
 
     #[tokio::test]

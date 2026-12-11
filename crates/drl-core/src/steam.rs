@@ -34,6 +34,8 @@ const SHARED_CONTEXT: [&str; 4] = [
 ];
 /// Steam's window ending again within this time is one more crash in a row.
 const CRASH_LOOP: Duration = Duration::from_secs(60);
+/// How long the panel may take for each plugin when it loads them one by one: a second of waiting and the loading.
+const ONE_BY_ONE: Duration = Duration::from_secs(3);
 /// After this many more crashes in a row the plugins are held back (safe mode); one more gets the loader's fallback script,
 /// the last before it gives up.
 const CRASHES_BEFORE_FALLBACK: u32 = 2;
@@ -265,7 +267,7 @@ impl Steam {
                 };
                 *lock(&me.main) = None;
                 let since = match ended {
-                    Ended::Detached | Ended::Restarted => continue,
+                    Ended::Restarted => continue,
                     Ended::Closed => Instant::now(),
                     Ended::Hung(since) => {
                         eprintln!("core: Steam's window hangs, restarting it");
@@ -278,7 +280,8 @@ impl Steam {
                         return stop_loader().await;
                     }
                 };
-                let in_a_row = crashes.one_more(since, Instant::now());
+                let plugins = me.manager.turned_on().len() as u32;
+                let in_a_row = crashes.one_more(since, Instant::now(), plugins);
                 me.manager.safe_mode.set_careful(in_a_row > 0);
                 if in_a_row == CRASHES_BEFORE_FALLBACK {
                     me.manager.enter_safe_mode().await;
@@ -319,7 +322,7 @@ impl Steam {
                 }
                 Some("Inspector.detached") => {
                     eprintln!("core: Steam's window asked to be left alone");
-                    return Ended::Detached;
+                    return Ended::Closed; // also when only the window crashed and not all of Steam's browser
                 }
                 _ => {}
             }
@@ -411,7 +414,6 @@ enum Ask {
 
 #[derive(PartialEq)]
 enum Ended {
-    Detached,
     Closed,
     /// The loader restarted it.
     Restarted,
@@ -429,8 +431,13 @@ struct Crashes {
 
 impl Crashes {
     /// `since`: when the window stopped working, `now`: when it was over.
-    fn one_more(&mut self, since: Instant, now: Instant) -> u32 {
-        let soon = |last| since.duration_since(last) < CRASH_LOOP;
+    fn one_more(&mut self, since: Instant, now: Instant, plugins: u32) -> u32 {
+        // after a crash the panel loads the plugins one by one, and the last one may be the bad one
+        let loading = match self.in_a_row {
+            0 => Duration::ZERO,
+            _ => ONE_BY_ONE * plugins,
+        };
+        let soon = |last| since.duration_since(last) < CRASH_LOOP + loading;
         self.in_a_row = match self.last.is_some_and(soon) {
             true => self.in_a_row + 1,
             false => 0,
@@ -663,12 +670,19 @@ mod tests {
         let mut crashes = Crashes::default();
         let mut hung = |since, now| {
             let at = |seconds| start + Duration::from_secs(seconds);
-            crashes.one_more(at(since), at(now))
+            crashes.one_more(at(since), at(now), 0)
         };
         let mut at = |seconds| hung(seconds, seconds);
         assert_eq!([at(0), at(30), at(89), at(200), at(201)], [0, 1, 2, 0, 1]);
         // the minute until it counts as hung is not time it worked
         assert_eq!([hung(300, 361), hung(370, 431), hung(500, 561)], [0, 1, 0]);
+        // with 40 plugins the panel takes a while to come to the bad one
+        let mut crashes = Crashes::default();
+        let mut at = |seconds| {
+            let at = start + Duration::from_secs(seconds);
+            crashes.one_more(at, at, 40)
+        };
+        assert_eq!([at(0), at(50), at(200), at(400)], [0, 1, 2, 0]);
     }
 
     #[tokio::test]

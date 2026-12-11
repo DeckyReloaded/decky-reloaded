@@ -497,9 +497,11 @@ impl Installer {
         self.manager
             .event("loader/plugin_download_start", json!([name]));
         self.progress(5, "start");
+        let too_old = "the question is too old, start again";
         let checked = match &waiting.checked {
+            Checked::Ready(_, since) if since.elapsed() > PATIENCE => return Err(too_old.into()),
             Checked::Ready(stage, _) => Some(read_file(&stage.zip().to_string_lossy()).await?),
-            Checked::Expired => return Err("the question is too old, start again".into()),
+            Checked::Expired => return Err(too_old.into()),
             Checked::No | Checked::Refused(_) => None,
         };
         let zip = match request.artifact.strip_prefix("file://") {
@@ -806,7 +808,7 @@ pub(crate) fn check_hash(data: &[u8], expected: &str) -> Result<String, String> 
 #[derive(Debug)]
 pub(crate) struct Refusal(pub(crate) &'static str, pub(crate) String);
 
-/// The folder of the plugin that was asked for. Version "dev": the only plugin there is, whatever its name. The errors
+/// The folder of the only plugin in `dir`, which must be the one asked for unless the version is "dev". The errors
 /// are for someone who picked a wrong or badly packed ZIP.
 pub(crate) fn plugin_folder(dir: &Path, name: &str, version: &str) -> Result<String, Refusal> {
     let mut folders = installed::folders(dir);
@@ -828,17 +830,16 @@ pub(crate) fn plugin_folder(dir: &Path, name: &str, version: &str) -> Result<Str
         };
         return Err(Refusal(code, text.into()));
     }
-    let folder = if version != "dev" {
-        installed::find(dir, name).ok_or_else(|| {
-            let text = format!("there is no plugin called \"{name}\" in the ZIP");
-            Refusal("other_plugin", text)
-        })?
-    } else if folders.len() == 1 {
-        folders.remove(0)
-    } else {
+    // the window tells about one plugin, so no other may come with it
+    if folders.len() > 1 {
         let text = "there is more than one plugin in the ZIP";
         return Err(Refusal("several_plugins", text.into()));
-    };
+    }
+    if version != "dev" && installed::find(dir, name).is_none() {
+        let text = format!("there is no plugin called \"{name}\" in the ZIP");
+        return Err(Refusal("other_plugin", text));
+    }
+    let folder = folders.remove(0);
     // GitHub offers the source code next to the real download
     let plugin = dir.join(&folder);
     if plugin.join("src").is_dir() && !plugin.join("dist/index.js").is_file() {
@@ -1022,8 +1023,11 @@ fn put_back(old: &Path, plugins: &Path) {
 pub fn clean_up(plugins: &Path) {
     for entry in fs::read_dir(plugins).into_iter().flatten().flatten() {
         if entry.file_name().to_string_lossy().starts_with(STAGE) {
-            put_back(&entry.path().join("old"), plugins);
-            drop(Stage(entry.path()));
+            let stage = Stage(entry.path());
+            // else the new version is in its place, maybe in a folder of another name
+            if stage.new_dir().is_dir() && !installed::folders(&stage.new_dir()).is_empty() {
+                put_back(&stage.old_dir(), plugins);
+            }
         }
     }
 }
@@ -1135,6 +1139,7 @@ mod tests {
         assert_eq!(find("file name", "dev").as_deref(), Ok("p"));
         unpack(&zip_of(&[("q/plugin.json", plugin)]), &dir).unwrap();
         assert!(find("file name", "dev").is_err());
+        assert!(find("Real Name", "1.0").is_err());
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1216,6 +1221,7 @@ mod tests {
         // killed between the two steps
         let stage = Stage::new(&dir, 7).unwrap();
         fs::rename(dir.join("new-name"), stage.old_dir().join("new-name")).unwrap();
+        put(".drl-install-7/new/newer-name");
         std::mem::forget(stage);
         clean_up(&dir);
         assert_eq!(
@@ -1223,6 +1229,13 @@ mod tests {
             ["extra/file", "new-name/plugin.json", "other/plugin.json"]
         );
         assert!(!dir.join(".drl-install-7").exists());
+
+        // killed after the second
+        let stage = Stage::new(&dir, 8).unwrap();
+        put(".drl-install-8/old/older-name");
+        std::mem::forget(stage);
+        clean_up(&dir);
+        assert!(!dir.join("older-name").exists() && !dir.join(".drl-install-8").exists());
         let _ = fs::remove_dir_all(&dir);
     }
 

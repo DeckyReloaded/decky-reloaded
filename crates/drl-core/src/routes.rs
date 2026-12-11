@@ -55,10 +55,10 @@ fn github_error(message: String) -> RouteError {
 
 type Answer = Pin<Box<dyn Future<Output = Result<Value, RouteError>> + Send>>;
 
-/// For what reads many files. `null` when it failed.
-fn blocking(read: impl FnOnce() -> Value + Send + 'static) -> Answer {
-    let reading = tokio::task::spawn_blocking(read);
-    Box::pin(async { Ok(reading.await.unwrap_or_default()) })
+/// For what reads or writes files: a slow disk or a network folder must not hold up the plugins' messages.
+fn blocking(work: impl FnOnce() -> Result<Value, RouteError> + Send + 'static) -> Answer {
+    let working = tokio::task::spawn_blocking(work);
+    Box::pin(async { working.await.unwrap_or(Ok(Value::Null)) })
 }
 
 impl Routes {
@@ -127,7 +127,7 @@ impl Routes {
             #[cfg(target_os = "linux")]
             ("drl/memory", []) => {
                 let plugins = self.manager.running();
-                return Some(blocking(move || crate::memory::usage(&plugins)));
+                return Some(blocking(move || Ok(crate::memory::usage(&plugins))));
             }
             ("drl/disk", []) => {
                 let mut folders = self.updater.folders();
@@ -135,8 +135,25 @@ impl Routes {
                 folders.extend(DATA.map(|kind| self.manager.home().join(kind)));
                 return Some(blocking(move || {
                     let sizes = folders.iter().filter_map(|folder| size_of(folder));
-                    sizes.sum::<u64>().into()
+                    Ok(sizes.sum::<u64>().into())
                 }));
+            }
+            ("drl/save_report", [Value::String(time), Value::String(text)]) => {
+                let plugins = self.manager.call("loader/get_plugins", &[]);
+                let plugins = plugins.and_then(Result::ok).unwrap_or_default();
+                let logs = self.manager.home().join("logs");
+                let (time, text) = (time.clone(), text.clone());
+                return Some(blocking(move || {
+                    let saved = report::save(&logs, &time, &text, &plugins);
+                    let path = saved.map_err(RouteError::io)?;
+                    Ok(path.to_string_lossy().into())
+                }));
+            }
+            ("utilities/filepicker_ls", args) => {
+                let query = filepicker::parse(args)?;
+                let home = || host_user::home(&host_user::name()?);
+                let path = query.path.clone().or_else(home)?;
+                return Some(blocking(move || filepicker::list(&query, &path)));
             }
             ("drl/github_connect", []) => {
                 let (github, client) = (self.updater.github.clone(), self.client.clone());
@@ -270,29 +287,13 @@ impl Routes {
             ("utilities/ping", []) => Some(Ok(Value::from("pong"))),
             ("drl/blocked_plugins", []) => Some(Ok(self.installer.blocklist.news())),
             ("drl/github", []) => Some(Ok(self.updater.github.value())),
-            ("drl/save_report", [Value::String(time), Value::String(text)]) => {
-                let plugins = self.manager.call("loader/get_plugins", &[]);
-                let plugins = plugins.and_then(Result::ok).unwrap_or_default();
-                let logs = self.manager.home().join("logs");
-                let saved = report::save(&logs, time, text, &plugins);
-                Some(match saved {
-                    Ok(path) => Ok(path.to_string_lossy().into()),
-                    Err(e) => Err(RouteError {
-                        name: "OSError",
-                        message: e.to_string(),
-                    }),
-                })
-            }
             ("drl/plugin_states", []) => Some(Ok(self.manager.states.all())),
             ("utilities/get_user_info", []) => {
                 let user = host_user::name()?;
                 let home = host_user::home(&user)?;
                 Some(Ok(serde_json::json!({"username": user, "path": home})))
             }
-            ("utilities/filepicker_ls", args) => {
-                let query = filepicker::parse(args)?;
-                filepicker::list(&query, || host_user::home(&host_user::name()?))
-            }
+
             ("utilities/settings/get", [Value::String(key), default]) => {
                 let found = |s: &mut Settings| Ok(s.get(key).unwrap_or(default).clone());
                 Some(settings_result(self.manager.settings(found)))

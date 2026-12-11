@@ -30,7 +30,7 @@ async fn upgrade(core: SocketAddr, token: &str) -> (TcpStream, String) {
     let mut s = TcpStream::connect(core).await.unwrap();
     s.set_nodelay(true).unwrap();
     let request = format!(
-        "GET /ws?auth={token} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
+        "GET /ws?auth={token} HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
          Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Extensions: permessage-deflate\r\n\r\n"
     );
     s.write_all(request.as_bytes()).await.unwrap();
@@ -102,4 +102,34 @@ async fn plugin_state_changes_reach_the_frontend_as_events() {
         message(&mut ws).await,
         json!({"type": 5, "event": "drl/plugin_state", "args": ["A", {"state": "stopped", "crashes": 4}]})
     );
+}
+
+/// A web page whose name its DNS server points at this device asks with that name.
+#[tokio::test]
+async fn only_this_device_gets_the_token() {
+    let (core, _) = start("host").await;
+    for (host, local) in [
+        ("127.0.0.1:1337", true),
+        ("localhost:1337", true),
+        ("LOCALHOST", true),
+        ("[::1]:1337", true),
+        ("192.168.0.7:1337", true),
+        ("evil.example:1337", false),
+        ("localhost.evil.example", false),
+        ("127.0.0.1.evil.example:1337", false),
+    ] {
+        for path in ["/auth/token", "/ws?auth=good", "/plugins/A/data/x"] {
+            let mut s = TcpStream::connect(core).await.unwrap();
+            let request =
+                format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+            s.write_all(request.as_bytes()).await.unwrap();
+            let mut answer = String::new();
+            s.read_to_string(&mut answer).await.unwrap();
+            let refused = answer.ends_with("\r\n\r\nForbidden");
+            assert!(local || refused, "{host} {path}: {answer}");
+            if path == "/plugins/A/data/x" {
+                assert_ne!(refused, local, "{host}: {answer}");
+            }
+        }
+    }
 }

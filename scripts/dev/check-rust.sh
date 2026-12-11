@@ -28,7 +28,7 @@ MSYS_NO_PATHCONV=1 wsl.exe -e bash -c "$script" < "$list" || failed+=("tests (Li
 user=$(MSYS_NO_PATHCONV=1 wsl.exe -e whoami | tr -d '\r')
 owners=$(grep -E '/drl_core-[0-9a-f]{16}$' "$list" | MSYS_NO_PATHCONV=1 wsl.exe -u root -e \
     env UNPRIVILEGED_USER="$user" bash -c 'while IFS= read -r t; do "$t" --ignored owners 2>&1; done')
-echo "$owners" | grep -q "ok. 1 passed" || { echo "$owners"; failed+=("owners (Linux, root)"); }
+echo "$owners" | grep -q "ok. 2 passed" || { echo "$owners"; failed+=("owners (Linux, root)"); }
 rm -f "$list"
 
 cargo deny check 2>&1 | tail -1 | grep -q "advisories ok, bans ok, licenses ok, sources ok" || failed+=("cargo deny")

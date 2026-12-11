@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   typecheck:
     name: Run type checkers
@@ -34,7 +37,7 @@ jobs:
       - name: Install TypeScript dependencies
         working-directory: frontend
         run: |
-          npm i -g pnpm
+          npm i -g pnpm@10
           pnpm i --frozen-lockfile
 
       - name: Run pyright (Python)
@@ -47,3 +50,7 @@ jobs:
       - name: Run tsc (TypeScript)
         working-directory: frontend
         run: pnpm run typecheck
+
+      - name: Run the panel's tests
+        working-directory: frontend
+        run: pnpm test

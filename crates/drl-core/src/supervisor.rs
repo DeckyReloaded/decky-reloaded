@@ -42,6 +42,11 @@ impl Supervisor {
         })
     }
 
+    /// How often the plugin crashed within the window.
+    pub fn crashes(&self, name: &str) -> usize {
+        self.exits.get(name).map_or(0, Vec::len)
+    }
+
     /// The user reloaded the plugin or turned it back on: count from zero.
     pub fn forget(&mut self, name: &str) {
         self.exits.remove(name);

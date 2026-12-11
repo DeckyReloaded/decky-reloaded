@@ -107,7 +107,7 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
       >
         {visible && <UsageLine />}
         <SafeModeBox />
-        <UpdateBanner />
+        {visible && <UpdateBanner />}
         <PanelSection>
           {pluginList.map(({ name, icon }) => (
             <PanelSectionRow key={name}>

@@ -104,10 +104,7 @@ async fn main() -> ExitCode {
     let host_pid = child.id().map(|id| nix::unistd::Pid::from_raw(id as i32));
 
     let code = tokio::select! {
-        res = drl_core::serve(listener, routes) => {
-            stop(&mut child, &manager).await;
-            fail(&format!("server stopped: {}", res.err().map_or_else(String::new, |e| e.to_string())))
-        }
+        never = drl_core::serve(listener, routes) => match never {},
         status = child.wait() => {
             let code = status.ok().and_then(|s| s.code()).unwrap_or(1);
             eprintln!("core: the Python host exited with {code}");

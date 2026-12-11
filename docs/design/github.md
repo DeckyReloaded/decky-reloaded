@@ -34,8 +34,8 @@ cannot write, star, or see private repositories.
 - Only in the core, in `/var/lib/decky-reloaded/github.json`, owner root, mode 0600. The panel never gets it: it shares its page with the
   plugins. The panel gets the account's name and the number of questions left.
 - It is sent only to `https://api.github.com`, also after a redirect, and never written to the log.
-- A plugin with root can read every file of the system, this one too. It would get what is public anyway, the account's name, and the right
-  to use up the 5000 questions.
+- A plugin with root can read every file of the system, this one too. Other programs on the device can become root through the loader's
+  open token. They would get what is public anyway, the account's name, and the right to use up the 5000 questions.
 
 ## How it works
 

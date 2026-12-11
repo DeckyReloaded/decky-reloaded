@@ -12,6 +12,7 @@ import {
   detectFormat,
   fetchHubRelease,
   findSourcePlugin,
+  installKind,
   firstRelease,
   mergePlugins,
   nameHubRepos,
@@ -23,7 +24,7 @@ import {
   repoPlugin,
   resolveSources,
   selectHubRelease,
-  sortPlugins,
+  sortEntries,
   sourceLabel,
   sourcesToSetting,
   storeEntries,
@@ -225,16 +226,50 @@ test('installed plugins are found by DeckyHub alias', () => {
   assert.equal(findSourcePlugin(plugins, 'Other'), undefined);
 });
 
-test('sorts merged plugins by name', () => {
-  const plugins = parseSource([storePlugin('b'), storePlugin('A'), storePlugin('c')], STORE);
-  assert.deepEqual(
-    sortPlugins(plugins, 'name', 'asc').map((p) => p.name),
-    ['A', 'b', 'c'],
+test('sorts the store by name', () => {
+  const entries = storeEntries(
+    [{ url: STORE, plugins: parseSource([storePlugin('b'), storePlugin('A'), storePlugin('c')], STORE) }],
+    [],
+    {},
   );
-  assert.deepEqual(
-    sortPlugins(plugins, 'name', 'desc').map((p) => p.name),
-    ['c', 'b', 'A'],
+  const names = (direction: string) => sortEntries(entries, 'name', direction).map((e) => e.plugin.name);
+  assert.deepEqual(names('asc'), ['A', 'b', 'c']);
+  assert.deepEqual(names('desc'), ['c', 'b', 'A']);
+});
+
+test('sorts by what any list knows about a plugin, unknown ones last', () => {
+  // DeckyHub is the first list and has no numbers: its entry is shown, the number comes from the other list
+  const hub = parseSource(
+    {
+      schemaVersion: 1,
+      apps: [
+        { id: 'rare', name: 'Rare', repo: 'me/rare' },
+        { id: 'unknown', name: 'Unknown', repo: 'me/unknown' },
+        { id: 'popular', name: 'Popular', repo: 'me/popular' },
+      ],
+    },
+    DECKYHUB_URL,
   );
+  const store = parseSource(
+    [
+      { ...storePlugin('Popular'), downloads: 1000, updated: '2026-01-01T00:00:00Z' },
+      { ...storePlugin('Rare'), downloads: 3, updated: '2026-12-01T00:00:00Z' },
+      { ...storePlugin('Other'), downloads: 50, updated: '2026-06-01T00:00:00Z' },
+    ],
+    STORE,
+  );
+  const entries = storeEntries(
+    [
+      { url: DECKYHUB_URL, plugins: hub },
+      { url: STORE, plugins: store },
+    ],
+    [],
+    {},
+  );
+  const names = (by: string, direction: string) => sortEntries(entries, by, direction).map((e) => e.plugin.name);
+  assert.deepEqual(names('downloads', 'desc'), ['Popular', 'Other', 'Rare', 'Unknown']);
+  assert.deepEqual(names('downloads', 'asc'), ['Rare', 'Other', 'Popular', 'Unknown']);
+  assert.deepEqual(names('date', 'desc'), ['Rare', 'Other', 'Popular', 'Unknown']);
 });
 
 test('sources: defaults, saved order, legacy custom store URL', () => {
@@ -719,4 +754,22 @@ test('the category of a plugin comes from whichever list has one', () => {
       ['Gamma', false, undefined],
     ],
   );
+});
+
+test('what installing a version means', () => {
+  const versions = ['v1.3.0', '1.2.0', '1.1.0'];
+  const kinds = (installed?: string, update?: string) => versions.map((v) => installKind(installed, versions, v, update));
+  assert.deepEqual(kinds(), ['INSTALL', 'INSTALL', 'INSTALL']);
+  assert.deepEqual(kinds('1.2.0', 'v1.3.0'), ['UPDATE', 'REINSTALL', 'DOWNGRADE']);
+  assert.deepEqual(kinds('1.3.0'), ['REINSTALL', 'DOWNGRADE', 'DOWNGRADE']);
+  // older than all the list keeps, and newer
+  assert.deepEqual(kinds('1.0.0', 'v1.3.0'), ['UPDATE', 'UPDATE', 'UPDATE']);
+  assert.deepEqual(kinds('2.0.0'), ['DOWNGRADE', 'DOWNGRADE', 'DOWNGRADE']);
+  // DeckyHub: before the release is looked up, and after that when the window was cancelled
+  assert.equal(installKind('1.0.0', [], undefined, 'v1.3.0'), 'UPDATE');
+  assert.equal(installKind('1.0.0', [], undefined, undefined), 'REINSTALL');
+  assert.equal(installKind('1.0.0', ['v1.3.0'], 'v1.3.0', 'v1.3.0'), 'UPDATE');
+  // versions that are no numbers: the list's order
+  assert.equal(installKind('beta', ['gamma', 'beta', 'alpha'], 'gamma', undefined), 'UPDATE');
+  assert.equal(installKind('beta', ['gamma', 'beta', 'alpha'], 'alpha', undefined), 'DOWNGRADE');
 });

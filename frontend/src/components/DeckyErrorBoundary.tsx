@@ -63,7 +63,7 @@ function text(key: CrashText, values?: Record<string, string | number>): string 
 }
 
 /** The backend may be what failed: a call that is never answered must not leave the screen without buttons. */
-function answered<T>(call: Promise<T>, seconds = 20): Promise<T> {
+export function answered<T>(call: Promise<T>, seconds = 20): Promise<T> {
   const late = sleep(seconds * 1000).then(() => {
     throw new Error(text('no_answer'));
   });

@@ -303,6 +303,7 @@ async fn connection(
 ) {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
+    let since = std::time::Instant::now();
     let stream = loop {
         if let Ok(stream) = tokio::net::UnixStream::connect(&socket).await {
             break stream;
@@ -310,7 +311,12 @@ async fn connection(
         if ended.load(Ordering::Relaxed) {
             return;
         }
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        // one that does not listen by now may never do it
+        let wait = match since.elapsed() < Duration::from_secs(10) {
+            true => Duration::from_millis(50),
+            false => Duration::from_secs(1),
+        };
+        tokio::time::sleep(wait).await;
     };
     let (read, mut write) = stream.into_split();
     let writing = async {

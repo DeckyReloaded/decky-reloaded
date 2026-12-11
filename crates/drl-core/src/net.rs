@@ -269,7 +269,7 @@ impl Client {
         // cookie jar once a plugin's login needs it
         let mut cookies: Vec<(String, String)> = vec![];
         let own = headers.remove(header::COOKIE);
-        let own = own.as_ref().and_then(|c| c.to_str().ok());
+        let mut own = own.as_ref().and_then(|c| c.to_str().ok());
         for _ in 0..=max_redirects.unwrap_or(0) {
             if let Some(login) = &url.login
                 && !headers.contains_key(header::AUTHORIZATION)
@@ -320,6 +320,7 @@ impl Client {
             }
             if (next.tls, &next.host, next.port) != (url.tls, &url.host, url.port) {
                 headers.remove(header::AUTHORIZATION);
+                own = None;
             }
             url = next;
         }

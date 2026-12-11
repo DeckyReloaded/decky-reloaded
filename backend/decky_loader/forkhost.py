@@ -35,7 +35,10 @@ class Host:
         self.clean: dict[int, dict[int, Program]] = {}  # the programs of those asked to end, to end with them
 
     def report(self, type: str, **fields: Any) -> None:
-        self.core.sendall((dumps({"type": type, **fields}, ensure_ascii=False) + "\n").encode())
+        try:
+            self.core.sendall((dumps({"type": type, **fields}, ensure_ascii=False) + "\n").encode())
+        except OSError:
+            pass  # the core is gone: `serve` notices and ends the plugins
 
     def start(self, msg: dict[str, Any]) -> None:
         plugin = SandboxedPlugin(msg["name"], False, msg["flags"], msg["file"], msg["folder"], msg["plugins"], msg["version"],
@@ -164,7 +167,10 @@ def serve(host: Host) -> None:
                 if key.fileobj is wakeup:
                     wakeup.recv(4096)
                     continue
-                data = host.core.recv(1 << 16)
+                try:
+                    data = host.core.recv(1 << 16)
+                except OSError:  # killed before it read everything
+                    data = b""
                 connected = bool(data)
                 *lines, buffer = (buffer + data).split(b"\n")
                 for line in lines:
@@ -180,10 +186,7 @@ def serve(host: Host) -> None:
                 wakeup.recv(4096)
             host.kill_late()
             for pid, name, code, expected in host.reap():
-                try:
-                    host.report("plugin_exited", name=name, pid=pid, code=code, expected=expected)
-                except OSError:
-                    pass  # the core is gone
+                host.report("plugin_exited", name=name, pid=pid, code=code, expected=expected)
 
 
 def handle(host: Host, msg: dict[str, Any]) -> None:

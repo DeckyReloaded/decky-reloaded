@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Github } from '../../hooks/useGithub';
 import { DisabledPlugin, InstallType, Plugin } from '../../plugin';
-import { Release, SourceList, versionFromTag } from '../../sources/sources';
+import { Release, SourceList, installKind, versionFromTag } from '../../sources/sources';
 import {
   GithubRateLimitError,
   SourcePlugin,
@@ -36,21 +36,14 @@ export function useStoreInstall({ storePlugin, installedPlugin, lists, otherAuth
   const installedIndex = versions.findIndex(
     (version) => !otherAuthor && versionFromTag(version.name) === installedPlugin?.version,
   );
-  const installType = otherAuthor
-    ? InstallType.OVERWRITE
-    : !installedPlugin
-      ? InstallType.INSTALL
-      : hubPending
-        ? update
-          ? InstallType.UPDATE
-          : InstallType.REINSTALL
-        : // This assumes index in options is inverse to update order (i.e. newer updates are first)
-          selected < installedIndex
-          ? InstallType.UPDATE
-          : selected === installedIndex
-            ? InstallType.REINSTALL
-            : InstallType.DOWNGRADE;
   const version: StorePluginVersion | undefined = versions[selected];
+  const kind = installKind(
+    installedPlugin && (installedPlugin.version ?? ''),
+    versions.map((v) => v.name),
+    hubPending ? undefined : version?.name ?? '',
+    update?.name,
+  );
+  const installType = otherAuthor ? InstallType.OVERWRITE : InstallType[kind];
 
   // `true`: the install window is open
   const install = async (): Promise<boolean> => {

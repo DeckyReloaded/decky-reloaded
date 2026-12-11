@@ -12,7 +12,8 @@ use crate::legacy::{python_repr, truthy};
 use crate::routes::RouteError;
 
 pub struct Query {
-    path: Option<String>,
+    /// `None`: the user's home folder.
+    pub path: Option<String>,
     include_files: bool,
     include_folders: bool,
     include_ext: Option<Vec<String>>,
@@ -81,19 +82,11 @@ struct Entry {
     created: f64,
 }
 
-/// `None`: the user has no home folder.
-pub fn list(q: &Query, home: impl FnOnce() -> Option<String>) -> Option<Result<Value, RouteError>> {
-    let path = match &q.path {
-        Some(p) => p.clone(),
-        None => home()?,
-    };
-    let dir = std::fs::canonicalize(&path).unwrap_or_else(|_| PathBuf::from(&path));
+pub fn list(q: &Query, path: &str) -> Result<Value, RouteError> {
+    let dir = std::fs::canonicalize(path).unwrap_or_else(|_| PathBuf::from(path));
     let mut files = vec![];
     let mut folders = vec![];
-    let items = match std::fs::read_dir(&dir) {
-        Ok(items) => items,
-        Err(e) => return Some(Err(python_error(&e, &dir))),
-    };
+    let items = std::fs::read_dir(&dir).map_err(|e| python_error(&e, &dir))?;
     for item in items {
         let Ok(item) = item else { continue };
         let full = item.path();
@@ -143,9 +136,7 @@ pub fn list(q: &Query, home: impl FnOnce() -> Option<String>) -> Option<Result<V
         .collect();
     let start = ((q.page - 1).saturating_mul(q.max)).min(all.len() as u64) as usize;
     let end = (q.page.saturating_mul(q.max)).min(all.len() as u64) as usize;
-    Some(Ok(
-        json!({"realpath": path, "files": all[start..end.max(start)], "total": all.len()}),
-    ))
+    Ok(json!({"realpath": path, "files": all[start..end.max(start)], "total": all.len()}))
 }
 
 /// The error as Python names and words it.
@@ -257,7 +248,7 @@ mod tests {
     }
 
     fn listed(q: &Query) -> Value {
-        let Some(Ok(list)) = list(q, || None) else {
+        let Ok(list) = list(q, q.path.as_deref().unwrap()) else {
             panic!("not listed")
         };
         list
@@ -360,7 +351,7 @@ mod tests {
             );
         }
         let _ = std::fs::remove_dir_all(&dir);
-        let Some(Err(e)) = list(&q, || None) else {
+        let Err(e) = list(&q, &dir.to_string_lossy()) else {
             panic!("the folder is gone")
         };
         assert_eq!(e.name, "FileNotFoundError");

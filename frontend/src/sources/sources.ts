@@ -555,25 +555,31 @@ export interface StoreEntry {
   repo?: string; // set when another entry has the same name: who writes it, whatever the list says
   installed?: string; // name of the installed plugin it is, or whose place it would take
   otherAuthor: boolean; // it would take the place of another author's plugin
-  category?: string; // its own, or from another list with the same plugin
+  // its own, or from another list with the same plugin
+  category?: string;
+  downloads?: number;
+  updated?: string;
 }
 
-// The category of a plugin, from whichever list has one for it.
-function categories(lists: SourcePlugin[][]): (plugin: SourcePlugin) => string | undefined {
+// What a list says about a plugin, from whichever list says it: DeckyHub has no downloads, most others no categories.
+function fromAnyList<K extends 'category' | 'downloads' | 'updated'>(
+  lists: SourcePlugin[][],
+  field: K,
+): (plugin: SourcePlugin) => SourcePlugin[K] {
   const byName = new Map<string, SourcePlugin>();
   const byRepo = new Map<string, SourcePlugin>();
   for (const plugin of lists.flat()) {
-    if (!plugin.category) continue;
+    if (plugin[field] === undefined) continue;
     const repo = pluginRepo(plugin)?.toLowerCase();
     if (repo && !byRepo.has(repo)) byRepo.set(repo, plugin);
     for (const name of keys(plugin)) if (!byName.has(name)) byName.set(name, plugin);
   }
   return (plugin) => {
-    if (plugin.category) return plugin.category;
+    if (plugin[field] !== undefined) return plugin[field];
     const repo = pluginRepo(plugin);
     const named = byName.get(nameKey(plugin.name));
-    if (named && !reposDiffer(repo, pluginRepo(named))) return named.category;
-    return repo && byRepo.get(repo.toLowerCase())?.category;
+    if (named && !reposDiffer(repo, pluginRepo(named))) return named[field];
+    return repo ? byRepo.get(repo.toLowerCase())?.[field] : undefined;
   };
 }
 
@@ -594,14 +600,16 @@ export function storeEntries(
     else if (source.state === 'found' && !source.moved) own.set(source.plugin, name);
   }
   const loaded = lists.map((list) => list.plugins ?? []);
-  const category = categories(loaded);
+  const category = fromAnyList(loaded, 'category');
+  const downloads = fromAnyList(loaded, 'downloads');
+  const updated = fromAnyList(loaded, 'updated');
   const merged = mergePlugins(loaded, [...own.keys()]);
   const times = new Map<string, number>();
   for (const plugin of merged) for (const key of new Set(keys(plugin))) times.set(key, (times.get(key) ?? 0) + 1);
   return merged.map((plugin) => {
     const repo = keys(plugin).some((key) => times.get(key)! > 1) ? pluginRepo(plugin) : undefined;
     const ownName = own.get(plugin);
-    const entry = { plugin, repo, category: category(plugin) };
+    const entry = { plugin, repo, category: category(plugin), downloads: downloads(plugin), updated: updated(plugin) };
     if (ownName) return { ...entry, installed: ownName, otherAuthor: false };
     const name = installed.find((n) => findSourcePlugin([plugin], n));
     if (!name) return { ...entry, otherAuthor: false };
@@ -611,19 +619,45 @@ export function storeEntries(
   });
 }
 
-export function sortPlugins(plugins: SourcePlugin[], by: string | null, direction: string | null): SourcePlugin[] {
-  if (!by) return plugins;
-  const num = (p: SourcePlugin) => (by === 'downloads' ? p.downloads ?? 0 : Date.parse(p.updated ?? '') || 0);
+// Plugins whose number or date no list knows go last in both directions.
+export function sortEntries(entries: StoreEntry[], by: string | null, direction: string | null): StoreEntry[] {
+  if (!by) return entries;
   const sign = direction === 'desc' ? -1 : 1;
-  return [...plugins].sort(
-    (a, b) =>
-      sign * (by === 'name' ? a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) : num(a) - num(b)),
-  );
+  const value = ({ downloads, updated }: StoreEntry) =>
+    (by === 'downloads' ? downloads : Date.parse(updated ?? '') || undefined) ?? sign * Infinity;
+  const byName = (a: StoreEntry, b: StoreEntry) =>
+    a.plugin.name.localeCompare(b.plugin.name, undefined, { sensitivity: 'base' });
+  return [...entries].sort((a, b) => {
+    if (by === 'name') return sign * byName(a, b);
+    const [x, y] = [value(a), value(b)];
+    return x === y ? byName(a, b) : sign * (x < y ? -1 : 1);
+  });
 }
 
 // "v1.2.3", "plugin-v1.2.3" -> "1.2.3"
 export function versionFromTag(tag: string): string {
   return tag.match(/\d+(?:\.\d+)+(?:-[0-9A-Za-z.-]+)?/)?.[0] ?? tag;
+}
+
+// What installing `chosen` means, as the names of `InstallType`. `versions`: the list's, the newest first; none chosen: the
+// newest release is only looked up on install. `update`: the newest version for the installed plugin.
+export function installKind(
+  installed: string | undefined,
+  versions: string[],
+  chosen: string | undefined,
+  update: string | undefined,
+): 'INSTALL' | 'REINSTALL' | 'UPDATE' | 'DOWNGRADE' {
+  if (installed === undefined) return 'INSTALL';
+  if (chosen === undefined) return update ? 'UPDATE' : 'REINSTALL';
+  const [version, current] = [chosen, installed].map(versionFromTag);
+  if (version === current) return 'REINSTALL';
+  if (update && versionFromTag(update) === version) return 'UPDATE';
+  // the installed one may be older than all the list has
+  const newer =
+    validate(version) && validate(current)
+      ? compare(version, current, '>')
+      : versions.indexOf(chosen) < versions.findIndex((v) => versionFromTag(v) === current);
+  return newer ? 'UPDATE' : 'DOWNGRADE';
 }
 
 // Picks the release and ZIP of a DeckyHub app from a GitHub /releases response.

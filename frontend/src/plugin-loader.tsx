@@ -38,7 +38,7 @@ import Toaster from './hooks/toaster';
 import VRDashboardBarHook from './hooks/vr-dashboard-bar';
 import Logger from './logger';
 import { NotificationService } from './notification-service';
-import { DisabledPlugin, InstallType, Plugin, PluginLoadType } from './plugin';
+import { InstallType, Plugin, PluginLoadType } from './plugin';
 import { blockReason } from './sources/sources';
 import { isEsmSteam, refreshSteamLookups, startFeature } from './steam-ui';
 import { deinitSteamFixes, initSteamFixes } from './steamfixes';
@@ -90,6 +90,9 @@ class PluginLoader extends Logger {
   private reloadLock: boolean = false;
   // stores a list of plugin names which requested to be reloaded
   private pluginReloadQueue: { name: string; version?: string; loadType: PluginLoadType }[] = [];
+  // The plugins being imported, or about to be. Unloading, disabling or importing one again takes it out or puts another
+  // object there: the import before then does not count any more.
+  private imports = new Map<string, { version?: string }>();
 
   private loaderUpdateToast?: ToastNotification;
   private pluginUpdateToast?: ToastNotification;
@@ -256,14 +259,14 @@ class PluginLoader extends Logger {
     const careful = await DeckyBackend.call<[], boolean>('drl/careful').catch(() => false);
     const plugins = await this.getPluginsFromBackend();
     const pluginLoadPromises = [];
-    const disabledPlugins: DisabledPlugin[] = [];
     const loadStart = performance.now();
-    for (const plugin of plugins) {
-      if (plugin.disabled) {
-        disabledPlugins.push({ name: plugin.name, version: plugin.version });
-        this.deckyState.setDisabledPlugins(disabledPlugins);
-      } else {
-        if (this.hasPlugin(plugin.name)) continue;
+    const disabled = plugins.filter((p) => p.disabled).map(({ name, version }) => ({ name, version }));
+    if (disabled.length) this.deckyState.setDisabledPlugins(disabled);
+    const enabled = plugins.filter((p) => !p.disabled && !this.hasPlugin(p.name));
+    for (const plugin of enabled) this.imports.set(plugin.name, plugin);
+    for (const plugin of enabled) {
+      // with `careful` this takes a while, and the user or the core may turn one off
+      if (this.imports.get(plugin.name) === plugin) {
         if (careful) await this.importAlone(plugin.name, plugin.version, plugin.load_type);
         else pluginLoadPromises.push(this.importPlugin(plugin.name, plugin.version, plugin.load_type, false));
       }
@@ -533,7 +536,16 @@ class PluginLoader extends Logger {
   public dismountAll() {
     for (const plugin of this.plugins) {
       this.log(`Dismounting ${getPluginDisplayName(plugin.name, plugin.version)}`);
-      plugin.onDismount?.();
+      this.dismount(plugin);
+    }
+  }
+
+  // A plugin that fails here must not stay in the menu, or keep its new version out
+  private dismount(plugin?: Plugin) {
+    try {
+      plugin?.onDismount?.();
+    } catch (e) {
+      this.error(`${plugin?.name} failed to clean up`, e);
     }
   }
 
@@ -575,22 +587,30 @@ class PluginLoader extends Logger {
   // `version`: a disabled plugin was updated and stays disabled
   public doDisablePlugin(name: string, version?: string) {
     const plugin = this.plugins.find((plugin) => plugin.name === name);
-    if (plugin == undefined && version == undefined) return;
+    const loading = this.imports.get(name) ?? this.pluginReloadQueue.find((plugin) => plugin.name === name);
+    if (plugin == undefined && loading == undefined && version == undefined) return;
+    this.forgetImports(name);
     this.deckyState.clearPanelError(name);
 
-    plugin?.onDismount?.();
+    this.dismount(plugin);
     this.plugins = this.plugins.filter((p) => p !== plugin);
     this.deckyState.setDisabledPlugins([
       ...this.deckyState.publicState().disabledPlugins.filter((d) => d.name !== name),
-      { name, version: version ?? plugin?.version },
+      { name, version: version ?? plugin?.version ?? loading?.version },
     ]);
     this.deckyState.setPlugins(this.plugins);
   }
 
+  private forgetImports(name: string) {
+    this.imports.delete(name);
+    this.pluginReloadQueue = this.pluginReloadQueue.filter((plugin) => plugin.name !== name);
+  }
+
   public unloadPlugin(name: string, skipStateUpdate: boolean = false) {
+    if (!skipStateUpdate) this.forgetImports(name); // else it is being imported again
     this.deckyState.clearPanelError(name);
     const plugin = this.plugins.find((plugin) => plugin.name === name);
-    plugin?.onDismount?.();
+    this.dismount(plugin);
     this.plugins = this.plugins.filter((p) => p !== plugin);
     if (!skipStateUpdate) this.deckyState.setPlugins(this.plugins);
   }
@@ -608,6 +628,9 @@ class PluginLoader extends Logger {
       return;
     }
 
+    const current = { version };
+    this.imports.set(name, current);
+    const wanted = () => this.imports.get(name) === current;
     try {
       if (useQueue) this.reloadLock = true;
       this.log(`Trying to load ${getPluginDisplayName(name, version)}`);
@@ -615,8 +638,12 @@ class PluginLoader extends Logger {
       this.unloadPlugin(name, true);
       const startTime = performance.now();
 
-      await this.importReactPlugin(name, version, loadType, timeoutMS);
+      await this.importReactPlugin(name, version, loadType, timeoutMS, wanted);
       const endTime = performance.now();
+      if (!wanted()) {
+        this.log(`${getPluginDisplayName(name, version)} was turned off or replaced while it was loading`);
+        return;
+      }
 
       this.deckyState.setDisabledPlugins(this.deckyState.publicState().disabledPlugins.filter((d) => d.name !== name));
       this.deckyState.setPlugins(this.plugins);
@@ -624,6 +651,7 @@ class PluginLoader extends Logger {
     } catch (e) {
       throw e;
     } finally {
+      if (wanted()) this.imports.delete(name);
       if (useQueue) {
         this.reloadLock = false;
         const nextPlugin = this.pluginReloadQueue.shift();
@@ -636,9 +664,10 @@ class PluginLoader extends Logger {
 
   private async importReactPlugin(
     name: string,
-    version?: string,
-    loadType: PluginLoadType = PluginLoadType.ESMODULE_V1,
-    timeoutMS?: number,
+    version: string | undefined,
+    loadType: PluginLoadType,
+    timeoutMS: number | undefined,
+    wanted: () => boolean,
   ) {
     let spExists = this.checkForSP();
     const timeoutException = new Error(
@@ -660,6 +689,7 @@ class PluginLoader extends Logger {
                 ]);
 
           const plugin_exports = await promise;
+          if (!wanted()) return;
           let plugin = plugin_exports.default();
 
           this.plugins.push({
@@ -695,6 +725,7 @@ class PluginLoader extends Logger {
             let plugin_export: (serverAPI: any) => Plugin = await eval(
               (await res.text()) + `\n//# sourceURL=decky://decky/legacy_plugin/${encodeURIComponent(name)}/index.js`,
             );
+            if (!wanted()) return;
             let plugin = plugin_export(this.createLegacyPluginAPI(name));
             this.plugins.push({
               ...plugin,
@@ -710,6 +741,7 @@ class PluginLoader extends Logger {
       }
     } catch (e) {
       if (e === timeoutException) throw timeoutException;
+      if (!wanted()) return;
 
       this.error(`Error loading plugin ${getPluginDisplayName(name, version)}`, e);
       this.deckyState.setPanelError(name, e);

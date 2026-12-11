@@ -1,7 +1,7 @@
 import { ErrorBoundary, Navigation, Patch, callOriginal, findModuleExport, replacePatch, sleep } from '@decky/ui';
 import { FaExclamationTriangle } from 'react-icons/fa';
 
-import DeckyErrorBoundary from './components/DeckyErrorBoundary';
+import DeckyErrorBoundary, { answered } from './components/DeckyErrorBoundary';
 import DeckyIcon from './components/DeckyIcon';
 import Logger from './logger';
 import { findInSteam } from './steam-ui';
@@ -26,6 +26,8 @@ class ErrorBoundaryHook extends Logger {
   private disableReportingTimer: number = 0;
   private crashGuard = new CrashGuard();
   private crashActions = new WeakMap<ValveReactErrorInfo, CrashAction>();
+  // what is being done about a plugin; one fault can crash several of Steam's boundaries at once
+  private recovering = new Map<string, { action: CrashAction; done: Promise<void> }>();
 
   constructor() {
     super('ErrorBoundaryHook');
@@ -137,11 +139,18 @@ class ErrorBoundaryHook extends Logger {
     // render runs more than once per crash; decide and act once
     let action = this.crashActions.get(error);
     if (!action) {
-      action = this.crashGuard.decide(plugin);
+      let recovery = this.recovering.get(plugin);
+      action = recovery?.action ?? this.crashGuard.decide(plugin);
       // only a loaded plugin can be turned off; otherwise show the crash screen and its options
-      if (action == 'disable' && !DeckyPluginLoader.hasPlugin(plugin)) action = 'show';
+      if (!recovery && action == 'disable' && !DeckyPluginLoader.hasPlugin(plugin)) action = 'show';
       this.crashActions.set(error, action);
-      if (action != 'show') this.recover(action, plugin, boundary);
+      if (action != 'show') {
+        if (!recovery) {
+          recovery = { action, done: this.recover(action, plugin).finally(() => this.recovering.delete(plugin)) };
+          this.recovering.set(plugin, recovery);
+        }
+        recovery.done.then(() => boundary.Reset());
+      }
     }
     return action != 'show';
   }
@@ -155,16 +164,16 @@ class ErrorBoundaryHook extends Logger {
     if (onCrash) sleep(0).then(() => onCrash(error?.error)); // not during render
   }
 
-  private async recover(action: CrashAction, plugin: string, boundary: any) {
+  /** Never fails: if it did not help, the plugin crashes again and the crash screen comes. */
+  private async recover(action: CrashAction, plugin: string) {
     await sleep(0); // not during render
     if (action == 'disable') {
       this.warn(`${plugin} crashed Steam's interface twice in a row, turning it off`);
       try {
-        await DeckyBackend.call('utilities/disable_plugin', plugin);
+        await answered(DeckyBackend.call('utilities/disable_plugin', plugin), 10); // Steam shows nothing meanwhile
         await sleep(500); // let the frontend unload it before rendering again
       } catch (e) {
         this.error(`Could not turn off ${plugin}`, e);
-        boundary.Reset(); // a crash again shows the crash screen
         return;
       }
       DeckyPluginLoader.toaster.toast({
@@ -183,7 +192,6 @@ class ErrorBoundaryHook extends Logger {
     } else {
       this.warn(`${plugin} crashed Steam's interface, retrying`);
     }
-    boundary.Reset();
   }
 
   public temporarilyDisableReporting() {

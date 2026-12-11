@@ -2,7 +2,7 @@
 //! (`backend/decky_loader/settings.py`, docs/compat/CONTRACT.md §6.1):
 //!
 //! - the file is created empty when missing and read on open;
-//! - an unreadable file gives empty settings and is replaced by the next write;
+//! - an unreadable file gives empty settings; other than in Decky, the next write keeps it as `<name>.json.broken`;
 //! - every `set` rewrites the whole file like Python's `json.dump(indent=4, ensure_ascii=False)`, byte for byte,
 //!   keeping key order;
 //! - `*.json` files lying in the Homebrew root are moved into the settings directory.
@@ -10,6 +10,7 @@
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde_json::ser::{Formatter, PrettyFormatter, Serializer};
 pub use serde_json::{Map, Value};
@@ -17,6 +18,8 @@ pub use serde_json::{Map, Value};
 pub struct Settings {
     path: PathBuf,
     values: Map<String, Value>,
+    /// What was in the file is not in `values`: it is kept next to it before anything is written.
+    broken: bool,
 }
 
 impl Settings {
@@ -27,6 +30,7 @@ impl Settings {
         let mut settings = Self {
             path,
             values: Map::new(),
+            broken: false,
         };
         match fs::OpenOptions::new()
             .write(true)
@@ -45,17 +49,28 @@ impl Settings {
     }
 
     /// Re-reads the file. Like Decky, a missing or broken file only logs and leaves the settings empty.
-    pub fn read(&mut self) {
-        match fs::read(&self.path)
-            .map_err(|e| e.to_string())
-            .and_then(|b| parse(&b))
-        {
-            Ok(values) => self.values = values,
-            Err(e) => {
-                eprintln!("settings: cannot read {}: {e}", self.path.display());
-                self.values = Map::new();
+    fn read(&mut self) {
+        let read = || {
+            let bytes = fs::read(&self.path).map_err(|e| e.to_string())?;
+            parse(&bytes)
+        };
+        let mut found = read();
+        // empty or cut off: a plugin may be writing it right now
+        for _ in 0..3 {
+            if found.as_ref().is_ok_and(|values| !values.is_empty()) {
+                break;
             }
+            if fs::metadata(&self.path).is_ok_and(|meta| !just_changed(&meta)) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+            found = read();
         }
+        self.broken = found.is_err();
+        self.values = found.unwrap_or_else(|e| {
+            eprintln!("settings: cannot read {}: {e}", self.path.display());
+            Map::new()
+        });
     }
 
     pub fn get(&self, key: &str) -> Option<&Value> {
@@ -73,13 +88,25 @@ impl Settings {
     }
 
     /// Writes the file through a temporary file, so a crash never leaves it half written.
-    pub fn commit(&self) -> io::Result<()> {
+    pub fn commit(&mut self) -> io::Result<()> {
+        if self.broken && self.path.exists() {
+            let kept = self.path.with_extension("json.broken");
+            fs::rename(&self.path, &kept)?;
+            eprintln!("settings: the broken file is now {}", kept.display());
+            self.broken = false;
+        }
         let tmp = self.path.with_extension("json.tmp");
-        let mut file = fs::File::create(&tmp)?;
+        let _ = fs::remove_file(&tmp); // the folder is the user's, who could have put a link there
+        let mut file = fs::File::create_new(&tmp)?;
         file.write_all(&to_python_json(&Value::Object(self.values.clone())))?;
         file.sync_all()?;
         fs::rename(&tmp, &self.path)
     }
+}
+
+fn just_changed(meta: &fs::Metadata) -> bool {
+    let age = meta.modified().ok().and_then(|at| at.elapsed().ok());
+    age.is_none_or(|age| age < Duration::from_secs(1))
 }
 
 fn parse(bytes: &[u8]) -> Result<Map<String, Value>, String> {

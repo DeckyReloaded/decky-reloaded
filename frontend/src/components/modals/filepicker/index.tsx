@@ -200,20 +200,15 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
         setListing(listing);
         logger.log('reloaded', path, listing);
       } catch (theError: any) {
+        const message = theError instanceof Error ? theError.message : `${theError}`;
         setListing({ files: [], realpath: path, total: 0 });
+        setFiles([]);
         setLoading(false);
-        switch (theError) {
-          case theError.match(/\[Errno\s2.*/i)?.input:
-          case theError.match(/\[WinError\s3.*/i)?.input:
-            setError(FileErrorTypes.FileNotFound);
-            break;
-          case theError.match(/\[Errno\s13.*/i)?.input:
-            setError(FileErrorTypes.PermissionDenied);
-            break;
-          default:
-            setRawError(theError);
-            setError(FileErrorTypes.Unknown);
-            break;
+        if (message.includes('[Errno 2]')) setError(FileErrorTypes.FileNotFound);
+        else if (message.includes('[Errno 13]')) setError(FileErrorTypes.PermissionDenied);
+        else {
+          setRawError(message);
+          setError(FileErrorTypes.Unknown);
         }
         logger.debug(theError);
         return;

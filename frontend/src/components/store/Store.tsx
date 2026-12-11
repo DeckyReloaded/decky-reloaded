@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useGithub } from '../../hooks/useGithub';
 import Logger from '../../logger';
-import { StoreEntry, sortPlugins, sourceLabel, storeEntries } from '../../sources/sources';
+import { StoreEntry, sortEntries, sourceLabel, storeEntries } from '../../sources/sources';
 import { findInSteam } from '../../steam-ui';
 import { SortDirections, SortOptions, SourceLoadResult, getOrigins, loadSources } from '../../store';
 import { useDeckyState } from '../DeckyState';
@@ -119,8 +119,7 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
       origins.value,
       updates,
     );
-    const byPlugin = new Map(entries.map((entry) => [entry.plugin, entry]));
-    return sortPlugins([...byPlugin.keys()], selectedSort[0], selectedSort[1]).map((plugin) => byPlugin.get(plugin)!);
+    return sortEntries(entries, selectedSort[0], selectedSort[1]);
   }, [lists, origins, installedPlugins, updates, selectedSort]);
 
   const categoryOptions = useMemo((): DropdownOption[] => {

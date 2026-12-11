@@ -83,7 +83,7 @@ crashed plugin, method names starting with `_`, arguments of an unexpected type)
 
 ### Plugin connection
 
-- The core connects as soon as `plugin_started` arrives and retries every 50 ms while the process lives. Decky
+- The core connects as soon as `plugin_started` arrives and retries every 50 ms, after 10 s every second, while the process lives. Decky
   retries every 2 s, so calls right after a start wait up to 2 s there. Calls that arrive before the connection wait.
 - The plugin side sends events to the connection that sent `{"events": true}`, else to the latest one, as in Decky. The
   core opens a second connection to send `{"uninstall": true, "confirm": true}`. The plugin answers that message before it
@@ -158,7 +158,7 @@ was started. The list keeps Decky's order: a plugin loaded again moves to the en
 - **Reload** (`loader/reload_plugin`, file change, crash, installer): the old process ends, the new one starts, then event `loader/import_plugin`
   with `name, version, load_type, true, 15000`. `loader/reload_plugin` answers `null` at once.
 - **File change:** a plugin that is already loaded reloads only with the `debug` flag; a new folder is loaded.
-- **Disable:** writes `disabled_plugins`, ends the process, event `loader/disable_plugin`. Already disabled: nothing.
+- **Disable:** writes `disabled_plugins`, ends the process, event `loader/disable_plugin`. Already disabled and not running: nothing.
 - **Enable:** removes it from `disabled_plugins`, then like a reload. Decky's 1 s wait in between is dropped: the old
   process has ended by then.
 - **Disable all:** writes the setting only, effective at the next start, as in Decky.
@@ -226,7 +226,7 @@ After three failures in a row the loader runs with every plugin held back, so th
 
 | Failure | Counted |
 |---|---|
-| `steam` | Steam's window closes or hangs within 60 s of the last time (`steam.rs`); not when the loader restarted it |
+| `steam` | Steam's window closes or hangs within 60 s of the last time (`steam.rs`), and 3 s more for each plugin while the panel loads them one by one; not when the loader restarted it |
 | `loader` | a start that did not last 60 s with all plugins, unless the service was asked to stop (`.starts` in the program's folder) |
 
 - **Held back** is not disabled: `disabled_plugins` does not change. `loader/get_plugins` says `disabled: true`, so the panel needs
@@ -236,7 +236,7 @@ After three failures in a row the loader runs with every plugin held back, so th
 - **Who was at fault:** after the second failure the panel loads the plugins one by one, a second apart, and tells the core which
   (`drl/careful`, `drl/loading_plugin`). What was loading at the third is named; it can be wrong when a plugin fails late.
 - Steam fails again with no plugin running: the fallback script, and the loader stops, as in Decky.
-- A new version on trial is not counted: there failing means going back to the version before
+- A new version on trial (installed less than 10 minutes ago, with the one before still there) is not counted: there failing means going back to the version before
   ([installer.md](installer.md), "Going back by itself").
 - Only where the loader is installed as a service; a loader run by hand has no safe mode.
 

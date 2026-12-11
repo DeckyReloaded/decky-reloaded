@@ -1,5 +1,7 @@
 import { ConfirmModal, Spinner } from '@decky/ui';
 import { FC, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { FaExclamationCircle } from 'react-icons/fa';
 
 import { disablePlugin } from '../../plugin';
 
@@ -13,12 +15,21 @@ interface PluginDisableModalProps {
 
 const PluginDisableModal: FC<PluginDisableModalProps> = ({ name, title, buttonText, description, closeModal }) => {
   const [disabling, setDisabling] = useState<boolean>(false);
+  const { t } = useTranslation();
   return (
     <ConfirmModal
       closeModal={closeModal}
       onOK={async () => {
         setDisabling(true);
-        await disablePlugin(name);
+        try {
+          await disablePlugin(name);
+        } catch (e) {
+          DeckyPluginLoader.toaster.toast({
+            title: t('PluginLoader.plugin_disable.error', { name }),
+            body: e instanceof Error ? e.message : `${e}`,
+            icon: <FaExclamationCircle />,
+          });
+        }
         closeModal?.();
       }}
       bOKDisabled={disabling}

@@ -28,7 +28,7 @@ jobs:
       - name: Panel
         working-directory: frontend
         run: |
-          npm i -g pnpm
+          npm i -g pnpm@10
           pnpm i --frozen-lockfile
           pnpm run build
 

@@ -19,7 +19,8 @@ Status: done (`files.rs`, `steam.rs`, `ws.rs`).
 
 - The panel goes in after the plugins are loaded, as in Decky. A panel left by the
   loader before makes Steam's window restart first.
-- Steam's window closing within 60 s of the last time counts as a crash in a row. After the third the plugins are held back
+- Steam's window closing within 60 s of the last time counts as a crash in a row, longer while the panel loads many plugins one by one.
+  After the third the plugins are held back
   ([plugin-host.md](plugin-host.md), "Safe mode"); the fourth load in a row is the fallback script, and then the loader
   stops itself.
 - Every 5 s the core asks the window for an answer. Without one for 60 s the window hangs, for example because of a plugin in an
@@ -43,6 +44,6 @@ a reload, a closed window and repeated crashes. React DevTools are checked only 
 - **A request cannot leave the folder it names**: 404. In Decky
   `/plugins/<name>/data//etc/shadow`, and `..%2f` in `dist`, `assets` and `data`, give any file of the system, read by
   root, without the token. None of the published plugins uses this (checked in 1278). Links in a plugin's folder still
-  work, also those that lead out of it.
+  work, also those that lead out of it, but not to a file that belongs to root and only root may read: 403.
 
 The contract test compares 45 requests with unmodified Decky. On a Legion Go 2 a file takes 0.42 ms instead of 0.60 ms.

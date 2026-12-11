@@ -160,7 +160,11 @@ async fn core_runs_plugins_through_the_host() {
     let line = timeout(Duration::from_secs(5), lines.next_line()).await;
     let start: Value = serde_json::from_str(&line.unwrap().unwrap().unwrap()).unwrap();
     assert_eq!(start["type"], "start");
+    assert_eq!(manager.states.all()["A"]["state"], "restarting");
     send(json!({"type": "start_failed", "id": start["id"], "name": "A", "error": "OSError: no"}))
         .await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let stopped = json!({"A": {"state": "stopped", "crashes": 1}});
+    assert_eq!(manager.states.all(), stopped);
     let _ = std::fs::remove_dir_all(&root);
 }

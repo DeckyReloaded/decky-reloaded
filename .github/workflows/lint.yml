@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: Run linters
@@ -20,7 +23,7 @@ jobs:
       - name: Install TypeScript dependencies
         working-directory: frontend
         run: |
-          npm i -g pnpm
+          npm i -g pnpm@10
           pnpm i --frozen-lockfile --dangerously-allow-all-builds
 
       - name: Run prettier (TypeScript)

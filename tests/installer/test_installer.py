@@ -98,7 +98,7 @@ class InstallerTest(unittest.TestCase):
         self.server = None
         self.env = {**os.environ, "DRL_SYSROOT": str(self.root), "DRL_SYSTEMCTL": str(stub),
                     "STUB_STATE": str(self.state), "DRL_ARCH": "x86_64", "DRL_CPUINFO": str(cpuinfo), "DRL_USER": "deck", "DRL_USER_HOME": str(self.home),
-                    "DRL_PORT": str(self.port), "DRL_HEALTH_TIMEOUT": "3"}
+                    "DRL_PORT": str(self.port), "DRL_HEALTH_TIMEOUT": "3", "DRL_HEALTH_STEADY": "2"}
 
     def tearDown(self):
         if self.server:
@@ -380,6 +380,55 @@ esac
         self.assertFalse(self.park("decky").exists())
         self.assertEqual((self.park("reloaded") / "settings/SomePlugin/settings.json").read_text(),
                          '{"changed": "under DRL"}')
+
+    def test_linked_folders_are_copied_not_shared(self):
+        for linked in ("homebrew", "homebrew/settings"):
+            with self.subTest(linked):
+                self.tearDown()
+                self.setUp()
+                card = self.tmp / "card"
+                shutil.move(self.home / linked, card)
+                (self.home / linked).symlink_to(card)
+                self.install_decky()
+                self.serve_token()
+                r = self.run_script("install", *self.local)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.user_file.write_text("changed")
+                parked = self.home / "homebrew-decky/settings/SomePlugin/settings.json"
+                self.assertEqual(parked.read_text(), '{"keep": true}')
+                self.assertEqual(list(self.home.glob("homebrew-decky/.decky-reloaded")), [])
+                self.assertEqual(self.run_script("uninstall").returncode, 0)
+                self.assertEqual(os.readlink(self.home / linked), str(card))
+                self.assertEqual(self.user_file.read_text(), '{"keep": true}')
+
+    def test_goes_on_after_an_interrupted_switch(self):
+        self.install_decky()
+        self.serve_token()
+        (self.home / "homebrew").rename(self.home / "homebrew-decky")  # the power went off here
+        r = self.run_script("install", *self.local)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.user_file.read_text(), '{"keep": true}')
+        self.assertEqual(self.run_script("uninstall").returncode, 0)
+        self.assertEqual(self.unit_state(DECKY), (True, True))
+        (self.home / "homebrew").rename(self.home / "homebrew-decky")
+        r = self.run_script("uninstall")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.user_file.read_text(), '{"keep": true}')
+
+    def test_decky_stays_enabled_while_its_folder_is_copied(self):
+        self.install_decky()
+        self.serve_token()
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "cp").write_text(f"""#!/usr/bin/env bash
+case "$*" in *drl-copy*) ls {self.state}/enabled > {self.tmp}/while-copying ;; esac
+exec /usr/bin/cp "$@"
+""")
+        (bin_dir / "cp").chmod(0o755)
+        self.env["PATH"] = f"{bin_dir}:{self.env['PATH']}"
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        self.assertEqual((self.tmp / "while-copying").read_text().split(), [DECKY])
+        self.assertEqual(self.unit_state(DECKY), (False, False))
 
     def test_switching_back_to_drl_restores_its_data(self):
         self.install_decky()

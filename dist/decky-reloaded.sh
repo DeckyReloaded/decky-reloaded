@@ -20,7 +20,9 @@ REPO="${DRL_REPO:-DeckyReloaded/decky-reloaded}"
 SYSROOT="${DRL_SYSROOT:-}"  # tests only: prefix for system paths, skips ownership and SELinux changes
 SYSTEMCTL="${DRL_SYSTEMCTL:-systemctl}"
 PORT="${DRL_PORT:-1337}"
-HEALTH_TIMEOUT="${DRL_HEALTH_TIMEOUT:-60}"
+# As the loader's own updates have it: it must answer this many times in a row, within this many seconds.
+HEALTH_STEADY="${DRL_HEALTH_STEADY:-10}"
+HEALTH_TIMEOUT="${DRL_HEALTH_TIMEOUT:-90}"
 UNIT=decky-reloaded.service
 DECKY_UNIT=plugin_loader.service
 UNIT_DIR="$SYSROOT/etc/systemd/system"
@@ -70,6 +72,10 @@ resolve_user() {
     PARK_DECKY="$USER_HOME/homebrew-decky"
     PARK_DRL="$USER_HOME/homebrew-reloaded"
     MARKER="$HOMEBREW/.decky-reloaded"  # present only in DeckyReloaded's folder
+    if [ ! -e "$HOMEBREW" ] && [ -e "$PARK_DECKY" ]; then
+        say "The last switch was interrupted: putting Decky Loader's folder back first"
+        mv "$PARK_DECKY" "$HOMEBREW"
+    fi
 }
 
 # Checks that switching to DeckyReloaded can finish, before anything is stopped or moved.
@@ -78,10 +84,22 @@ check_switch_to_drl() {
     [ -e "$PARK_DECKY" ] && die "$PARK_DECKY already exists. Move it away and run this again; nothing was changed."
     [ -e "$PARK_DRL" ] || [ ! -d "$HOMEBREW" ] && return 0
     local need free
-    need=$(( $(du -sk "$HOMEBREW" | cut -f1) + 102400 ))
+    need=$(( $(du -skcH "$HOMEBREW" "$HOMEBREW"/{plugins,settings,data,logs} 2>/dev/null | tail -1 | cut -f1) + 102400 ))
     free="${DRL_FREE_KB:-$(df -Pk "$USER_HOME" | awk 'NR==2 {print $4}')}"
     [ "$free" -gt "$need" ] \
         || die "not enough free space to copy ~/homebrew (needs $(( need / 1024 )) MB); nothing was changed."
+}
+
+# The folder or the big ones in it may be links, e.g. to an SD card: the copy gets what is there, not the link.
+copy_homebrew() {  # copy
+    local dir
+    cp -aH --reflink=auto "$HOMEBREW" "$1" || return 1
+    for dir in plugins settings data logs; do
+        [ -L "$1/$dir" ] && [ -d "$HOMEBREW/$dir" ] || continue
+        rm "$1/$dir"
+        cp -aH --reflink=auto "$HOMEBREW/$dir" "$1/$dir" || return 1
+    done
+    as_user touch "$1/${MARKER##*/}"
 }
 
 switch_to_drl() {
@@ -93,7 +111,7 @@ switch_to_drl() {
     elif [ -d "$HOMEBREW" ]; then
         say "Copying ~/homebrew for DeckyReloaded; Decky Loader keeps the original"
         rm -rf "$HOMEBREW.drl-copy"
-        if ! cp -a --reflink=auto "$HOMEBREW" "$HOMEBREW.drl-copy"; then
+        if ! copy_homebrew "$HOMEBREW.drl-copy"; then
             rm -rf "$HOMEBREW.drl-copy"
             return 1
         fi
@@ -249,9 +267,14 @@ give_decky_name_back() {
 }
 
 healthy() {
-    local end=$((SECONDS + HEALTH_TIMEOUT))
+    local end=$((SECONDS + HEALTH_TIMEOUT)) answers=0
     while [ "$SECONDS" -lt "$end" ]; do
-        curl -fs --max-time 2 "http://127.0.0.1:$PORT/auth/token" >/dev/null 2>&1 && return 0
+        if curl -fs --max-time 2 "http://127.0.0.1:$PORT/auth/token" >/dev/null 2>&1; then
+            answers=$((answers + 1))
+            [ "$answers" -lt "$HEALTH_STEADY" ] || return 0
+        else
+            answers=0
+        fi
         sleep 1
     done
     return 1
@@ -299,7 +322,7 @@ cmd_install() {
 
     if ! has_decky_name; then
         say "Stopping Decky Loader"
-        "$SYSTEMCTL" disable --now "$DECKY_UNIT" >/dev/null 2>&1 || true
+        "$SYSTEMCTL" stop "$DECKY_UNIT" >/dev/null 2>&1 || true  # still enabled: it is back if the device turns off now
     fi
     "$SYSTEMCTL" stop "$UNIT" >/dev/null 2>&1 || true
 
@@ -325,6 +348,7 @@ cmd_install() {
     done
 
     write_unit
+    has_decky_name || "$SYSTEMCTL" disable "$DECKY_UNIT" >/dev/null 2>&1 || true
     take_decky_name
     "$SYSTEMCTL" daemon-reload
     say "Starting DeckyReloaded"

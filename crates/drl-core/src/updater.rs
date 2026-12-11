@@ -36,6 +36,8 @@ const PYTHON: &str = "python";
 pub const PYTHONS: &str = "/opt/decky-reloaded";
 /// The version that did not start, until the panel has said so.
 const FAILED: &str = ".update-failed";
+/// More than the watcher takes to decide about a new version.
+const TRIAL: Duration = Duration::from_secs(10 * 60);
 const FIRST_CHECK: Duration = Duration::from_secs(30);
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 
@@ -101,9 +103,12 @@ impl Place {
         }
     }
 
-    /// The version before is still there, to go back to.
-    pub(crate) fn on_trial(&self) -> bool {
-        SLOTS.iter().all(|slot| self.file(slot).is_dir())
+    /// The version before is still there, to go back to. Not for long: when the device is turned off in the middle,
+    /// nobody watches the new version any more.
+    pub fn on_trial(&self) -> bool {
+        let switched = fs::symlink_metadata(self.file(APP)).and_then(|link| link.modified());
+        let age = switched.map(|at| at.elapsed().unwrap_or_default());
+        age.is_ok_and(|age| age < TRIAL) && SLOTS.iter().all(|slot| self.file(slot).is_dir())
     }
 
     /// The service file of the version before, until the new one works.
@@ -645,15 +650,20 @@ fn replace(place: &Place, slot: &str) -> io::Result<()> {
     } else {
         let unit = fs::read_to_string(place.file(slot).join(UNIT))?;
         fs::copy(&place.unit, &old)?;
-        let new = place.unit.with_extension("service.new");
-        fs::write(&new, unit.replace("${HOMEBREW_FOLDER}", &place.homebrew))?;
-        fs::rename(&new, &place.unit)?;
+        write_unit(place, &unit.replace("${HOMEBREW_FOLDER}", &place.homebrew))?;
     }
     let used = use_slot(place, slot);
     if used.is_err() {
         put_unit_back(place)?;
     }
     used
+}
+
+/// In one step: a full disk must not leave half of it.
+fn write_unit(place: &Place, text: &str) -> io::Result<()> {
+    let new = place.unit.with_extension("service.new");
+    fs::write(&new, text)?;
+    fs::rename(&new, &place.unit)
 }
 
 fn use_slot(place: &Place, slot: &str) -> io::Result<()> {
@@ -669,7 +679,7 @@ fn use_slot(place: &Place, slot: &str) -> io::Result<()> {
 fn put_unit_back(place: &Place) -> io::Result<()> {
     let old = place.old_unit();
     if old.exists() {
-        fs::copy(&old, &place.unit)?;
+        write_unit(place, &fs::read_to_string(&old)?)?;
         fs::remove_file(&old)?;
     }
     Ok(())
@@ -678,8 +688,8 @@ fn put_unit_back(place: &Place) -> io::Result<()> {
 fn put_back(place: &Place) -> io::Result<()> {
     let [new, old] = place.slots();
     use_slot(place, old)?;
+    let _ = fs::remove_dir_all(place.file(new)); // first: the disk may be full
     put_unit_back(place)?;
-    let _ = fs::remove_dir_all(place.file(new));
     clean_up(place);
     Ok(())
 }
@@ -778,10 +788,17 @@ pub async fn watch(args: &[String]) -> Result<(), String> {
     }
     eprintln!("core: {version} does not start, going back to the version before");
     let _ = place.systemctl(&["stop", SERVICE]).await;
-    put_back(&place).map_err(|e| format!("cannot put the old version back: {e}"))?;
-    fs::write(place.file(FAILED), version).map_err(|e| e.to_string())?;
+    // whatever fails here, a loader that starts is better than none
+    if let Err(e) = put_back(&place) {
+        eprintln!("core: cannot put the old version back: {e}");
+    }
+    if let Err(e) = fs::write(place.file(FAILED), version) {
+        eprintln!("core: cannot note that {version} failed: {e}");
+    }
     let _ = place.systemctl(&["reset-failed", SERVICE]).await; // else systemd can refuse to start it again
-    place.systemctl(&["daemon-reload"]).await?;
+    if let Err(e) = place.systemctl(&["daemon-reload"]).await {
+        eprintln!("core: {e}");
+    }
     place.systemctl(&["start", SERVICE]).await
 }
 

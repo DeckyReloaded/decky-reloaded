@@ -92,6 +92,27 @@
             "show_more": "Pokaż więcej plików"
         }
     },
+    "Github": {
+        "again": "Nowy kod",
+        "cancel": "Anuluj",
+        "connect": "Połącz",
+        "connect_title": "Połącz z GitHubem",
+        "connected": "Połączono",
+        "connected_as": "Połączono jako {{login}}",
+        "connected_desc": "GitHub odpowiada na 5000 pytań o pluginy na godzinę.",
+        "denied": "Połączenie zostało odrzucone na GitHubie.",
+        "desc": "GitHub odpowiada tylko na 60 pytań o pluginy na godzinę, wspólnie dla wszystkich urządzeń w domu. Po połączeniu na 5000. DeckyReloaded może czytać tylko to, co publiczne.",
+        "disconnect": "Rozłącz",
+        "expired": "Kod stracił ważność.",
+        "failed": "Nie udało się połączyć z GitHubem. Spróbuj później.",
+        "limit_hint": "Połącz z GitHubem, żeby sprawdzać częściej.",
+        "not_cancelled": "DeckyReloaded zapomniał połączenie, ale nie udało się powiadomić GitHuba. Możesz je usunąć na github.com/settings/applications.",
+        "not_connected": "Nie połączono",
+        "questions_left": "Zostało {{left}} z {{limit}} pytań do {{time}}.",
+        "step_code": "2. Zaloguj się i wpisz kod:",
+        "step_open": "1. Otwórz na telefonie {{address}}",
+        "waiting": "Czekam na Ciebie… Kod jest ważny jeszcze {{minutes}} min."
+    },
     "MultiplePluginsInstallModal": {
         "confirm": "Czy na pewno chcesz wprowadzić następujące modyfikacje?",
         "description": {

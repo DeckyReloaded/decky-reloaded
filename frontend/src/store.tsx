@@ -169,6 +169,17 @@ function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
+// The core asks GitHub: with the user's connection, when there is one, whose token must not come to the panel.
+async function githubReleases(repo: string, etag: string | null): Promise<Response> {
+  type Answer = { status: number; headers: Record<string, string>; body: string };
+  const { status, headers, body } = await DeckyBackend.call<[string, string | null], Answer>(
+    'drl/github_releases',
+    repo,
+    etag,
+  );
+  return new Response(status === 304 ? null : body, { status, headers });
+}
+
 // Requests in flight, so several cards asking at once share one GitHub request.
 const releaseRequests = new Map<string, Promise<StorePluginVersion | null>>();
 
@@ -179,7 +190,7 @@ export async function getLatestVersion(plugin: SourcePlugin): Promise<StorePlugi
   let request = releaseRequests.get(key);
   if (!request) {
     request = fetchHubRelease(plugin.hub, {
-      fetch: (url, init) => fetch(url, init),
+      releases: githubReleases,
       storage: localStorage,
       now: Date.now,
     });

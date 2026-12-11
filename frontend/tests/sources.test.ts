@@ -282,10 +282,10 @@ test('DeckyHub releases are kept across restarts, revalidated by ETag and surviv
     setItem: (k: string, v: string) => void store.set(k, v),
   };
   let now = 1_000_000;
-  const calls: Record<string, string>[] = [];
+  const calls: (string | null)[] = [];
   let reply: () => Response = () => new Response(JSON.stringify(release), { status: 200, headers: { ETag: '"e1"' } });
   const deps = {
-    fetch: async (_url: string, init: { headers: Record<string, string> }) => (calls.push(init.headers), reply()),
+    releases: async (_repo: string, etag: string | null) => (calls.push(etag), reply()),
     storage,
     now: () => now,
   };
@@ -300,7 +300,7 @@ test('DeckyHub releases are kept across restarts, revalidated by ETag and surviv
   now += RELEASE_FRESH_MS + 1;
   reply = () => new Response(null, { status: 304 });
   assert.deepEqual(await fetchHubRelease(hubAsset, deps), expected);
-  assert.equal(calls[1]['If-None-Match'], '"e1"');
+  assert.deepEqual(calls, [null, '"e1"']);
 
   // Rate limited with a stored release: the stored one is used.
   now += RELEASE_FRESH_MS + 1;
@@ -596,8 +596,8 @@ test('a repository renamed on GitHub is not another author', async () => {
     setItem: (key: string, value: string) => void saved.set(key, value),
   };
   const releases = [{ tag_name: 'v1', assets: [{ name: 'x.zip', browser_download_url: artifact }] }];
-  const fetch = async () => new Response(JSON.stringify(releases));
-  await fetchHubRelease(plugin.hub!, { fetch, storage, now: () => 1 });
+  const answer = async () => new Response(JSON.stringify(releases));
+  await fetchHubRelease(plugin.hub!, { releases: answer, storage, now: () => 1 });
   const origin = from(DECKYHUB_URL, artifact);
   assert.equal(update('Hub App', origin, lists), `${DECKYHUB_URL} owner/new-name moved`);
   nameHubRepos([plugin], storage);

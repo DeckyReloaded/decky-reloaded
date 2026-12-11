@@ -688,7 +688,8 @@ export class ReleaseRequestError extends Error {
 }
 
 export interface ReleaseDeps {
-  fetch: (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
+  /** GitHub's answer about the releases of a repository; 304 when they are still those of `etag`. */
+  releases: (repo: string, etag: string | null) => Promise<Response>;
   storage: Pick<Storage, 'getItem' | 'setItem'>;
   now: () => number;
 }
@@ -734,9 +735,7 @@ export async function fetchHubRelease(hub: HubAsset, deps: ReleaseDeps): Promise
   const cached = load(deps.storage)[key];
   if (cached && deps.now() - cached.time < RELEASE_FRESH_MS) return cached.version;
 
-  const headers: Record<string, string> = { Accept: 'application/vnd.github+json' };
-  if (cached?.etag) headers['If-None-Match'] = cached.etag;
-  const response = await deps.fetch(`https://api.github.com/repos/${hub.repo}/releases?per_page=30`, { headers });
+  const response = await deps.releases(hub.repo, cached?.etag ?? null);
 
   if (response.status === 304 && cached) {
     save(deps.storage, key, { ...cached, time: deps.now() });

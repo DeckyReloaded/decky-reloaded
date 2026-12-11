@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Github } from '../../hooks/useGithub';
 import { DisabledPlugin, InstallType, Plugin } from '../../plugin';
 import { Release, SourceList, versionFromTag } from '../../sources/sources';
 import {
@@ -23,7 +24,7 @@ export interface StoreItem {
 
 /** Installing a plugin from the store: which versions there are, what installing the chosen one means, and doing it. */
 export function useStoreInstall({ storePlugin, installedPlugin, lists, otherAuthor, update }: StoreItem) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [selected, setSelected] = useState(0);
   // DeckyHub entries have no versions until the newest release is looked up on install.
   const [resolved, setResolved] = useState<Release | null>(null);
@@ -70,13 +71,14 @@ export function useStoreInstall({ storePlugin, installedPlugin, lists, otherAuth
     } catch (error) {
       console.error('Plugin install request failed', error);
       setBusy(false);
-      setFailure(
-        error instanceof GithubRateLimitError
-          ? t('PluginCard.plugin_release_rate_limited', {
-              time: error.resetAt?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) ?? '?',
-            })
-          : t('PluginCard.plugin_release_failed'),
-      );
+      if (error instanceof GithubRateLimitError) {
+        const time = error.resetAt?.toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' }) ?? '?';
+        const github = await DeckyBackend.call<[], Github>('drl/github').catch(() => null);
+        const hint = github && !github.connected ? ` ${t('Github.limit_hint')}` : '';
+        setFailure(t('PluginCard.plugin_release_rate_limited', { time }) + hint);
+      } else {
+        setFailure(t('PluginCard.plugin_release_failed'));
+      }
       return false;
     }
   };

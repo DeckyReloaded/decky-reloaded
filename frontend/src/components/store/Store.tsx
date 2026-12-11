@@ -14,11 +14,13 @@ import { tabsClasses } from '@decky/ui-esm';
 import { Dispatch, FC, ReactNode, SetStateAction, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useGithub } from '../../hooks/useGithub';
 import Logger from '../../logger';
 import { StoreEntry, sortPlugins, sourceLabel, storeEntries } from '../../sources/sources';
 import { findInSteam } from '../../steam-ui';
 import { SortDirections, SortOptions, SourceLoadResult, getOrigins, loadSources } from '../../store';
 import { useDeckyState } from '../DeckyState';
+import { connectGithub } from '../modals/GithubConnectModal';
 import PluginRow from './PluginRow';
 
 const logger = new Logger('Store');
@@ -101,6 +103,7 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
   const [loadErrors, setLoadErrors] = useState<SourceLoadResult['errors']>([]);
   const [retryCount, setRetryCount] = useState(0);
   const { installedPlugins, updates } = useDeckyState();
+  const github = useGithub();
 
   useEffect(() => {
     getOrigins()
@@ -202,6 +205,14 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
             onChange={(e) => setCategory(e.data)}
           />
         </div>
+        {github && !github.connected && (
+          <div>
+            <div className="DialogLabel">GitHub</div>
+            <DialogButton onClick={connectGithub} style={{ minWidth: 0, width: 'auto' }}>
+              {t('Github.connect')}
+            </DialogButton>
+          </div>
+        )}
       </Focusable>
       <div>
         {loadErrors.length > 0 && (

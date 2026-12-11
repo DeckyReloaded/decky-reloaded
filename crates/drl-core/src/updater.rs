@@ -8,15 +8,15 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use http_body_util::BodyExt;
 use hyper::header::{self, HeaderMap, HeaderValue};
 use hyper::{Method, StatusCode};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+use crate::github::{Answer, Github, request, server};
 use crate::installer::check_hash;
 use crate::manager::Manager;
-use crate::net::{Client, Url};
+use crate::net::Client;
 use crate::plugins::lock;
 use crate::requests::Identity;
 use crate::routes::RouteError;
@@ -38,8 +38,6 @@ pub const PYTHONS: &str = "/opt/decky-reloaded";
 const FAILED: &str = ".update-failed";
 const FIRST_CHECK: Duration = Duration::from_secs(30);
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
-/// A download that gets nothing for this long has failed.
-const STALLED: Duration = Duration::from_secs(60);
 
 /// Where the loader is installed and who it asks for new versions; tests use their own.
 #[derive(Clone, Debug)]
@@ -58,6 +56,7 @@ pub struct Place {
     /// Where the loader answers.
     pub address: String,
     pub api: String,
+    pub web: String,
     pub nightly: String,
     /// The new version must answer this many seconds in a row ...
     pub steady: u32,
@@ -72,7 +71,6 @@ impl Place {
         if !has_systemd() {
             return None;
         }
-        let server = |real: &str| var("DRL_GITHUB_TEST_URL").unwrap_or_else(|| real.to_owned());
         Some(Self {
             dir: std::env::current_dir().ok()?,
             pythons: PYTHONS.into(),
@@ -83,6 +81,7 @@ impl Place {
             systemd_run: "systemd-run".into(),
             address: address.to_owned(),
             api: server("https://api.github.com"),
+            web: server("https://github.com"),
             nightly: server("https://nightly.link"),
             steady: 10,
             patience: 90,
@@ -130,6 +129,7 @@ pub struct Updater {
     manager: Manager,
     place: Option<Arc<Place>>,
     state: Arc<Mutex<State>>,
+    pub(crate) github: Github,
 }
 
 /// A new version, checked and ready to be put in place.
@@ -144,6 +144,7 @@ struct Build {
 impl Updater {
     pub fn new(manager: Manager, place: Option<Place>) -> Self {
         Self {
+            github: Github::new(manager.clone(), place.as_ref()),
             manager,
             place: place.map(Arc::new),
             state: Arc::default(),
@@ -226,7 +227,9 @@ impl Updater {
         tokio::spawn(async move {
             let result = match route.as_str() {
                 "check_for_updates" => me.check(&client, &identity, &place).await,
-                "get_testing_versions" => testing_versions(&client, &identity, &place).await,
+                "get_testing_versions" => {
+                    testing_versions(&me.github, &client, &identity, &place).await
+                }
                 "do_restart" => restart(&place).await.map(|()| Value::Null),
                 "do_shutdown" => {
                     let args = ["stop", "--no-block", SERVICE];
@@ -263,7 +266,7 @@ impl Updater {
         place: &Place,
     ) -> Result<Value, String> {
         let url = format!("{}/repos/{}/releases", place.api, identity.repo);
-        let releases = get_json(client, &url, &identity.user_agent).await?;
+        let releases = get_json(&self.github, client, &url).await?;
         let prereleases = self.wants_prereleases(&identity.version)?;
         let releases = releases.as_array().ok_or("GitHub sent no list")?;
         let all: Vec<Value> = releases
@@ -364,7 +367,12 @@ impl Updater {
         }
         let (repo, agent) = (&identity.repo, &identity.user_agent);
         let actions = format!("{}/repos/{repo}/actions", place.api);
-        let runs = get_json(client, &format!("{actions}/runs?head_sha={commit}"), agent).await?;
+        let runs = get_json(
+            &self.github,
+            client,
+            &format!("{actions}/runs?head_sha={commit}"),
+        )
+        .await?;
         let run = runs["workflow_runs"].as_array().and_then(|runs| {
             let mut runs = runs.iter();
             runs.find(|r| r["name"] == WORKFLOW && r["conclusion"] == "success")
@@ -372,7 +380,7 @@ impl Updater {
         let run = run.and_then(|run| run["id"].as_u64());
         let run = run.ok_or(format!("{WORKFLOW} has not built this commit"))?;
         let url = format!("{actions}/runs/{run}/artifacts");
-        let artifacts = get_json(client, &url, agent).await?;
+        let artifacts = get_json(&self.github, client, &url).await?;
         let files = wanted(place, artifacts["artifacts"].as_array())?;
         let mut progress = Progress::new(self, files.iter().map(|f| f.size).sum());
         let mut data = vec![];
@@ -477,12 +485,13 @@ fn text(value: &Value, key: &str) -> Result<String, String> {
 }
 
 async fn testing_versions(
+    github: &Github,
     client: &Client,
     identity: &Identity,
     place: &Place,
 ) -> Result<Value, String> {
     let url = format!("{}/repos/{}/pulls?state=open", place.api, identity.repo);
-    let pulls = get_json(client, &url, &identity.user_agent).await?;
+    let pulls = get_json(github, client, &url).await?;
     let pulls = pulls.as_array().ok_or("GitHub sent no list")?;
     let versions = pulls.iter().map(|pr| {
         json!({
@@ -522,48 +531,8 @@ impl<'a> Progress<'a> {
     }
 }
 
-async fn get(
-    client: &Client,
-    url: &str,
-    agent: &str,
-    mut received: impl FnMut(usize),
-) -> Result<(StatusCode, Vec<u8>), String> {
-    let address = Url::parse(url).ok_or(format!("{url} is not an address the core can use"))?;
-    let mut headers = HeaderMap::new();
-    if let Ok(agent) = HeaderValue::from_str(agent) {
-        headers.insert(header::USER_AGENT, agent);
-    }
-    headers.insert(header::ACCEPT, HeaderValue::from_static("*/*"));
-    let version = HeaderValue::from_static("2022-11-28");
-    headers.insert("x-github-api-version", version);
-    let stalled = |_| "the server stopped answering".to_owned();
-    let reply = client.send(
-        Method::GET,
-        address,
-        headers,
-        Default::default(),
-        Some(crate::net::MAX_REDIRECTS),
-    );
-    let reply = tokio::time::timeout(STALLED, reply)
-        .await
-        .map_err(stalled)?;
-    let mut reply = reply.map_err(|e| e.message)?;
-    let mut data = vec![];
-    while let Some(frame) = tokio::time::timeout(STALLED, reply.body.frame())
-        .await
-        .map_err(stalled)?
-    {
-        let frame = frame.map_err(|e| format!("the connection was lost: {e}"))?;
-        if let Some(bytes) = frame.data_ref() {
-            data.extend_from_slice(bytes);
-            received(bytes.len());
-        }
-    }
-    Ok((reply.status, data))
-}
-
-async fn get_json(client: &Client, url: &str, agent: &str) -> Result<Value, String> {
-    let (status, data) = get(client, url, agent, |_| {}).await?;
+async fn get_json(github: &Github, client: &Client, url: &str) -> Result<Value, String> {
+    let Answer { status, data, .. } = github.get(client, url, None).await?;
     if status == 403 || status == 429 {
         return Err("GitHub allows no more requests for now, try again in an hour".into());
     }
@@ -579,9 +548,16 @@ async fn download(
     agent: &str,
     progress: &mut Progress<'_>,
 ) -> Result<Vec<u8>, String> {
-    match get(client, url, agent, |bytes| progress.add(bytes)).await? {
-        (status, data) if status == 200 => Ok(data),
-        (status, _) => Err(format!("the download failed: {status}")),
+    let mut headers = HeaderMap::new();
+    if let Ok(agent) = HeaderValue::from_str(agent) {
+        headers.insert(header::USER_AGENT, agent);
+    }
+    headers.insert(header::ACCEPT, HeaderValue::from_static("*/*"));
+    let received = |bytes| progress.add(bytes);
+    let answer = request(client, Method::GET, url, headers, String::new(), received).await?;
+    match answer.status {
+        StatusCode::OK => Ok(answer.data),
+        status => Err(format!("the download failed: {status}")),
     }
 }
 
@@ -785,6 +761,7 @@ pub async fn watch(args: &[String]) -> Result<(), String> {
         systemd_run: String::new(),
         address: address.clone(),
         api: String::new(),
+        web: String::new(),
         nightly: String::new(),
         steady: number(steady)?,
         patience: number(patience)?,

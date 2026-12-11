@@ -145,6 +145,7 @@ printf '%s\n' \"$@\" >> {}
             systemd_run: path("systemd-run"),
             address: loader.to_string(),
             api: server.clone(),
+            web: server.clone(),
             nightly: format!("{server}/nightly"),
             steady: 2,
             patience: 3,
@@ -488,4 +489,19 @@ async fn installs_the_build_of_a_pull_request() {
     assert!(answer.get("error").is_none(), "{answer}");
     let [core, python, _] = me.installed();
     assert_eq!([core, python], ["core of the pull request", "python-2"]);
+}
+
+/// Cancelling tells the panel about it on the connection that asked: this once waited for itself for ever.
+#[tokio::test]
+async fn the_connection_to_github_can_be_cancelled() {
+    let mut me = Loader::start("github").await;
+    let (events, answer) = me.call("drl/github_cancel", json!([])).await;
+    assert_eq!(answer["result"], Value::Null, "{answer}");
+    assert_eq!(events[0][0], "drl/github", "{events:?}");
+    let (_, answer) = me.call("drl/github", json!([])).await;
+    assert_eq!(answer["result"]["connected"], false, "{answer}");
+    let (_, answer) = me.call("drl/github_disconnect", json!([])).await;
+    assert_eq!(answer["result"], true, "{answer}");
+    let (_, answer) = me.call("drl/github_releases", json!(["../x", null])).await;
+    assert!(answer.get("error").is_some(), "{answer}");
 }

@@ -53,6 +53,9 @@ All notable changes to DeckyReloaded, newest first.
 
 - The uninstall window can also delete the plugin's settings, data and logs, and says how much that is. Off by default.
 - The plugin list says when a plugin's panel cannot be loaded or showed an error; "Information" has the error, to send to the author.
+- An optional connection to GitHub, in the settings under "Sources" and in the store: scan a code with a phone and type 8 characters there.
+  GitHub then answers 5000 questions about plugins in an hour instead of 60. DeckyReloaded can only read what is public, and the panel and
+  the plugins in it never see the key. "Disconnect" also cancels it at GitHub.
 
 ### 🔧 Changed
 

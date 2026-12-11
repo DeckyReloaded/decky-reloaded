@@ -5,6 +5,7 @@
 pub mod blocklist;
 mod filepicker;
 mod files;
+mod github;
 #[cfg(unix)]
 pub mod host;
 mod host_user;

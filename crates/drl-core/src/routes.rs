@@ -46,6 +46,13 @@ impl RouteError {
     }
 }
 
+fn github_error(message: String) -> RouteError {
+    RouteError {
+        name: "GitHubError",
+        message,
+    }
+}
+
 type Answer = Pin<Box<dyn Future<Output = Result<Value, RouteError>> + Send>>;
 
 /// For what reads many files. `null` when it failed.
@@ -129,6 +136,37 @@ impl Routes {
                 return Some(blocking(move || {
                     let sizes = folders.iter().filter_map(|folder| size_of(folder));
                     sizes.sum::<u64>().into()
+                }));
+            }
+            ("drl/github_connect", []) => {
+                let (github, client) = (self.updater.github.clone(), self.client.clone());
+                return Some(Box::pin(async move {
+                    github.connect(&client).await.map_err(github_error)
+                }));
+            }
+            // not in `call`: it tells the panel, whose connection is taken while that answers
+            ("drl/github_cancel", []) => {
+                let github = self.updater.github.clone();
+                return Some(Box::pin(async move {
+                    github.cancel();
+                    Ok(Value::Null)
+                }));
+            }
+            ("drl/github_disconnect", []) => {
+                let (github, client) = (self.updater.github.clone(), self.client.clone());
+                return Some(Box::pin(async move {
+                    Ok(github.disconnect(&client).await.into())
+                }));
+            }
+            (
+                "drl/github_releases",
+                [Value::String(repo), etag @ (Value::String(_) | Value::Null)],
+            ) => {
+                let (github, client) = (self.updater.github.clone(), self.client.clone());
+                let (repo, etag) = (repo.clone(), etag.as_str().map(str::to_owned));
+                return Some(Box::pin(async move {
+                    let releases = github.releases(&client, &repo, etag.as_deref());
+                    releases.await.map_err(github_error)
                 }));
             }
             _ => {}
@@ -231,6 +269,7 @@ impl Routes {
         match (route, args) {
             ("utilities/ping", []) => Some(Ok(Value::from("pong"))),
             ("drl/blocked_plugins", []) => Some(Ok(self.installer.blocklist.news())),
+            ("drl/github", []) => Some(Ok(self.updater.github.value())),
             ("drl/save_report", [Value::String(time), Value::String(text)]) => {
                 let plugins = self.manager.call("loader/get_plugins", &[]);
                 let plugins = plugins.and_then(Result::ok).unwrap_or_default();

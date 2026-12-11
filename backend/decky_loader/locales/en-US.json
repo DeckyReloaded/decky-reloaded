@@ -92,6 +92,27 @@
             "show_more": "Show more files"
         }
     },
+    "Github": {
+        "again": "New code",
+        "cancel": "Cancel",
+        "connect": "Connect",
+        "connect_title": "Connect to GitHub",
+        "connected": "Connected",
+        "connected_as": "Connected as {{login}}",
+        "connected_desc": "GitHub answers up to 5000 questions about plugins in an hour.",
+        "denied": "You did not allow the connection at GitHub.",
+        "desc": "GitHub answers only 60 questions about plugins in an hour, for all devices in your home. Connected, it is 5000. DeckyReloaded can only read what is public.",
+        "disconnect": "Disconnect",
+        "expired": "The code is no longer valid.",
+        "failed": "Could not connect to GitHub. Try again later.",
+        "limit_hint": "Connect to GitHub to check more often.",
+        "not_cancelled": "DeckyReloaded forgot the connection, but GitHub could not be told. You can remove it at github.com/settings/applications.",
+        "not_connected": "Not connected",
+        "questions_left": "{{left}} of {{limit}} questions left until {{time}}.",
+        "step_code": "2. Sign in and type the code:",
+        "step_open": "1. Open {{address}} on your phone",
+        "waiting": "Waiting for you… The code is valid for {{minutes}} min."
+    },
     "MultiplePluginsInstallModal": {
         "confirm": "Are you sure you want to make the following modifications?",
         "description": {

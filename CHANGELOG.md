@@ -6,6 +6,8 @@ All notable changes to DeckyReloaded, newest first.
 
 ### ✨ Added
 
+- Save report in General → About: versions, plugins and the logs since the loader started go into one file in
+  `~/homebrew/logs`. Nothing is sent.
 - Works on the Steam beta client as well as the stable one: the loader detects how Steam's UI is built and loads
   the matching `@decky/ui` (4 for stable, 5 for beta).
 - Plugin API version 3 from Decky Loader 4.0: plugins can patch Quick Access tabs.

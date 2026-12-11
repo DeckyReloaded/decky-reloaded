@@ -442,6 +442,13 @@
         "other": {
             "header": "Inne"
         },
+        "report": {
+            "desc": "Wersje, pluginy i logi do jednego pliku. Nic nie jest wysyłane. Przejrzyj go, zanim go komuś przekażesz.",
+            "failed": "Nie udało się zapisać raportu. Spróbuj ponownie.",
+            "label": "Raport o problemie",
+            "save": "Zapisz raport",
+            "saved": "Zapisano: {{path}}"
+        },
         "updates": {
             "header": "Aktualizacje"
         }

@@ -76,7 +76,7 @@ function address(): string | undefined {
 }
 
 /** Two digits each, in the user's time: 2026-12-11 12.30.05 */
-function now(): string {
+export function now(): string {
   const local = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString();
   return local.slice(0, 19).replace('T', ' ').replaceAll(':', '.');
 }

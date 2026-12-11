@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useDeckyState } from '../../../DeckyState';
 import BranchSelect from './BranchSelect';
 import NotificationSettings from './NotificationSettings';
+import ReportField from './ReportField';
 import UpdaterSettings from './Updater';
 import UsageSettings from './UsageSettings';
 
@@ -54,6 +55,7 @@ export default function GeneralSettings({
             {versionInfo?.gitPR ? ` (#${versionInfo.gitPR})` : ''})
           </div>
         </Field>
+        <ReportField />
       </DialogControlsSection>
     </DialogBody>
   );

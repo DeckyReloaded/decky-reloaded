@@ -119,13 +119,20 @@ impl Routes {
                     Ok(sizes.sum::<u64>().into())
                 }));
             }
-            ("drl/save_report", [Value::String(time), Value::String(text)]) => {
+            (
+                "drl/save_report" | "drl/save_full_report",
+                [Value::String(time), Value::String(text)],
+            ) => {
+                let kind = match route {
+                    "drl/save_report" => report::Kind::Crash,
+                    _ => report::Kind::Full,
+                };
                 let plugins = self.manager.call("loader/get_plugins", &[]);
                 let plugins = plugins.and_then(Result::ok).unwrap_or_default();
                 let logs = self.manager.home().join("logs");
                 let (time, text) = (time.clone(), text.clone());
                 return Some(blocking(move || {
-                    let saved = report::save(&logs, &time, &text, &plugins);
+                    let saved = report::save(&logs, kind, &time, &text, &plugins);
                     let path = saved.map_err(RouteError::io)?;
                     Ok(path.to_string_lossy().into())
                 }));

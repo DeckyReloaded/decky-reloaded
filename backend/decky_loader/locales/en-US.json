@@ -412,6 +412,13 @@
         "other": {
             "header": "Other"
         },
+        "report": {
+            "desc": "Versions, plugins and logs into one file. Nothing is sent. Look through it before you pass it on.",
+            "failed": "Could not save the report. Try again.",
+            "label": "Problem report",
+            "save": "Save report",
+            "saved": "Saved: {{path}}"
+        },
         "updates": {
             "header": "Updates"
         }

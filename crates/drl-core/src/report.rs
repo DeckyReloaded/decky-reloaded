@@ -282,8 +282,14 @@ mod tests {
             &json!([]),
         )
         .unwrap();
-        let text = fs::read_to_string(path).unwrap();
-        assert!(text.contains("Loader log since it started:\n"), "{text}");
+        let saved = fs::read_to_string(path).unwrap();
+        assert!(saved.contains("Loader log since it started:\n"), "{saved}");
+        assert!(
+            saved.contains("line 399") && !saved.contains(&token),
+            "{saved}"
+        );
+        // the journal is the machine's own under systemd, as in CI: the rest is checked without it
+        let text = hidden(&plugin_logs(&logs));
         let talks = text.split("Talks").nth(1).expect("the plugin's log");
         assert!(
             talks.contains("line 399") && !talks.contains("line 101\n"),

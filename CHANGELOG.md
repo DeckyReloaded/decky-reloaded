@@ -44,6 +44,8 @@ All notable changes to DeckyReloaded, newest first.
 - A plugin that gets root for the first time has its own question.
 - Plugins can declare what they use (`decky_reloaded` in `plugin.json`: hardware, network, games).
 - "Information" in the menu of an installed plugin says the same about it.
+- A public list of harmful plugins: one that is on it cannot be installed, and an installed one is turned off once, with a notification that
+  says why. The loader only reads the list and sends nothing.
 
 ### 🔧 Changed
 

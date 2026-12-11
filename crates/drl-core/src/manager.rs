@@ -287,6 +287,11 @@ impl Manager {
         self.states.running(name);
     }
 
+    pub(crate) fn loaded(&self) -> Vec<Plugin> {
+        let state = lock(&self.state);
+        state.list.iter().map(|(p, _)| p.clone()).collect()
+    }
+
     /// The name of the plugin loaded from `folder`.
     pub(crate) fn name_of(&self, folder: &str) -> Option<String> {
         let state = lock(&self.state);
@@ -330,7 +335,7 @@ impl Manager {
         }
     }
 
-    async fn disable(&self, name: &str) -> Result<(), RouteError> {
+    pub(crate) async fn disable(&self, name: &str) -> Result<(), RouteError> {
         let changed = self.settings(|s| {
             let mut disabled = disabled_plugins(s);
             if disabled.iter().any(|n| n == name) {

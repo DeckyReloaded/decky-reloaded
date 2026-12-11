@@ -12,8 +12,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use drl_settings::Settings;
 use graviola::hashing::{Hash, Sha256};
 use hyper::Method;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
+use crate::blocklist::{Blocklist, Entry, Known, ORIGINS, TURNED_OFF, object};
 use crate::inspect::{inspect, inspect_installed};
 use crate::installed::{self, Plugin};
 use crate::legacy::truthy;
@@ -33,7 +34,6 @@ const NAME_LISTS: [&str; 4] = [
     "pluginOrder",
     "disabled_plugins",
 ];
-const ORIGINS: &str = "drl_plugin_origins";
 const STAGE: &str = ".drl-install-";
 /// How long a checked file waits for the user's answer.
 const PATIENCE: Duration = Duration::from_secs(3600);
@@ -94,15 +94,17 @@ enum Checked {
 #[derive(Clone)]
 pub struct Installer {
     manager: Manager,
+    pub(crate) blocklist: Blocklist,
     /// Waiting for the user's yes, by the id sent with the question.
     requests: Arc<Mutex<HashMap<String, Vec<Waiting>>>>,
     stages: Arc<AtomicU64>,
 }
 
 impl Installer {
-    pub fn new(manager: Manager) -> Self {
+    pub(crate) fn new(manager: Manager, blocklist: Blocklist) -> Self {
         Self {
             manager,
+            blocklist,
             requests: Arc::default(),
             stages: Arc::default(),
         }
@@ -209,6 +211,11 @@ impl Installer {
                 let name = name.clone();
                 tokio::task::spawn_blocking(move || {
                     let found = inspect_installed(&me.manager.plugins_dir(), &name);
+                    let found = found.map(|mut found| {
+                        let entry = me.blocklist.find_installed(&name, &found["author"]);
+                        found["blocked"] = entry.map_or(Value::Null, |entry| entry.reason);
+                        found
+                    });
                     let found = found.unwrap_or_else(|e| {
                         eprintln!("core: cannot look into {name}: {e}");
                         Value::Null
@@ -301,13 +308,27 @@ impl Installer {
             };
             asked.iter().map(|w| w.request.clone()).collect()
         };
+        self.blocklist.refresh(client).await;
         let (mut answer, mut checked) = (vec![], vec![]);
         for request in &requests {
-            let (mut found, state) = match self.look_into(client, agent, request).await {
+            let looked = self.look_into(client, agent, request).await;
+            let mut reason = Value::Null;
+            let looked = looked.and_then(|(found, stage)| {
+                let name = found["name"].as_str().unwrap_or_default();
+                let sum = found["sha256"].as_str().unwrap_or_default();
+                match self.blocked(request, name, &found["author"], sum) {
+                    Some(entry) => {
+                        reason = entry.reason.clone();
+                        Err(Refusal("blocked", entry.text()))
+                    }
+                    None => Ok((found, stage)),
+                }
+            });
+            let (mut found, state) = match looked {
                 Ok((found, stage)) => (found, Checked::Ready(Arc::new(stage), Instant::now())),
                 Err(Refusal(code, text)) => {
                     eprintln!("core: {} cannot be installed: {text}", request.name);
-                    let error = json!({"code": code, "text": text});
+                    let error = json!({"code": code, "text": text, "reason": reason});
                     let found = json!({
                         "name": request.name, "version": request.version, "error": error,
                     });
@@ -330,6 +351,21 @@ impl Installer {
         }
     }
 
+    fn blocked(
+        &self,
+        request: &Request,
+        name: &str,
+        author: &Value,
+        sha256: &str,
+    ) -> Option<Entry> {
+        self.blocklist.find(&Known {
+            name,
+            author,
+            artifact: &request.artifact,
+            sha256,
+        })
+    }
+
     async fn look_into(
         &self,
         client: &Client,
@@ -341,7 +377,7 @@ impl Installer {
             None => download(client, &request.artifact, agent).await,
         };
         let zip = zip.map_err(|e| Refusal("download", e))?;
-        check_hash(&zip, &request.hash).map_err(|e| Refusal("checksum", e))?;
+        let sum = check_hash(&zip, &request.hash).map_err(|e| Refusal("checksum", e))?;
         let plugins = self.manager.plugins_dir();
         let number = self.stages.fetch_add(1, Ordering::Relaxed);
         let (name, version) = (request.name.clone(), request.version.clone());
@@ -366,6 +402,7 @@ impl Installer {
                 json!({"version": plugin.version, "root": has_flag(&plugin.flags, "root")})
             });
             found["checksum"] = checksum.into();
+            found["sha256"] = sum.into();
             Ok((found, stage))
         });
         looked.await.map_err(|e| Refusal("broken", e.to_string()))?
@@ -408,7 +445,7 @@ impl Installer {
             }
         };
         self.progress(75, "parse_zip");
-        check_hash(&zip, &request.hash)?;
+        let sum = check_hash(&zip, &request.hash)?;
 
         let number = self.stages.fetch_add(1, Ordering::Relaxed);
         let stage = Stage::new(&plugins, number).map_err(|e| format!("cannot unpack it: {e}"))?;
@@ -421,6 +458,11 @@ impl Installer {
         let folder = plugin_folder(&stage.new_dir(), name, &request.version).map_err(|e| e.1)?;
         let plugin = installed::read(&stage.new_dir(), &folder)
             .map_err(|e| format!("the plugin's files are wrong: {e}"))?;
+        // also without the window: some plugins confirm their own update
+        self.blocklist.refresh(client).await;
+        if let Some(entry) = self.blocked(request, &plugin.name, &plugin.author, &sum) {
+            return Err(entry.text());
+        }
 
         self.progress(78, "download_remote");
         let dir = stage.new_dir().join(&folder);
@@ -434,7 +476,7 @@ impl Installer {
         let (tx, rx) = tokio::sync::oneshot::channel();
         let (me, name, request) = (self.clone(), plugin.name.clone(), request.clone());
         self.manager.queue(&name, async move {
-            let _ = tx.send(me.put_in_place(&stage, plugin, &request).await);
+            let _ = tx.send(me.put_in_place(&stage, plugin, &request, &sum).await);
         });
         rx.await.map_err(|e| e.to_string())??;
         self.manager
@@ -448,6 +490,7 @@ impl Installer {
         stage: &Stage,
         plugin: Plugin,
         request: &Request,
+        sha256: &str,
     ) -> Result<(), String> {
         let plugins = self.manager.plugins_dir();
         let old = installed::find(&plugins, &plugin.name);
@@ -477,7 +520,7 @@ impl Installer {
                     s.set("pluginOrder", order.into())?;
                 }
             }
-            let mut origins = origins(s);
+            let mut origins = object(s, ORIGINS);
             let time = SystemTime::now().duration_since(UNIX_EPOCH);
             let before = origins.get(&plugin.name);
             let Some((artifact, source)) = came_from(request, before) else {
@@ -485,7 +528,7 @@ impl Installer {
             };
             let origin = json!({
                 "artifact": artifact, "source": source, "version": plugin.version,
-                "time": time.unwrap_or_default().as_secs(),
+                "time": time.unwrap_or_default().as_secs(), "sha256": sha256,
             });
             origins.insert(plugin.name.clone(), origin);
             s.set(ORIGINS, origins.into())
@@ -544,7 +587,7 @@ impl Installer {
             self.manager.load_again(&folder).await; // still installed, so the panel must show it
             return Err(e.to_string());
         }
-        let written = self.manager.settings(|s| {
+        let written = self.manager.settings(|s| -> io::Result<()> {
             for key in NAME_LISTS {
                 let mut list = names(s, key);
                 let before = list.len();
@@ -553,11 +596,13 @@ impl Installer {
                     s.set(key, list.into())?;
                 }
             }
-            let mut origins = origins(s);
-            match origins.shift_remove(name) {
-                Some(_) => s.set(ORIGINS, origins.into()),
-                None => Ok(()),
+            for key in [ORIGINS, TURNED_OFF] {
+                let mut plugins = object(s, key);
+                if plugins.shift_remove(name).is_some() {
+                    s.set(key, plugins.into())?;
+                }
             }
+            Ok(())
         });
         if let Some(Err(e)) = written {
             eprintln!("core: cannot write the settings of {name}: {e}");
@@ -583,13 +628,6 @@ fn names(settings: &Settings, key: &str) -> Vec<Value> {
     match settings.get(key) {
         Some(Value::Array(names)) => names.clone(),
         _ => vec![],
-    }
-}
-
-fn origins(settings: &Settings) -> Map<String, Value> {
-    match settings.get(ORIGINS) {
-        Some(Value::Object(origins)) => origins.clone(),
-        _ => Map::new(),
     }
 }
 
@@ -645,14 +683,15 @@ async fn download(client: &Client, url: &str, agent: &str) -> Result<Vec<u8>, St
     }
 }
 
-pub(crate) fn check_hash(data: &[u8], expected: &str) -> Result<(), String> {
+/// The SHA-256 of `data`, which must be `expected` unless that is empty.
+pub(crate) fn check_hash(data: &[u8], expected: &str) -> Result<String, String> {
     let sum: String = Sha256::hash(data)
         .as_ref()
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
     if expected.is_empty() || expected.eq_ignore_ascii_case(&sum) {
-        return Ok(());
+        return Ok(sum);
     }
     Err("SHA-256 Mismatch, the file is not the one that was published".into())
 }
@@ -709,7 +748,7 @@ async fn remote_binaries(client: &Client, agent: &str, plugin: &Path) -> Result<
         eprintln!("core: downloading {name} from {url}");
         let data = download(client, &url, agent)
             .await
-            .and_then(|data| check_hash(&data, &hash).map(|()| data))
+            .and_then(|data| check_hash(&data, &hash).map(|_| data))
             .map_err(|e| format!("{name}: {e}"))?;
         let path = plugin.join("bin").join(&name);
         let written = path
@@ -1115,7 +1154,7 @@ mod tests {
                         let sum = sum.as_ref()[..8].iter().map(|b| format!("{b:02x}"));
                         (name, sum.collect::<String>().into())
                     })
-                    .collect::<Map<String, Value>>()
+                    .collect::<serde_json::Map<String, Value>>()
                     .into(),
             };
             if got != *expected {

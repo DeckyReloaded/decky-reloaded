@@ -64,7 +64,7 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
         strTitle={t('PluginFacts.refused')}
         strOKButtonText={t('PluginFacts.close')}
       >
-        <InstallError code={check.error.code} />
+        <InstallError error={check.error} />
       </ConfirmModal>
     );
   }

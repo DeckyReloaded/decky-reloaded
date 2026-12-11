@@ -98,6 +98,7 @@
     },
     "PluginFacts": {
         "arch": "Made for {{arch}}, this device is {{device}}. It will probably not work.",
+        "blocked": "This plugin is blocked because it is harmful.",
         "cancel": "Cancel",
         "checking": "Checking the file…",
         "close": "Close",
@@ -200,6 +201,10 @@
             "desc": "It crashed Steam's interface twice in a row. You can turn it back on in DeckyReloaded settings.",
             "title": "{{name}} was turned off"
         },
+        "plugin_blocked": {
+            "desc": "It is on the list of harmful plugins.",
+            "title": "Turned off: {{name}}"
+        },
         "plugin_disable": {
             "button": "Disable",
             "desc": "Are you sure you want to disable {{name}}?",
@@ -215,14 +220,14 @@
             "message": "Error loading plugin {{name}}",
             "toast": "Error loading {{name}}"
         },
+        "plugin_memory": {
+            "title": "{{name}} uses a lot of memory",
+            "desc": "{{size}} GB now. If that is more than it needs, reload the plugin in the settings."
+        },
         "plugin_uninstall": {
             "button": "Uninstall",
             "desc": "Are you sure you want to uninstall {{name}}?",
             "title": "Uninstall {{name}}"
-        },
-        "plugin_memory": {
-            "title": "{{name}} uses a lot of memory",
-            "desc": "{{size}} GB now. If that is more than it needs, reload the plugin in the settings."
         },
         "plugin_update_one": "Updates available for 1 plugin!",
         "plugin_update_other": "Updates available for {{count}} plugins!",

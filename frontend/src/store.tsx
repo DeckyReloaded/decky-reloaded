@@ -210,6 +210,9 @@ export async function checkForPluginUpdates(plugins: (Plugin | DisabledPlugin)[]
   return { updates, otherUpdates };
 }
 
+// Why a plugin is on the list of harmful ones, by language
+export type BlockReason = Record<string, string> | null;
+
 // What the core finds in a plugin's files: docs/design/install-window.md
 export interface PluginInfo {
   name: string;
@@ -219,6 +222,7 @@ export interface PluginInfo {
   fits: boolean;
   device: string;
   permissions: string[] | null; // null: the author did not say
+  blocked?: BlockReason; // only of an installed one: it is on the list of harmful plugins
 }
 
 export interface CheckedPlugin extends PluginInfo {
@@ -233,10 +237,16 @@ export interface CheckedPlugin extends PluginInfo {
   error?: undefined;
 }
 
+export interface InstallProblem {
+  code: string;
+  text: string;
+  reason: BlockReason; // with the code "blocked"
+}
+
 export interface RefusedPlugin {
   name: string;
   version: string;
-  error: { code: string; text: string };
+  error: InstallProblem;
 }
 
 export type InstallCheck = CheckedPlugin | RefusedPlugin;

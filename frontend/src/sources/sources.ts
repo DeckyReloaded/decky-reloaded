@@ -252,6 +252,13 @@ export function pluginRepo(plugin: SourcePlugin): string | undefined {
   return plugin.hubRepo ?? plugin.hub?.repo ?? repoOfUrl(plugin.versions[0]?.artifact);
 }
 
+// From the list of harmful plugins, so it can be anything: the user's language ("pl" for "pl-PL"), else English.
+export function blockReason(reason: unknown, language: string): string {
+  const texts = (reason ?? {}) as Record<string, unknown>;
+  const text = texts[language] ?? texts[language.split('-')[0]] ?? texts.en;
+  return typeof text === 'string' ? text : '';
+}
+
 // An unknown repository differs from none.
 export function reposDiffer(a: string | undefined, b: string | undefined): boolean {
   return !!a && !!b && a.toLowerCase() !== b.toLowerCase();

@@ -154,7 +154,7 @@ const MultiplePluginsInstallModal: FC<MultiplePluginsInstallModalProps> = ({
                   </span>
                   {check &&
                     (check.error ? (
-                      <InstallError code={check.error.code} />
+                      <InstallError error={check.error} />
                     ) : (
                       <PluginFacts info={check} outside={outside(i)} />
                     ))}

@@ -21,7 +21,7 @@ export function useInstallCheck(requestId: string, versions: string[], closeModa
       })
       .catch((e) => {
         console.error('Could not look into the files', e);
-        const error = { code: 'broken', text: String(e) };
+        const error = { code: 'broken', text: String(e), reason: null };
         if (open) setChecks(versions.map((version) => ({ name: '', version, error })));
       });
     return () => {

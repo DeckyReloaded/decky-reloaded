@@ -2,6 +2,7 @@
 //! that a Python host forks (docs/design/python-host.md); the core is connected to the host (`host.rs`) and to each
 //! plugin (`plugins.rs`).
 
+pub mod blocklist;
 mod filepicker;
 mod files;
 #[cfg(unix)]

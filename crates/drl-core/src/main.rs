@@ -63,8 +63,14 @@ async fn main() -> ExitCode {
     };
 
     let place = drl_core::updater::Place::from_env(&public);
-    let routes = drl_core::routes::Routes::new(root).with_updates(place);
+    let copy = place.as_ref().map(|place| place.dir.join("blocked.json"));
+    let blocklist = std::env::var("DRL_BLOCKLIST_TEST_URL");
+    let blocklist = blocklist.unwrap_or_else(|_| drl_core::blocklist::ADDRESS.into());
+    let routes = drl_core::routes::Routes::new(root)
+        .with_updates(place)
+        .with_blocklist(&blocklist, copy);
     routes.check_for_updates_regularly();
+    routes.check_blocklist_regularly();
     routes.steam().keep_panel();
     let mut cmd = Command::new(program);
     cmd.args(program_args).kill_on_drop(true);

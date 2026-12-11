@@ -8,10 +8,11 @@ import {
   DECKY_RELOADED_LIST_URL,
   GithubRateLimitError,
   RELEASE_FRESH_MS,
+  blockReason,
   detectFormat,
   fetchHubRelease,
-  firstRelease,
   findSourcePlugin,
+  firstRelease,
   mergePlugins,
   nameHubRepos,
   newestUpdate,
@@ -596,4 +597,12 @@ test('a repository renamed on GitHub is not another author', async () => {
   assert.equal(update('Hub App', origin, lists), `${DECKYHUB_URL} owner/new-name moved`);
   nameHubRepos([plugin], storage);
   assert.equal(update('Hub App', origin, lists), `${DECKYHUB_URL} owner/new-name`);
+});
+
+test('the reason for blocking a plugin is in the language of the user, or in English', () => {
+  const reason = { en: 'Steals logins.', pl: 'Wykrada loginy.' };
+  assert.equal(blockReason(reason, 'pl-PL'), 'Wykrada loginy.');
+  assert.equal(blockReason(reason, 'de-DE'), 'Steals logins.');
+  assert.equal(blockReason(null, 'pl-PL'), '');
+  assert.equal(blockReason({ en: { not: 'a text' } }, 'en-US'), '');
 });

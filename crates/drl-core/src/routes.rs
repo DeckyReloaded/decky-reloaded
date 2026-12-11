@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::pin::Pin;
 
+use crate::blocklist::Blocklist;
 use crate::installer::Installer;
 use crate::manager::{Manager, settings_result};
 use crate::plugins::{Processes, lock};
@@ -52,7 +53,7 @@ impl Routes {
     pub fn new(root: PathBuf) -> Self {
         let manager = Manager::new(root);
         Self {
-            installer: Installer::new(manager.clone()),
+            installer: Installer::new(manager.clone(), Blocklist::new(manager.clone(), None, None)),
             updater: Updater::new(manager.clone(), None),
             steam: Steam::new(manager.clone()),
             manager,
@@ -169,6 +170,18 @@ impl Routes {
         self
     }
 
+    /// Makes the core refuse the plugins on the list at `url`; `file` keeps a copy for when it cannot be reached.
+    pub fn with_blocklist(mut self, url: &str, file: Option<PathBuf>) -> Self {
+        let blocklist = Blocklist::new(self.manager.clone(), Some(url.to_owned()), file);
+        self.installer = Installer::new(self.manager.clone(), blocklist);
+        self
+    }
+
+    pub fn check_blocklist_regularly(&self) {
+        let blocklist = self.installer.blocklist.clone();
+        tokio::spawn(blocklist.check_regularly(self.client.clone()));
+    }
+
     pub fn steam(&self) -> &Steam {
         &self.steam
     }
@@ -194,6 +207,7 @@ impl Routes {
     pub fn call(&self, route: &str, args: &[Value]) -> Option<Result<Value, RouteError>> {
         match (route, args) {
             ("utilities/ping", []) => Some(Ok(Value::from("pong"))),
+            ("drl/blocked_plugins", []) => Some(Ok(self.installer.blocklist.news())),
             ("drl/plugin_states", []) => Some(Ok(self.manager.states.all())),
             ("utilities/get_user_info", []) => {
                 let user = host_user::name()?;

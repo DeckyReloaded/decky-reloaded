@@ -110,6 +110,7 @@
     },
     "PluginFacts": {
         "arch": "Zbudowany dla {{arch}}, a to urządzenie ma {{device}}. Raczej nie zadziała.",
+        "blocked": "Ten plugin jest zablokowany, bo jest szkodliwy.",
         "cancel": "Anuluj",
         "checking": "Sprawdzanie pliku…",
         "close": "Zamknij",
@@ -220,6 +221,10 @@
             "desc": "Dwa razy z rzędu wywrócił interfejs Steama. Możesz go z powrotem włączyć w ustawieniach DeckyReloaded.",
             "title": "Wyłączono {{name}}"
         },
+        "plugin_blocked": {
+            "desc": "Jest na liście szkodliwych pluginów.",
+            "title": "Wyłączono: {{name}}"
+        },
         "plugin_disable": {
             "button": "Wyłącz",
             "desc": "Czy na pewno chcesz wyłączyć {{name}}?",
@@ -235,14 +240,14 @@
             "message": "Błąd ładowania pluginu {{name}}",
             "toast": "Błąd ładowania {{name}}"
         },
+        "plugin_memory": {
+            "title": "{{name}} zajmuje dużo pamięci",
+            "desc": "Teraz {{size}} GB. Jeśli to za dużo, przeładuj plugin w ustawieniach."
+        },
         "plugin_uninstall": {
             "button": "Odinstaluj",
             "desc": "Czy na pewno chcesz odinstalować {{name}}?",
             "title": "Odinstaluj {{name}}"
-        },
-        "plugin_memory": {
-            "title": "{{name}} zajmuje dużo pamięci",
-            "desc": "Teraz {{size}} GB. Jeśli to za dużo, przeładuj plugin w ustawieniach."
         },
         "plugin_update_few": "Aktualizacje dostępne dla {{count}} pluginów!",
         "plugin_update_many": "Aktualizacje dostępne dla {{count}} pluginów!",

@@ -56,13 +56,21 @@ impl Core {
     }
 
     async fn start_in(test: &str, names: &[&str]) -> Self {
+        Self::start_with(test, names, |routes, _| routes).await
+    }
+
+    async fn start_with(
+        test: &str,
+        names: &[&str],
+        set_up: impl FnOnce(Routes, &std::path::Path) -> Routes,
+    ) -> Self {
         let dir = std::env::temp_dir().join(format!("drl-plugins-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         for name in names {
             install(&dir, name, "[]");
         }
-        let routes = Routes::new(dir.clone());
+        let routes = set_up(Routes::new(dir.clone()), &dir);
         let manager = routes.manager();
         let (listener, path) = drl_core::host::bind(&dir).unwrap();
         tokio::spawn(drl_core::host::serve(listener, manager.clone()));
@@ -941,6 +949,7 @@ async fn installs_updates_and_uninstalls() {
     assert_eq!(origin["version"], "1.0");
     assert_eq!(origin["source"], Value::Null);
     assert_eq!(origin["artifact"], zip);
+    assert_eq!(origin["sha256"].as_str().unwrap().len(), 64);
 
     // a wrong checksum: nothing is stopped or changed
     let zip = zip_of(&core.dir, "Kept", "kept", "2.0");
@@ -1159,4 +1168,81 @@ async fn files_of_plugins_and_nothing_else() {
             "{path}: {answer}"
         );
     }
+}
+
+#[tokio::test]
+async fn blocked_plugins_are_turned_off_once_and_not_installed() {
+    let blocked = json!({"format": "decky-reloaded-blocked", "version": 1, "blocked": [
+        {"name": "Bad", "author": "x", "reason": {"en": "Steals.", "pl": "Kradnie."}},
+    ]});
+    let names = ["Bad", "Good"];
+    // nobody answers there, so the copy counts
+    let nobody = "http://127.0.0.1:1/blocked.json";
+    let mut core = Core::start_with("blocklist", &names, |routes, dir| {
+        let copy = dir.join("blocked.json");
+        std::fs::write(&copy, blocked.to_string()).unwrap();
+        let routes = routes.with_blocklist(nobody, Some(copy));
+        routes.check_blocklist_regularly();
+        routes
+    })
+    .await;
+    for _ in names {
+        let start = core.asked().await;
+        core.done(&start).await;
+    }
+    core.ready().await;
+    let stop = core.asked().await;
+    assert_eq!(stop["type"], "stop");
+    assert_eq!(core.name_of(&stop["pid"]), "Bad");
+    core.done(&stop).await;
+    let mut page = core.frontend().await;
+    // the panel may come before or after the event
+    let mut id = 0;
+    let news = loop {
+        id += 1;
+        page.route(id, "drl/blocked_plugins", json!([])).await;
+        let news = page.until_answer(id).await.1["result"].clone();
+        if news != json!([]) {
+            break news;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    };
+    let reason = json!({"en": "Steals.", "pl": "Kradnie."});
+    assert_eq!(news, json!([{"name": "Bad", "reason": reason}]));
+    assert_eq!(core.disabled(), json!(["Bad"]));
+    page.route(100, "drl/blocked_plugins", json!([])).await;
+    let answer = page.until_answer(100).await.1;
+    assert_eq!(answer["result"], json!([]), "told once");
+    page.route(101, "drl/plugin_info", json!(["Bad"])).await;
+    let info = page.until_answer(101).await.1;
+    assert_eq!(info["result"]["blocked"], reason);
+
+    // the user turns it on again
+    let host = agree(core, 1);
+    page.route(102, "utilities/enable_plugin", json!(["Bad"]))
+        .await;
+    page.until_answer(102).await;
+    let (mut core, _) = host.await.unwrap();
+
+    // an update is refused, in the window and without it
+    let zip = zip_of(&core.dir, "Bad", "bad", "2.0");
+    page.route(
+        103,
+        "utilities/install_plugin",
+        json!([zip, "Bad", "2.0", "", 2]),
+    )
+    .await;
+    let question = page.message().await["args"][2].clone();
+    page.until_answer(103).await;
+    page.route(104, "drl/check_install", json!([question]))
+        .await;
+    let error = page.until_answer(104).await.1["result"][0]["error"].clone();
+    assert_eq!(error["code"], "blocked", "{error}");
+    assert_eq!(error["reason"], reason);
+    let (_, answer) = page.install(105, json!([zip, "Bad", "2.0", "", 2])).await;
+    let message = answer["error"]["message"].as_str().unwrap();
+    assert!(message.contains("Steals."), "{answer}");
+    core.asks_nothing().await;
+    assert_eq!(core.folders(), ["bad", "good"]);
+    assert_eq!(core.disabled(), json!([]), "and it stays on");
 }

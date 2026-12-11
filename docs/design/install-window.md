@@ -1,6 +1,6 @@
 # What the user sees before a plugin is installed
 
-Part 2 of stage 1c. Status: built and tried on a Legion Go 2 on 2026-12-11, except the block list.
+Part 2 of stage 1c. Status: built and tried on a Legion Go 2 on 2026-12-11.
 Part 1 is [sources.md](sources.md); how an install works is in [installer.md](installer.md).
 
 Before, the window asked "install X?" before anyone had seen the file. What it knew came from a list, or from the file's name.
@@ -57,7 +57,8 @@ A list, one entry per plugin:
 | `downloads` | number and hosts of `remote_binary` |
 | `checksum` | `ok` or `missing`; a wrong one is an error |
 | `permissions` | what it declares, or null |
-| `error` | `code` and `text` instead of all that; `name` and `version` are then what was asked for |
+| `sha256` | of the file |
+| `error` | `code`, `text` and, when blocked, `reason` by language, instead of all that; `name` and `version` are then what was asked for |
 
 With the name from the file, part 1's gap closes: a ZIP also says which plugin it takes the place of.
 
@@ -137,13 +138,19 @@ For harmful plugins only. A broken plugin does not belong there.
 ```
 
 - An entry names a plugin by `repo`, by `sha256` of one file, or by `name` together with `author`. All fields given must match. A name
-  alone is refused: it would also hit other people's plugins.
-- The core reads it at most every 6 hours and before an install, and keeps the last good copy. Not reachable: the copy
-  counts; no copy: nothing is blocked. An install never waits more than a few seconds for it.
-- The file only names plugins and reasons, never code or addresses to open. Unknown entries are ignored.
+  alone is refused: it would also hit other people's plugins. An entry with a field the loader does not know is ignored, because that
+  field may narrow it.
+- Decky's own store serves files from another address than GitHub, so `repo` does not find plugins from there: such a plugin needs a
+  second entry with `name` and `author`.
+- The core reads it when all plugins are started, every 6 hours and before an install (unless it did in the last 10 minutes), and keeps
+  the last good copy next to the program (`blocked.json`), where plugins without root cannot change it. Not reachable: the copy counts;
+  no copy: nothing is blocked. An install waits at most 5 seconds for it.
+- The file only names plugins and reasons, never code or addresses to open.
 - **Before an install:** refused, with the reason.
 - **Already installed:** turned off once, with a notification that says why. The user can turn it on again in the settings; the loader
-  remembers that and leaves it alone.
+  remembers that (`drl_blocked_plugins` in `loader.json`) and leaves it alone. Another entry about the same plugin turns it off again.
+  The panel asks `drl/blocked_plugins` for what the user has not been told yet, at its start and at the event `drl/plugins_blocked`.
+  `drl/plugin_info` has the reason in `blocked`.
 - To recognise installed plugins by their file, `drl_plugin_origins` also keeps the SHA-256 (`sha256`).
 - No telemetry: the loader reads a public file and sends nothing about the plugins it has.
 

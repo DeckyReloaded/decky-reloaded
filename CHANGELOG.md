@@ -6,6 +6,7 @@ All notable changes to DeckyReloaded, newest first.
 
 ### ✨ Added
 
+- DeckyReloaded's own logo in the settings, notifications and crash screens, in place of Decky Loader's.
 - `decky-reloaded.sh status` tells when Decky Loader's installer (also `ujust setup-decky` on Bazzite) was run while
   DeckyReloaded was in use, and how to set it right.
 - Save report in General → About: versions, plugins and the logs since the loader started go into one file in

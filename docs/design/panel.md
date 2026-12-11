@@ -85,7 +85,6 @@ Looked at on a Legion Go 2 with 19 plugins, 2026-12-11:
 
 ## Not in this part
 
-- A logo: at the very end (owner, 2026-12-09). Until then Decky's icon stays.
 - Stars, reviews and pictures fetched from GitHub.
 - CPU per plugin and disk space per plugin (owner, 2026-12-10: not wanted).
 

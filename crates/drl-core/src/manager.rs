@@ -18,11 +18,10 @@ use crate::installer;
 use crate::owners;
 use crate::plugins::{CRASHED, Processes, STOPPED, lock};
 use crate::requests::Identity;
-use crate::routes::RouteError;
+use crate::routes::{Answer, RouteError};
 use crate::safe_mode::SafeMode;
 use crate::supervisor::{DELAYS, Decision, PluginStates, Supervisor};
 use crate::system::Task;
-use crate::ws::reply;
 
 /// A loader that runs this long with its plugins has not failed to start.
 const WORKS_AFTER: Duration = Duration::from_secs(60);
@@ -109,7 +108,8 @@ enum Why {
 pub struct Manager {
     /// The folder with `plugins` and `settings`.
     root: PathBuf,
-    /// Never held while `processes` is used: a call comes in with the frontend's lock held and then takes this one.
+    /// Never held while a plugin is called through `processes`: a call comes in with the frontend's lock held and then takes
+    /// this one. Sending events is fine.
     state: Arc<Mutex<State>>,
     /// Held while loader.json is read and written.
     settings: Arc<Mutex<()>>,
@@ -226,39 +226,39 @@ impl Manager {
         }
     }
 
-    /// Starts a call that is answered when the plugin has started or stopped; `false`: not one, or one to refuse.
-    pub(crate) fn start_call(&self, route: &str, args: &[Value], id: i64, token: u64) -> bool {
+    /// The answer comes when the plugin has started or stopped; `None`: no such route, or a call to refuse.
+    pub(crate) fn later(&self, route: &str, args: &[Value]) -> Option<Answer> {
         let [Value::String(name)] = args else {
-            return false;
+            return None;
         };
-        let me = self.clone();
-        let plugin = name.clone();
-        let answer = move |me: &Self, result: Result<(), RouteError>| {
-            let text = reply(id, result.map(|()| Value::Null));
-            lock(&me.processes.frontend).finish(id, token, text);
-        };
+        let (me, plugin) = (self.clone(), name.clone());
         match route {
             "utilities/disable_plugin" if self.folder(name).is_some() => {
-                self.queue(name, async move {
-                    let result = me.disable(&plugin).await;
-                    answer(&me, result);
-                });
+                Some(self.queued(name, async move { me.disable(&plugin).await }))
             }
-            "utilities/enable_plugin" if lock(&self.state).ready => {
-                let Some(folder) = installed::find(&self.plugins_dir(), name) else {
-                    return false;
-                };
-                self.queue(name, async move {
-                    let result = me.enable(&plugin, &folder).await;
-                    answer(&me, result);
-                });
+            "utilities/enable_plugin" if self.ready() => {
+                let folder = installed::find(&self.plugins_dir(), name)?;
+                Some(self.queued(name, async move { me.enable(&plugin, &folder).await }))
             }
-            _ => return false,
+            _ => None,
         }
-        true
     }
 
     // ---- operations: one at a time per plugin ----
+
+    /// `queue`, and an answer when it is done.
+    pub(crate) fn queued(
+        &self,
+        name: &str,
+        job: impl Future<Output = Result<(), RouteError>> + Send + 'static,
+    ) -> Answer {
+        let (tx, done) = oneshot::channel();
+        self.queue(name, async move {
+            let _ = tx.send(job.await);
+        });
+        let gone = || RouteError::io(std::io::Error::other("it was not finished"));
+        Box::pin(async move { done.await.map_err(|_| gone())?.map(|()| Value::Null) })
+    }
 
     /// Runs `job` after the ones already waiting for this plugin; other plugins do not wait for it.
     pub(crate) fn queue(&self, name: &str, job: impl Future<Output = ()> + Send + 'static) {
@@ -457,9 +457,7 @@ impl Manager {
                 self.queue(&name, async move { me.load(&folder, Why::Asked).await });
             }
         }
-        // not here: a call comes in with the frontend's lock held
-        let me = self.clone();
-        tokio::spawn(async move { me.event("drl/safe_mode", json!([null])) });
+        self.event("drl/safe_mode", json!([null]));
         Ok(())
     }
 
@@ -539,7 +537,7 @@ impl Manager {
 
     pub(crate) fn event(&self, event: &str, args: Value) {
         let text = json!({"type": 5, "event": event, "args": args}).to_string();
-        lock(&self.processes.frontend).event(text);
+        self.processes.events.send(text);
     }
 
     /// The folder of a loaded plugin.

@@ -123,18 +123,18 @@ impl Url {
 /// The header for `user:password`, each percent-encoded.
 fn basic(login: &str) -> String {
     let (user, password) = login.split_once(':').unwrap_or((login, ""));
-    let mut plain = decoded(user);
+    let mut plain = unquote(user);
     plain.push(b':');
-    plain.extend(decoded(password));
+    plain.extend(unquote(password));
     format!("Basic {}", data_encoding::BASE64.encode(&plain))
 }
 
-fn decoded(text: &str) -> Vec<u8> {
+/// `%41` is `A`; a `%` without two hex digits stays.
+pub(crate) fn unquote(text: &str) -> Vec<u8> {
     let bytes = text.as_bytes();
-    let (mut out, mut i) = (vec![], 0);
+    let (mut out, mut i) = (Vec::with_capacity(bytes.len()), 0);
     while i < bytes.len() {
-        let escaped = text.get(i + 1..i + 3).filter(|_| bytes[i] == b'%');
-        let escaped = escaped.and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        let escaped = hex(bytes, i + 1).filter(|_| bytes[i] == b'%');
         out.push(escaped.unwrap_or(bytes[i]));
         i += if escaped.is_some() { 3 } else { 1 };
     }
@@ -203,7 +203,7 @@ fn quote(text: &str, query: bool) -> String {
 }
 
 /// The byte written as two hex digits at `at`.
-pub fn hex(bytes: &[u8], at: usize) -> Option<u8> {
+fn hex(bytes: &[u8], at: usize) -> Option<u8> {
     let digit = |i| char::from(*bytes.get(i)?).to_digit(16);
     u8::try_from(digit(at)? * 16 + digit(at + 1)?).ok()
 }

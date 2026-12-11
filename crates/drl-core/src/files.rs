@@ -15,6 +15,7 @@ use hyper::header::{self, HeaderMap, HeaderValue};
 use hyper::{Method, Request, Response, StatusCode};
 use tokio::sync::mpsc;
 
+use crate::net::unquote;
 use crate::requests::allow_steam;
 use crate::routes::Routes;
 use crate::{Body, full};
@@ -109,20 +110,7 @@ fn wanted(routes: &Routes, path: &str, headers: &HeaderMap) -> Option<Wanted> {
 
 /// `None`: not UTF-8.
 fn decoded(path: &str) -> Option<String> {
-    let bytes = path.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'%' if crate::net::hex(bytes, i + 1).is_some() => {
-                out.extend(crate::net::hex(bytes, i + 1));
-                i += 2;
-            }
-            b => out.push(b),
-        }
-        i += 1;
-    }
-    String::from_utf8(out).ok()
+    String::from_utf8(unquote(path)).ok()
 }
 
 /// `None`: the path leaves the folder. A link in the folder may lead out of it: plugins link files there.

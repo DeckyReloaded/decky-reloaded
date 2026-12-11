@@ -19,9 +19,8 @@ use crate::manager::Manager;
 use crate::net::Client;
 use crate::plugins::lock;
 use crate::requests::Identity;
-use crate::routes::RouteError;
+use crate::routes::{self, RouteError};
 use crate::system::{has_systemd, run};
-use crate::ws::reply;
 
 const SERVICE: &str = "decky-reloaded";
 const CORE: &str = "drl-core";
@@ -204,20 +203,14 @@ impl Updater {
     }
 
     /// Starts a call that is answered later; `false`: not one, or one to refuse.
-    pub(crate) fn start_call(
+    pub(crate) fn later(
         &self,
         client: &Client,
         route: &str,
         args: &[Value],
-        id: i64,
-        token: u64,
-    ) -> bool {
-        let Some(route) = route.strip_prefix("updater/") else {
-            return false;
-        };
-        let Some((identity, place)) = self.known() else {
-            return false;
-        };
+    ) -> Option<routes::Answer> {
+        let route = route.strip_prefix("updater/")?;
+        let (identity, place) = self.known()?;
         let known = match (route, args) {
             ("check_for_updates" | "do_update" | "get_testing_versions", []) => true,
             ("do_restart" | "do_shutdown", []) => true,
@@ -225,11 +218,11 @@ impl Updater {
             _ => false,
         };
         if !known {
-            return false;
+            return None;
         }
         let (me, client) = (self.clone(), client.clone());
         let (route, args) = (route.to_owned(), args.to_vec());
-        tokio::spawn(async move {
+        Some(Box::pin(async move {
             let result = match route.as_str() {
                 "check_for_updates" => me.check(&client, &identity, &place).await,
                 "get_testing_versions" => {
@@ -242,16 +235,14 @@ impl Updater {
                 }
                 _ => me.update(&client, &identity, &place, &args).await,
             };
-            let result = result.map_err(|message| {
+            result.map_err(|message| {
                 eprintln!("core: {route}: {message}");
                 RouteError {
                     name: "UpdateError",
                     message,
                 }
-            });
-            lock(&me.manager.processes.frontend).finish(id, token, reply(id, result));
-        });
-        true
+            })
+        }))
     }
 
     fn info(&self, identity: &Identity) -> Value {

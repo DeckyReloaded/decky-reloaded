@@ -12,7 +12,7 @@ use serde_json::value::RawValue;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
-use crate::ws::{Fields, LocalCalls};
+use crate::ws::{Fields, LocalCalls, Outbox};
 
 /// The panel shows these texts, and plugins get them.
 pub(crate) const CRASHED: &str =
@@ -48,10 +48,22 @@ struct Running {
 }
 
 /// The running plugins, and the frontend their replies and events go to.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct Processes {
     running: Arc<Mutex<HashMap<String, Running>>>,
     pub(crate) frontend: Arc<Mutex<LocalCalls>>,
+    pub(crate) events: Outbox,
+}
+
+impl Default for Processes {
+    fn default() -> Self {
+        let events = Outbox::default();
+        Self {
+            running: Arc::default(),
+            frontend: Arc::new(Mutex::new(LocalCalls::new(events.clone()))),
+            events,
+        }
+    }
 }
 
 impl Processes {
@@ -128,6 +140,7 @@ impl Processes {
                 label: label.to_owned(),
                 pending: pending.clone(),
                 frontend: self.frontend.clone(),
+                events: self.events.clone(),
             },
             ended.clone(),
         ));
@@ -254,6 +267,7 @@ struct Reader {
     label: String,
     pending: Pending,
     frontend: Arc<Mutex<LocalCalls>>,
+    events: Outbox,
 }
 
 impl Reader {
@@ -285,7 +299,7 @@ impl Reader {
                     msg.get("event")?.get(),
                     msg.get("args")?.get()
                 );
-                lock(&self.frontend).event(text);
+                self.events.send(text);
             }
             _ => return None,
         }

@@ -42,11 +42,24 @@ fn int(msg: &Fields, field: &str) -> Option<i64> {
 pub struct LocalCalls {
     replies: HashMap<i64, Reply>,
     next_token: u64,
-    /// To the newest frontend connection. No limit: plugin replies and events may not get lost or out of order.
-    outbox: Option<mpsc::UnboundedSender<String>>,
+    outbox: Outbox,
     /// The frontend on `outbox` sent something. Its first message is the FULL_SYNC that drops an earlier page's
     /// calls; replies to those must not reach a new page, which counts its calls from 1 again.
     heard: bool,
+}
+
+/// To the newest frontend connection. No limit: plugin replies and events may not get lost or out of order. It has a lock of
+/// its own, so whoever answers a call, with `LocalCalls` locked, can send events too.
+#[derive(Clone, Default)]
+pub struct Outbox(Arc<Mutex<Option<mpsc::UnboundedSender<String>>>>);
+
+impl Outbox {
+    /// Dropped when no frontend is connected, as in Decky.
+    pub(crate) fn send(&self, text: String) {
+        if let Some(outbox) = &*lock(&self.0) {
+            let _ = outbox.send(text);
+        }
+    }
 }
 
 struct Reply {
@@ -56,8 +69,15 @@ struct Reply {
 }
 
 impl LocalCalls {
+    pub(crate) fn new(outbox: Outbox) -> Self {
+        Self {
+            outbox,
+            ..Default::default()
+        }
+    }
+
     pub fn attach(&mut self, outbox: mpsc::UnboundedSender<String>) {
-        self.outbox = Some(outbox);
+        *lock(&self.outbox.0) = Some(outbox);
         self.heard = false;
     }
 
@@ -68,14 +88,7 @@ impl LocalCalls {
             _ => return,
         }
         if self.heard {
-            self.event(text);
-        }
-    }
-
-    /// Dropped when no frontend is connected, as in Decky.
-    pub(crate) fn event(&self, text: String) {
-        if let Some(outbox) = &self.outbox {
-            let _ = outbox.send(text);
+            self.outbox.send(text);
         }
     }
 
@@ -131,7 +144,12 @@ impl LocalCalls {
             return None;
         }
         let args: Vec<Value> = serde_json::from_str(field("args")).unwrap_or_default();
-        if routes.start_call(&route, &args, id, token) {
+        if let Some(answer) = routes.later(&route, &args) {
+            let frontend = routes.processes().frontend;
+            tokio::spawn(async move {
+                let text = reply(id, answer.await);
+                lock(&frontend).finish(id, token, text);
+            });
             return None;
         }
         Some(match routes.call(&route, &args) {

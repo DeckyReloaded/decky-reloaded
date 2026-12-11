@@ -23,8 +23,7 @@ use crate::net::{Client, Url};
 use crate::owners::{self, has_flag};
 use crate::plugins::lock;
 use crate::requests::Call;
-use crate::routes::RouteError;
-use crate::ws::reply;
+use crate::routes::{Answer, RouteError, blocking};
 
 /// The folders in the loader's home where every plugin has one of its own, which an update and an uninstall keep.
 pub(crate) const DATA: [&str; 3] = ["settings", "data", "logs"];
@@ -114,45 +113,26 @@ impl Installer {
 
     // ---- routes ----
 
-    /// Starts a call that is answered later; `false`: not one, or one to refuse.
-    pub(crate) fn start_call(
-        &self,
-        client: &Client,
-        route: &str,
-        args: &[Value],
-        id: i64,
-        token: u64,
-    ) -> bool {
+    /// `None`: no such route, or a call to refuse.
+    pub(crate) fn later(&self, client: &Client, route: &str, args: &[Value]) -> Option<Answer> {
         if !self.manager.ready() {
-            return false;
+            return None;
         }
-        let me = self.clone();
-        let answer = move |result: Result<(), String>| {
-            let result = result.map(|()| Value::Null).map_err(|message| RouteError {
-                name: "InstallError",
-                message,
-            });
-            lock(&me.manager.processes.frontend).finish(id, token, reply(id, result));
+        let done = || -> Answer { Box::pin(async { Ok(Value::Null) }) };
+        let failed = |message| RouteError {
+            name: "InstallError",
+            message,
         };
         let me = self.clone();
-        match (route, args) {
+        Some(match (route, args) {
             ("utilities/install_plugin", args) if args.len() <= 6 => {
-                let fields = [0, 1, 2, 3, 5].map(|i| args.get(i));
-                let Some(request) = Request::new(fields) else {
-                    return false;
-                };
+                let request = Request::new([0, 1, 2, 3, 5].map(|i| args.get(i)))?;
                 let kind = args.get(4).cloned().unwrap_or(json!(0));
                 let hash = args.get(3).cloned().unwrap_or(json!(""));
                 let question = json!([request.name, request.version, null, hash, kind]);
-                tokio::spawn(async move {
-                    me.ask_user(
-                        "loader/add_plugin_install_prompt",
-                        question,
-                        2,
-                        vec![request],
-                    );
-                    answer(Ok(()));
-                });
+                let event = "loader/add_plugin_install_prompt";
+                self.ask_user(event, question, 2, vec![request]);
+                done()
             }
             ("utilities/install_plugins", [Value::Array(list)]) => {
                 let requests: Option<Vec<Request>> = list
@@ -167,15 +147,9 @@ impl Installer {
                         Request::new([artifact, name, version, hash, r.get("source")])
                     })
                     .collect();
-                let Some(requests) = requests else {
-                    return false;
-                };
-                let question = json!([null, list]);
-                tokio::spawn(async move {
-                    let event = "loader/add_multiple_plugins_install_prompt";
-                    me.ask_user(event, question, 0, requests);
-                    answer(Ok(()));
-                });
+                let event = "loader/add_multiple_plugins_install_prompt";
+                self.ask_user(event, json!([null, list]), 0, requests?);
+                done()
             }
             (
                 route @ ("utilities/confirm_plugin_install" | "drl/confirm_install"),
@@ -186,17 +160,13 @@ impl Installer {
                 let skipped: Vec<Value> = match (route, rest) {
                     ("drl/confirm_install", [Value::Array(skipped)]) => skipped.clone(),
                     ("utilities/confirm_plugin_install", []) => vec![],
-                    _ => return false,
+                    _ => return None,
                 };
-                let Some(identity) = self.manager.identity() else {
-                    return false;
-                };
-                let Some(requests) = lock(&self.requests).remove(request) else {
-                    return false;
-                };
+                let identity = self.manager.identity()?;
+                let requests = lock(&self.requests).remove(request)?;
                 let client = client.clone();
-                tokio::spawn(async move {
-                    let (mut failed, mut refused) = (vec![], vec![]);
+                Box::pin(async move {
+                    let (mut problems, mut refused) = (vec![], vec![]);
                     let asked = requests.into_iter().enumerate();
                     let asked = asked.filter(|(i, _)| !skipped.contains(&json!(i)));
                     let asked: Vec<Waiting> = asked.map(|(_, waiting)| waiting).collect();
@@ -212,96 +182,79 @@ impl Installer {
                             .await
                         {
                             eprintln!("core: {name} was not installed: {e}");
-                            failed.push(format!("{name}: {e}"));
+                            problems.push(format!("{name}: {e}"));
                         }
                     }
                     if refused.len() == all {
-                        failed = refused;
+                        problems = refused;
                     }
-                    answer(match failed.is_empty() {
-                        true => Ok(()),
-                        false => Err(failed.join("\n")),
-                    });
-                });
+                    match problems.is_empty() {
+                        true => Ok(Value::Null),
+                        false => Err(failed(problems.join("\n"))),
+                    }
+                })
             }
             // null: not installed, or its files are broken
             ("drl/plugin_info", [Value::String(name)]) => {
                 let name = name.clone();
-                tokio::task::spawn_blocking(move || {
+                blocking(move || {
                     let found = inspect_installed(&me.manager.plugins_dir(), &name);
                     let found = found.map(|mut found| {
                         let entry = me.blocklist.find_installed(&name, &found["author"]);
                         found["blocked"] = entry.map_or(Value::Null, |entry| entry.reason);
                         found
                     });
-                    let found = found.unwrap_or_else(|e| {
+                    Ok(found.unwrap_or_else(|e| {
                         eprintln!("core: cannot look into {name}: {e}");
                         Value::Null
-                    });
-                    lock(&me.manager.processes.frontend).finish(id, token, reply(id, Ok(found)));
-                });
+                    }))
+                })
             }
             // the size of what uninstalling keeps; null: there is nothing
             ("drl/plugin_data", [Value::String(name)]) => {
                 let name = name.clone();
-                tokio::task::spawn_blocking(move || {
+                blocking(move || {
                     let folder = installed::find(&me.manager.plugins_dir(), &name);
                     let home = me.manager.home();
                     let sizes = folder
                         .iter()
                         .flat_map(|folder| DATA.map(|kind| size_of(&home.join(kind).join(folder))));
-                    let size = sizes.flatten().reduce(|a, b| a + b);
-                    lock(&me.manager.processes.frontend).finish(
-                        id,
-                        token,
-                        reply(id, Ok(json!(size))),
-                    );
-                });
+                    Ok(json!(sizes.flatten().reduce(|a, b| a + b)))
+                })
             }
-            ("drl/update_sources", []) => {
-                tokio::task::spawn_blocking(move || {
-                    let sources = me.update_sources();
-                    lock(&me.manager.processes.frontend).finish(id, token, reply(id, Ok(sources)));
-                });
-            }
+            ("drl/update_sources", []) => blocking(move || Ok(me.update_sources())),
             ("drl/check_install", [Value::String(request)]) => {
-                let Some(identity) = self.manager.identity() else {
-                    return false;
-                };
+                let identity = self.manager.identity()?;
                 let (client, request) = (client.clone(), request.clone());
-                tokio::spawn(async move {
-                    let found = me.check(&client, &identity.user_agent, &request).await;
-                    lock(&me.manager.processes.frontend).finish(id, token, reply(id, Ok(found)));
-                });
+                Box::pin(async move { Ok(me.check(&client, &identity.user_agent, &request).await) })
             }
             ("utilities/cancel_plugin_install", [Value::String(request)]) => {
-                if lock(&self.requests).remove(request).is_none() {
-                    return false;
-                }
-                tokio::spawn(async move { answer(Ok(())) });
+                lock(&self.requests).remove(request)?;
+                done()
             }
             ("utilities/uninstall_plugin", [Value::String(name), rest @ ..]) => {
                 let remove_data = match rest {
                     [] => false,
                     [remove_data] => truthy(remove_data),
-                    _ => return false,
+                    _ => return None,
                 };
-                if installed::find(&self.manager.plugins_dir(), name).is_none() {
-                    return false;
-                }
+                installed::find(&self.manager.plugins_dir(), name)?;
                 let plugin = name.clone();
-                self.manager.queue(name, async move {
+                self.manager.queued(name, async move {
                     let done = me.uninstall(&plugin, remove_data).await;
                     if let Err(e) = &done {
                         eprintln!("core: {plugin} was not uninstalled completely: {e}");
                     }
                     // without the data as in Decky; the plugin's place in the panel shows it
-                    answer(if remove_data { done } else { Ok(()) });
-                });
+                    if remove_data {
+                        done.map_err(failed)
+                    } else {
+                        Ok(())
+                    }
+                })
             }
-            _ => return false,
-        }
-        true
+            _ => return None,
+        })
     }
 
     /// Sends the question with the new request's id at `place` in its arguments.

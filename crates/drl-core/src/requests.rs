@@ -12,7 +12,7 @@ use hyper::{Method, Response, StatusCode};
 use serde_json::{Map, Value, json};
 
 use crate::legacy::truthy;
-use crate::net::{Client, Failure, MAX_REDIRECTS, Url, hex};
+use crate::net::{self, Client, Failure, MAX_REDIRECTS, Url};
 use crate::routes::RouteError;
 use crate::{Body, plain, strip_hop_by_hop};
 
@@ -48,7 +48,7 @@ pub async fn fetch(
     let url = query_value(query, "auth")
         .filter(|token| *token == identity.token)
         .and_then(|_| query_value(query, "fetch_url"))
-        .and_then(|url| Url::parse(&unquote(&url, false)))?; // decoded twice, as in Decky
+        .and_then(|url| Url::parse(&unquote(&url)))?; // decoded twice, as in Decky
     let method = request.method.clone();
     if !["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD"].contains(&method.as_str()) {
         return None;
@@ -83,28 +83,15 @@ pub async fn fetch(
     Some(response)
 }
 
-fn unquote(text: &str, plus_is_space: bool) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'%' if hex(bytes, i + 1).is_some() => {
-                out.extend(hex(bytes, i + 1));
-                i += 2;
-            }
-            b'+' if plus_is_space => out.push(b' '),
-            b => out.push(b),
-        }
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
+fn unquote(text: &str) -> String {
+    String::from_utf8_lossy(&net::unquote(text)).into_owned()
 }
 
 fn query_value(query: &str, name: &str) -> Option<String> {
     query.split('&').find_map(|pair| {
         let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-        (unquote(key, true) == name).then(|| unquote(value, true))
+        let plain = |text: &str| unquote(&text.replace('+', " "));
+        (plain(key) == name).then(|| plain(value))
     })
 }
 
@@ -236,7 +223,7 @@ impl Call {
                 .await?;
             let body = reply.body.collect().await;
             let body = body.map_err(|e| Failure::new("ClientPayloadError", e))?;
-            Ok((reply.status, unpacked(&reply.headers, &body.to_bytes())?))
+            Ok((reply.status, unpacked(&reply.headers, body.to_bytes())?))
         };
         tokio::time::timeout(total, reply)
             .await
@@ -371,7 +358,7 @@ impl Call {
             .await?;
         let body = reply.body.collect().await;
         let body = body.map_err(|e| Failure::new("ClientPayloadError", e))?;
-        let text = text(&reply.headers, &body.to_bytes())?;
+        let text = text(&reply.headers, body.to_bytes())?;
         let named = reply.named.into_iter().map(|(name, v)| (name, v.into()));
         let headers: Map<String, Value> = named.collect();
         Ok(json!({"status": reply.status.as_u16(), "headers": headers, "body": text}))
@@ -406,13 +393,13 @@ fn text_header(headers: &HeaderMap, name: HeaderName) -> Option<&str> {
     headers.get(name)?.to_str().ok()
 }
 
-fn unpacked(headers: &HeaderMap, body: &[u8]) -> Result<Vec<u8>, Failure> {
+fn unpacked(headers: &HeaderMap, body: Bytes) -> Result<Vec<u8>, Failure> {
     let packing = text_header(headers, header::CONTENT_ENCODING).unwrap_or_default();
     unpack(&packing.to_ascii_lowercase(), body).map_err(|e| Failure::new("ContentEncodingError", e))
 }
 
 /// The body as aiohttp's `text()` reads it: unpacked, in the charset of `Content-Type`, else UTF-8.
-fn text(headers: &HeaderMap, body: &[u8]) -> Result<String, Failure> {
+fn text(headers: &HeaderMap, body: Bytes) -> Result<String, Failure> {
     let body = unpacked(headers, body)?;
     let charset = text_header(headers, header::CONTENT_TYPE)
         .unwrap_or_default()
@@ -430,10 +417,11 @@ fn text(headers: &HeaderMap, body: &[u8]) -> Result<String, Failure> {
     }
 }
 
-fn unpack(packing: &str, body: &[u8]) -> std::io::Result<Vec<u8>> {
+fn unpack(packing: &str, packed: Bytes) -> std::io::Result<Vec<u8>> {
     use flate2::read::{DeflateDecoder, MultiGzDecoder, ZlibDecoder};
     use std::io::Read;
     let mut out = Vec::new();
+    let body = &packed[..];
     match packing {
         "gzip" | "x-gzip" if !body.is_empty() => MultiGzDecoder::new(body).read_to_end(&mut out)?,
         // some servers leave out the zlib header
@@ -441,7 +429,7 @@ fn unpack(packing: &str, body: &[u8]) -> std::io::Result<Vec<u8>> {
             ZlibDecoder::new(body).read_to_end(&mut out)?
         }
         "deflate" if !body.is_empty() => DeflateDecoder::new(body).read_to_end(&mut out)?,
-        _ => return Ok(body.to_vec()),
+        _ => return Ok(packed.into()), // not copied: it can be a plugin of 200 MB
     };
     Ok(out)
 }
@@ -456,10 +444,10 @@ mod tests {
         assert_eq!(query_value(query, "auth").as_deref(), Some("t"));
         let url = query_value(query, "fetch_url").unwrap();
         assert_eq!(url, "https://a.b/?x=1%2B2 3");
-        assert_eq!(unquote(&url, false), "https://a.b/?x=1+2 3");
+        assert_eq!(unquote(&url), "https://a.b/?x=1+2 3");
         assert_eq!(query_value(query, "flag").as_deref(), Some(""));
         assert_eq!(query_value(query, "other"), None);
-        assert_eq!(unquote("50%", false), "50%");
+        assert_eq!(unquote("50%"), "50%");
     }
 
     #[test]
@@ -516,7 +504,7 @@ mod tests {
         let with = |kind: &str, body: &[u8]| {
             let mut headers = HeaderMap::new();
             headers.insert(header::CONTENT_TYPE, kind.parse().unwrap());
-            text(&headers, body).map_err(|e| e.name)
+            text(&headers, Bytes::copy_from_slice(body)).map_err(|e| e.name)
         };
         assert_eq!(with("text/html", "ż".as_bytes()).unwrap(), "ż");
         let latin2 = "text/html; charset=\"ISO-8859-2\"";

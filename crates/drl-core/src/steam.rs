@@ -310,13 +310,13 @@ impl Steam {
             tokio::time::sleep(Duration::from_secs(1)).await;
             return Ended::Restarted;
         }
-        if self.inject(&session, crashes) == Ended::GaveUp {
+        if !self.inject(&session, crashes) {
             return Ended::GaveUp;
         }
         while let Some(event) = events.recv().await {
             match event["method"].as_str() {
                 Some("Page.domContentEventFired") if !session.has_panel().await => {
-                    if self.inject(&session, crashes) == Ended::GaveUp {
+                    if !self.inject(&session, crashes) {
                         return Ended::GaveUp;
                     }
                 }
@@ -331,19 +331,15 @@ impl Steam {
         Ended::Closed
     }
 
-    fn inject(&self, session: &Session, crashes: u32) -> Ended {
+    /// `false`: Steam crashed too often, it only got the fallback script.
+    fn inject(&self, session: &Session, crashes: u32) -> bool {
         let version = self.manager.identity().map(|i| i.version);
-        let script = match crashes > CRASHES_BEFORE_FALLBACK {
-            true => "fallback.js",
-            false => "index.js",
-        };
+        let gives_up = crashes > CRASHES_BEFORE_FALLBACK;
+        let script = if gives_up { "fallback.js" } else { "index.js" };
         eprintln!("core: loading the panel into Steam ({script})");
         let code = panel_script(script, &version.unwrap_or_default());
         session.send("Runtime.evaluate", evaluation(&code, false));
-        match crashes > CRASHES_BEFORE_FALLBACK {
-            true => Ended::GaveUp,
-            false => Ended::Closed,
-        }
+        !gives_up
     }
 
     // ---- React DevTools, for developers ----
@@ -412,7 +408,6 @@ enum Ask {
     NoDevTools,
 }
 
-#[derive(PartialEq)]
 enum Ended {
     Closed,
     /// The loader restarted it.

@@ -6,12 +6,12 @@ use std::pin::Pin;
 use crate::blocklist::Blocklist;
 use crate::installer::{DATA, Installer, size_of};
 use crate::manager::{Manager, settings_result};
-use crate::plugins::{Processes, lock};
+use crate::plugins::Processes;
 use crate::steam::Steam;
 use crate::supervisor::PluginStates;
 use crate::system::Task;
 use crate::updater::{Place, Updater};
-use crate::ws::reply;
+
 use crate::{filepicker, host_user, legacy, net, refusals, report, requests};
 use drl_settings::Settings;
 use serde_json::{Map, Value};
@@ -53,10 +53,13 @@ fn github_error(message: String) -> RouteError {
     }
 }
 
-type Answer = Pin<Box<dyn Future<Output = Result<Value, RouteError>> + Send>>;
+/// What a call is answered with, when that takes a while.
+pub(crate) type Answer = Pin<Box<dyn Future<Output = Result<Value, RouteError>> + Send>>;
 
 /// For what reads or writes files: a slow disk or a network folder must not hold up the plugins' messages.
-fn blocking(work: impl FnOnce() -> Result<Value, RouteError> + Send + 'static) -> Answer {
+pub(crate) fn blocking(
+    work: impl FnOnce() -> Result<Value, RouteError> + Send + 'static,
+) -> Answer {
     let working = tokio::task::spawn_blocking(work);
     Box::pin(async { working.await.unwrap_or(Ok(Value::Null)) })
 }
@@ -78,44 +81,22 @@ impl Routes {
         &self.client
     }
 
-    /// Starts a call that is answered later; `false`: not one, or one to refuse.
-    pub(crate) fn start_call(&self, route: &str, args: &[Value], id: i64, token: u64) -> bool {
-        if let Some(answer) = self.waiting(route, args) {
-            self.answer_later(id, token, answer);
-            return true;
-        }
+    /// The calls that take a while; `None`: not one, or one to refuse.
+    pub(crate) fn later(&self, route: &str, args: &[Value]) -> Option<Answer> {
         if let ("utilities/_call_legacy_utility", [Value::String(name), Value::Object(named)]) =
             (route, args)
         {
-            let Ok((route, args)) = legacy::call(name, named) else {
-                return false;
-            };
-            let Some(answer) = self.waiting(route, &args) else {
-                return false; // without waiting, in `call`
-            };
-            self.answer_later(id, token, async { Ok(legacy::answer(answer.await)) });
-            return true;
+            let (route, args) = legacy::call(name, named).ok()?;
+            let answer = self.waiting(route, &args)?; // others without waiting, in `call`
+            return Some(Box::pin(async { Ok(legacy::answer(answer.await)) }));
         }
         if let (Some(task), []) = (Task::of(route), args) {
-            self.answer_later(id, token, async { Ok(task.run().await) });
-            return true;
+            return Some(Box::pin(async { Ok(task.run().await) }));
         }
-        self.manager.start_call(route, args, id, token)
-            || (self.installer).start_call(&self.client, route, args, id, token)
-            || (self.updater).start_call(&self.client, route, args, id, token)
-    }
-
-    fn answer_later(
-        &self,
-        id: i64,
-        token: u64,
-        result: impl Future<Output = Result<Value, RouteError>> + Send + 'static,
-    ) {
-        let frontend = self.processes().frontend;
-        tokio::spawn(async move {
-            let text = reply(id, result.await);
-            lock(&frontend).finish(id, token, text);
-        });
+        self.waiting(route, args)
+            .or_else(|| self.manager.later(route, args))
+            .or_else(|| self.installer.later(&self.client, route, args))
+            .or_else(|| self.updater.later(&self.client, route, args))
     }
 
     /// The old utilities that take a while; `None`: not one, or one to refuse.
@@ -161,14 +142,7 @@ impl Routes {
                     github.connect(&client).await.map_err(github_error)
                 }));
             }
-            // not in `call`: it tells the panel, whose connection is taken while that answers
-            ("drl/github_cancel", []) => {
-                let github = self.updater.github.clone();
-                return Some(Box::pin(async move {
-                    github.cancel();
-                    Ok(Value::Null)
-                }));
-            }
+
             ("drl/github_disconnect", []) => {
                 let (github, client) = (self.updater.github.clone(), self.client.clone());
                 return Some(Box::pin(async move {
@@ -287,6 +261,10 @@ impl Routes {
             ("utilities/ping", []) => Some(Ok(Value::from("pong"))),
             ("drl/blocked_plugins", []) => Some(Ok(self.installer.blocklist.news())),
             ("drl/github", []) => Some(Ok(self.updater.github.value())),
+            ("drl/github_cancel", []) => {
+                self.updater.github.cancel();
+                Some(Ok(Value::Null))
+            }
             ("drl/plugin_states", []) => Some(Ok(self.manager.states.all())),
             ("utilities/get_user_info", []) => {
                 let user = host_user::name()?;

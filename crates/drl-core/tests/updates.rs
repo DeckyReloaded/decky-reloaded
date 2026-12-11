@@ -528,11 +528,12 @@ async fn installs_the_build_of_a_pull_request() {
 #[tokio::test]
 async fn the_connection_to_github_can_be_cancelled() {
     let mut me = Loader::start("github").await;
-    let (events, answer) = me.call("drl/github_cancel", json!([])).await;
+    let (mut events, answer) = me.call("drl/github_cancel", json!([])).await;
     assert_eq!(answer["result"], Value::Null, "{answer}");
-    assert_eq!(events[0][0], "drl/github", "{events:?}");
-    let (_, answer) = me.call("drl/github", json!([])).await;
+    let (late, answer) = me.call("drl/github", json!([])).await;
     assert_eq!(answer["result"]["connected"], false, "{answer}");
+    events.extend(late); // before or after the answer
+    assert_eq!(events[0][0], "drl/github", "{events:?}");
     let (_, answer) = me.call("drl/github_disconnect", json!([])).await;
     assert_eq!(answer["result"], true, "{answer}");
     let (_, answer) = me.call("drl/github_releases", json!(["../x", null])).await;

@@ -28,9 +28,14 @@ DECKY_UNIT=plugin_loader.service
 UNIT_DIR="$SYSROOT/etc/systemd/system"
 DRL_DIR="$SYSROOT/var/lib/decky-reloaded"
 # As the loader's own updates have it (crates/drl-core/src/updater.rs): `app` leads to the version in use, app-a or
-# app-b. The Python it names is in /opt, because /var is too small for two on SteamOS.
+# app-b. The Python it names is in /opt, because /var is too small for two on SteamOS; where /opt is read-only (Armada),
+# in /var/opt. The core looks in the same two places (crates/drl-core/src/updater.rs, `pythons`).
 APP="$DRL_DIR/app"
 PYTHONS="$SYSROOT/opt/decky-reloaded"
+
+find_pythons() {
+    [ -d "$PYTHONS" ] || mkdir -p "$PYTHONS" 2>/dev/null || PYTHONS="$SYSROOT/var/opt/decky-reloaded"
+}
 
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
@@ -443,7 +448,7 @@ main() {
     local cmd="${1:-}"
     [ $# -gt 0 ] && shift
     case "$cmd" in
-        install|uninstall|menu) become_root "$cmd" "$@"; "cmd_$cmd" "$@" ;;
+        install|uninstall|menu) become_root "$cmd" "$@"; find_pythons; "cmd_$cmd" "$@" ;;
         status) cmd_status ;;
         *) sed -n '2,8p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 2 ;;
     esac

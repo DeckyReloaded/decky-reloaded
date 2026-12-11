@@ -19,6 +19,14 @@ On Bazzite with SELinux: `drl-core` gets `bin_t`, the core and the plugin host r
 `/opt/decky-reloaded` is `usr_t` and runs; no AVC denials after the start, a plugin's backend and a reboot. Bazzite also links
 `/home/deck` to the user's home for plugins that assume `deck`.
 
+## Armada: `/opt` is read-only
+
+On Armada (AYN Odin 3, 20261211) `/` and with it `/opt` is composefs, read-only and empty, unlike Bazzite where `/opt` leads to
+`/var/opt`. Where `/opt/decky-reloaded` is not there and cannot be made, the installer puts the Pythons in `/var/opt/decky-reloaded`
+(`find_pythons`), and the core looks there when `/opt/decky-reloaded` is missing (`updater::pythons`). SteamOS keeps `/opt`,
+because its `/var` is too small for two Pythons. The service file stays the same, so a core of an older version can still
+update to this one. The `.pyc` files keep `/opt/decky-reloaded` as their source path; only tracebacks show it.
+
 ## Decky's installer while DeckyReloaded is in use
 
 `ujust setup-decky install` on Bazzite (and Decky's `install_release.sh` anywhere) replaces the link `plugin_loader.service` with

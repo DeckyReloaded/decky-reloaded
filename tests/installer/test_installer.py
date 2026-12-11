@@ -464,6 +464,18 @@ exec /usr/bin/cp "$@"
         self.assertNotIn("installed over", status)
         self.assertEqual((self.park("decky") / "settings/SomePlugin/settings.json").read_text(), '{"keep": true}')
 
+    def test_python_goes_to_var_opt_where_opt_is_read_only(self):
+        opt = self.root / "opt"
+        opt.mkdir(parents=True, exist_ok=True)
+        opt.chmod(0o555)  # as on Armada, where / is composefs; stays empty, so tearDown still removes it
+        self.serve_token()
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        self.assertEqual(list(opt.iterdir()), [])
+        elsewhere = self.root / "var/opt/decky-reloaded"
+        self.assertEqual((elsewhere / "python-1/bin/python3.14").read_bytes(), b"python-1")
+        self.assertEqual(self.run_script("uninstall").returncode, 0)
+        self.assertFalse(elsewhere.exists())
+
     def test_update_does_not_copy_again(self):
         self.install_decky()
         self.serve_token()

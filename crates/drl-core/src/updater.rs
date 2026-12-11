@@ -31,8 +31,19 @@ const APP: &str = "app";
 const SLOTS: [&str; 2] = ["app-a", "app-b"];
 /// The file in a version that names the Python it runs with.
 const PYTHON: &str = "python";
-/// Where the Pythons are: on SteamOS `/var` is too small for two of them, and `/opt` is on the big partition.
+/// Where the Pythons are: on SteamOS `/var` is too small for two of them, and `/opt` is on the big partition. Where `/opt`
+/// is read-only (Armada) the installer puts them in `/var/opt` instead (dist/decky-reloaded.sh, `find_pythons`).
 pub const PYTHONS: &str = "/opt/decky-reloaded";
+const PYTHONS_ELSEWHERE: &str = "/var/opt/decky-reloaded";
+
+pub fn pythons() -> PathBuf {
+    let opt = Path::new(PYTHONS);
+    if opt.is_dir() || !Path::new(PYTHONS_ELSEWHERE).is_dir() {
+        opt.into()
+    } else {
+        PYTHONS_ELSEWHERE.into()
+    }
+}
 /// The version that did not start, until the panel has said so.
 const FAILED: &str = ".update-failed";
 /// More than the watcher takes to decide about a new version.
@@ -74,7 +85,7 @@ impl Place {
         }
         Some(Self {
             dir: std::env::current_dir().ok()?,
-            pythons: PYTHONS.into(),
+            pythons: pythons(),
             unit: Path::new("/etc/systemd/system").join(UNIT),
             homebrew: var("UNPRIVILEGED_PATH")?,
             keep_unit: var("KEEP_SYSTEMD_SERVICE").is_some_and(|v| v == "1"),

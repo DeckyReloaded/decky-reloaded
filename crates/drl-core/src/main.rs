@@ -132,7 +132,7 @@ fn packed_host() -> std::io::Result<Vec<String>> {
     let app = std::env::current_exe()?; // /proc's answer: where `app` leads to
     let app = app.parent().unwrap_or(&app);
     let python = std::fs::read_to_string(app.join("python"))?;
-    let python = std::path::Path::new(drl_core::updater::PYTHONS).join(python.trim());
+    let python = drl_core::updater::pythons().join(python.trim());
     let host = app.join("backend/drl_host.py");
     Ok(vec![
         python.join("bin/python3.14").to_string_lossy().into_owned(),

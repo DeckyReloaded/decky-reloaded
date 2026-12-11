@@ -214,24 +214,12 @@
             "start": "A inicializar",
             "uninstalling_previous": "A desinstalar a cópia anterior"
         },
-        "store_contrib": {
-            "desc": "Se quiseres contribuir para a Loja de Plugins do DeckyReloaded, consulta o repositório SteamDeckHomebrew/decky-plugin-template no GitHub. Encontras informações sobre desenvolvimento e distribuição no README.",
-            "label": "Contribuir"
-        },
-        "store_filter": {
-            "label": "Filtro",
-            "label_def": "Todos"
-        },
         "store_search": {
             "label": "Procurar"
         },
         "store_sort": {
             "label": "Ordenar",
             "label_def": "Última atualização (mais recente)"
-        },
-        "store_source": {
-            "desc": "Todo o código-fonte dos plugins está disponível no repositório SteamDeckHomebrew/decky-plugin-database no GitHub.",
-            "label": "Código fonte"
         },
         "store_tabs": {
             "about": "Sobre",
@@ -242,11 +230,6 @@
             "downloads_asce": "Menos Transferidos Primeiro",
             "downloads_desc": "Mais Transferidos Primeiro",
             "title": "Navegar"
-        },
-        "store_testing_cta": "Testa novos plugins e ajuda a equipa do DeckyReloaded!",
-        "store_testing_warning": {
-            "desc": "Podes utilizar este canal da loja para testar versões de plugins de última geração. Não te esqueças de deixar o teufeedback no GitHub para que o plugin possa ser atualizado para todos os utilizadores.",
-            "label": "Bem-vindo ao Canal de Testes da Loja"
         }
     },
     "StoreSelect": {

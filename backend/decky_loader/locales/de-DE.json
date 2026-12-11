@@ -231,24 +231,12 @@
             "start": "Initialisieren",
             "uninstalling_previous": "Vorherige Kopie deinstallieren"
         },
-        "store_contrib": {
-            "desc": "Wenn du Erweiterungen im DeckyReloaded Store veröffentlichen willst, besuche die SteamDeckHomebrew/decky-plugin-template Repository auf GitHub. Informationen rund um Entwicklung und Veröffentlichung findest du in der README.",
-            "label": "Mitwirken"
-        },
-        "store_filter": {
-            "label": "Filter",
-            "label_def": "Alle"
-        },
         "store_search": {
             "label": "Suche"
         },
         "store_sort": {
             "label": "Sortierung",
             "label_def": "Zuletzt aktualisiert"
-        },
-        "store_source": {
-            "desc": "Jeder Erweiterungs Quellcode ist in der SteamDeckHomebrew/decky-plugin-database Repository auf GitHub verfügbar.",
-            "label": "Quellcode"
         },
         "store_tabs": {
             "about": "Über",
@@ -259,11 +247,6 @@
             "downloads_asce": "Wenigste Downloads Zuerst",
             "downloads_desc": "Meiste Downloads Zuerst",
             "title": "Durchstöbern"
-        },
-        "store_testing_cta": "Unterstütze das DeckyReloaded Team mit dem Testen von neuen Erweiterungen!",
-        "store_testing_warning": {
-            "desc": "Du kannst diesen Store Kanal nutzen, um brandneue Testversionen von Plugins auszuprobieren. Denk daran Feedback auf GitHub zu hinterlassen, sodass das Plugin für alle Nutzer verbessert werden kann.",
-            "label": "Willkommen zum Test Store Kanal"
         }
     },
     "StoreSelect": {

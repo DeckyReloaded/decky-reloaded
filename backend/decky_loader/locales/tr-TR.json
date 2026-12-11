@@ -174,22 +174,12 @@
         "plugins_title": "Eklentiler"
     },
     "Store": {
-        "store_contrib": {
-            "label": "Katkıda Bulunma"
-        },
-        "store_filter": {
-            "label": "Filtre",
-            "label_def": "Tümü"
-        },
         "store_search": {
             "label": "Ara"
         },
         "store_sort": {
             "label": "Sırala",
             "label_def": "Son Güncellenme (En Yeni)"
-        },
-        "store_source": {
-            "label": "Kaynak Kodu"
         },
         "store_tabs": {
             "about": "Hakkında",

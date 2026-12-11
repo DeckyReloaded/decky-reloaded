@@ -95,6 +95,7 @@
         "retry": "Spróbuj ponownie"
     },
     "PluginCard": {
+        "details": "Szczegóły",
         "plugin_ai": {
             "no": "AI: nie",
             "partly": "AI: częściowo",
@@ -103,6 +104,7 @@
         "plugin_downgrade": "Przywróć starszą",
         "plugin_full_access": "Ten plugin ma pełny dostęp do twojego Steam Decka.",
         "plugin_install": "Zainstaluj",
+        "plugin_installed": "Zainstalowany",
         "plugin_no_checksum": "Brak sumy kontrolnej",
         "plugin_no_desc": "Brak opisu.",
         "plugin_overwrite": "Nadpisz",
@@ -112,6 +114,13 @@
         "plugin_source": "Źródło: {{source}}",
         "plugin_update": "Zaktualizuj",
         "plugin_version_label": "Wersja pluginu"
+    },
+    "PluginDetails": {
+        "author": "Autor",
+        "installed": "Zainstalowana wersja",
+        "repo": "Repozytorium",
+        "source": "Źródło",
+        "tags": "Tagi"
     },
     "PluginFacts": {
         "arch": "Zbudowany dla {{arch}}, a to urządzenie ma {{device}}. Raczej nie zadziała.",
@@ -404,6 +413,35 @@
         "plugins_other": "{{count}} pluginów"
     },
     "Store": {
+        "about": {
+            "adding": {
+                "desc": "Do listy DeckyReloaded pluginy dodają sami ich autorzy. Jak to zrobić: github.com/DeckyReloaded/plugin-list.",
+                "label": "Dodawanie pluginu"
+            },
+            "safety": {
+                "desc": "Kodu większości pluginów nikt nie sprawdza. Instaluj te, którym ufasz. Zanim się zgodzisz, okno instalacji pokazuje autora pluginu, skąd jest plik i czego według autora potrzebuje.",
+                "label": "Bezpieczeństwo"
+            },
+            "sources": {
+                "desc": "Sklep pokazuje pluginy ze wszystkich list włączonych w ustawieniach, w „Źródłach”. Plugin, który jest na kilku listach, widać raz.",
+                "label": "Skąd są pluginy"
+            }
+        },
+        "category": {
+            "all": "Wszystkie",
+            "label": "Kategoria",
+            "names": {
+                "Controllers": "Kontrolery",
+                "Customization": "Wygląd",
+                "Frame Generation": "Generowanie klatek",
+                "Game Libraries": "Biblioteki gier",
+                "Launch Options": "Opcje uruchamiania",
+                "Mod Managers": "Menedżery modów",
+                "Performance": "Wydajność",
+                "Utilities": "Narzędzia"
+            },
+            "other": "Inne"
+        },
         "download_progress_info": {
             "download_remote": "Pobieranie dodatkowych plików binarnych",
             "download_zip": "Pobieranie pluginu",
@@ -419,25 +457,14 @@
             "source_failed": "Nie udało się wczytać: {{source}}.",
             "update_required": "Zaktualizuj DeckyReloaded, żeby korzystać z listy pluginów."
         },
+        "nothing_found": "Żaden plugin nie pasuje. Spróbuj innego słowa albo kategorii.",
         "retry": "Spróbuj ponownie",
-        "store_contrib": {
-            "desc": "Jeśli chcesz przyczynić się do rozwoju DeckyReloaded Plugin Store, sprawdź repozytorium SteamDeckHomebrew/decky-plugin-template na GitHub. Informacje na temat rozwoju i dystrybucji są dostępne w pliku README.",
-            "label": "Współtworzenie"
-        },
-        "store_filter": {
-            "label": "Filtr",
-            "label_def": "Wszystko"
-        },
         "store_search": {
             "label": "Szukaj"
         },
         "store_sort": {
             "label": "Sortowanie",
             "label_def": "Ostatnia aktualizacja (najnowsza)"
-        },
-        "store_source": {
-            "desc": "Cały kod źródłowy pluginów jest dostępny w repozytorium SteamDeckHomebrew/decky-plugin-database na GitHub.",
-            "label": "Kod źródłowy"
         },
         "store_tabs": {
             "about": "Informacje",
@@ -448,11 +475,6 @@
             "downloads_asce": "Najmniej pobrań",
             "downloads_desc": "Najwięcej pobrań",
             "title": "Przeglądaj"
-        },
-        "store_testing_cta": "Rozważ przetestowanie nowych pluginów, aby pomóc zespołowi DeckyReloaded!",
-        "store_testing_warning": {
-            "desc": "Możesz użyć tego kanału sklepu do testowania najnowszych wersji pluginów. Pamiętaj, aby zostawić opinię na GitHub, aby plugin mógł zostać zaktualizowany dla wszystkich użytkowników.",
-            "label": "Witamy w Testowym Kanale Sklepu"
         }
     },
     "StoreSelect": {

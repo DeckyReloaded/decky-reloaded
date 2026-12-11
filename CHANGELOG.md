@@ -56,6 +56,9 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🔧 Changed
 
+- The store fits six plugins on the screen instead of two. A plugin opens a window with its full description, repository, tags and
+  the choice of a version. The button says "Update to …" or "Installed". Plugins without a picture show their first letter.
+- The store can be filtered by category. Search, sorting and the filter are in one line. The "About" tab describes DeckyReloaded's store.
 - Plugin sources and installing from a ZIP file or an address have a settings page of their own, "Sources". Each source says how many plugins
   it has or that it does not answer; the address is only shown for your own sources.
 - The Quick Access menu shows a plugin's name next to its icon, an orange dot for an update and a yellow sign when its panel fails.

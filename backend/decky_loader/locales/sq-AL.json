@@ -98,21 +98,11 @@
         "general_title": "Gjeneral"
     },
     "Store": {
-        "store_contrib": {
-            "label": "Kontributi"
-        },
-        "store_filter": {
-            "label": "Filtro",
-            "label_def": "Të Gjitha"
-        },
         "store_search": {
             "label": "Kërko"
         },
         "store_sort": {
             "label": "Rendit"
-        },
-        "store_source": {
-            "label": "Kodin Burimor"
         },
         "store_tabs": {
             "title": "Kërko"

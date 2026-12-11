@@ -200,24 +200,12 @@
             "start": "초기화 중",
             "uninstalling_previous": "이전 복사본 설치 제거 중"
         },
-        "store_contrib": {
-            "desc": "DeckyReloaded 플러그인 스토어에 기여하고 싶다면 SteamDeckHomebrew/decky-plugin-template Github 저장소를 확인하세요. 개발 및 배포에 대한 정보는 README에서 확인할 수 있습니다.",
-            "label": "기여하기"
-        },
-        "store_filter": {
-            "label": "필터",
-            "label_def": "모두"
-        },
         "store_search": {
             "label": "검색"
         },
         "store_sort": {
             "label": "정렬",
             "label_def": "최근 업데이트 순"
-        },
-        "store_source": {
-            "desc": "모든 플러그인 소스 코드는 SteamDeckHomebrew/decky-plugin-database Github 저장소에서 확인할 수 있습니다.",
-            "label": "소스 코드"
         },
         "store_tabs": {
             "about": "정보",
@@ -228,11 +216,6 @@
             "downloads_asce": "다운로드 수 낮은 순",
             "downloads_desc": "다운로드 많은 순",
             "title": "검색"
-        },
-        "store_testing_cta": "새로운 플러그인을 테스트하여 DeckyReloaded 팀을 도와주세요!",
-        "store_testing_warning": {
-            "desc": "이 스토어 채널을 사용하여 가장 최신 버전의 플러그인을 테스트할 수 있습니다. GitHub에 피드백을 남겨서 모든 사용자가 업데이트 할 수 있게 해주세요.",
-            "label": "테스트 스토어 채널에 오신 것을 환영합니다"
         }
     },
     "StoreSelect": {

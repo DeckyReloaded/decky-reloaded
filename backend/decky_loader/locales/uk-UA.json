@@ -240,24 +240,12 @@
             "start": "Ініціалізація",
             "uninstalling_previous": "Видалення попередньої копії"
         },
-        "store_contrib": {
-            "desc": "Якщо ви бажаєте додати щось у DeckyReloaded Plugin Store, завітайте у репозиторій SteamDeckHomebrew/decky-plugin-template на GitHub. Інформація про розробку та поширення доступна у README.",
-            "label": "Зробити внесок"
-        },
-        "store_filter": {
-            "label": "Фільтр",
-            "label_def": "Усе"
-        },
         "store_search": {
             "label": "Пошук"
         },
         "store_sort": {
             "label": "Сортування",
             "label_def": "Востаннє оновлені (Найновіші)"
-        },
-        "store_source": {
-            "desc": "Код усіх плагінів доступний у репозиторії SteamDeckHomebrew/decky-plugin-database на GitHub.",
-            "label": "Вихідний код"
         },
         "store_tabs": {
             "about": "Інформація",
@@ -268,11 +256,6 @@
             "downloads_asce": "Спочатку найменш завантажені",
             "downloads_desc": "Спочатку найчастіше завантажувані",
             "title": "Огляд"
-        },
-        "store_testing_cta": "Розгляньте можливість тестування нових плагінів, щоб допомогти команді DeckyReloaded!",
-        "store_testing_warning": {
-            "desc": "Ви можете використовувати цей канал магазину для тестування найновіших (експериментальних) версій плагінів. Обов’язково залишайте відгук на GitHub, щоб плагін можна було оновити для всіх користувачів.",
-            "label": "Ласкаво просимо до каналу тестування магазину"
         }
     },
     "StoreSelect": {

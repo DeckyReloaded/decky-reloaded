@@ -46,6 +46,7 @@ export interface SourcePlugin extends StorePlugin {
   hubRepo?: string; // the repository's name now, when its last release said so; the list may know an older one
   downloads?: number;
   updated?: string;
+  category?: string; // only DeckyHub has them
 }
 
 export type SourceFormat = 'decky-store' | 'decky-reloaded-list' | 'deckyhub';
@@ -203,6 +204,7 @@ function parseHubApp(app: unknown, source: string): SourcePlugin | null {
     author: repo.split('/')[0],
     description: str(app.description),
     tags: str(app.category) ? [str(app.category)] : [],
+    category: str(app.category) || undefined,
     image_url: '',
     source,
     aliases: names,
@@ -553,6 +555,26 @@ export interface StoreEntry {
   repo?: string; // set when another entry has the same name: who writes it, whatever the list says
   installed?: string; // name of the installed plugin it is, or whose place it would take
   otherAuthor: boolean; // it would take the place of another author's plugin
+  category?: string; // its own, or from another list with the same plugin
+}
+
+// The category of a plugin, from whichever list has one for it.
+function categories(lists: SourcePlugin[][]): (plugin: SourcePlugin) => string | undefined {
+  const byName = new Map<string, SourcePlugin>();
+  const byRepo = new Map<string, SourcePlugin>();
+  for (const plugin of lists.flat()) {
+    if (!plugin.category) continue;
+    const repo = pluginRepo(plugin)?.toLowerCase();
+    if (repo && !byRepo.has(repo)) byRepo.set(repo, plugin);
+    for (const name of keys(plugin)) if (!byName.has(name)) byName.set(name, plugin);
+  }
+  return (plugin) => {
+    if (plugin.category) return plugin.category;
+    const repo = pluginRepo(plugin);
+    const named = byName.get(nameKey(plugin.name));
+    if (named && !reposDiffer(repo, pluginRepo(named))) return named.category;
+    return repo && byRepo.get(repo.toLowerCase())?.category;
+  };
 }
 
 // The store: one entry per plugin, for an installed one from the source it is updated from.
@@ -572,18 +594,20 @@ export function storeEntries(
     else if (source.state === 'found' && !source.moved) own.set(source.plugin, name);
   }
   const loaded = lists.map((list) => list.plugins ?? []);
+  const category = categories(loaded);
   const merged = mergePlugins(loaded, [...own.keys()]);
   const times = new Map<string, number>();
   for (const plugin of merged) for (const key of new Set(keys(plugin))) times.set(key, (times.get(key) ?? 0) + 1);
   return merged.map((plugin) => {
     const repo = keys(plugin).some((key) => times.get(key)! > 1) ? pluginRepo(plugin) : undefined;
     const ownName = own.get(plugin);
-    if (ownName) return { plugin, repo, installed: ownName, otherAuthor: false };
+    const entry = { plugin, repo, category: category(plugin) };
+    if (ownName) return { ...entry, installed: ownName, otherAuthor: false };
     const name = installed.find((n) => findSourcePlugin([plugin], n));
-    if (!name) return { plugin, repo, otherAuthor: false };
+    if (!name) return { ...entry, otherAuthor: false };
     const from = installedRepo(name, pluginOrigin(origins, name), lists);
     const current = from.state === 'found' ? from.repo : undefined;
-    return { plugin, repo, installed: name, otherAuthor: reposDiffer(current, pluginRepo(plugin)) };
+    return { ...entry, installed: name, otherAuthor: reposDiffer(current, pluginRepo(plugin)) };
   });
 }
 

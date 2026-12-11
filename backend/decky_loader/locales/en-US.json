@@ -83,6 +83,7 @@
         "retry": "Try again"
     },
     "PluginCard": {
+        "details": "Details",
         "plugin_ai": {
             "no": "AI: no",
             "partly": "AI: partly",
@@ -91,6 +92,7 @@
         "plugin_downgrade": "Downgrade",
         "plugin_full_access": "This plugin has full access to your Steam Deck.",
         "plugin_install": "Install",
+        "plugin_installed": "Installed",
         "plugin_no_checksum": "No checksum",
         "plugin_no_desc": "No description provided.",
         "plugin_overwrite": "Overwrite",
@@ -100,6 +102,13 @@
         "plugin_source": "Source: {{source}}",
         "plugin_update": "Update",
         "plugin_version_label": "Plugin Version"
+    },
+    "PluginDetails": {
+        "author": "Author",
+        "installed": "Installed version",
+        "repo": "Repository",
+        "source": "Source",
+        "tags": "Tags"
     },
     "PluginFacts": {
         "arch": "Made for {{arch}}, this device is {{device}}. It will probably not work.",
@@ -372,6 +381,25 @@
         "plugins_other": "{{count}} plugins"
     },
     "Store": {
+        "about": {
+            "adding": {
+                "desc": "The authors of plugins add them to DeckyReloaded's list themselves. How to do that: github.com/DeckyReloaded/plugin-list.",
+                "label": "Adding a plugin"
+            },
+            "safety": {
+                "desc": "Nobody checks the code of most plugins. Install those you trust. Before you agree, the install window shows who made the plugin, where the file is from and what it says it needs.",
+                "label": "Safety"
+            },
+            "sources": {
+                "desc": "The store shows the plugins of every list you turned on in the settings, under \"Sources\". A plugin that is in several lists is shown once.",
+                "label": "Where the plugins are from"
+            }
+        },
+        "category": {
+            "all": "All",
+            "label": "Category",
+            "other": "Other"
+        },
         "download_progress_info": {
             "download_remote": "Downloading any external binaries",
             "download_zip": "Downloading plugin",
@@ -387,25 +415,14 @@
             "source_failed": "Could not load {{source}}.",
             "update_required": "Update DeckyReloaded to use the plugin store."
         },
+        "nothing_found": "No plugin matches. Try another word or category.",
         "retry": "Retry",
-        "store_contrib": {
-            "desc": "If you would like to contribute to the DeckyReloaded Plugin Store, check the SteamDeckHomebrew/decky-plugin-template repository on GitHub. Information on development and distribution is available in the README.",
-            "label": "Contributing"
-        },
-        "store_filter": {
-            "label": "Filter",
-            "label_def": "All"
-        },
         "store_search": {
             "label": "Search"
         },
         "store_sort": {
             "label": "Sort",
             "label_def": "Last Updated (Newest)"
-        },
-        "store_source": {
-            "desc": "All plugin source code is available on SteamDeckHomebrew/decky-plugin-database repository on GitHub.",
-            "label": "Source Code"
         },
         "store_tabs": {
             "about": "About",
@@ -416,11 +433,6 @@
             "downloads_asce": "Least Downloaded First",
             "downloads_desc": "Most Downloaded First",
             "title": "Browse"
-        },
-        "store_testing_cta": "Please consider testing new plugins to help the DeckyReloaded team!",
-        "store_testing_warning": {
-            "desc": "You can use this store channel to test bleeding-edge plugin versions. Be sure to leave feedback on GitHub so the plugin can be updated for all users.",
-            "label": "Welcome to the Testing Store Channel"
         }
     },
     "StoreSelect": {

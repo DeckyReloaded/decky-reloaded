@@ -200,24 +200,12 @@
             "start": "正在初始化",
             "uninstalling_previous": "正在卸载之前的版本"
         },
-        "store_contrib": {
-            "desc": "如果你想要提交你的插件到 DeckyReloaded 插件商店，请访问 GitHub 上的 SteamDeckHomebrew/decky-plugin-template 存储库。有关开发和分发插件的信息，请查看 README 文件。",
-            "label": "贡献"
-        },
-        "store_filter": {
-            "label": "过滤器",
-            "label_def": "全部"
-        },
         "store_search": {
             "label": "搜索"
         },
         "store_sort": {
             "label": "排序",
             "label_def": "最后更新 (最新)"
-        },
-        "store_source": {
-            "desc": "所有插件的源代码都可从 GitHub 上的 SteamDeckHomebrew/decky-plugin-database 存储库中获得。",
-            "label": "源代码"
         },
         "store_tabs": {
             "about": "关于",
@@ -228,11 +216,6 @@
             "downloads_asce": "下载量正序",
             "downloads_desc": "下载量倒序",
             "title": "浏览"
-        },
-        "store_testing_cta": "请考虑测试新插件以帮助 DeckyReloaded 团队！",
-        "store_testing_warning": {
-            "desc": "你可以使用该商店频道以体验最新版本的插件。 请在插件 Github 页面留言以使插件可以正式面向所有用户。",
-            "label": "欢迎来到商店测试频道"
         }
     },
     "StoreSelect": {

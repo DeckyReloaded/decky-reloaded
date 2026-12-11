@@ -678,3 +678,45 @@ test('what an update wants more than the installed version', () => {
   assert.equal(repoOfSource('https://example.org/x.json'), undefined);
   assert.equal(sourceLabel(mine), 'github.com/a/b');
 });
+
+test('the category of a plugin comes from whichever list has one', () => {
+  const hub = parseSource(
+    {
+      schemaVersion: 1,
+      apps: [
+        { id: 'a', name: 'Alpha', repo: 'me/alpha', category: 'Utilities' },
+        { id: 'b', name: 'Beta', repo: 'me/beta', category: 'Performance' },
+        { id: 'c', name: 'Gamma', repo: 'me/gamma' },
+      ],
+    },
+    DECKYHUB_URL,
+  );
+  const release = (repo: string) => ({
+    versions: [{ name: '1.0.0', hash: HASH, artifact: `https://github.com/${repo}/releases/download/v1/p.zip` }],
+  });
+  const own = parseSource(
+    [
+      storePlugin('Alpha', release('me/alpha')),
+      storePlugin('Renamed', release('me/beta')),
+      storePlugin('Gamma', release('other/gamma')),
+    ],
+    STORE,
+  );
+  const entries = storeEntries(
+    [
+      { url: STORE, plugins: own },
+      { url: DECKYHUB_URL, plugins: hub },
+    ],
+    [],
+    null,
+  );
+  assert.deepEqual(
+    entries.map((entry) => [entry.plugin.name, entry.plugin.source === STORE, entry.category]),
+    [
+      ['Alpha', true, 'Utilities'],
+      ['Renamed', true, 'Performance'],
+      ['Gamma', true, undefined],
+      ['Gamma', false, undefined],
+    ],
+  );
+});

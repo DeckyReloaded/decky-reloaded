@@ -1,28 +1,31 @@
 import {
+  DialogBody,
   DialogButton,
   Dropdown,
   DropdownOption,
+  Field,
   Focusable,
-  PanelSectionRow,
   SteamSpinner,
   Tabs,
   TextField,
   findModule,
 } from '@decky/ui';
 import { tabsClasses } from '@decky/ui-esm';
-import { Dispatch, FC, SetStateAction, useEffect, useMemo, useState } from 'react';
+import { Dispatch, FC, ReactNode, SetStateAction, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import logo from '../../../assets/plugin_store.png';
 import Logger from '../../logger';
-import { sortPlugins, sourceLabel, storeEntries } from '../../sources/sources';
+import { StoreEntry, sortPlugins, sourceLabel, storeEntries } from '../../sources/sources';
 import { findInSteam } from '../../steam-ui';
 import { SortDirections, SortOptions, SourceLoadResult, getOrigins, loadSources } from '../../store';
 import { useDeckyState } from '../DeckyState';
-import ExternalLink from '../ExternalLink';
-import PluginCard from './PluginCard';
+import PluginRow from './PluginRow';
 
 const logger = new Logger('Store');
+
+// Not names of categories: those come from a list and are never empty
+const ALL = 0;
+const OTHER = 1;
 
 const StorePage: FC<{}> = () => {
   const [currentTabRoute, setCurrentTabRoute] = useState<string>('browse');
@@ -89,9 +92,8 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
     [],
   );
 
-  // const filterOptions = useMemo((): DropdownOption[] => [{ data: 1, label: 'All' }], []);
   const [selectedSort, setSort] = useState<[SortOptions, SortDirections]>(dropdownSortOptions[0].data);
-  // const [selectedFilter, setFilter] = useState<number>(filterOptions[0].data);
+  const [category, setCategory] = useState<string | number>(ALL);
   const [searchFieldValue, setSearchValue] = useState<string>('');
   const [lists, setLists] = useState<SourceLoadResult['lists'] | null>(null);
   // null until they are read: the store would show other entries for installed plugins first
@@ -117,6 +119,30 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
     const byPlugin = new Map(entries.map((entry) => [entry.plugin, entry]));
     return sortPlugins([...byPlugin.keys()], selectedSort[0], selectedSort[1]).map((plugin) => byPlugin.get(plugin)!);
   }, [lists, origins, installedPlugins, updates, selectedSort]);
+
+  const categoryOptions = useMemo((): DropdownOption[] => {
+    const names = [...new Set((pluginList ?? []).map((entry) => entry.category))];
+    const options = names
+      .filter((name): name is string => !!name)
+      .map((name) => ({ data: name, label: t(`Store.category.names.${name}`, { defaultValue: name }) as string }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    return [
+      { data: ALL, label: t('Store.category.all') },
+      ...options,
+      ...(options.length > 0 && names.includes(undefined) ? [{ data: OTHER, label: t('Store.category.other') }] : []),
+    ];
+  }, [pluginList]);
+
+  const shown = useMemo(() => {
+    const search = searchFieldValue.trim().toLowerCase();
+    return (pluginList ?? []).filter(
+      (entry) =>
+        (category === ALL || (entry.category ?? OTHER) === category) &&
+        [entry.plugin.name, entry.plugin.description, entry.plugin.author, ...entry.plugin.tags].some((text) =>
+          text.toLowerCase().includes(search),
+        ),
+    );
+  }, [pluginList, searchFieldValue, category]);
 
   useEffect(() => setPluginCount(pluginList?.length ?? null), [pluginList, setPluginCount]);
 
@@ -146,90 +172,37 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
 
   return (
     <>
-      <style>{`
-              .deckyStoreCardInstallContainer > .Panel {
-                padding: 0;
-              }
-            `}</style>
-      {/* This should be used once filtering is added
-
-      <PanelSectionRow>
-        <Focusable style={{ display: 'flex', maxWidth: '100%' }}>
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              width: '47.5%',
-            }}
-          >
-            <span className="DialogLabel">{t("Store.store_sort.label")}</span>
-            <Dropdown
-              menuLabel={t("Store.store_sort.label") as string}
-              rgOptions={dropdownSortOptions}
-              strDefaultLabel={t("Store.store_sort.label_def") as string}
-              selectedOption={selectedSort}
-              onChange={(e) => setSort(e.data)}
-            />
-          </div>
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              width: '47.5%',
-              marginLeft: 'auto',
-            }}
-          >
-            <span className="DialogLabel">{t("Store.store_filter.label")}</span>
-            <Dropdown
-              menuLabel={t("Store.store_filter.label")}
-              rgOptions={filterOptions}
-              strDefaultLabel={t("Store.store_filter.label_def")}
-              selectedOption={selectedFilter}
-              onChange={(e) => setFilter(e.data)}
-            />
-          </div>
-        </Focusable>
-      </PanelSectionRow>
-      <div style={{ justifyContent: 'center', display: 'flex' }}>
-        <Focusable style={{ display: 'flex', alignItems: 'center', width: '96%' }}>
-          <div style={{ width: '100%' }}>
-            <TextField label={t("Store.store_search.label")} value={searchFieldValue} onChange={(e) => setSearchValue(e.target.value)} />
-          </div>
-        </Focusable>
-      </div>
-      */}
-      <PanelSectionRow>
-        <Focusable style={{ display: 'flex', maxWidth: '100%' }}>
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              minWidth: '100%',
-              maxWidth: '100%',
-            }}
-          >
-            <span className="DialogLabel">{t('Store.store_sort.label')}</span>
-            <Dropdown
-              menuLabel={t('Store.store_sort.label') as string}
-              rgOptions={dropdownSortOptions}
-              strDefaultLabel={t('Store.store_sort.label_def') as string}
-              selectedOption={selectedSort}
-              onChange={(e) => setSort(e.data)}
-            />
-          </div>
-        </Focusable>
-      </PanelSectionRow>
-      <div style={{ justifyContent: 'center', display: 'flex' }}>
-        <Focusable style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
-          <div style={{ width: '100%' }}>
-            <TextField
-              label={t('Store.store_search.label')}
-              value={searchFieldValue}
-              onChange={(e) => setSearchValue(e.target.value)}
-            />
-          </div>
-        </Focusable>
-      </div>
+      <Focusable
+        flow-children="row"
+        style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', marginBottom: '12px' }}
+      >
+        <div style={{ flex: 2 }}>
+          <TextField
+            label={t('Store.store_search.label')}
+            value={searchFieldValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+          />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="DialogLabel">{t('Store.store_sort.label')}</div>
+          <Dropdown
+            menuLabel={t('Store.store_sort.label')}
+            rgOptions={dropdownSortOptions}
+            strDefaultLabel={t('Store.store_sort.label_def')}
+            selectedOption={selectedSort}
+            onChange={(e) => setSort(e.data)}
+          />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="DialogLabel">{t('Store.category.label')}</div>
+          <Dropdown
+            menuLabel={t('Store.category.label')}
+            rgOptions={categoryOptions}
+            selectedOption={category}
+            onChange={(e) => setCategory(e.data)}
+          />
+        </div>
+      </Focusable>
       <div>
         {loadErrors.length > 0 && (
           <div role="alert" style={{ padding: '20px', textAlign: 'center' }}>
@@ -248,74 +221,71 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
             <SteamSpinner background="transparent" />
           </div>
         ) : (
-          pluginList
-            .filter(({ plugin }) => {
-              return (
-                plugin.name.toLowerCase().includes(searchFieldValue.toLowerCase()) ||
-                plugin.description.toLowerCase().includes(searchFieldValue.toLowerCase()) ||
-                plugin.author.toLowerCase().includes(searchFieldValue.toLowerCase()) ||
-                plugin.tags.some((tag: string) => tag.toLowerCase().includes(searchFieldValue.toLowerCase()))
-              );
-            })
-            .map(({ plugin, repo, installed, otherAuthor }) => (
-              <PluginCard
+          <Rows key={JSON.stringify([searchFieldValue, category, selectedSort])} entries={shown}>
+            {({ plugin, repo, installed, otherAuthor }) => (
+              <PluginRow
                 key={`${plugin.source}_${plugin.id}_${plugin.name}`}
                 storePlugin={plugin}
                 lists={lists ?? []}
                 repo={repo}
                 installedPlugin={installedPlugins.find((p) => p.name === installed)}
                 otherAuthor={otherAuthor}
+                update={installed && !otherAuthor ? updates?.get(installed) : undefined}
               />
-            ))
+            )}
+          </Rows>
         )}
       </div>
     </>
   );
 };
 
+// A list of a thousand plugins, drawn a part at a time: more is added before the end comes into sight.
+const PART = 40;
+const Rows: FC<{ entries: StoreEntry[]; children(entry: StoreEntry): ReactNode }> = ({ entries, children }) => {
+  const { t } = useTranslation();
+  const [count, setCount] = useState(PART);
+  const end = useRef<HTMLDivElement>(null);
+  const more = count < entries.length;
+
+  useEffect(() => {
+    const Observer = end.current?.ownerDocument.defaultView?.IntersectionObserver;
+    if (!end.current || !Observer) return;
+    const observer = new Observer(([{ isIntersecting }]) => isIntersecting && setCount((count) => count + PART));
+    observer.observe(end.current);
+    return () => observer.disconnect();
+  }, [count, more]);
+
+  if (entries.length === 0)
+    return <div style={{ padding: '20px', textAlign: 'center' }}>{t('Store.nothing_found')}</div>;
+  return (
+    <>
+      {entries.slice(0, count).map(children)}
+      {more && (
+        <div style={{ position: 'relative' }}>
+          <div
+            ref={end}
+            style={{ position: 'absolute', bottom: 0, height: '1500px', width: '1px', pointerEvents: 'none' }}
+          />
+        </div>
+      )}
+    </>
+  );
+};
+
 const AboutTab: FC<{}> = () => {
   const { t } = useTranslation();
-
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
-      <style>{`
-              .deckyStoreAboutHeader {
-                font-size: 24px;
-                font-weight: 600;
-                margin-top: 20px;
-              }
-            `}</style>
-      <img
-        src={logo}
-        style={{
-          width: '256px',
-          height: 'auto',
-          alignSelf: 'center',
-        }}
-      />
-      <span className="deckyStoreAboutHeader">Testing</span>
-      <span>
-        {t('Store.store_testing_cta')}{' '}
-        <ExternalLink
-          href="https://decky.xyz/testing"
-          target="_blank"
-          style={{
-            textDecoration: 'none',
-          }}
-        >
-          decky.xyz/testing
-        </ExternalLink>
-      </span>
-      <span className="deckyStoreAboutHeader">{t('Store.store_contrib.label')}</span>
-      <span>{t('Store.store_contrib.desc')}</span>
-      <span className="deckyStoreAboutHeader">{t('Store.store_source.label')}</span>
-      <span>{t('Store.store_source.desc')}</span>
-    </div>
+    <DialogBody style={{ maxWidth: '800px', margin: '0 auto' }}>
+      {(['sources', 'safety', 'adding'] as const).map((part) => (
+        <Field
+          key={part}
+          focusable
+          label={t(`Store.about.${part}.label`)}
+          description={t(`Store.about.${part}.desc`)}
+        />
+      ))}
+    </DialogBody>
   );
 };
 

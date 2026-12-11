@@ -195,14 +195,6 @@
         "plugins_title": "Laajennukset"
     },
     "Store": {
-        "store_contrib": {
-            "desc": "Mikäli haluat julkaista DeckyReloaded Plugin Storeen, tarkista GitHubin SteamDeckHomebrew/decky-plugin-template -esimerkkitietovarasto. Tietoa kehityksestä ja jakelusta löytyy README:stä.",
-            "label": "Osallistuminen"
-        },
-        "store_filter": {
-            "label": "Suodin",
-            "label_def": "Kaikki"
-        },
         "store_search": {
             "label": "Hae"
         },
@@ -210,20 +202,11 @@
             "label": "Järjestä",
             "label_def": "Viimeksi päivitetty (uusin ensin)"
         },
-        "store_source": {
-            "desc": "Kaikken laajennusten lähdekoodit ovat saatavilla SteamDeckHomebrew/decky-plugin-database -arkistosta GitHubissa.",
-            "label": "Lähdekoodi"
-        },
         "store_tabs": {
             "about": "Tietoja",
             "alph_asce": "Aakkosjärjestyksessä (Z–A)",
             "alph_desc": "Aakkosjärjestyksessä (A–Z)",
             "title": "Selaa"
-        },
-        "store_testing_cta": "Harkitse uusien lisäosien testaamista auttaaksesi DeckyReloaded -tiimiä!",
-        "store_testing_warning": {
-            "desc": "Voit käyttää tätä myymäläkanavaa testataksesi uusimpia laajennusversioita. Muista jättää palautetta GitHubissa, jotta laajennus voidaan päivittää kaikille käyttäjille.",
-            "label": "Tervetuloa testausmyymälä-kanavalle"
         }
     },
     "StoreSelect": {

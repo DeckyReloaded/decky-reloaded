@@ -222,24 +222,12 @@
             "start": "初期化中",
             "uninstalling_previous": "以前のコピーのアンインストール"
         },
-        "store_contrib": {
-            "desc": "DeckyReloaded Plugin Storeに貢献したい場合は、GitHubのSteamDeckHomebrew/decky-plugin-templateリポジトリを確認してください。 開発と配布に関する情報は README で入手できます。",
-            "label": "貢献"
-        },
-        "store_filter": {
-            "label": "フィルター",
-            "label_def": "すべて"
-        },
         "store_search": {
             "label": "検索"
         },
         "store_sort": {
             "label": "並べ替え",
             "label_def": "直近のアップデート(新しい順)"
-        },
-        "store_source": {
-            "desc": "すべてのプラグインのソース コードは、GitHubのSteamDeckHomebrew/decky-plugin-databaseリポジトリで入手できます。",
-            "label": "ソースコード"
         },
         "store_tabs": {
             "about": "概要",
@@ -250,11 +238,6 @@
             "downloads_asce": "ダウンロード数が少ない順",
             "downloads_desc": "ダウンロード数が多い順",
             "title": "閲覧"
-        },
-        "store_testing_cta": "DeckyReloaded Loaderチームを支援するために、新しいプラグインのテストを検討してください!",
-        "store_testing_warning": {
-            "desc": "このストアチャンネルを使用して、最先端のプラグイン バージョンをテストできます。 すべてのユーザーがプラグインを更新できるように、必ずGitHubにフィードバックを残してください。",
-            "label": "テストストア チャンネルへようこそ"
         }
     },
     "StoreSelect": {

@@ -1,6 +1,6 @@
 # The refreshed panel
 
-Part 5 of stage 1c. Status: design agreed (owner, 2026-12-11), pieces a and b built. The crash screen is part 6, in the same style.
+Part 5 of stage 1c. Status: design agreed (owner, 2026-12-11), all three pieces built. The crash screen is part 6, in the same style.
 
 A refresh, not a revolution (owner, 2026-12-09): the places and habits from Decky stay, and everything is built from Steam's own controls and
 colors. Nothing a user can do today goes away.
@@ -71,13 +71,15 @@ Looked at on a Legion Go 2 with 19 plugins, 2026-12-11:
 ## Store
 
 - One line at the top: search and sorting next to each other.
-- A card is a row: picture or a tile with the first letter, name, author and source, one or two lines of description, the button at the right. Four to
-  five fit on the screen instead of two.
-- The whole row opens the details: full description, version to choose, source, repository, tags. Choosing a version moves there.
+- A card is a row: picture or a tile with the first letter, name, author and source, one or two lines of description, the button at the right. Six
+  fit on the screen instead of two.
+- The row opens the details in a window: full description, version to choose, source, repository, tags. Choosing a version moves there. A window
+  and not a page, so that going back leaves the search, the filter and the place in the list as they were.
 - The button says what it does: `Install`, `Update to 1.3.0`, `Installed`.
-- A filter by category (DeckyHub has 8). Lists without one count as `Other`.
+- A filter by category (DeckyHub has 8). A plugin from another list gets the category DeckyHub has for the same plugin, else it counts as `Other`.
 - `About` says what the sources are, that nobody checks the files of most of them, and how a plugin gets into DeckyReloaded's list.
-- Only the cards near the visible part are drawn, so typing in the search does not stutter with 1168 plugins.
+- 40 rows are drawn at first and more before their end comes into sight, so typing in the search does not stutter with 1168 plugins.
+- The class names of the old cards (`deckyStoreCard…`) stay on the parts that are still there: themes use them.
 
 ## Not in this part
 

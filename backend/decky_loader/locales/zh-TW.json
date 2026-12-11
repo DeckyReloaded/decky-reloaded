@@ -191,24 +191,12 @@
         "testing_title": "測試"
     },
     "Store": {
-        "store_contrib": {
-            "desc": "如果您想為 DeckyReloaded 外掛程式商店做貢獻，請查看 GitHub 上的 SteamDeckHomebrew/decky-plugin-template 儲存庫。README 中提供了有關開發和發佈的資訊。",
-            "label": "貢獻"
-        },
-        "store_filter": {
-            "label": "過濾",
-            "label_def": "全部"
-        },
         "store_search": {
             "label": "搜尋"
         },
         "store_sort": {
             "label": "排序",
             "label_def": "最後更新 (最新)"
-        },
-        "store_source": {
-            "desc": "所有外掛程式原始碼可以在 GitHub 的 SteamDeckHomebrew/decky-plugin-database 儲存庫查看。",
-            "label": "原始碼"
         },
         "store_tabs": {
             "about": "關於",
@@ -219,11 +207,6 @@
             "downloads_asce": "下載量低到高",
             "downloads_desc": "下載量高到低",
             "title": "瀏覽"
-        },
-        "store_testing_cta": "請考慮測試新的外掛程式來幫助 DeckyReloaded 團隊！",
-        "store_testing_warning": {
-            "desc": "您可以使用此商店頻道來體驗測試外掛版本。請務必在 GitHub 上留下回饋，以便為所有用戶更新該外掛程式。",
-            "label": "歡迎來到測試頻道"
         }
     },
     "StoreSelect": {

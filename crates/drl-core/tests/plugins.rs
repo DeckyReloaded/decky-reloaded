@@ -1012,24 +1012,14 @@ async fn installs_updates_and_uninstalls() {
     assert_eq!(origins.len(), 1);
     assert_eq!(page.plugins(50).await, json!([["New One", false]]));
 
-    // where a waiting install comes from, until the user answers
-    let asked = json!(["https://a.example/b.zip", "B", "1.0", "", 0, list]);
-    page.route(55, "utilities/install_plugin", asked).await;
-    let id = page.message().await["args"][2].clone();
-    page.until_answer(55).await;
-    for (call, expected) in [
-        (
-            56,
-            json!({"artifact": "https://a.example/b.zip", "source": list}),
-        ),
-        (58, Value::Null),
-    ] {
-        page.route(call, "drl/install_request", json!([id])).await;
-        assert_eq!(page.until_answer(call).await.1["result"], expected);
-        page.route(call + 1, "utilities/cancel_plugin_install", json!([id]))
-            .await;
-        page.until_answer(call + 1).await;
-    }
+    page.route(55, "drl/plugin_info", json!(["New One"])).await;
+    let found = page.until_answer(55).await.1["result"].clone();
+    assert_eq!(
+        (&found["name"], &found["root"]),
+        (&json!("New One"), &json!(false))
+    );
+    page.route(56, "drl/plugin_info", json!(["Nobody"])).await;
+    assert_eq!(page.until_answer(56).await.1["result"], Value::Null);
 
     // looking into the files first: one is wrong, the other is installed as it was looked at
     let zip = zip_of(&core.dir, "Looked", "looked", "3.0");

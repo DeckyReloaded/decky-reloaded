@@ -47,10 +47,6 @@ const TranslationHelper: FC<TranslationHelperProps> = ({
                   return i18nArgs
                     ? t(TranslationClass.WARN_THIRD_PARTY + '.' + transText + '_repo', i18nArgs)
                     : t(TranslationClass.WARN_THIRD_PARTY + '.' + transText + '_repo');
-                case WarnThirdPartyType.ZIP:
-                  return i18nArgs
-                    ? t(TranslationClass.WARN_THIRD_PARTY + '.' + transText + '_zip', i18nArgs)
-                    : t(TranslationClass.WARN_THIRD_PARTY + '.' + transText + '_zip');
               }
             } else {
               return i18nArgs

@@ -10,6 +10,7 @@ import {
   ReorderableEntry,
   ReorderableList,
   showContextMenu,
+  showModal,
 } from '@decky/ui';
 import { TFunction } from 'i18next';
 import { useEffect, useMemo, useState } from 'react';
@@ -18,7 +19,6 @@ import { FaDownload, FaEllipsisH, FaRecycle } from 'react-icons/fa';
 
 import { InstallType, enablePlugin } from '../../../../plugin';
 import {
-  placeOfArtifact,
   pluginOrigin,
   pluginRepo,
   reposDiffer,
@@ -39,6 +39,8 @@ import {
 import { useSetting } from '../../../../utils/hooks/useSetting';
 import { getPluginDisplayName } from '../../../../utils/pluginHelpers';
 import { useDeckyState } from '../../../DeckyState';
+import { originPlace } from '../../../modals/PluginFacts';
+import PluginInfoModal from '../../../modals/PluginInfoModal';
 import PluginListLabel, { PluginSourceInfo } from './PluginListLabel';
 import { usePluginStates } from './usePluginStates';
 
@@ -125,6 +127,9 @@ function PluginInteractables(props: { entry: ReorderableEntry<PluginTableData> }
             {t('PluginListIndex.reload')}
           </MenuItem>
         )}
+        <MenuItem onSelected={() => showModal(<PluginInfoModal name={name} />)}>
+          {t('PluginFacts.information')}
+        </MenuItem>
         <MenuItem
           onSelected={() =>
             DeckyPluginLoader.uninstallPlugin(
@@ -236,8 +241,7 @@ function sourceInfo(
 ): PluginSourceInfo {
   const origin = pluginOrigin(origins, name);
   const updates = updateSource(name, origin, lists);
-  const from =
-    origin && (origin.source ? sourceLabel(origin.source) : placeOfArtifact(origin.artifact) ?? t('PluginSource.zip'));
+  const from = origin && (originPlace(origin) ?? t('PluginSource.zip'));
   // The newest version can be in another list than the plugin's own
   const nextSource = (other ?? update)?.source ?? (updates.state === 'found' && updates.plugin.source);
   const next = nextSource && nextSource !== origin?.source ? sourceLabel(nextSource) : null;

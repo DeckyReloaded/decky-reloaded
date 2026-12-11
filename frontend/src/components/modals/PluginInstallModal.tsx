@@ -3,17 +3,17 @@ import { FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { InstallType, InstallTypeTranslationMapping } from '../../plugin';
-import { InstallDetails } from '../../store';
-import InstallSource from './InstallSource';
+import InstallError from './InstallError';
+import PluginFacts from './PluginFacts';
 import PluginInstallProgress from './PluginInstallProgress';
+import { useInstallCheck } from './useInstallCheck';
 
 interface PluginInstallModalProps {
   artifact: string;
   version: string;
-  hash: string;
+  requestId: string;
   installType: InstallType;
   disabled?: boolean;
-  details?: InstallDetails;
   onOK(): void;
   onCancel(): void;
   closeModal?(): void;
@@ -22,10 +22,9 @@ interface PluginInstallModalProps {
 const PluginInstallModal: FC<PluginInstallModalProps> = ({
   artifact,
   version,
-  hash,
+  requestId,
   installType,
   disabled,
-  details,
   onOK,
   onCancel,
   closeModal,
@@ -52,16 +51,34 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
   }, []);
 
   const installTypeTranslationKey = InstallTypeTranslationMapping[installType];
-  const description = t(`PluginInstallModal.${installTypeTranslationKey}.desc`, {
-    artifact: artifact,
-    version: version,
-  });
+  const { checks, outside, wait, agree } = useInstallCheck(requestId, [version], closeModal);
+  const check = checks?.[0];
+
+  if (check?.error) {
+    return (
+      <ConfirmModal
+        bAlertDialog
+        closeModal={closeModal}
+        onOK={onCancel}
+        onCancel={onCancel}
+        strTitle={t('PluginFacts.refused')}
+        strOKButtonText={t('PluginFacts.close')}
+      >
+        <InstallError code={check.error.code} />
+      </ConfirmModal>
+    );
+  }
 
   return (
     <ConfirmModal
-      bOKDisabled={loading}
+      bOKDisabled={loading || !check || wait > 0}
       closeModal={closeModal}
       onOK={async () => {
+        if (!(await agree())) {
+          await onCancel();
+          closeModal?.();
+          return;
+        }
         setLoading(true);
         await onOK();
         setTimeout(() => Navigation.OpenQuickAccessMenu(QuickAccessTab.Decky), 250);
@@ -79,7 +96,17 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
             // t('PluginInstallModal.update.title')
             // t('PluginInstallModal.downgrade.title')
             // t('PluginInstallModal.overwrite.title')
-            t(`PluginInstallModal.${installTypeTranslationKey}.title`, { artifact: artifact })
+            // t('PluginInstallModal.install.desc')
+            // t('PluginInstallModal.reinstall.desc')
+            // t('PluginInstallModal.update.desc')
+            // t('PluginInstallModal.downgrade.desc')
+            // t('PluginInstallModal.overwrite.desc')
+            check
+              ? t(`PluginInstallModal.${installTypeTranslationKey}.desc`, {
+                  artifact: check.name,
+                  version: check.version ?? version,
+                })
+              : t(`PluginInstallModal.${installTypeTranslationKey}.title`, { artifact: artifact })
           }
         </div>
       }
@@ -107,23 +134,13 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
               // t('PluginInstallModal.overwrite.button_idle')
               t(`PluginInstallModal.${installTypeTranslationKey}.button_idle`)
             }
+            {wait > 0 && ` (${wait})`}
           </div>
         )
       }
     >
-      <div>
-        {
-          // IMPORTANT! These comments are not cosmetic and are needed for `extracttext` task to work
-          // t('PluginInstallModal.install.desc')
-          // t('PluginInstallModal.reinstall.desc')
-          // t('PluginInstallModal.update.desc')
-          // t('PluginInstallModal.downgrade.desc')
-          // t('PluginInstallModal.overwrite.desc')
-          disabled ? `${description} ${t('PluginInstallModal.disabled')}` : description
-        }
-      </div>
-      {details && <InstallSource details={details} />}
-      {(!hash || hash == 'False') && <span style={{ color: 'red' }}>{t('PluginInstallModal.no_hash')}</span>}
+      {check ? <PluginFacts info={check} outside={outside(0)} /> : t('PluginFacts.checking')}
+      {disabled && <div style={{ marginTop: '10px' }}>{t('PluginInstallModal.disabled')}</div>}
       {loading && <PluginInstallProgress percentage={percentage} operationText={downloadInfo} />}
     </ConfirmModal>
   );

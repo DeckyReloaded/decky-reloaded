@@ -1,5 +1,6 @@
 import { DisabledPlugin, InstallType, Plugin, installPlugin, installPlugins } from './plugin';
 import {
+  PluginOrigin,
   SourceEntry,
   SourceList,
   SourcePlugin,
@@ -209,33 +210,70 @@ export async function checkForPluginUpdates(plugins: (Plugin | DisabledPlugin)[]
   return { updates, otherUpdates };
 }
 
-export interface InstallDetails {
-  artifact: string;
-  source: string | null; // the list, null for a ZIP or URL
-  // Set when it takes the place of a plugin from somewhere else: that one's repository, or the file it was installed from
-  replaces?: { repo: string } | { artifact: string };
+// What the core finds in a plugin's files: docs/design/install-window.md
+export interface PluginInfo {
+  name: string;
+  version: string | null;
+  root: boolean;
+  arch: string[];
+  fits: boolean;
+  device: string;
+  permissions: string[] | null; // null: the author did not say
 }
 
-// What an install window says about where the plugin comes from.
-export async function installDetails(
-  name: string,
-  installed: boolean,
-  artifact: string,
-  source: string | null,
-): Promise<InstallDetails> {
-  const details: InstallDetails = { artifact, source };
-  if (!installed) return details;
-  const origin = pluginOrigin(await getOrigins(), name);
+export interface CheckedPlugin extends PluginInfo {
+  artifact: string;
+  source: string | null; // the list, null for a ZIP or URL
+  checksum: 'ok' | 'missing';
+  downloads: { count: number; hosts: string[] };
+  installed: { version: string | null; root: boolean } | null; // the plugin it takes the place of
+  installedFrom?: PluginOrigin;
+  // Set when that one is from somewhere else: its repository, or the file it was installed from
+  replaces?: { repo: string } | { artifact: string };
+  error?: undefined;
+}
+
+export interface RefusedPlugin {
+  name: string;
+  version: string;
+  error: { code: string; text: string };
+}
+
+export type InstallCheck = CheckedPlugin | RefusedPlugin;
+
+// What the install windows show: the files of a waiting request, downloaded and looked into. Null: nobody waits for it any more.
+export async function checkInstall(requestId: string): Promise<InstallCheck[] | null> {
+  const found = await DeckyBackend.call<[string], InstallCheck[] | null>('drl/check_install', requestId);
+  return (
+    found &&
+    Promise.all(
+      found.map(async (check) => {
+        if (check.error || !check.installed) return check;
+        try {
+          return { ...check, ...(await whatItReplaces(check)) };
+        } catch (e) {
+          console.error(`Could not find out where ${check.name} comes from`, e);
+          return check;
+        }
+      }),
+    )
+  );
+}
+
+// Where the installed plugin is from whose place `check` takes.
+async function whatItReplaces(check: CheckedPlugin): Promise<Pick<CheckedPlugin, 'installedFrom' | 'replaces'>> {
+  const origin = pluginOrigin(await getOrigins(), check.name);
   const known = repoOfUrl(origin?.artifact);
-  if (source && origin && !origin.source && !known) return { ...details, replaces: { artifact: origin.artifact } };
-  const repo = repoOfUrl(artifact);
-  if (!repo) return details;
+  if (check.source && origin && !origin.source && !known) {
+    return { installedFrom: origin, replaces: { artifact: origin.artifact } };
+  }
+  const repo = repoOfUrl(check.artifact);
   let current = known;
-  if (!current) {
-    const from = installedRepo(name, origin, (await loadSources()).lists);
+  if (repo && !current) {
+    const from = installedRepo(check.name, origin, (await loadSources()).lists);
     if (from.state === 'found') current = from.repo;
   }
-  return current && reposDiffer(current, repo) ? { ...details, replaces: { repo: current } } : details;
+  return { installedFrom: origin, replaces: current && reposDiffer(current, repo) ? { repo: current } : undefined };
 }
 
 function pluginUrl(hash: string) {

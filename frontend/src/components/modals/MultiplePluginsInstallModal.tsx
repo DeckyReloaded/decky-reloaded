@@ -1,16 +1,17 @@
-import { ConfirmModal, Navigation, QuickAccessTab } from '@decky/ui';
+import { ConfirmModal, Focusable, Navigation, QuickAccessTab } from '@decky/ui';
 import { FC, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaCheck, FaDownload } from 'react-icons/fa';
 
 import { DisabledPlugin, InstallType, InstallTypeTranslationMapping } from '../../plugin';
-import { InstallDetails } from '../../store';
-import InstallSource from './InstallSource';
+import InstallError from './InstallError';
+import PluginFacts from './PluginFacts';
 import PluginInstallProgress from './PluginInstallProgress';
+import { useInstallCheck } from './useInstallCheck';
 
 interface MultiplePluginsInstallModalProps {
-  requests: { name: string; version: string; hash: string; install_type: InstallType }[];
-  details: (InstallDetails | undefined)[];
+  requestId: string;
+  requests: { name: string; version: string; install_type: InstallType }[];
   disabledPlugins: DisabledPlugin[];
   onOK(): void | Promise<void>;
   onCancel(): void | Promise<void>;
@@ -21,8 +22,8 @@ interface MultiplePluginsInstallModalProps {
 type TitleTranslationMapping = 'mixed' | (typeof InstallTypeTranslationMapping)[InstallType];
 
 const MultiplePluginsInstallModal: FC<MultiplePluginsInstallModalProps> = ({
+  requestId,
   requests,
-  details,
   disabledPlugins,
   onOK,
   onCancel,
@@ -34,6 +35,12 @@ const MultiplePluginsInstallModal: FC<MultiplePluginsInstallModalProps> = ({
   const [pluginInProgress, setInProgress] = useState<string | null>();
   const [downloadInfo, setDownloadInfo] = useState<string | null>(null);
   const { t } = useTranslation();
+
+  const { checks, outside, wait, agree, refused } = useInstallCheck(
+    requestId,
+    requests.map((r) => r.version),
+    closeModal,
+  );
 
   function updateDownloadState(percent: number, trans_text: string | undefined, trans_info: Record<string, string>) {
     setPercentage(percent);
@@ -78,9 +85,16 @@ const MultiplePluginsInstallModal: FC<MultiplePluginsInstallModalProps> = ({
 
   return (
     <ConfirmModal
-      bOKDisabled={loading}
+      bOKDisabled={loading || !checks || wait > 0}
+      bAlertDialog={refused}
       closeModal={closeModal}
       onOK={async () => {
+        if (refused) return onCancel();
+        if (!(await agree())) {
+          await onCancel();
+          closeModal?.();
+          return;
+        }
         setLoading(true);
         await onOK();
         setTimeout(() => Navigation.OpenQuickAccessMenu(QuickAccessTab.Decky), 250);
@@ -99,18 +113,25 @@ const MultiplePluginsInstallModal: FC<MultiplePluginsInstallModalProps> = ({
             // t('MultiplePluginsInstallModal.title.downgrade', { count: n })
             // t('MultiplePluginsInstallModal.title.overwrite', { count: n })
             // t('MultiplePluginsInstallModal.title.mixed', { count: n })
-            t(`MultiplePluginsInstallModal.title.${installTypeGrouped}`, { count: requests.length })
+            refused
+              ? t('PluginFacts.refused')
+              : t(`MultiplePluginsInstallModal.title.${installTypeGrouped}`, { count: requests.length })
           }
         </div>
       }
       strOKButtonText={
-        loading ? t('MultiplePluginsInstallModal.ok_button.loading') : t('MultiplePluginsInstallModal.ok_button.idle')
+        refused
+          ? t('PluginFacts.close')
+          : loading
+            ? t('MultiplePluginsInstallModal.ok_button.loading')
+            : t('MultiplePluginsInstallModal.ok_button.idle') + (wait > 0 ? ` (${wait})` : '')
       }
     >
       <div>
-        {t('MultiplePluginsInstallModal.confirm')}
-        <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          {requests.map(({ name, version, install_type, hash }, i) => {
+        {checks ? !refused && t('MultiplePluginsInstallModal.confirm') : t('PluginFacts.checking')}
+        <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {requests.map(({ name, version, install_type }, i) => {
+            const check = checks?.[i];
             const installTypeStr = InstallTypeTranslationMapping[install_type];
             // IMPORTANT! These comments are not cosmetic and are needed for `extracttext` task to work
             // t('MultiplePluginsInstallModal.description.install')
@@ -119,22 +140,25 @@ const MultiplePluginsInstallModal: FC<MultiplePluginsInstallModalProps> = ({
             // t('MultiplePluginsInstallModal.description.downgrade')
             // t('MultiplePluginsInstallModal.description.overwrite')
             const description = t(`MultiplePluginsInstallModal.description.${installTypeStr}`, {
-              name,
-              version,
+              name: check?.name || name,
+              version: check?.version ?? version,
             });
-
-            const from = details[i];
             const disabled = disabledPlugins.some((p) => p.name === name);
             return (
-              <li key={i} style={{ display: 'flex', flexDirection: 'column' }}>
-                <span>
-                  {disabled ? `${description} - ${t('PluginInstallModal.disabled')}` : description}{' '}
-                  {(pluginsCompleted.includes(name) && <FaCheck />) || (name === pluginInProgress && <FaDownload />)}
-                </span>
-                {from && <InstallSource details={from} />}
-                {(!hash || hash === 'False') && (
-                  <div style={{ color: 'red', paddingLeft: '10px' }}>{t('PluginInstallModal.no_hash')}</div>
-                )}
+              <li key={i}>
+                {/* A row takes the focus, so a long list can be read with the D-pad */}
+                <Focusable {...{ focusable: true }} style={{ padding: '8px', margin: '-8px' }}>
+                  <span>
+                    {disabled ? `${description} - ${t('PluginInstallModal.disabled')}` : description}{' '}
+                    {(pluginsCompleted.includes(name) && <FaCheck />) || (name === pluginInProgress && <FaDownload />)}
+                  </span>
+                  {check &&
+                    (check.error ? (
+                      <InstallError code={check.error.code} />
+                    ) : (
+                      <PluginFacts info={check} outside={outside(i)} />
+                    ))}
+                </Focusable>
               </li>
             );
           })}

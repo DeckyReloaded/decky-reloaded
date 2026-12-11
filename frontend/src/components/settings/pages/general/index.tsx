@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useSetting } from '../../../../utils/hooks/useSetting';
 import { useDeckyState } from '../../../DeckyState';
 import BranchSelect from './BranchSelect';
+import InstallFromFile from './InstallFromFile';
 import NotificationSettings from './NotificationSettings';
 import SourcesSettings from './SourcesSettings';
 import UpdaterSettings from './Updater';
@@ -32,6 +33,12 @@ export default function GeneralSettings({
       <DialogControlsSection>
         <DialogControlsSectionHeader>{t('SourcesSettings.header')}</DialogControlsSectionHeader>
         <SourcesSettings />
+      </DialogControlsSection>
+      <DialogControlsSection>
+        <DialogControlsSectionHeader>
+          {t('SettingsDeveloperIndex.third_party_plugins.header')}
+        </DialogControlsSectionHeader>
+        <InstallFromFile />
       </DialogControlsSection>
       <DialogControlsSection>
         <DialogControlsSectionHeader>{t('SettingsGeneralIndex.notifications.header')}</DialogControlsSectionHeader>

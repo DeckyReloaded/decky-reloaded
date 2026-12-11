@@ -39,11 +39,17 @@ All notable changes to DeckyReloaded, newest first.
 - An update from another author than the installed plugin, or over one installed from a ZIP file, is shown separately and left out of
   "Update all"; the install window says who wrote the installed and the new version. Some lists go on with other people's plugins under the
   same name.
+- The install window looks into the file before it asks: what the plugin uses, whether it gets root, whether it fits the device's
+  processor, what it downloads on top and which plugin it replaces. A file that cannot be installed says so there.
+- A plugin that gets root for the first time has its own question.
+- Plugins can declare what they use (`decky_reloaded` in `plugin.json`: hardware, network, games).
+- "Information" in the menu of an installed plugin says the same about it.
 
 ### 🔧 Changed
 
 - A plugin is updated from the source that has its newest version, and from the one it was installed from when several have it. Only files
   of the same author count.
+- Installing from a ZIP file or an address moved to the general settings, without developer mode. The warning is in the install window.
 - The store shows plugins of different authors with the same name separately, each with its GitHub repository, and a plugin with two names once.
 - When a source lists a plugin whose release has no file, the next source with the same plugin is used. Before, such a plugin could not be
   installed or updated.

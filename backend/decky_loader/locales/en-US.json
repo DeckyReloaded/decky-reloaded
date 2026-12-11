@@ -96,38 +96,74 @@
         "plugin_update": "Update",
         "plugin_version_label": "Plugin Version"
     },
+    "PluginFacts": {
+        "arch": "Made for {{arch}}, this device is {{device}}. It will probably not work.",
+        "cancel": "Cancel",
+        "checking": "Checking the file…",
+        "close": "Close",
+        "downloads_one": "Downloads {{count}} more file from {{hosts}}",
+        "downloads_other": "Downloads {{count}} more files from {{hosts}}",
+        "error": {
+            "broken": "The plugin is broken.",
+            "checksum": "The file is not the one the source announced (wrong checksum).",
+            "disk": "The file could not be saved. Check the free space.",
+            "download": "The file could not be downloaded or read.",
+            "not_plugin": "There is no plugin in this file.",
+            "not_zip": "This is not a ZIP file, or it is damaged.",
+            "other_plugin": "The file has another plugin than the one asked for.",
+            "packed_wrong": "The plugin is packed wrong. Only its author can fix that.",
+            "several_plugins": "There is more than one plugin in this file.",
+            "source_code": "This is source code, not a finished plugin. Download the file from the author's release."
+        },
+        "information": "Information",
+        "outside": "Not from a source. Nobody has checked this file.",
+        "permission": {
+            "games": "games",
+            "hardware": "hardware",
+            "network": "network"
+        },
+        "refused": "Cannot be installed",
+        "replaces": "Takes the place of {{name}} {{version}}",
+        "replaces_from": "Takes the place of {{name}} {{version}} ({{place}})",
+        "root": "Full access to the system (root)",
+        "root_desc_one": "It can change or delete anything on this device. Only install it if you trust the author.",
+        "root_desc_other": "They can change or delete anything on this device. Only install them if you trust the authors.",
+        "root_title_one": "{{name}} gets full access",
+        "root_title_other": "{{count}} plugins get full access",
+        "uses": "Uses: {{list}}",
+        "uses_unknown": "The author did not say what the plugin uses"
+    },
     "PluginInstallModal": {
         "disabled": "The plugin stays disabled after installation",
         "downgrade": {
             "button_idle": "Downgrade",
             "button_processing": "Downgrading",
-            "desc": "Are you sure you want to downgrade {{artifact}} to version {{version}}?",
+            "desc": "Downgrade {{artifact}} to {{version}}?",
             "title": "Downgrade {{artifact}}"
         },
         "install": {
             "button_idle": "Install",
             "button_processing": "Installing",
-            "desc": "Are you sure you want to install {{artifact}} {{version}}?",
+            "desc": "Install {{artifact}} {{version}}?",
             "title": "Install {{artifact}}"
         },
-        "no_hash": "This plugin does not have a hash, you are installing it at your own risk.",
         "not_installed": "(not installed)",
         "overwrite": {
             "button_idle": "Overwrite",
             "button_processing": "Overwriting",
-            "desc": "Are you sure you want to overwrite {{artifact}} with version {{version}}?",
+            "desc": "Overwrite {{artifact}} with {{version}}?",
             "title": "Overwrite {{artifact}}"
         },
         "reinstall": {
             "button_idle": "Reinstall",
             "button_processing": "Reinstalling",
-            "desc": "Are you sure you want to reinstall {{artifact}} {{version}}?",
+            "desc": "Reinstall {{artifact}} {{version}}?",
             "title": "Reinstall {{artifact}}"
         },
         "update": {
             "button_idle": "Update",
             "button_processing": "Updating",
-            "desc": "Are you sure you want to update {{artifact}} to version {{version}}?",
+            "desc": "Update {{artifact}} to {{version}}?",
             "title": "Update {{artifact}}"
         }
     },
@@ -198,7 +234,6 @@
     },
     "PluginSource": {
         "author_changes": "The author changes",
-        "downloaded_from": "Downloaded from: {{place}}",
         "installed_from": "Installed: {{place}}",
         "new_from": "New version: {{place}}",
         "other_author": "Version {{version}} from another author: {{author}}",
@@ -240,7 +275,6 @@
             "button_install": "Install",
             "button_zip": "Browse",
             "header": "Third-Party Plugins",
-            "label_desc": "URL",
             "label_url": "Install Plugin from URL",
             "label_zip": "Install Plugin from ZIP File"
         },
@@ -293,10 +327,9 @@
     },
     "SourcesSettings": {
         "add_button": "Add",
-        "add_label": "Add a source",
+        "add_label": "Add a source (address of a list)",
         "header": "Plugin sources",
-        "legacy": "from the old custom store setting",
-        "url_label": "List URL"
+        "legacy": "from the old custom store setting"
     },
     "Store": {
         "download_progress_info": {
@@ -402,9 +435,7 @@
         "button_idle": "Continue",
         "button_processing": "Please wait {{timer}} seconds",
         "desc_repo": "The DeckyReloaded team does not maintain this plugin store. It and its plugins may contain malware, such as software to steal your Steam account or harm your device. By adding this store, you agree you have assumed all risks to your device.",
-        "desc_zip": "The DeckyReloaded team has not reviewed this plugin. It may contain malware, such as software to steal your Steam account or harm your device. By installing this plugin, you agree you have assumed all risks to your device.",
-        "title_repo": "Third-Party Store Selection",
-        "title_zip": "Third-Party Plugin Installation"
+        "title_repo": "Third-Party Store Selection"
     },
     "UpdateBanner": {
         "title": "DeckyReloaded update available",

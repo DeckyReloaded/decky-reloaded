@@ -116,7 +116,7 @@ offers that author's version or nothing.
 | Plugin list, an update that changes the origin | `Version 2.1.4 from another author: beallio/SDH-CssLoader`, over a ZIP `Version 2.1.4 from the source DeckyHub`; button `Show` instead of `Update to` |
 | Every install window | `Source: …` and `Downloaded from: github.com/owner/name`, or the host when it is not GitHub |
 | The same, when the origin changes | `The author changes` (over a ZIP `The source changes`), `Installed: DeckThemes/SDH-CssLoader`, `New version: beallio/SDH-CssLoader` |
-| The same, without a checksum | the existing warning `PluginInstallModal.no_hash` |
+| The same, without a checksum | `· No checksum` |
 
 That warning never showed for plugins from a list: both windows compared the checksum with `'False'`, but a list without one gives an
 empty string.
@@ -134,17 +134,13 @@ The lists stay in the panel, as decided in [installer.md](installer.md).
 |---|---|
 | `frontend/src/sources/sources.ts` | pure functions: repository of a version, same plugin or not, merging, `updateSource` with the answer `found`, `unavailable` or `none`, `newestUpdate`, `storeEntries` |
 | `frontend/src/store.tsx` | reads `drl_plugin_origins` with `getSetting`; `checkForPluginUpdates` uses `updateSource` and marks an update that changes the origin |
-| `plugin_list/index.tsx`, `PluginListLabel.tsx`, `Store.tsx`, `PluginCard.tsx`, `InstallSource.tsx` in the two install windows | the lines above; all four places that call `findSourcePlugin` go through `updateSource` |
-| `crates/drl-core/src/installer.rs` | one new route, `drl/install_request(request_id)`: `artifact` and `source` of a waiting install |
+| `plugin_list/index.tsx`, `PluginListLabel.tsx`, `Store.tsx`, `PluginCard.tsx`, `PluginFacts.tsx` in the two install windows | the lines above; all four places that call `findSourcePlugin` go through `updateSource` |
+| `crates/drl-core/src/installer.rs` | writes the origins |
 | `backend/decky_loader/locales` | new texts, English and Polish |
 
-The route is new because the event that opens the single install window has neither, and its arguments are part of the contract.
-The window for several plugins already gets both.
+Since part 2 the windows get both from `drl/check_install` instead ([install-window.md](install-window.md)).
 
 Nothing changes in `loader.json`: `artifact` and `source` are enough. Plugins call the same routes as before.
-
-A ZIP is only known by its file name until it is opened, so its window cannot say what it takes the place of. Part 2 looks into the file
-before it asks.
 
 This protects from mix-ups, not from plugins: a plugin shares the panel with the loader and can ask for any install. The
 user's yes stays the only gate until the permissions of part 2.
@@ -173,8 +169,6 @@ In `frontend/tests/sources.test.ts`, with entries cut from the real lists:
 - the newest version wins, the own source when equal; a list cannot push its own file, a fork or a CDN file over another author's plugin;
 - a release without a file: the same plugin from the next list, never a fork, nothing past a list that did not load;
 - a setting of the wrong type counts as no origin.
-
-`drl/install_request` in `crates/drl-core/tests/plugins.rs`.
 
 On the Legion: the plugin list with the real 19 plugins, one list made unreachable, an update of a harmless plugin,
 CSS Loader's window without confirming it.

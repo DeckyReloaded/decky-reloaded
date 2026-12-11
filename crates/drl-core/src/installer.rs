@@ -14,7 +14,7 @@ use graviola::hashing::{Hash, Sha256};
 use hyper::Method;
 use serde_json::{Map, Value, json};
 
-use crate::inspect::inspect;
+use crate::inspect::{inspect, inspect_installed};
 use crate::installed::{self, Plugin};
 use crate::legacy::truthy;
 use crate::manager::Manager;
@@ -204,18 +204,15 @@ impl Installer {
                     });
                 });
             }
-            // where a waiting install comes from; the event that asks the user has Decky's arguments, without it
-            ("drl/install_request", [Value::String(request)]) => {
-                let waiting = lock(&self.requests);
-                let found = match waiting.get(request).map(Vec::as_slice) {
-                    Some([Waiting { request: r, .. }]) => {
-                        json!({"artifact": r.artifact, "source": r.source})
-                    }
-                    _ => Value::Null,
-                };
-                drop(waiting);
-                // later: the caller holds the panel's connection
-                tokio::spawn(async move {
+            // null: not installed, or its files are broken
+            ("drl/plugin_info", [Value::String(name)]) => {
+                let name = name.clone();
+                tokio::task::spawn_blocking(move || {
+                    let found = inspect_installed(&me.manager.plugins_dir(), &name);
+                    let found = found.unwrap_or_else(|e| {
+                        eprintln!("core: cannot look into {name}: {e}");
+                        Value::Null
+                    });
                     lock(&me.manager.processes.frontend).finish(id, token, reply(id, Ok(found)));
                 });
             }

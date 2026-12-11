@@ -1,10 +1,10 @@
 # What the user sees before a plugin is installed
 
-Part 2 of stage 1c. Status: decided. Looking into the file (`inspect.rs`, `drl/check_install`) is in the core; the window does not use it yet.
+Part 2 of stage 1c. Status: built and tried on a Legion Go 2 on 2026-12-11, except the block list.
 Part 1 is [sources.md](sources.md); how an install works is in [installer.md](installer.md).
 
-Today the window asks "install X?" before anyone has seen the file. What it knows comes from a list, or from the file's name.
-Whether the plugin runs as root, fits the device or is a plugin at all only shows afterwards.
+Before, the window asked "install X?" before anyone had seen the file. What it knew came from a list, or from the file's name.
+Whether the plugin runs as root, fits the device or is a plugin at all only showed afterwards.
 
 ## What real plugins look like
 
@@ -41,7 +41,7 @@ many and from where.
 - To use the rules that exist (`plugin_folder`, `installed::read`), the check writes a skeleton of the ZIP: the two JSON files, and
   empty files for `main.py` and `dist/index.js`.
 
-`drl/install_request` from part 1 goes away when the window uses the check, which answers with the same and more.
+`drl/plugin_info(name)` answers the same about an installed plugin, for `Information`, without what only a file has (`artifact`, `checksum`, `downloads`).
 
 ### Answer of `drl/check_install`
 
@@ -53,7 +53,7 @@ A list, one entry per plugin:
 | `artifact`, `source` | as in part 1 |
 | `installed` | version and root flag of the plugin it replaces, or null |
 | `root`, `backend` | the `root` flag; whether it has a `main.py` |
-| `arch`, `fits` | of its programs; whether one of them runs on this device |
+| `arch`, `fits`, `device` | of its programs; whether one of them runs on this device; the device's |
 | `downloads` | number and hosts of `remote_binary` |
 | `checksum` | `ok` or `missing`; a wrong one is an error |
 | `permissions` | what it declares, or null |
@@ -65,7 +65,7 @@ With the name from the file, part 1's gap closes: a ZIP also says which plugin i
 
 A code (`not_zip`, `not_plugin`, `packed_wrong`, `source_code`, `several_plugins`, `other_plugin`, `checksum`, `download`, `disk`,
 `blocked`, `broken`), which the panel translates. Today's English sentences stay in the log. What can still fail after the yes (a
-`remote_binary`, a full disk) gets its code in the name of the error, with a notification as today.
+`remote_binary`, a full disk) shows in a notification, with the English sentence.
 
 ## What a plugin declares
 
@@ -96,13 +96,14 @@ One component for a new plugin, an update, a ZIP and several plugins. Lines appe
 |---|---|
 | Source and address (part 1) | always |
 | `Not from a source. Nobody has checked this file.` | a ZIP or URL |
-| `No checksum` | there is none |
+| `· No checksum`, after the source | there is none |
 | `Full access to the system (root)` | root |
 | `Uses: hardware, network, games` | declared |
 | `The author did not say what it uses` | not declared |
 | `Made for x86_64, this device is aarch64. It will probably not work.` | no program fits |
 | `Downloads 3 more files from github.com` | `remote_binary` |
-| `Takes the place of …` | another author or source (part 1), now also for a ZIP |
+| `The author changes`, `The source changes` (part 1) | it takes the place of another author's plugin, or of one from a ZIP |
+| `Takes the place of CSS Loader 2.1.3 (DeckyHub)` | a ZIP or URL over an installed plugin |
 
 **Root has its own window** after "Install": `<name> gets full access`, what that means in one sentence, `Install` and
 `Cancel`, with the focus on `Cancel`. It opens when a plugin gets root **for the first time**: a new one, or an update that did not have
@@ -155,7 +156,7 @@ Who decides: the owner. Until the repository is public it answers 404, which cou
 | `crates/drl-core/src/installer.rs` | download and check apart from unpacking; a waiting request keeps its folder |
 | `crates/drl-core/src/inspect.rs` (new) | reading a ZIP without unpacking: skeleton, ELF architectures, declaration |
 | `crates/drl-core/src/blocklist.rs` (new) | reading, keeping and matching the list; turning installed plugins off |
-| `InstallSource.tsx`, becomes `PluginFacts.tsx` | the lines above, in the two install windows and in `Information` |
+| `PluginFacts.tsx`, `useInstallCheck.ts`, `RootModal.tsx`, `PluginInfoModal.tsx` | the lines above, in the two install windows and in `Information` |
 | `settings/pages/general` | ZIP and URL |
 | `plugin-list` (its own repository) | `blocked/`, `build.py`, `FORMAT.md` |
 

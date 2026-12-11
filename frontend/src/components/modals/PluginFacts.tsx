@@ -1,0 +1,118 @@
+import { FC, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  FaDownload,
+  FaExchangeAlt,
+  FaExclamationTriangle,
+  FaFileArchive,
+  FaListUl,
+  FaMicrochip,
+  FaQuestionCircle,
+  FaShieldAlt,
+  FaStore,
+} from 'react-icons/fa';
+
+import { PluginOrigin, placeOfArtifact, repoOfUrl, sourceLabel } from '../../sources/sources';
+import { CheckedPlugin, PluginInfo } from '../../store';
+
+const WARNING = '#fee75c';
+
+export const FactLine: FC<{ icon: ReactNode; color?: string; children: ReactNode }> = ({ icon, color, children }) => (
+  <div style={{ display: 'flex', gap: '10px', marginTop: '8px', color: color ?? '#dcdedf', fontSize: '0.8rem' }}>
+    <span style={{ flexShrink: 0, marginTop: '2px' }}>{icon}</span>
+    <div style={{ overflowWrap: 'anywhere' }}>{children}</div>
+  </div>
+);
+
+// "DeckyHub", "github.com/owner/name" or undefined for a file
+export const originPlace = (origin: PluginOrigin) =>
+  origin.source ? sourceLabel(origin.source) : placeOfArtifact(origin.artifact);
+
+interface PluginFactsProps {
+  info: PluginInfo & Partial<CheckedPlugin>;
+  outside?: boolean; // the user's own file or address
+}
+
+// What is known about a plugin: before it is installed and, with fewer lines, in "Information" of an installed one.
+const PluginFacts: FC<PluginFactsProps> = ({ info, outside }) => {
+  const { t } = useTranslation();
+  const { artifact, source, replaces, installed, installedFrom, downloads, permissions } = info;
+  const zip = t('PluginSource.zip');
+  const place = artifact && placeOfArtifact(artifact);
+  const from = artifact && ([source && sourceLabel(source), place].filter(Boolean).join(' · ') || zip);
+  const uses = permissions?.map((permission) =>
+    // t('PluginFacts.permission.hardware')
+    // t('PluginFacts.permission.network')
+    // t('PluginFacts.permission.games')
+    // An unknown one is shown as it is written, so an old loader does not hide a new permission
+    t(`PluginFacts.permission.${permission}`, { defaultValue: permission }),
+  );
+  const oldPlace = installedFrom && (originPlace(installedFrom) ?? zip);
+  return (
+    <div>
+      {outside && (
+        <FactLine icon={<FaExclamationTriangle />} color={WARNING}>
+          {t('PluginFacts.outside')}
+        </FactLine>
+      )}
+      {from && (
+        <FactLine icon={source || place ? <FaStore /> : <FaFileArchive />}>
+          {t('PluginCard.plugin_source', { source: from })}
+          {info.checksum === 'missing' && ` · ${t('PluginCard.plugin_no_checksum')}`}
+        </FactLine>
+      )}
+      {uses?.length !== 0 && (
+        <FactLine icon={uses ? <FaListUl /> : <FaQuestionCircle />}>
+          {uses ? t('PluginFacts.uses', { list: uses.join(', ') }) : t('PluginFacts.uses_unknown')}
+        </FactLine>
+      )}
+      {info.root && (
+        <FactLine icon={<FaShieldAlt />} color={WARNING}>
+          {t('PluginFacts.root')}
+        </FactLine>
+      )}
+      {!info.fits && (
+        <FactLine icon={<FaMicrochip />} color={WARNING}>
+          {t('PluginFacts.arch', { arch: info.arch.join(', '), device: info.device })}
+        </FactLine>
+      )}
+      {!!downloads?.count && (
+        <FactLine icon={<FaDownload />}>
+          {t('PluginFacts.downloads', { count: downloads.count, hosts: downloads.hosts.join(', ') })}
+        </FactLine>
+      )}
+      {replaces ? (
+        <FactLine icon={<FaExchangeAlt />} color={WARNING}>
+          <div role="alert">
+            <div style={{ fontWeight: 'bold' }}>
+              {'repo' in replaces ? t('PluginSource.author_changes') : t('PluginSource.source_changes')}
+            </div>
+            <div>
+              {t('PluginSource.installed_from', {
+                place: 'repo' in replaces ? replaces.repo : placeOfArtifact(replaces.artifact) ?? zip,
+              })}
+            </div>
+            <div>
+              {t('PluginSource.new_from', {
+                place: 'repo' in replaces ? repoOfUrl(artifact) : source && sourceLabel(source),
+              })}
+            </div>
+          </div>
+        </FactLine>
+      ) : (
+        outside &&
+        installed && (
+          <FactLine icon={<FaExchangeAlt />} color={WARNING}>
+            {t(oldPlace ? 'PluginFacts.replaces_from' : 'PluginFacts.replaces', {
+              name: info.name,
+              version: installed.version ?? '',
+              place: oldPlace,
+            })}
+          </FactLine>
+        )
+      )}
+    </div>
+  );
+};
+
+export default PluginFacts;

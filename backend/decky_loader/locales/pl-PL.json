@@ -108,38 +108,80 @@
         "plugin_update": "Zaktualizuj",
         "plugin_version_label": "Wersja pluginu"
     },
+    "PluginFacts": {
+        "arch": "Zbudowany dla {{arch}}, a to urządzenie ma {{device}}. Raczej nie zadziała.",
+        "cancel": "Anuluj",
+        "checking": "Sprawdzanie pliku…",
+        "close": "Zamknij",
+        "downloads_few": "Pobierze jeszcze {{count}} pliki z {{hosts}}",
+        "downloads_many": "Pobierze jeszcze {{count}} plików z {{hosts}}",
+        "downloads_one": "Pobierze jeszcze {{count}} plik z {{hosts}}",
+        "downloads_other": "Pobierze jeszcze {{count}} pliku z {{hosts}}",
+        "error": {
+            "broken": "Plugin jest uszkodzony.",
+            "checksum": "Plik jest inny niż ten, który zapowiada źródło (zła suma kontrolna).",
+            "disk": "Nie udało się zapisać pliku. Sprawdź wolne miejsce.",
+            "download": "Nie udało się pobrać lub odczytać pliku.",
+            "not_plugin": "W tym pliku nie ma pluginu.",
+            "not_zip": "To nie jest plik ZIP albo jest uszkodzony.",
+            "other_plugin": "W pliku jest inny plugin niż ten, który miał być zainstalowany.",
+            "packed_wrong": "Plugin jest źle spakowany. Może to poprawić tylko jego autor.",
+            "several_plugins": "W tym pliku jest więcej niż jeden plugin.",
+            "source_code": "To kod źródłowy, a nie gotowy plugin. Pobierz plik z wydania autora."
+        },
+        "information": "Informacje",
+        "outside": "Spoza źródeł. Nikt nie sprawdził tego pliku.",
+        "permission": {
+            "games": "gry",
+            "hardware": "sprzęt",
+            "network": "internet"
+        },
+        "refused": "Nie można zainstalować",
+        "replaces": "Zastąpi {{name}} {{version}}",
+        "replaces_from": "Zastąpi {{name}} {{version}} ({{place}})",
+        "root": "Pełny dostęp do systemu (root)",
+        "root_desc_few": "Mogą zmienić lub usunąć wszystko na tym urządzeniu. Zainstaluj je tylko, jeśli ufasz autorom.",
+        "root_desc_many": "Mogą zmienić lub usunąć wszystko na tym urządzeniu. Zainstaluj je tylko, jeśli ufasz autorom.",
+        "root_desc_one": "Może zmienić lub usunąć wszystko na tym urządzeniu. Zainstaluj tylko, jeśli ufasz autorowi.",
+        "root_desc_other": "Mogą zmienić lub usunąć wszystko na tym urządzeniu. Zainstaluj je tylko, jeśli ufasz autorom.",
+        "root_title_few": "{{count}} pluginy dostaną pełny dostęp",
+        "root_title_many": "{{count}} pluginów dostanie pełny dostęp",
+        "root_title_one": "{{name}} dostanie pełny dostęp",
+        "root_title_other": "{{count}} pluginu dostanie pełny dostęp",
+        "uses": "Korzysta z: {{list}}",
+        "uses_unknown": "Autor nie podał, z czego plugin korzysta"
+    },
     "PluginInstallModal": {
         "disabled": "Plugin pozostanie wyłączony po instalacji",
         "downgrade": {
             "button_idle": "Przywróć starszą",
             "button_processing": "Przywracanie",
-            "desc": "Czy na pewno chcesz przywrócić {{artifact}} do wersji {{version}}?",
+            "desc": "Przywrócić {{artifact}} do {{version}}?",
             "title": "Przywróć starszą wersję {{artifact}}"
         },
         "install": {
             "button_idle": "Zainstaluj",
             "button_processing": "Instalowanie",
-            "desc": "Czy na pewno chcesz zainstalować {{artifact}} {{version}}?",
+            "desc": "Zainstalować {{artifact}} {{version}}?",
             "title": "Zainstaluj {{artifact}}"
         },
-        "no_hash": "Ten plugin nie ma hasha, instalujesz go na własne ryzyko.",
         "not_installed": "(nie zainstalowano)",
         "overwrite": {
             "button_idle": "Nadpisz",
             "button_processing": "Nadpisywanie",
-            "desc": "Czy na pewno chcesz nadpisać {{artifact}} wersją {{version}}?",
+            "desc": "Nadpisać {{artifact}} wersją {{version}}?",
             "title": "Nadpisz {{artifact}}"
         },
         "reinstall": {
             "button_idle": "Reinstaluj",
             "button_processing": "Reinstalowanie",
-            "desc": "Czy na pewno chcesz ponownie zainstalować {{artifact}} {{version}}?",
+            "desc": "Zainstalować ponownie {{artifact}} {{version}}?",
             "title": "Reinstaluj {{artifact}}"
         },
         "update": {
             "button_idle": "Aktualizuj",
             "button_processing": "Aktualizowanie",
-            "desc": "Czy na pewno chcesz zaktualizować {{artifact}} do wersji {{version}}?",
+            "desc": "Zaktualizować {{artifact}} do {{version}}?",
             "title": "Zaktualizuj {{artifact}}"
         }
     },
@@ -214,7 +256,6 @@
     },
     "PluginSource": {
         "author_changes": "Zmiana autora",
-        "downloaded_from": "Pobierane z: {{place}}",
         "installed_from": "Zainstalowany: {{place}}",
         "new_from": "Nowa wersja: {{place}}",
         "other_author": "Wersja {{version}} od innego autora: {{author}}",
@@ -260,7 +301,6 @@
             "button_install": "Zainstaluj",
             "button_zip": "Przeglądaj",
             "header": "Pluginy zewnętrzne",
-            "label_desc": "URL",
             "label_url": "Zainstaluj plugin z adresu URL",
             "label_zip": "Zainstaluj plugin z pliku ZIP"
         },
@@ -313,10 +353,9 @@
     },
     "SourcesSettings": {
         "add_button": "Dodaj",
-        "add_label": "Dodaj źródło",
+        "add_label": "Dodaj źródło (adres listy)",
         "header": "Źródła pluginów",
-        "legacy": "ze starego ustawienia własnego sklepu",
-        "url_label": "Adres listy"
+        "legacy": "ze starego ustawienia własnego sklepu"
     },
     "Store": {
         "download_progress_info": {
@@ -424,8 +463,6 @@
         "button_idle": "Dalej",
         "button_processing": "Poczekaj {{timer}} s",
         "desc_repo": "Zespół DeckyReloaded nie prowadzi tego źródła pluginów. Ono i jego pluginy mogą zawierać złośliwe oprogramowanie, np. kradnące konto Steam albo szkodzące urządzeniu. Dodając je, przyjmujesz całe ryzyko na siebie.",
-        "desc_zip": "Zespół DeckyReloaded nie sprawdził tego pluginu. Może zawierać złośliwe oprogramowanie, np. kradnące konto Steam albo szkodzące urządzeniu. Instalując go, przyjmujesz całe ryzyko na siebie.",
-        "title_repo": "Źródło pluginów innej firmy",
-        "title_zip": "Instalacja pluginu z nieznanego źródła"
+        "title_repo": "Źródło pluginów innej firmy"
     }
 }

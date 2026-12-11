@@ -1,4 +1,4 @@
-import { DialogButton, Field, Focusable, TextField, Toggle, showModal } from '@decky/ui';
+import { DialogButton, Field, Focusable, Toggle, showModal } from '@decky/ui';
 import { FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaArrowDown, FaArrowUp, FaTrash } from 'react-icons/fa';
@@ -9,6 +9,7 @@ import { WarnThirdPartyType } from '../../../../utils/globalTypes';
 import { useSetting } from '../../../../utils/hooks/useSetting';
 import { setSetting } from '../../../../utils/settings';
 import WarnThirdParty from '../../../modals/WarnThirdParty';
+import UrlField from './UrlField';
 
 const iconButton = { minWidth: '40px', width: '40px', height: '40px', padding: '10px 12px' };
 
@@ -70,9 +71,9 @@ const SourcesSettings: FC = () => {
           key={source.url}
           label={sourceLabel(source.url)}
           description={source.legacy ? `${source.url} (${t('SourcesSettings.legacy')})` : source.url}
-          childrenContainerWidth="max"
+          childrenContainerWidth="min"
         >
-          <Focusable style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
+          <Focusable style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             {!source.legacy && (
               <>
                 <DialogButton style={iconButton} disabled={index === 0} onClick={() => move(index, -1)}>
@@ -97,20 +98,14 @@ const SourcesSettings: FC = () => {
           </Focusable>
         </Field>
       ))}
-      <Field
+      <UrlField
         label={t('SourcesSettings.add_label')}
-        description={
-          <TextField
-            label={t('SourcesSettings.url_label')}
-            value={newUrl}
-            onChange={(e) => setNewUrl(e?.target.value ?? '')}
-          />
-        }
-      >
-        <DialogButton disabled={!isHttpUrl(newUrl.trim())} onClick={add}>
-          {t('SourcesSettings.add_button')}
-        </DialogButton>
-      </Field>
+        button={t('SourcesSettings.add_button')}
+        value={newUrl}
+        disabled={!isHttpUrl(newUrl.trim())}
+        onChange={setNewUrl}
+        onSubmit={add}
+      />
     </>
   );
 };

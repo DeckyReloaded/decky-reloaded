@@ -8,12 +8,14 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use crate::installed;
+use crate::installed::{self, Plugin};
 use crate::installer::{Refusal, binaries, plugin_folder};
 use crate::owners::has_flag;
 
 /// plugin.json and package.json: the largest real one has a few KB.
 const JSON_LIMIT: u64 = 1024 * 1024;
+/// What `elf_arch` needs of a file.
+const HEAD: u64 = 20;
 
 /// What the install window says about the plugin in `zip`. `look` is an empty folder for the few files that takes; `name`
 /// and `version` are what was asked for.
@@ -28,19 +30,50 @@ pub(crate) fn inspect(
     let broken = |e| Refusal("broken", format!("the plugin's files are wrong: {e}"));
     let plugin = installed::read(look, &folder).map_err(broken)?;
     let dir = look.join(&folder);
-    let manifest = installed::object(&dir.join("plugin.json")).map_err(broken)?;
     let downloads = binaries(&dir).map_err(broken)?;
     let hosts: BTreeSet<&str> = downloads.iter().map(|b| host(&b.url)).collect();
+    let own = programs.iter().filter(|(top, _)| *top == folder);
+    let mut found = facts(&dir, plugin, own.map(|(_, arch)| *arch).collect()).map_err(broken)?;
+    found["downloads"] = json!({"count": downloads.len(), "hosts": hosts});
+    Ok(found)
+}
 
+/// The same about the installed plugin called `name`, without its downloads, which are done.
+pub(crate) fn inspect_installed(plugins: &Path, name: &str) -> Result<Value, String> {
+    let folder = installed::find(plugins, name).ok_or("it is not installed")?;
+    let plugin = installed::read(plugins, &folder)?;
+    let dir = plugins.join(folder);
+    let mut programs = BTreeSet::new();
+    let mut dirs = vec![dir.clone()];
+    while let Some(dir) = dirs.pop() {
+        // what cannot be read says nothing
+        for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+            // a link is neither: it can lead out of the folder or in a circle
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_dir() {
+                dirs.push(entry.path());
+            } else if kind.is_file() {
+                let mut head = vec![];
+                let file = fs::File::open(entry.path());
+                let _ = file.and_then(|file| file.take(HEAD).read_to_end(&mut head));
+                programs.extend(elf_arch(&head));
+            }
+        }
+    }
+    facts(&dir, plugin, programs)
+}
+
+/// `programs`: the architectures found in the files, for a plugin that does not declare its own.
+fn facts(dir: &Path, plugin: Plugin, programs: BTreeSet<&str>) -> Result<Value, String> {
+    let manifest = installed::object(&dir.join("plugin.json"))?;
     let declared = manifest.get("decky_reloaded");
     let permissions = declared.and_then(|d| texts(d.get("permissions")?));
-    let arch = match declared.and_then(|d| texts(d.get("arch")?)) {
-        Some(arch) => arch,
-        None => {
-            let own = programs.iter().filter(|(top, _)| *top == folder);
-            own.map(|(_, arch)| (*arch).to_owned()).collect()
-        }
-    };
+    let arch = declared
+        .and_then(|d| texts(d.get("arch")?))
+        .unwrap_or_else(|| programs.into_iter().map(str::to_owned).collect());
+    let device = std::env::consts::ARCH;
     Ok(json!({
         "name": plugin.name,
         "version": plugin.version,
@@ -48,8 +81,8 @@ pub(crate) fn inspect(
         "root": has_flag(&plugin.flags, "root"),
         "backend": !plugin.passive,
         "arch": arch,
-        "fits": fits(&arch, std::env::consts::ARCH),
-        "downloads": {"count": downloads.len(), "hosts": hosts},
+        "fits": fits(&arch, device),
+        "device": device,
         "permissions": permissions,
     }))
 }
@@ -108,7 +141,7 @@ fn skeleton(zip: &[u8], look: &Path) -> Result<BTreeSet<(String, &'static str)>,
         }
         if let (Some(top), true) = (parts.first(), file && parts.len() > 1) {
             let mut head = vec![];
-            let read = entry.take(20).read_to_end(&mut head);
+            let read = entry.take(HEAD).read_to_end(&mut head);
             read.map_err(|e: io::Error| broken(format!("{name}: {e}")))?;
             if let Some(arch) = elf_arch(&head) {
                 programs.insert(((*top).to_owned(), arch));
@@ -217,11 +250,32 @@ mod tests {
         let expected = json!({
             "name": "A", "version": "1.0", "author": "me", "root": true, "backend": true,
             "arch": ["aarch64", "x86_64"], "fits": true, "permissions": ["network", "later"],
-            "downloads": {"count": 2, "hosts": ["github.com"]},
+            "downloads": {"count": 2, "hosts": ["github.com"]}, "device": std::env::consts::ARCH,
         });
         assert_eq!(look(&zip, "A", "1.0"), Ok(expected.clone()));
         assert_eq!(look(&zip, "some-file", "dev"), Ok(expected));
         assert_eq!(look(&zip, "B", "1.0"), Err("other_plugin"));
+    }
+
+    #[test]
+    fn tells_the_same_about_an_installed_plugin() {
+        let dir = std::env::temp_dir().join(format!("drl-inspect-dir-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("a/bin/deep")).unwrap();
+        fs::write(dir.join("a/plugin.json"), PLUGIN).unwrap();
+        fs::write(dir.join("a/package.json"), PACKAGE).unwrap();
+        fs::write(dir.join("a/bin/deep/one"), elf(183)).unwrap();
+        fs::write(dir.join("a/bin/empty"), "").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&dir, dir.join("a/circle")).unwrap();
+        let found = inspect_installed(&dir, "A").unwrap();
+        assert_eq!(found["arch"], json!(["aarch64"]));
+        assert_eq!(
+            (&found["root"], &found["backend"]),
+            (&json!(true), &json!(false))
+        );
+        assert!(inspect_installed(&dir, "B").is_err());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

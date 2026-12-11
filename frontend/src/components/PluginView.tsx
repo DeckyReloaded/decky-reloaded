@@ -11,6 +11,7 @@ import { useQuickAccessVisible } from './QuickAccessVisibleState';
 import SafeModeBox from './SafeModeBox';
 import TitleView from './TitleView';
 import UpdateBanner from './UpdateBanner';
+import UsageLine from './UsageLine';
 
 const updateDot = { width: '10px', height: '10px', borderRadius: '50%', background: 'orange', flexShrink: 0 };
 
@@ -104,6 +105,7 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
           overflowY: vr ? 'auto' : undefined,
         }}
       >
+        {visible && <UsageLine />}
         <SafeModeBox />
         <UpdateBanner />
         <PanelSection>

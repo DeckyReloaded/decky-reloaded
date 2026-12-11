@@ -313,7 +313,6 @@
         "third_party_plugins": {
             "button_install": "Install",
             "button_zip": "Browse",
-            "header": "Third-Party Plugins",
             "label_url": "Install Plugin from URL",
             "label_zip": "Install Plugin from ZIP File"
         },
@@ -359,13 +358,18 @@
         "developer_title": "Developer",
         "general_title": "General",
         "plugins_title": "Plugins",
+        "sources_title": "Sources",
         "testing_title": "Testing"
     },
     "SourcesSettings": {
         "add_button": "Add",
         "add_label": "Add a source (address of a list)",
         "header": "Plugin sources",
-        "legacy": "from the old custom store setting"
+        "install_header": "Install from a file or an address",
+        "legacy": "from the old custom store setting",
+        "no_answer": "Not answering",
+        "plugins_one": "{{count}} plugin",
+        "plugins_other": "{{count}} plugins"
     },
     "Store": {
         "download_progress_info": {
@@ -465,6 +469,22 @@
         "hide_banner": {
             "label": "Hide the update banner",
             "desc": "Do not show the banner above the plugin list when an update is available."
+        }
+    },
+    "Usage": {
+        "disk": {
+            "desc": "The loader, the plugins, and their settings, data and logs.",
+            "label": "Disk"
+        },
+        "header": "Usage",
+        "line": "Plugins: {{plugins}} · Memory: {{memory}}",
+        "memory": {
+            "desc": "The loader with all plugins and the programs they started.",
+            "label": "Memory"
+        },
+        "quick_access": {
+            "desc": "The number of plugins and their memory, above the list of plugins.",
+            "label": "Show in the Quick Access menu"
         }
     },
     "WarnThirdParty": {

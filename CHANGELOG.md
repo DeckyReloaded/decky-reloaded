@@ -56,6 +56,8 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🔧 Changed
 
+- Plugin sources and installing from a ZIP file or an address have a settings page of their own, "Sources". Each source says how many plugins
+  it has or that it does not answer; the address is only shown for your own sources.
 - The Quick Access menu shows a plugin's name next to its icon, an orange dot for an update and a yellow sign when its panel fails.
 - Plugins in the settings: the large button is there only when there is an update, "Reinstall" moved into the menu "…". The order, own or
   alphabetical, is chosen above the list instead of in the general settings.
@@ -63,7 +65,7 @@ All notable changes to DeckyReloaded, newest first.
 - A plugin whose panel fails when it is opened stays on; its panel says so, with a button to try again and one to turn it off. Before, the loader turned such a plugin off.
 - A plugin is updated from the source that has its newest version, and from the one it was installed from when several have it. Only files
   of the same author count.
-- Installing from a ZIP file or an address moved to the general settings, without developer mode. The warning is in the install window.
+- Installing from a ZIP file or an address works without developer mode. The warning is in the install window.
 - The store shows plugins of different authors with the same name separately, each with its GitHub repository, and a plugin with two names once.
 - When a source lists a plugin whose release has no file, the next source with the same plugin is used. Before, such a plugin could not be
   installed or updated.
@@ -130,6 +132,10 @@ All notable changes to DeckyReloaded, newest first.
 - Plugin cards show the source, whether the author used AI, and a warning when a download has no checksum.
 - DeckyHub releases are remembered for an hour, also across restarts, so GitHub's limit of 60 checks per hour is
   rarely reached; when it is, the store says when to try again.
+
+**Usage**
+- The settings show how much memory and disk space the loader takes with all plugins, and the plugin list the memory of each plugin with
+  the programs it started. The Quick Access menu can show the number of plugins and their memory; this is off by default.
 
 **Updates**
 - A banner above the plugin list when a new DeckyReloaded version is out; automatic checks and the banner can be

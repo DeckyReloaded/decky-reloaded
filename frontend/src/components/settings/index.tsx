@@ -1,13 +1,14 @@
 import { SidebarNavigation } from '@decky/ui';
 import { lazy } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaCode, FaFlask, FaPlug } from 'react-icons/fa';
+import { FaCode, FaFlask, FaPlug, FaStore } from 'react-icons/fa';
 
 import { useSetting } from '../../utils/hooks/useSetting';
 import DeckyIcon from '../DeckyIcon';
 import WithSuspense from '../WithSuspense';
 import GeneralSettings from './pages/general';
 import PluginList from './pages/plugin_list';
+import SourcesPage from './pages/sources';
 
 const DeveloperSettings = lazy(() => import('./pages/developer'));
 const TestingMenu = lazy(() => import('./pages/testing'));
@@ -28,6 +29,12 @@ export default function SettingsPage() {
       content: <PluginList isDeveloper={isDeveloper} />,
       route: '/decky/settings/plugins',
       icon: <FaPlug />,
+    },
+    {
+      title: t('SettingsIndex.sources_title'),
+      content: <SourcesPage />,
+      route: '/decky/settings/sources',
+      icon: <FaStore />,
     },
     {
       title: t('SettingsIndex.developer_title'),

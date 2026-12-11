@@ -2,6 +2,7 @@ import { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaBan, FaExclamationTriangle, FaEyeSlash, FaLock, FaRedo } from 'react-icons/fa';
 
+import { megabytes } from '../../../../utils/megabytes';
 import { PanelError } from '../../../DeckyState';
 import { PluginState, useSecondsUntil } from './usePluginStates';
 
@@ -20,6 +21,7 @@ interface PluginListLabelProps {
   name: string;
   version?: string;
   source: PluginSourceInfo | null;
+  memory?: number;
   state?: PluginState;
   panelError?: PanelError;
 }
@@ -42,11 +44,13 @@ const PluginListLabel: FC<PluginListLabelProps> = ({
   version,
   disabled,
   source,
+  memory,
   state,
   panelError,
 }) => {
   const { t } = useTranslation();
   const seconds = useSecondsUntil(state?.state === 'restarting' ? state.at : undefined);
+  const facts = [source?.place, memory && megabytes(memory)].filter(Boolean).join(' · ');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
       <div>
@@ -65,7 +69,7 @@ const PluginListLabel: FC<PluginListLabelProps> = ({
           </>
         )}
       </div>
-      {source?.place && <div style={{ fontSize: '0.8rem', color: '#a7abb3' }}>{source.place}</div>}
+      {facts && <div style={{ fontSize: '0.8rem', color: '#a7abb3' }}>{facts}</div>}
       {hidden && (
         <div
           style={{

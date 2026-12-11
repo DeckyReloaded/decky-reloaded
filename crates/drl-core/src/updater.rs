@@ -168,6 +168,14 @@ impl Updater {
         });
     }
 
+    /// What the loader itself takes on the disk; empty: it was not installed.
+    pub(crate) fn folders(&self) -> Vec<PathBuf> {
+        let place = self.place.iter();
+        place
+            .flat_map(|place| [place.dir.clone(), place.pythons.clone()])
+            .collect()
+    }
+
     fn known(&self) -> Option<(Identity, Arc<Place>)> {
         Some((self.manager.identity()?, self.place.clone()?))
     }

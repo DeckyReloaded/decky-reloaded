@@ -343,7 +343,6 @@
         "third_party_plugins": {
             "button_install": "Zainstaluj",
             "button_zip": "Przeglądaj",
-            "header": "Pluginy zewnętrzne",
             "label_url": "Zainstaluj plugin z adresu URL",
             "label_zip": "Zainstaluj plugin z pliku ZIP"
         },
@@ -389,13 +388,20 @@
         "developer_title": "Deweloper",
         "general_title": "Ogólne",
         "plugins_title": "Pluginy",
+        "sources_title": "Źródła",
         "testing_title": "Testowanie"
     },
     "SourcesSettings": {
         "add_button": "Dodaj",
         "add_label": "Dodaj źródło (adres listy)",
         "header": "Źródła pluginów",
-        "legacy": "ze starego ustawienia własnego sklepu"
+        "install_header": "Instalacja z pliku lub adresu",
+        "legacy": "ze starego ustawienia własnego sklepu",
+        "no_answer": "Nie odpowiada",
+        "plugins_few": "{{count}} pluginy",
+        "plugins_many": "{{count}} pluginów",
+        "plugins_one": "{{count}} plugin",
+        "plugins_other": "{{count}} pluginów"
     },
     "Store": {
         "download_progress_info": {
@@ -497,6 +503,22 @@
             "lat_version": "Aktualizacje zainstalowane. Aktualna wersja: {{ver}}",
             "reloading": "Ponowne ładowanie",
             "updating": "Aktualizowanie"
+        }
+    },
+    "Usage": {
+        "disk": {
+            "desc": "Loader, pluginy oraz ich ustawienia, dane i logi.",
+            "label": "Dysk"
+        },
+        "header": "Zużycie",
+        "line": "Pluginy: {{plugins}} · Pamięć: {{memory}}",
+        "memory": {
+            "desc": "Loader ze wszystkimi pluginami i programami, które uruchomiły.",
+            "label": "Pamięć"
+        },
+        "quick_access": {
+            "desc": "Liczba pluginów i ich pamięć, nad listą pluginów.",
+            "label": "Pokazuj w menu szybkiego dostępu"
         }
     },
     "WarnThirdParty": {

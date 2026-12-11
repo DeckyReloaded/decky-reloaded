@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { FaArrowDown, FaArrowUp, FaTrash } from 'react-icons/fa';
 
 import { isHttpUrl, sourceLabel } from '../../../../sources/sources';
-import { SourceEntry, getSources, saveSources } from '../../../../store';
+import { SourceEntry, getSources, loadSources, saveSources } from '../../../../store';
 import { WarnThirdPartyType } from '../../../../utils/globalTypes';
 import { useSetting } from '../../../../utils/hooks/useSetting';
 import { setSetting } from '../../../../utils/settings';
@@ -13,7 +13,7 @@ import UrlField from './UrlField';
 
 const iconButton = { minWidth: '40px', width: '40px', height: '40px', padding: '10px 12px' };
 
-const SourcesSettings: FC = () => {
+const SourceList: FC = () => {
   const { t } = useTranslation();
   const [sources, setSources] = useState<SourceEntry[]>([]);
   const [newUrl, setNewUrl] = useState('');
@@ -23,6 +23,42 @@ const SourcesSettings: FC = () => {
   useEffect(() => {
     getSources().then(setSources);
   }, []);
+
+  // How many plugins each list has; null: it did not answer
+  const [counts, setCounts] = useState<Map<string, number | null>>(new Map());
+  const enabled = sources
+    .filter((s) => s.enabled)
+    .map((s) => s.url)
+    .sort()
+    .join('\n');
+  useEffect(() => {
+    if (!enabled) return;
+    let current = true;
+    loadSources()
+      .then(({ lists }) => current && setCounts(new Map(lists.map((l) => [l.url, l.plugins?.length ?? null]))))
+      .catch((error) => console.error('Failed to load the plugin sources', error));
+    return () => {
+      current = false;
+    };
+  }, [enabled]);
+
+  const describe = (source: SourceEntry) => {
+    const count = source.enabled ? counts.get(source.url) : undefined;
+    const state = [
+      count === null && t('SourcesSettings.no_answer'),
+      typeof count === 'number' && t('SourcesSettings.plugins', { count }),
+      source.legacy && t('SourcesSettings.legacy'),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    // DeckyReloaded's own choice of lists is known by name; for any other the address matters
+    return (
+      <>
+        {!source.builtin && <div>{source.url}</div>}
+        {state || (source.builtin && '\u00a0')}
+      </>
+    );
+  };
 
   const save = async (list: SourceEntry[]) => {
     setSources(list);
@@ -70,7 +106,7 @@ const SourcesSettings: FC = () => {
         <Field
           key={source.url}
           label={sourceLabel(source.url)}
-          description={source.legacy ? `${source.url} (${t('SourcesSettings.legacy')})` : source.url}
+          description={describe(source)}
           childrenContainerWidth="min"
         >
           <Focusable style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -110,4 +146,4 @@ const SourcesSettings: FC = () => {
   );
 };
 
-export default SourcesSettings;
+export default SourceList;

@@ -39,6 +39,7 @@ import {
   requestMultiplePluginInstalls,
   requestPluginInstall,
 } from '../../../../store';
+import { useMemory } from '../../../../utils/hooks/useMemory';
 import { movedInOrder } from '../../../../utils/order';
 import { getPluginDisplayName } from '../../../../utils/pluginHelpers';
 import { setSetting } from '../../../../utils/settings';
@@ -88,6 +89,7 @@ interface PluginRowProps {
   hidden: boolean;
   isDeveloper: boolean;
   source: PluginSourceInfo | null;
+  memory?: number;
   state?: PluginState;
   update?: StorePluginVersion;
   otherUpdate?: StorePluginVersion;
@@ -200,6 +202,7 @@ function PluginRow(props: PluginRowProps) {
             frozen={frozen}
             hidden={hidden}
             source={props.source}
+            memory={props.memory}
             state={props.state}
             panelError={panelError}
           />
@@ -290,6 +293,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
   } = useDeckyState();
   const { t } = useTranslation();
   const pluginStates = usePluginStates();
+  const memory = useMemory();
 
   useEffect(() => {
     DeckyPluginLoader.checkPluginUpdates();
@@ -408,6 +412,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
                 hidden={hiddenPlugins.includes(name)}
                 isDeveloper={isDeveloper}
                 source={sources && sourceInfo(name, sources, updates?.get(name), otherUpdate, t)}
+                memory={memory?.plugins[name]}
                 state={pluginStates[name]}
                 update={updates?.get(name)}
                 otherUpdate={otherUpdate}

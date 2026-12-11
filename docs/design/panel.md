@@ -1,6 +1,6 @@
 # The refreshed panel
 
-Part 5 of stage 1c. Status: design agreed (owner, 2026-12-11), piece a built. The crash screen is part 6, in the same style.
+Part 5 of stage 1c. Status: design agreed (owner, 2026-12-11), pieces a and b built. The crash screen is part 6, in the same style.
 
 A refresh, not a revolution (owner, 2026-12-09): the places and habits from Decky stay, and everything is built from Steam's own controls and
 colors. Nothing a user can do today goes away.
@@ -33,7 +33,8 @@ Looked at on a Legion Go 2 with 19 plugins, 2026-12-11:
 | Sources (new) | the lists with their order; add a list; install from a ZIP or an address |
 | Developer, Testing | unchanged, only with developer mode |
 
-- A source shows its name and a short state (`1143 plugins`, `Not answering`). The address is only shown for the user's own lists.
+- A source shows its name and a short state (`1143 plugins`, `Not answering`). The address is only shown for the user's own lists. A list that is turned off shows no
+  state: it is not read.
 - `Usage` in General: memory and disk space of the loader with all plugins, and the switch for the line in the Quick Access menu.
 
 ### Plugins
@@ -58,13 +59,14 @@ Looked at on a Legion Go 2 with 19 plugins, 2026-12-11:
 
 ### Usage
 
-`drl/usage`: `{"memory": {"total": …, "plugins": {name: …}}, "disk": {…}}`, in bytes.
+`drl/memory`: `{"total": …, "plugins": {name: …}}` (`memory.rs`), and `drl/disk`: a number. Both in bytes.
 
-- Memory is the share of every process (PSS), so what they have in common counts once. A plugin's number includes the programs it started. On the
+- Memory is the share of every process (PSS), so what they have in common counts once. A plugin's number includes the programs it started, also those with a process
+  group of their own. What somebody else started is not counted, such as a service a plugin installed. On the
   Legion: 331 MB altogether, 79 ms to read all 23 processes from a shell script.
 - Disk: the loader with its Python, the plugins, and their settings, data and logs; on the Legion 771 MB. Read once when the page opens, links not
   followed.
-- Memory is read every 5 s while the page or the line is on the screen, never otherwise.
+- Memory is read every 5 s while the page, the list of plugins or the line is on the screen, never otherwise.
 
 ## Store
 

@@ -27,7 +27,7 @@ use crate::routes::RouteError;
 use crate::ws::reply;
 
 /// The folders in the loader's home where every plugin has one of its own, which an update and an uninstall keep.
-const DATA: [&str; 3] = ["settings", "data", "logs"];
+pub(crate) const DATA: [&str; 3] = ["settings", "data", "logs"];
 const DECKY_STORE: &str = "https://plugins.deckbrew.xyz/plugins";
 /// What a plugin's entry in loader.json is removed from when the plugin is.
 const NAME_LISTS: [&str; 4] = [
@@ -743,7 +743,7 @@ fn came_from(request: &Request, before: Option<&Value>) -> Option<(Value, Value)
 }
 
 /// Of all files in `path`, without following links; `None`: there are none.
-fn size_of(path: &Path) -> Option<u64> {
+pub(crate) fn size_of(path: &Path) -> Option<u64> {
     let found = fs::symlink_metadata(path).ok()?;
     if !found.is_dir() {
         return Some(found.len());

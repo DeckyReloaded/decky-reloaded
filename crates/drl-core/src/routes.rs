@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::pin::Pin;
 
 use crate::blocklist::Blocklist;
-use crate::installer::Installer;
+use crate::installer::{DATA, Installer, size_of};
 use crate::manager::{Manager, settings_result};
 use crate::plugins::{Processes, lock};
 use crate::steam::Steam;
@@ -47,6 +47,12 @@ impl RouteError {
 }
 
 type Answer = Pin<Box<dyn Future<Output = Result<Value, RouteError>> + Send>>;
+
+/// For what reads many files. `null` when it failed.
+fn blocking(read: impl FnOnce() -> Value + Send + 'static) -> Answer {
+    let reading = tokio::task::spawn_blocking(read);
+    Box::pin(async { Ok(reading.await.unwrap_or_default()) })
+}
 
 impl Routes {
     /// `root`: the folder with `plugins` and `settings`.
@@ -109,6 +115,23 @@ impl Routes {
     fn waiting(&self, route: &str, args: &[Value]) -> Option<Answer> {
         if route == legacy::HTTP_REQUEST {
             return Some(Box::pin(self.http_request(args)?));
+        }
+        match (route, args) {
+            #[cfg(target_os = "linux")]
+            ("drl/memory", []) => {
+                let plugins = self.manager.running();
+                return Some(blocking(move || crate::memory::usage(&plugins)));
+            }
+            ("drl/disk", []) => {
+                let mut folders = self.updater.folders();
+                folders.push(self.manager.plugins_dir());
+                folders.extend(DATA.map(|kind| self.manager.home().join(kind)));
+                return Some(blocking(move || {
+                    let sizes = folders.iter().filter_map(|folder| size_of(folder));
+                    sizes.sum::<u64>().into()
+                }));
+            }
+            _ => {}
         }
         let answer = self.steam.call(&self.client, route, args)?;
         Some(Box::pin(answer))

@@ -1008,6 +1008,15 @@ async fn installs_updates_and_uninstalls() {
         page.route(38, "drl/plugin_data", json!(["Kept"])).await;
         let size = page.until_answer(38).await.1["result"].as_u64().unwrap();
         assert!((10..9999).contains(&size), "{size}");
+        page.route(42, "drl/disk", json!([])).await;
+        let disk = page.until_answer(42).await.1["result"].as_u64().unwrap();
+        assert!((size..99999).contains(&disk), "{disk}");
+        page.route(43, "drl/memory", json!([])).await;
+        let memory = page.until_answer(43).await.1["result"].clone();
+        assert!(
+            memory["total"].is_u64() && memory["plugins"].is_object(),
+            "{memory}"
+        );
         std::fs::remove_file(core.dir.join("data/kept/link")).unwrap();
     }
     page.route(39, "drl/plugin_data", json!(["New One"])).await;

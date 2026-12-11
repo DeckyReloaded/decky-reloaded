@@ -399,7 +399,7 @@ class PluginLoader extends Logger {
 
   public async notifyUpdates() {
     const versionInfo = await this.updateVersion();
-    if (versionInfo?.remote && versionInfo?.remote?.tag_name != versionInfo?.current) {
+    if (versionInfo?.remote && versionInfo?.remote?.tag_name != versionInfo?.current && !versionInfo.older) {
       this.deckyState.setHasLoaderUpdate(true);
       if (this.notificationService.shouldNotify('deckyUpdates')) {
         this.loaderUpdateToast && this.loaderUpdateToast.dismiss();

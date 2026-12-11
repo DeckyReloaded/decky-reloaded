@@ -468,14 +468,21 @@ async fn a_version_without_its_python_changes_nothing() {
 async fn prereleases_only_for_those_who_want_them() {
     let mut me = Loader::start("channel").await;
     me.release(&["v3-pre1", "v2", "nightly"], "x", "python-1");
-    for (branch, newest, count) in [(0, "v2", 1), (1, "v3-pre1", 2)] {
+    // 2: Decky's nightly channel, which is stable here and becomes so in the settings
+    for (branch, newest, count) in [(0, "v2", 1), (1, "v3-pre1", 2), (2, "v2", 1)] {
         std::fs::create_dir_all(me.dir.join("settings")).unwrap();
         let settings = json!({"branch": branch}).to_string();
         std::fs::write(me.dir.join("settings/loader.json"), settings).unwrap();
         let (_, answer) = me.call("updater/check_for_updates", json!([])).await;
         assert_eq!(answer["result"]["remote"]["tag_name"], newest, "{answer}");
         assert_eq!(answer["result"]["all"].as_array().unwrap().len(), count);
+        assert_eq!(answer["result"]["older"], false, "{answer}");
     }
+    let settings = std::fs::read_to_string(me.dir.join("settings/loader.json")).unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&settings).unwrap()["branch"],
+        0
+    );
 }
 
 #[tokio::test]

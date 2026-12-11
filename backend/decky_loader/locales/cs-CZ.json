@@ -221,8 +221,7 @@
     "SettingsIndex": {
         "developer_title": "Vývojář",
         "general_title": "Obecné",
-        "plugins_title": "Pluginy",
-        "testing_title": "Testování"
+        "plugins_title": "Pluginy"
     },
     "Store": {
         "download_progress_info": {
@@ -252,13 +251,6 @@
             "downloads_desc": "Nejvíce stažené",
             "title": "Procházet"
         }
-    },
-    "Testing": {
-        "download": "Stáhnout",
-        "error": "Chyba při instalaci PR",
-        "header": "Následující verze DeckyReloaded Loaderu jsou vytvořeny z otevřených Pull Requestů třetích stran. Tým DeckyReloaded Loaderu neověřil jejich funkčnost ani zabezpečení a mohou být zastaralé.",
-        "loading": "Načítání Pull Requestů...",
-        "start_download_toast": "Stahování PR #{{id}}"
     },
     "TitleView": {
         "decky_store_desc": "Otevřít obchod DeckyReloaded",

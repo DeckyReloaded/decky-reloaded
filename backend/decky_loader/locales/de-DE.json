@@ -212,8 +212,7 @@
     "SettingsIndex": {
         "developer_title": "Entwickler",
         "general_title": "Allgemein",
-        "plugins_title": "Erweiterungen",
-        "testing_title": "Testen"
+        "plugins_title": "Erweiterungen"
     },
     "Store": {
         "download_progress_info": {
@@ -243,13 +242,6 @@
             "downloads_desc": "Meiste Downloads Zuerst",
             "title": "Durchstöbern"
         }
-    },
-    "Testing": {
-        "download": "Download",
-        "error": "Fehler beim Installieren von PR",
-        "header": "Die folgenden Versionen von DeckyReloaded wurden aus offenen Pull Requests von Dritten erstellt. Das DeckyReloaded-Team hat ihre Funktionalität oder Sicherheit nicht überprüft, und sie können veraltet sein.",
-        "loading": "Offene Pull Requests laden...",
-        "start_download_toast": "Herunterladen von PR #{{id}}"
     },
     "TitleView": {
         "decky_store_desc": "DeckyReloaded Store Öffnen",

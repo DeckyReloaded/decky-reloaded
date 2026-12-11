@@ -183,8 +183,7 @@
     "SettingsIndex": {
         "developer_title": "開發人員",
         "general_title": "一般",
-        "plugins_title": "外掛程式",
-        "testing_title": "測試"
+        "plugins_title": "外掛程式"
     },
     "Store": {
         "store_search": {
@@ -204,9 +203,6 @@
             "downloads_desc": "下載量高到低",
             "title": "瀏覽"
         }
-    },
-    "Testing": {
-        "download": "下載"
     },
     "TitleView": {
         "decky_store_desc": "開啟 DeckyReloaded 商店",

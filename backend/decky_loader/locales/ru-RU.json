@@ -221,8 +221,7 @@
     "SettingsIndex": {
         "developer_title": "Разработчик",
         "general_title": "Общее",
-        "plugins_title": "Плагины",
-        "testing_title": "Тестирование"
+        "plugins_title": "Плагины"
     },
     "Store": {
         "download_progress_info": {
@@ -252,13 +251,6 @@
             "downloads_desc": "Наиболее загружаемые сначала",
             "title": "Обзор"
         }
-    },
-    "Testing": {
-        "download": "Загрузить",
-        "error": "Ошибка при установке PR",
-        "header": "Данные версии DeckyReloaded созданы на основе сторонних pull requst. Команда DeckyReloaded не проверяла их функциональность и безопасность, и они могут быть устаревшими.",
-        "loading": "Загрузка открытых pull requst'ов...",
-        "start_download_toast": "Загрузка PR#{{id}}"
     },
     "TitleView": {
         "decky_store_desc": "Открыть магазин DeckyReloaded",

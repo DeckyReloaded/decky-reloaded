@@ -203,8 +203,7 @@
     "SettingsIndex": {
         "developer_title": "開発者",
         "general_title": "一般",
-        "plugins_title": "プラグイン",
-        "testing_title": "テスト"
+        "plugins_title": "プラグイン"
     },
     "Store": {
         "download_progress_info": {
@@ -234,13 +233,6 @@
             "downloads_desc": "ダウンロード数が多い順",
             "title": "閲覧"
         }
-    },
-    "Testing": {
-        "download": "ダウンロード",
-        "error": "PRのインストールエラー",
-        "header": "DeckyReloaded Loaderの以下のバージョンは、公開されているサードパーティのPull Requestからビルドされたものです。 DeckyReloaded Loaderチームはその機能や安全性を検証しておらず、内容も古い可能性があります。",
-        "loading": "Pull Requestの読み込み中...",
-        "start_download_toast": "PR #{{id}}のダウンロード中"
     },
     "TitleView": {
         "decky_store_desc": "Deckyストアを開く",

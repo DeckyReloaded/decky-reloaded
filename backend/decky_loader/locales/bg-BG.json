@@ -190,8 +190,7 @@
     "SettingsIndex": {
         "developer_title": "Разработчик",
         "general_title": "Общи",
-        "plugins_title": "Добавки",
-        "testing_title": "Тестване"
+        "plugins_title": "Добавки"
     },
     "Store": {
         "download_progress_info": {
@@ -220,13 +219,6 @@
             "downloads_desc": "Най-изтеглени първи",
             "title": "Разглеждане"
         }
-    },
-    "Testing": {
-        "download": "Изтегляне",
-        "error": "Грешка при инсталирането на PR",
-        "header": "Следните версии на DeckyReloaded са създадени от отворени заявки за изтегляне от трети страни. Екипът на DeckyReloaded не е проверявал тяхната функционалност или сигурност и е възможно те да са остарели.",
-        "loading": "Зареждане на отворени заявки за изтегляне...",
-        "start_download_toast": "Изтегляне на PR #{{id}}"
     },
     "TitleView": {
         "decky_store_desc": "Отворете DeckyReloaded Store",

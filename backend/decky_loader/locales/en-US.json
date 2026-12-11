@@ -2,7 +2,7 @@
     "BranchSelect": {
         "update_channel": {
             "label": "Update Channel",
-            "prerelease": "Prerelease",
+            "prerelease": "Beta",
             "stable": "Stable",
             "testing": "Testing"
         }
@@ -376,6 +376,13 @@
             "label": "CEF Console"
         },
         "header": "Other",
+        "restart": {
+            "button": "Restart",
+            "confirm": "Press again",
+            "desc": "Stops and starts the loader with all plugins. Steam keeps running.",
+            "label": "Restart DeckyReloaded",
+            "restarting": "Restarting…"
+        },
         "react_devtools": {
             "desc": "Enables connection to a computer running React DevTools. Changing this setting will reload Steam. Set the IP address before enabling.",
             "ip_label": "IP",
@@ -436,8 +443,7 @@
         "developer_title": "Developer",
         "general_title": "General",
         "plugins_title": "Plugins",
-        "sources_title": "Sources",
-        "testing_title": "Testing"
+        "sources_title": "Sources"
     },
     "SourcesSettings": {
         "add_button": "Add",
@@ -503,13 +509,6 @@
             "title": "Browse"
         }
     },
-    "Testing": {
-        "download": "Download",
-        "error": "Error Installing PR",
-        "header": "The following versions of DeckyReloaded are built from open third-party Pull Requests. The DeckyReloaded team has not verified their functionality or security, and they may be outdated.",
-        "loading": "Loading open Pull Requests...",
-        "start_download_toast": "Downloading PR #{{id}}"
-    },
     "TitleView": {
         "decky_store_desc": "Open DeckyReloaded Store",
         "settings_desc": "Open DeckyReloaded Settings"
@@ -521,9 +520,11 @@
         "updates": {
             "check_button": "Check For Updates",
             "checking": "Checking",
+            "go_back_button": "Go Back",
             "install_button": "Install Update",
             "label": "Updates",
             "lat_version": "Up to date: running {{ver}}",
+            "older": "The newest stable version, {{ver}}, is older than yours. You can go back to it.",
             "reloading": "Reloading",
             "updating": "Updating"
         },

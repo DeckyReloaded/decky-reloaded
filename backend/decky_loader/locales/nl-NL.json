@@ -190,8 +190,7 @@
     "SettingsIndex": {
         "developer_title": "Ontwikkelaar",
         "general_title": "Algemeen",
-        "plugins_title": "Plug-ins",
-        "testing_title": "Testen"
+        "plugins_title": "Plug-ins"
     },
     "Store": {
         "download_progress_info": {
@@ -220,13 +219,6 @@
             "downloads_desc": "Meeste gedownload eerst",
             "title": "Bladeren"
         }
-    },
-    "Testing": {
-        "download": "Downloaden",
-        "error": "Fout bij installatie van PR",
-        "header": "De volgende versies van DeckyReloaded zijn gebouwd op basis van open Pull Requests van derden. Het DeckyReloaded-team heeft hun functionaliteit of veiligheid niet gecontroleerd en ze kunnen verouderd zijn.",
-        "loading": "Openstaande Pull Requests laden...",
-        "start_download_toast": "PR #{{id}} downloaden"
     },
     "TitleView": {
         "decky_store_desc": "DeckyReloaded Store openen",

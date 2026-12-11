@@ -319,7 +319,7 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
                         run(text('checking'), async () => {
                           const info: VerInfo = await answered(checkForUpdates(), 60);
                           const newest = info?.remote?.tag_name;
-                          setUpdate(newest && newest !== info.current ? newest : '');
+                          setUpdate(newest && newest !== info.current && !info.older ? newest : '');
                         }),
                       ),
                 )}

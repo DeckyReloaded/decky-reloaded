@@ -221,8 +221,7 @@
     "SettingsIndex": {
         "developer_title": "Dezvoltator",
         "general_title": "General",
-        "plugins_title": "Pluginuri",
-        "testing_title": "Testare"
+        "plugins_title": "Pluginuri"
     },
     "Store": {
         "download_progress_info": {
@@ -252,13 +251,6 @@
             "downloads_desc": "Cele mai descărcate primele",
             "title": "Răsfoiți"
         }
-    },
-    "Testing": {
-        "download": "Descărcare",
-        "error": "Eroare la instalarea PR-ului",
-        "header": "Următoarele versiuni de DeckyReloaded sunt construite pe baza unor solicitări de extragere (Pull Requests) deschise de la terți. Echipa DeckyReloaded nu a verificat funcționalitatea sau securitatea acestora și este posibil să fie învechite.",
-        "loading": "Se încarcă cererile de extragere deschise...",
-        "start_download_toast": "Se descarcă PR #{{id}}"
     },
     "TitleView": {
         "decky_store_desc": "Deschide Magazinul DeckyReloaded",

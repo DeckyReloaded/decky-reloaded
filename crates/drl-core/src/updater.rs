@@ -262,6 +262,8 @@ impl Updater {
         json!({
             "current": identity.version, "repo": identity.repo, "gitBranch": identity.branch, "gitPR": pr,
             "remote": state.newest, "all": state.all,
+            // after a switch from beta to stable: the newest is a step back, not an update
+            "older": state.newest["tag_name"].as_str().is_some_and(|newest| is_older(newest, &identity.version)),
             "updatable": !["unknown", "dev"].contains(&identity.version.as_str()), "supported": true,
         })
     }
@@ -295,6 +297,13 @@ impl Updater {
         match channel(&self.manager, version) {
             None | Some(0) => Ok(false),
             Some(1) => Ok(true),
+            Some(TESTING) => {
+                // Decky's nightly channel, from a folder copied from Decky: stable until there is one here
+                if let Some(Err(e)) = self.manager.settings(|s| s.set("branch", 0.into())) {
+                    eprintln!("core: cannot write the update channel: {e}");
+                }
+                Ok(false)
+            }
             Some(_) => Err("no valid branch found".into()),
         }
     }
@@ -478,6 +487,28 @@ fn enough_room(place: &Place, name: &str, size: u64) -> Result<(), String> {
     #[cfg(not(unix))]
     let _ = (place, name, size);
     Ok(())
+}
+
+/// `v0.2.0-pre1` and `0.1.0`: numbers first, a prerelease before its release. Anything else (`dev`, a pull request's build)
+/// is never older.
+fn is_older(tag: &str, version: &str) -> bool {
+    fn key(version: &str) -> Option<(u64, u64, u64, u64)> {
+        let version = version.strip_prefix('v').unwrap_or(version);
+        let (base, pre) = match version.split_once("-pre") {
+            Some((base, pre)) => (base, pre.parse().ok()?),
+            None => (version, u64::MAX),
+        };
+        let mut numbers = base.split(['.', '+']).map(str::parse::<u64>);
+        Some((
+            numbers.next()?.ok()?,
+            numbers.next()?.ok()?,
+            numbers.next()?.ok()?,
+            pre,
+        ))
+    }
+    key(tag)
+        .zip(key(version))
+        .is_some_and(|(tag, version)| tag < version)
 }
 
 fn is_offered(release: &Value, prereleases: bool) -> bool {
@@ -837,6 +868,9 @@ async fn answers(address: &str) -> io::Result<bool> {
 }
 
 /// The update channel from the settings; the first time the one this version belongs to, as in Decky.
+/// Decky's nightly channel; not here before the public start.
+const TESTING: i64 = 2;
+
 pub(crate) fn channel(manager: &Manager, version: &str) -> Option<i64> {
     manager.settings(|s| match s.get("branch").and_then(Value::as_i64) {
         Some(branch) if branch != -1 => branch,
@@ -848,4 +882,22 @@ pub(crate) fn channel(manager: &Manager, version: &str) -> Option<i64> {
             branch
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_older;
+
+    #[test]
+    fn a_stable_version_before_the_installed_beta_is_older() {
+        assert!(is_older("v0.1.0", "v0.2.0-pre1"));
+        assert!(is_older("v0.2.0-pre1", "v0.2.0"));
+        assert!(is_older("v0.2.0-pre1", "0.2.0-pre2"));
+        assert!(is_older("v0.9.9", "v0.10.0"));
+        assert!(!is_older("v0.2.0", "v0.2.0-pre1"));
+        assert!(!is_older("v0.2.0", "v0.2.0"));
+        assert!(!is_older("v0.1.0", "0.1.0.post5.dev0+g1234567")); // a build after the tag is no newer version
+        assert!(!is_older("v0.1.0", "dev"));
+        assert!(!is_older("nightly", "v0.2.0"));
+    }
 }

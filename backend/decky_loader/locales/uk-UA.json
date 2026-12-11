@@ -221,8 +221,7 @@
     "SettingsIndex": {
         "developer_title": "Розробник",
         "general_title": "Загальне",
-        "plugins_title": "Плагіни",
-        "testing_title": "Тестування"
+        "plugins_title": "Плагіни"
     },
     "Store": {
         "download_progress_info": {
@@ -252,13 +251,6 @@
             "downloads_desc": "Спочатку найчастіше завантажувані",
             "title": "Огляд"
         }
-    },
-    "Testing": {
-        "download": "Завантажити",
-        "error": "Помилка встановлення PR",
-        "header": "Наведені нижче версії DeckyReloaded зібрані з відкритих сторонніх Pull Request. Команда DeckyReloaded не перевіряла їхню функціональність або безпеку, і вони можуть бути застарілими.",
-        "loading": "Завантаження відкритих Pull Request...",
-        "start_download_toast": "Завантаження PR #{{id}}"
     },
     "TitleView": {
         "decky_store_desc": "Відкрити DeckyReloaded Store",

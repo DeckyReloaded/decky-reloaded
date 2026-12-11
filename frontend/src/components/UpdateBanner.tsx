@@ -13,7 +13,7 @@ const UpdateBanner: FC = () => {
   const { t } = useTranslation();
 
   const remote = versionInfo?.remote?.tag_name;
-  if (hidden || !versionInfo?.updatable || !remote || remote === versionInfo.current) return null;
+  if (hidden || !versionInfo?.updatable || !remote || remote === versionInfo.current || versionInfo.older) return null;
 
   const open = () => {
     Navigation.Navigate('/decky/settings');

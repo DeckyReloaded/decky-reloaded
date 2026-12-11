@@ -2,7 +2,7 @@
     "BranchSelect": {
         "update_channel": {
             "label": "Kanał aktualizacji",
-            "prerelease": "Przedpremierowy",
+            "prerelease": "Beta",
             "stable": "Stabilny",
             "testing": "Testowy"
         }
@@ -406,6 +406,13 @@
             "label": "Konsola CEF"
         },
         "header": "Inne",
+        "restart": {
+            "button": "Uruchom ponownie",
+            "confirm": "Naciśnij ponownie",
+            "desc": "Zatrzymuje i uruchamia loader ze wszystkimi pluginami. Steam działa dalej.",
+            "label": "Uruchom ponownie DeckyReloaded",
+            "restarting": "Uruchamianie…"
+        },
         "react_devtools": {
             "desc": "Umożliwia połączenie z komputerem z uruchomionym React DevTools. Zmiana tego ustawienia spowoduje ponowne załadowanie Steam. Ustaw adres IP przed włączeniem.",
             "ip_label": "IP",
@@ -466,8 +473,7 @@
         "developer_title": "Deweloper",
         "general_title": "Ogólne",
         "plugins_title": "Pluginy",
-        "sources_title": "Źródła",
-        "testing_title": "Testowanie"
+        "sources_title": "Źródła"
     },
     "SourcesSettings": {
         "add_button": "Dodaj",
@@ -535,13 +541,6 @@
             "title": "Przeglądaj"
         }
     },
-    "Testing": {
-        "download": "Pobierz",
-        "error": "Błąd instalowania PR",
-        "header": "Następujące wersje DeckyReloaded są zrobione z open third-party Pull Requests. Zespół DeckyReloaded nie zweryfikował ich działania czy bezpieczeństwa, mogą też być nie aktualne.",
-        "loading": "Ładowanie open Pull Requests...",
-        "start_download_toast": "Pobieranie PR #{{id}}"
-    },
     "TitleView": {
         "decky_store_desc": "Otwórz sklep DeckyReloaded",
         "settings_desc": "Otwórz ustawienia DeckyReloaded"
@@ -565,9 +564,11 @@
         "updates": {
             "check_button": "Sprawdź aktualizacje",
             "checking": "Sprawdzanie",
+            "go_back_button": "Wróć",
             "install_button": "Zainstaluj aktualizację",
             "label": "Aktualizacje",
             "lat_version": "Aktualizacje zainstalowane. Aktualna wersja: {{ver}}",
+            "older": "Najnowsza wersja stabilna, {{ver}}, jest starsza od Twojej. Możesz do niej wrócić.",
             "reloading": "Ponowne ładowanie",
             "updating": "Aktualizowanie"
         }

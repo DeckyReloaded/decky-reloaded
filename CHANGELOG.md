@@ -6,6 +6,7 @@ All notable changes to DeckyReloaded, newest first.
 
 ### ✨ Added
 
+- Restart DeckyReloaded on the Developer page, with a second press to confirm.
 - DeckyReloaded's own logo in the settings, notifications and crash screens, in place of Decky Loader's.
 - Installs on systems where `/opt` is read-only, such as Armada: Python goes to `/var/opt/decky-reloaded` there.
 - `decky-reloaded.sh status` tells when Decky Loader's installer (also `ujust setup-decky` on Bazzite) was run while
@@ -65,6 +66,9 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🔧 Changed
 
+- The update channels are Stable and Beta. After a switch from Beta to Stable, when the newest stable version is older, the
+  settings offer to go back to it instead of calling it an update. The Testing page for builds of pull requests is gone; a
+  Testing channel carried over from Decky Loader becomes Stable. The installer says beta too: `install --beta`.
 - A new crash screen: it says in one sentence what failed and why, with one main button that fits the cause. Everything the old one could do
   is under "More options"; uninstalling, turning everything off and SSH need a second press. It works with a gamepad, in English and Polish.
 - The crash screen can save a report with the error, the versions and the list of plugins to `~/homebrew/logs`. Nothing is sent.

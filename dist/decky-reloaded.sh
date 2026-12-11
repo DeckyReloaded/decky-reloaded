@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # DeckyReloaded installer.
 #
-#   decky-reloaded.sh install [--prerelease]
+#   decky-reloaded.sh install [--beta]
 #   decky-reloaded.sh install --file PATH --python-file PATH [--sha256 HASH] [--python-sha256 HASH]   local build
 #   decky-reloaded.sh uninstall [--keep-files]   go back to Decky Loader
 #   decky-reloaded.sh status
@@ -218,7 +218,7 @@ prepare_new() {
     mv "$PYTHONS/$python.new" "$PYTHONS/$python"
 }
 
-# Sets RELEASE (JSON) and TAG to the newest stable release (or newest of any kind with --prerelease).
+# Sets RELEASE (JSON) and TAG to the newest stable release (or newest of any kind with --beta).
 find_release() {
     local prerelease="$1" json auth=()
     command -v jq >/dev/null || die "jq is required."
@@ -289,7 +289,7 @@ cmd_install() {
     local prerelease=false file="" sha="" python_file="" python_sha="" tag
     while [ $# -gt 0 ]; do
         case "$1" in
-            --prerelease) prerelease=true ;;
+            --beta | --prerelease) prerelease=true ;;  # --prerelease: the old name
             --file) file="${2:?}"; shift ;;
             --sha256) sha="${2:?}"; shift ;;
             --python-file) python_file="${2:?}"; shift ;;
@@ -430,16 +430,16 @@ cmd_status() {
 cmd_menu() {
     local choice
     if [ -f "$UNIT_DIR/$UNIT" ]; then
-        printf '1) Update DeckyReloaded\n2) Update to the latest prerelease\n3) Go back to Decky Loader\n4) Cancel\n'
+        printf '1) Update DeckyReloaded\n2) Update to the latest beta\n3) Go back to Decky Loader\n4) Cancel\n'
         read -rp 'Choose: ' choice
         case "$choice" in
-            1) cmd_install ;; 2) cmd_install --prerelease ;; 3) cmd_uninstall ;; *) exit 0 ;;
+            1) cmd_install ;; 2) cmd_install --beta ;; 3) cmd_uninstall ;; *) exit 0 ;;
         esac
     else
-        printf '1) Install DeckyReloaded\n2) Install the latest prerelease\n3) Cancel\n'
+        printf '1) Install DeckyReloaded\n2) Install the latest beta\n3) Cancel\n'
         read -rp 'Choose: ' choice
         case "$choice" in
-            1) cmd_install ;; 2) cmd_install --prerelease ;; *) exit 0 ;;
+            1) cmd_install ;; 2) cmd_install --beta ;; *) exit 0 ;;
         esac
     fi
 }

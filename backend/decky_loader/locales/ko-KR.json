@@ -183,8 +183,7 @@
     "SettingsIndex": {
         "developer_title": "개발자",
         "general_title": "일반",
-        "plugins_title": "플러그인",
-        "testing_title": "테스트"
+        "plugins_title": "플러그인"
     },
     "Store": {
         "download_progress_info": {
@@ -213,13 +212,6 @@
             "downloads_desc": "다운로드 많은 순",
             "title": "검색"
         }
-    },
-    "Testing": {
-        "download": "다운로드",
-        "error": "PR 설치 오류",
-        "header": "다음 버전의 DeckyReloaded Loader는 서드 파티 PR를 사용하여 빌드 되엇습니다. DeckyReloaded 팀은 해당 버전의 작동 여부와 안전성을 확인하지 않았으며 최신 버전이 아닐 수 도 있습니다.",
-        "loading": "열린 PR 로딩 중...",
-        "start_download_toast": "PR #{{id}} 다운로드 중"
     },
     "TitleView": {
         "decky_store_desc": "DeckyReloaded 스토어 열기",

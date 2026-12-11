@@ -197,8 +197,7 @@
     "SettingsIndex": {
         "developer_title": "Desenvolvedor",
         "general_title": "Geral",
-        "plugins_title": "Plugins",
-        "testing_title": "Testando"
+        "plugins_title": "Plugins"
     },
     "Store": {
         "download_progress_info": {
@@ -227,13 +226,6 @@
             "downloads_desc": "Mais Baixados Primeiro",
             "title": "Navegar"
         }
-    },
-    "Testing": {
-        "download": "Download",
-        "error": "Erro ao instalar PR",
-        "header": "As seguintes versões do DeckyReloaded são construídas a partir de Pull Requests de terceiros. A equipe do DeckyReloaded não verificou sua funcionalidade ou segurança, e elas podem estar desatualizadas.",
-        "loading": "Carregando Pull Requests abertos...",
-        "start_download_toast": "Baixando PR #{{id}}"
     },
     "TitleView": {
         "decky_store_desc": "Abrir Loja DeckyReloaded",

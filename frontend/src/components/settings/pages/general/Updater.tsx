@@ -129,7 +129,9 @@ export default function UpdaterSettings() {
         onOptionsButton={versionInfo?.all ? showPatchNotes : undefined}
         label={t('Updater.updates.label')}
         description={
-          checkingForUpdates || versionInfo?.remote?.tag_name != versionInfo?.current || !versionInfo?.remote ? (
+          versionInfo?.older && !checkingForUpdates ? (
+            <span>{t('Updater.updates.older', { ver: versionInfo?.remote?.tag_name })}</span>
+          ) : checkingForUpdates || versionInfo?.remote?.tag_name != versionInfo?.current || !versionInfo?.remote ? (
             ''
           ) : (
             <span>{t('Updater.updates.lat_version', { ver: versionInfo?.current })} </span>
@@ -137,9 +139,8 @@ export default function UpdaterSettings() {
         }
         icon={
           versionInfo?.remote &&
-          versionInfo?.remote?.tag_name != versionInfo?.current && (
-            <FaExclamation color="var(--gpColor-Yellow)" style={{ display: 'block' }} />
-          )
+          versionInfo?.remote?.tag_name != versionInfo?.current &&
+          !versionInfo?.older && <FaExclamation color="var(--gpColor-Yellow)" style={{ display: 'block' }} />
         }
         childrenContainerWidth={'fixed'}
       >
@@ -172,7 +173,9 @@ export default function UpdaterSettings() {
               ? t('Updater.updates.checking')
               : !versionInfo?.remote || versionInfo?.remote?.tag_name == versionInfo?.current
                 ? t('Updater.updates.check_button')
-                : t('Updater.updates.install_button')}
+                : versionInfo?.older
+                  ? t('Updater.updates.go_back_button')
+                  : t('Updater.updates.install_button')}
           </DialogButton>
         ) : (
           <div id="decky-hide-left">

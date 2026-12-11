@@ -127,9 +127,14 @@ In `updater.rs`. Routes, answers and events stay those of `updater.py`. What is 
 | A testing build replaces only `PluginLoader`, the core stays old | everything comes from the same build, or nothing is replaced |
 | A failed update is not in the log | logged, and answered with an error as now |
 
-Unchanged: the check every 6 hours (first after 30 s, off with `updateAutoCheck`), the release branches, the SELinux
-label, `KEEP_SYSTEMD_SERVICE`, mode 755, the restart without waiting for it. Testing builds have no published checksum;
-that stays as it is and only shows in developer mode.
+Unchanged: the check every 6 hours (first after 30 s, off with `updateAutoCheck`), the SELinux label, `KEEP_SYSTEMD_SERVICE`,
+mode 755, the restart without waiting for it.
+
+Channels (owner's decision, 2026-12-11): the setting `branch` is 0 Stable or 1 Beta (Decky's Prerelease: releases marked as
+such or with `-pre` in the tag). Decky's 2, testing builds of pull requests, is not offered before the public start: the
+panel has no testing page, and the core turns 2 into 0 at the next check. Its routes stay, as the contract has them. After
+a switch from Beta to Stable the newest stable release can be older than the installed beta: the answer says `older`, the
+settings offer to go back to it, and the banner, the notification and the crash screen do not call it an update.
 
 ### Going back by itself
 

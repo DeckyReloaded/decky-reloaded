@@ -8,14 +8,52 @@ import {
   TextField,
   Toggle,
 } from '@decky/ui';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaReact, FaSteamSymbol, FaTerminal } from 'react-icons/fa';
+import { FaReact, FaRedo, FaSteamSymbol, FaTerminal } from 'react-icons/fa';
 
 import { setShouldConnectToReactDevTools, setShowValveInternal } from '../../../../developer';
+import { doRestart } from '../../../../updater';
 import { useSetting } from '../../../../utils/hooks/useSetting';
 import RemoteDebuggingSettings from '../general/RemoteDebugging';
 
 const getTabID = DeckyBackend.callable<[name: string], string>('utilities/get_tab_id');
+
+/** The loader with every plugin, not Steam; a second press within 5 s, as on the crash screen. */
+function RestartField() {
+  const { t } = useTranslation();
+  const [armed, setArmed] = useState(false);
+  const [restarting, setRestarting] = useState(false);
+
+  useEffect(() => {
+    if (!armed) return;
+    const timer = setTimeout(() => setArmed(false), 5000);
+    return () => clearTimeout(timer);
+  }, [armed]);
+
+  return (
+    <Field
+      label={t('SettingsDeveloperIndex.restart.label')}
+      description={t('SettingsDeveloperIndex.restart.desc')}
+      icon={<FaRedo style={{ display: 'block' }} />}
+    >
+      <DialogButton
+        disabled={restarting}
+        onClick={() => {
+          if (!armed) return setArmed(true);
+          setRestarting(true);
+          doRestart().catch(() => {}); // it ends before it answers
+        }}
+      >
+        {restarting
+          ? t('SettingsDeveloperIndex.restart.restarting')
+          : armed
+            ? t('SettingsDeveloperIndex.restart.confirm')
+            : t('SettingsDeveloperIndex.restart.button')}
+      </DialogButton>
+    </Field>
+  );
+}
 
 export default function DeveloperSettings() {
   const [enableValveInternal, setEnableValveInternal] = useSetting<boolean>('developer.valve_internal', false);
@@ -48,6 +86,7 @@ export default function DeveloperSettings() {
             {t('SettingsDeveloperIndex.cef_console.button')}
           </DialogButton>
         </Field>
+        <RestartField />
         <RemoteDebuggingSettings />
         <Field
           label={t('SettingsDeveloperIndex.valve_internal.label')}

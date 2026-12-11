@@ -183,8 +183,7 @@
     "SettingsIndex": {
         "developer_title": "开发者",
         "general_title": "通用",
-        "plugins_title": "插件",
-        "testing_title": "测试"
+        "plugins_title": "插件"
     },
     "Store": {
         "download_progress_info": {
@@ -213,13 +212,6 @@
             "downloads_desc": "下载量倒序",
             "title": "浏览"
         }
-    },
-    "Testing": {
-        "download": "下载",
-        "error": "安装 PR 时出错",
-        "header": "以下版本的 DeckyReloaded 是根据开放的第三方 Pull Request 构建的。DeckyReloaded 团队尚未验证这些版本的功能或安全性，且它们可能已经过期。",
-        "loading": "正在加载尚未合并的 Pull Request ...",
-        "start_download_toast": "正在下载 PR #{{id}}"
     },
     "TitleView": {
         "decky_store_desc": "打开 DeckyReloaded 商店",

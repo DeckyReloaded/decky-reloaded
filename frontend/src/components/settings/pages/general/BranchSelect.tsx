@@ -8,32 +8,21 @@ import { useSetting } from '../../../../utils/hooks/useSetting';
 
 const logger = new Logger('BranchSelect');
 
-export enum UpdateBranch {
-  Stable,
-  Prerelease,
-  Testing,
-}
-
-enum LessUpdateBranch {
+// The setting `branch`; Decky's 2 (nightly builds) is not offered here, the core moves it to stable.
+enum UpdateBranch {
   Stable,
   Prerelease,
 }
 
 const BranchSelect: FunctionComponent<{}> = () => {
   const { t } = useTranslation();
-  const tBranches = [
-    t('BranchSelect.update_channel.stable'),
-    t('BranchSelect.update_channel.prerelease'),
-    t('BranchSelect.update_channel.testing'),
-  ];
+  const tBranches = [t('BranchSelect.update_channel.stable'), t('BranchSelect.update_channel.prerelease')];
   const [selectedBranch, setSelectedBranch] = useSetting<UpdateBranch>('branch', UpdateBranch.Stable);
 
   return (
-    // Returns numerical values from 0 to 2 (with current branch setup as of 6/16/23)
-    // 0 being stable, 1 being pre-release and 2 being testing (not a branch!)
     <Field label={t('BranchSelect.update_channel.label')} childrenContainerWidth={'fixed'}>
       <Dropdown
-        rgOptions={Object.values(selectedBranch == UpdateBranch.Testing ? UpdateBranch : LessUpdateBranch)
+        rgOptions={Object.values(UpdateBranch)
           .filter((branch) => typeof branch == 'number')
           .map((branch) => ({
             label: tBranches[branch as number],

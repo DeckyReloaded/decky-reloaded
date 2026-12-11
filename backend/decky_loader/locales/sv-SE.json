@@ -212,8 +212,7 @@
     "SettingsIndex": {
         "developer_title": "Utvecklare",
         "general_title": "Allmänt",
-        "plugins_title": "Insticksmoduler",
-        "testing_title": "Testning"
+        "plugins_title": "Insticksmoduler"
     },
     "Store": {
         "download_progress_info": {
@@ -243,13 +242,6 @@
             "downloads_desc": "Mest hämtade först",
             "title": "Bläddra"
         }
-    },
-    "Testing": {
-        "download": "Hämta",
-        "error": "Fel vid installation av PR",
-        "header": "Följande versioner av DeckyReloaded byggs från öppnade Pull Requests från tredjepart. DeckyReloaded-teamet har inte verifierat deras funktionalitet eller säkerhet och de kan vara utdaterade.",
-        "loading": "Läser in öppnade Pull Requests...",
-        "start_download_toast": "Hämtar PR #{{id}}"
     },
     "TitleView": {
         "decky_store_desc": "Öppna DeckyReloaded-affär",

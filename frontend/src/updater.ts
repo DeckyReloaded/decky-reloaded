@@ -23,6 +23,8 @@ export interface VerInfo {
   gitPR: string | null;
   remote: RemoteVerInfo | null;
   all: RemoteVerInfo[] | null;
+  /** The newest in the channel is before the installed version: after a switch from beta to stable. */
+  older?: boolean;
   updatable: boolean;
   supported: boolean;
 }

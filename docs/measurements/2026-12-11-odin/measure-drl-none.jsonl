@@ -1,0 +1,4 @@
+{"run": 1, "stop_s": 0.01, "ready_s": 0.27, "plugins_s": 0.27, "processes": 2, "pss_mib": 50.4, "rss_mib": 54.3, "cgroup_mib": 30.4, "cpu_idle_pct": 0.0}
+{"run": 2, "stop_s": 0.02, "ready_s": 0.25, "plugins_s": 0.25, "processes": 2, "pss_mib": 50.7, "rss_mib": 54.6, "cgroup_mib": 30.7, "cpu_idle_pct": 0.0}
+{"run": 3, "stop_s": 0.01, "ready_s": 0.25, "plugins_s": 0.25, "processes": 2, "pss_mib": 50.7, "rss_mib": 54.5, "cgroup_mib": 30.7, "cpu_idle_pct": 0.0}
+{"label": "DeckyReloaded f147523", "unit": "decky-reloaded", "plugins": 0, "runs": 3, "machine": "aarch64", "stop_s": 0.01, "ready_s": 0.25, "plugins_s": 0.25, "processes": 2, "pss_mib": 50.7, "rss_mib": 54.5, "cgroup_mib": 30.7, "cpu_idle_pct": 0.0}

@@ -1,0 +1,4 @@
+{"run": 1, "stop_s": 0.06, "ready_s": 0.55, "plugins_s": 0.55, "processes": 2, "pss_mib": 64.0, "rss_mib": 68.0, "cgroup_mib": 130.1, "cpu_idle_pct": 0.0}
+{"run": 2, "stop_s": 0.08, "ready_s": 0.56, "plugins_s": 0.56, "processes": 2, "pss_mib": 60.4, "rss_mib": 64.3, "cgroup_mib": 126.4, "cpu_idle_pct": 0.0}
+{"run": 3, "stop_s": 0.08, "ready_s": 0.55, "plugins_s": 0.55, "processes": 2, "pss_mib": 61.5, "rss_mib": 65.5, "cgroup_mib": 127.6, "cpu_idle_pct": 0.0}
+{"label": "Decky 3.3.1", "unit": "plugin_loader", "plugins": 0, "runs": 3, "machine": "aarch64", "stop_s": 0.08, "ready_s": 0.55, "plugins_s": 0.55, "processes": 2, "pss_mib": 61.5, "rss_mib": 65.5, "cgroup_mib": 127.6, "cpu_idle_pct": 0.0}

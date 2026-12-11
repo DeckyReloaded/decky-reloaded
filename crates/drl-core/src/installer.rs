@@ -22,6 +22,7 @@ use crate::manager::Manager;
 use crate::net::{Client, Url};
 use crate::owners::{self, has_flag};
 use crate::plugins::lock;
+use crate::previous;
 use crate::requests::Call;
 use crate::routes::{Answer, RouteError, blocking};
 
@@ -36,6 +37,8 @@ const NAME_LISTS: [&str; 4] = [
     "disabled_plugins",
 ];
 const STAGE: &str = ".drl-install-";
+/// The version of each plugin that the user went back from: not offered again (docs/design/go-back.md).
+const SKIPPED: &str = "skippedUpdates";
 /// How long a checked file waits for the user's answer.
 const PATIENCE: Duration = Duration::from_secs(3600);
 
@@ -232,6 +235,15 @@ impl Installer {
                     let logs = me.manager.home().join("logs");
                     crate::report::plugin_log(&logs, &folder).map_err(RouteError::io)
                 })
+            }
+            ("drl/previous_versions", []) => {
+                let home = self.manager.home();
+                blocking(move || Ok(previous::all(&home)))
+            }
+            // the version it went back to (docs/design/go-back.md)
+            ("drl/go_back", [Value::String(name)]) => {
+                let name = name.clone();
+                Box::pin(async move { me.go_back(&name).await.map(Value::from).map_err(failed) })
             }
             ("drl/update_sources", []) => blocking(move || Ok(me.update_sources())),
             ("drl/check_install", [Value::String(request)]) => {
@@ -545,6 +557,12 @@ impl Installer {
     ) -> Result<(), String> {
         let plugins = self.manager.plugins_dir();
         let old = installed::find(&plugins, &plugin.name);
+        let before = old
+            .as_ref()
+            .and_then(|old| installed::read(&plugins, old).ok());
+        let origin = self
+            .manager
+            .settings(|s| object(s, ORIGINS).get(&plugin.name).cloned());
         let updates = match (agreed, &old) {
             (true, _) => declared(&stage.new_dir().join(&plugin.folder))?.updates,
             (false, Some(old)) => self.agreed_updates(&plugin.name, &plugins.join(old)),
@@ -568,7 +586,30 @@ impl Installer {
             }
             return Err(format!("cannot move it into the plugins folder: {e}"));
         }
+        // the old version stays one step back, unless it is the same one again
+        if let (Some(old), Some(before)) = (&old, &before)
+            && before.version != plugin.version
+        {
+            let about = json!({
+                "name": plugin.name, "folder": old, "version": before.version,
+                "replaced_by": plugin.version, "origin": origin.flatten(),
+            });
+            let settings = self.manager.home().join("settings");
+            let kept = previous::keep(
+                &self.manager.home(),
+                &settings,
+                &stage.old_dir().join(old),
+                &about,
+            );
+            if let Err(e) = kept {
+                eprintln!("core: the old version of {} is not kept: {e}", plugin.name);
+            }
+        }
         let written = self.manager.settings(|s| {
+            let mut skipped = object(s, SKIPPED);
+            if skipped.shift_remove(&plugin.name).is_some() {
+                s.set(SKIPPED, skipped.into())?;
+            }
             if old.is_none() {
                 let mut order = names(s, "pluginOrder");
                 if !order.iter().any(|n| *n == plugin.name) {
@@ -627,6 +668,92 @@ impl Installer {
         });
     }
 
+    // ---- going back ----
+
+    /// Puts the kept version back with its settings, and the version it replaced is not offered again.
+    async fn go_back(&self, name: &str) -> Result<String, String> {
+        let (kept, about) =
+            previous::find(&self.manager.home(), name).ok_or("no older version is kept")?;
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let (me, plugin) = (self.clone(), name.to_owned());
+        self.manager.queue(name, async move {
+            let _ = tx.send(me.put_back_kept(&plugin, &kept, &about).await);
+        });
+        rx.await.map_err(|e| e.to_string())?
+    }
+
+    async fn put_back_kept(
+        &self,
+        name: &str,
+        kept: &Path,
+        about: &Value,
+    ) -> Result<String, String> {
+        let plugins = self.manager.plugins_dir();
+        let folder = about["folder"]
+            .as_str()
+            .ok_or("the kept version says no folder")?
+            .to_owned();
+        let number = self.stages.fetch_add(1, Ordering::Relaxed);
+        let stage = Stage::new(&plugins, number).map_err(|e| e.to_string())?;
+        let files = stage.new_dir().join(&folder);
+        fs::rename(kept.join("plugin"), &files).map_err(|e| e.to_string())?;
+        let back = || {
+            if let Err(e) = fs::rename(&files, kept.join("plugin")) {
+                eprintln!("core: cannot keep the old version of {name} again: {e}");
+            }
+        };
+        match installed::read(&stage.new_dir(), &folder) {
+            Ok(plugin) if plugin.name == name => {}
+            _ => {
+                back();
+                return Err("the kept version is broken".into());
+            }
+        }
+        let now = installed::find(&plugins, name);
+        if now.is_some() {
+            self.stop(name).await;
+        }
+        let other = self.manager.name_of(&folder).filter(|other| other != name);
+        if let Some(other) = &other {
+            self.stop(other).await;
+            self.manager.let_go(other);
+        }
+        if let Err(e) = stage.swap(&plugins, now.as_deref(), &folder) {
+            back();
+            for folder in now.into_iter().chain(other.map(|_| folder.clone())) {
+                self.manager.load_again(&folder).await;
+            }
+            return Err(format!("cannot move it into the plugins folder: {e}"));
+        }
+        let settings = self.manager.home().join("settings");
+        let away = stage.old_dir().join(format!("{folder}.settings"));
+        if let Err(e) = previous::restore_settings(kept, &settings, &folder, &away) {
+            eprintln!("core: the settings of {name} from before are not back: {e}");
+        }
+        let version = about["version"].as_str().unwrap_or_default().to_owned();
+        let written = self.manager.settings(|s| {
+            if about["origin"].is_object() {
+                let mut origins = object(s, ORIGINS);
+                origins.insert(name.to_owned(), about["origin"].clone());
+                s.set(ORIGINS, origins.into())?;
+            }
+            let mut skipped = object(s, SKIPPED);
+            skipped.insert(name.to_owned(), about["replaced_by"].clone());
+            s.set(SKIPPED, skipped.into())
+        });
+        if let Some(Err(e)) = written {
+            eprintln!("core: cannot write the settings of {name}: {e}");
+        }
+        previous::forget(&self.manager.home(), name);
+        eprintln!("core: {name} went back to {version}");
+        self.manager.load_again(&folder).await;
+        if self.manager.is_off(name) {
+            self.manager
+                .event("loader/disable_plugin", json!([name, version]));
+        }
+        Ok(version)
+    }
+
     // ---- uninstalling ----
 
     async fn uninstall(&self, name: &str, remove_data: bool) -> Result<(), String> {
@@ -653,7 +780,7 @@ impl Installer {
                     s.set(key, list.into())?;
                 }
             }
-            for key in [ORIGINS, TURNED_OFF] {
+            for key in [ORIGINS, TURNED_OFF, SKIPPED] {
                 let mut plugins = object(s, key);
                 if plugins.shift_remove(name).is_some() {
                     s.set(key, plugins.into())?;
@@ -664,6 +791,7 @@ impl Installer {
         if let Some(Err(e)) = written {
             eprintln!("core: cannot write the settings of {name}: {e}");
         }
+        previous::forget(&self.manager.home(), name);
         let home = self.manager.home();
         let mut left = vec![];
         for kind in DATA {

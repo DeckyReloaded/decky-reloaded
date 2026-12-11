@@ -23,6 +23,8 @@
         "debug_on_no_ip": "On.",
         "details": "Error details",
         "failed": "That did not work: {{reason}}",
+        "go_back": "Back to {{version}}",
+        "going_back": "Going back to {{version}}…",
         "hint": "If the error comes back, report it at github.com/DeckyReloaded/decky-reloaded/issues.",
         "loader": "DeckyReloaded",
         "more": "More options",
@@ -585,5 +587,13 @@
         "none": "This plugin's source does not give notes on what changed.",
         "reading": "Reading what changed…",
         "title": "What's new: {{name}}"
+    },
+    "GoBack": {
+        "button": "Go back",
+        "desc": "The plugin goes back to {{version}} with its settings from before the update; what it stored in its data stays as it is now. Version {{current}} will not be offered again, a newer one will.",
+        "done": "Back to {{version}}.",
+        "failed": "Could not go back: {{reason}}",
+        "menu": "Back to {{version}}",
+        "title": "{{name}}: back to {{version}}?"
     }
 }

@@ -202,7 +202,7 @@ fn give_contents(folder: &mut nix::dir::Dir, uid: Option<u32>, gid: Option<u32>)
 }
 
 #[cfg(unix)]
-fn is_root() -> bool {
+pub(crate) fn is_root() -> bool {
     nix::unistd::geteuid().is_root()
 }
 

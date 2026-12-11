@@ -6,6 +6,8 @@ All notable changes to DeckyReloaded, newest first.
 
 ### ✨ Added
 
+- Back to the previous version of a plugin: after an update the old version and its settings are kept, and the plugin's
+  menu (and its crash screen) can put them back. The version gone back from is not offered again; a newer one is.
 - Restart DeckyReloaded on the Developer page, with a second press to confirm.
 - A plugin's log in its menu: Information → Log shows the end of its log from this start, with tokens hidden, and can copy it.
 - What's new in a plugin: its update window shows the notes of its GitHub releases since the installed version, "Update

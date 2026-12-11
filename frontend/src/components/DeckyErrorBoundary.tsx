@@ -26,7 +26,7 @@ const startSSH = DeckyBackend.callable('utilities/start_ssh');
 const allowRemoteDebugging = DeckyBackend.callable('utilities/allow_remote_debugging');
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const CHANNELS = ['Stable', 'Pre-Release', 'Testing'];
+const CHANNELS = ['Stable', 'Beta'];
 // Steam's numbers of the buttons that are taken; all others still do what they always do
 const PRESS = 1;
 const DIRECTIONS: Record<number, Direction> = { 9: 'up', 10: 'down', 11: 'left', 12: 'right' };
@@ -100,6 +100,7 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
   const [update, setUpdate] = useState<string | null>(null); // '': there is none
   const [debugging, setDebugging] = useState<string | null>(null);
   const [report, setReport] = useState<string | null>(null);
+  const [previous, setPrevious] = useState<string>(); // the version kept from before the last update
 
   useEffect(() => {
     if (!source[2]) DeckyPluginLoader.errorBoundaryHook.temporarilyDisableReporting();
@@ -109,6 +110,10 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
     getSetting<number>('branch', 0)
       .then(setChannel)
       .catch(() => {});
+    if (isPlugin)
+      DeckyBackend.call<[], Record<string, string>>('drl/previous_versions')
+        .then((kept) => setPrevious(kept?.[name]))
+        .catch(() => {});
 
     const onProgress = (percent: number) => setDoing(text('updating', { percent }));
     const onFinish = () => setDoing(text('restarting_loader'));
@@ -271,6 +276,17 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
                   row(
                     text('plugin', { name }),
                     text('plugin_desc'),
+                    previous &&
+                      button(
+                        'go_back',
+                        text('go_back', { version: previous }),
+                        () =>
+                          run(text('going_back', { version: previous }), async () => {
+                            await answered(DeckyBackend.call('drl/go_back', name), 120);
+                            await restartSteam();
+                          }),
+                        { confirm: true },
+                      ),
                     button(
                       'uninstall',
                       text('uninstall'),

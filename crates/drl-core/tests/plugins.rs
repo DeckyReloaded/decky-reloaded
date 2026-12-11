@@ -1369,3 +1369,41 @@ async fn an_update_source_counts_once_the_user_agreed_to_it() {
         first
     );
 }
+
+#[tokio::test]
+async fn goes_back_to_the_kept_version_with_its_settings() {
+    let core = Core::with_plugins("go-back", &["Kept"]).await;
+    let mut page = core.frontend().await;
+    let settings = core.dir.join("settings/kept/a.json");
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    std::fs::write(&settings, "of 1.0").unwrap();
+
+    let zip = zip_of(&core.dir, "Kept", "kept", "2.0");
+    let host = agree(core, 2);
+    let (_, answer) = page.install(10, json!([zip, "Kept", "2.0", "", 2])).await;
+    assert_eq!(answer["result"], Value::Null, "{answer}");
+    let (core, asked) = host.await.unwrap();
+    assert_eq!(asked, [json!(["stop", "Kept"]), json!(["start", "kept"])]);
+    std::fs::write(&settings, "of 2.0").unwrap();
+    page.route(12, "drl/previous_versions", json!([])).await;
+    assert_eq!(
+        page.until_answer(12).await.1["result"],
+        json!({"Kept": "1.0"})
+    );
+
+    let host = agree(core, 2);
+    page.route(13, "drl/go_back", json!(["Kept"])).await;
+    let (_, answer) = page.until_answer(13).await;
+    assert_eq!(answer["result"], "1.0", "{answer}");
+    let (core, asked) = host.await.unwrap();
+    assert_eq!(asked, [json!(["stop", "Kept"]), json!(["start", "kept"])]);
+    let package = std::fs::read_to_string(core.dir.join("plugins/kept/package.json")).unwrap();
+    assert!(package.contains("1.0"), "{package}");
+    assert_eq!(std::fs::read_to_string(&settings).unwrap(), "of 1.0");
+    assert_eq!(core.settings()["skippedUpdates"], json!({"Kept": "2.0"}));
+    page.route(14, "drl/previous_versions", json!([])).await;
+    assert_eq!(page.until_answer(14).await.1["result"], json!({}));
+    page.route(15, "drl/go_back", json!(["Kept"])).await;
+    assert!(page.until_answer(15).await.1["error"].is_object());
+    assert_eq!(core.folders(), ["kept"]);
+}

@@ -187,7 +187,7 @@ pub(crate) fn plugin_log(logs: &Path, folder: &str) -> io::Result<Value> {
 
 /// The folder is the user's: a folder in it may become a link to where only root may read a moment later, so the file
 /// must still be below `logs` once open. A FIFO in place of the file must not hold the core up.
-fn open_below(logs: &Path, path: &Path) -> io::Result<File> {
+pub(crate) fn open_below(logs: &Path, path: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.read(true);
     #[cfg(unix)]

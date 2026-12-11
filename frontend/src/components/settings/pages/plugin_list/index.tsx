@@ -18,6 +18,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaDownload, FaEllipsisH } from 'react-icons/fa';
 
+import { confirmGoBack, getPreviousVersions } from '../../../../goBack';
 import { DisabledPlugin, InstallType, Plugin, enablePlugin } from '../../../../plugin';
 import {
   pluginOrigin,
@@ -94,6 +95,7 @@ interface PluginRowProps {
   update?: StorePluginVersion;
   otherUpdate?: StorePluginVersion;
   panelError?: PanelError;
+  previous?: string; // the version kept from before the last update
   moving: 'this' | 'other' | null;
   onMove?(): void; // not there while the list is sorted by name
   onDrop(): void;
@@ -101,8 +103,20 @@ interface PluginRowProps {
 
 function PluginRow(props: PluginRowProps) {
   const { t } = useTranslation();
-  const { plugin, disabled, frozen, hidden, isDeveloper, update, otherUpdate, panelError, moving, onMove, onDrop } =
-    props;
+  const {
+    plugin,
+    disabled,
+    frozen,
+    hidden,
+    isDeveloper,
+    update,
+    otherUpdate,
+    panelError,
+    previous,
+    moving,
+    onMove,
+    onDrop,
+  } = props;
   const { name, version } = plugin;
   const { frozenPlugins, hiddenPlugins } = useDeckyState();
   const { frozenPluginsService, hiddenPluginsService } = DeckyPluginLoader;
@@ -128,6 +142,11 @@ function PluginRow(props: PluginRowProps) {
           </MenuItem>
         )}
         <MenuItem onSelected={() => reinstallPlugin(name, version, t)}>{t('PluginListIndex.reinstall')}</MenuItem>
+        {previous && (
+          <MenuItem onSelected={() => confirmGoBack(name, previous, version)}>
+            {t('GoBack.menu', { version: previous })}
+          </MenuItem>
+        )}
         {!disabled &&
           (hidden ? (
             <MenuItem onSelected={() => hiddenPluginsService.update(hiddenPlugins.filter((n) => n !== name))}>
@@ -310,6 +329,14 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
     DeckyPluginLoader.checkPluginUpdates();
   }, [installedPlugins, frozenPlugins]);
 
+  // the versions kept from before the last updates; an install or going back changes the plugins
+  const [previous, setPrevious] = useState<Record<string, string>>({});
+  useEffect(() => {
+    getPreviousVersions()
+      .then((kept) => setPrevious(kept ?? {}))
+      .catch((e) => console.warn('Could not read the kept versions', e));
+  }, [installedPlugins]);
+
   const [sources, setSources] = useState<PluginSources | null>(null);
   useEffect(() => {
     Promise.all([loadSources(), getOrigins(), getUpdateSources()])
@@ -428,6 +455,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
                 update={updates?.get(name)}
                 otherUpdate={otherUpdate}
                 panelError={panelErrors.get(name)}
+                previous={previous[name]}
                 moving={moving && (moving.name === name ? 'this' : 'other')}
                 onMove={sortPlugins ? undefined : () => setMoving({ name, order })}
                 onDrop={drop}

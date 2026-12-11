@@ -23,6 +23,8 @@
         "debug_on_no_ip": "Włączone.",
         "details": "Szczegóły błędu",
         "failed": "Nie udało się: {{reason}}",
+        "go_back": "Wróć do {{version}}",
+        "going_back": "Wracam do wersji {{version}}…",
         "hint": "Jeśli błąd wraca, zgłoś go na github.com/DeckyReloaded/decky-reloaded/issues.",
         "loader": "DeckyReloaded",
         "more": "Więcej opcji",
@@ -617,5 +619,13 @@
         "none": "Źródło tego pluginu nie podaje opisu zmian.",
         "reading": "Sprawdzanie, co się zmieniło…",
         "title": "Co nowego: {{name}}"
+    },
+    "GoBack": {
+        "button": "Wróć",
+        "desc": "Plugin wróci do wersji {{version}} razem z ustawieniami sprzed aktualizacji; to, co zapisał w swoich danych, zostaje jak teraz. Wersja {{current}} nie będzie więcej proponowana, nowsza tak.",
+        "done": "Wrócono do wersji {{version}}.",
+        "failed": "Nie udało się wrócić: {{reason}}",
+        "menu": "Wróć do {{version}}",
+        "title": "{{name}}: wrócić do {{version}}?"
     }
 }

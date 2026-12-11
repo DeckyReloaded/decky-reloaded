@@ -225,6 +225,7 @@ def stop(proc: subprocess.Popen) -> dict:
 def collect_files(home: Path) -> dict:
     tree = sorted(str(p.relative_to(home)) for p in home.rglob("*")
                   if "__pycache__" not in p.parts and p.parts[len(home.parts)] != "plugins"
+                  and p.parts[len(home.parts)] != ".drl-previous"  # only DeckyReloaded keeps old versions
                   and p.suffix != ".log")
     plugins = sorted(p.name for p in (home / "plugins").iterdir())
     # DeckyReloaded removes the empty folders of an uninstalled plugin

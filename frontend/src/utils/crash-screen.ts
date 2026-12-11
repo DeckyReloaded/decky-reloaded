@@ -62,6 +62,8 @@ export const ENGLISH = {
   debug_on_no_ip: 'On.',
   details: 'Error details',
   failed: 'That did not work: {{reason}}',
+  go_back: 'Back to {{version}}',
+  going_back: 'Going back to {{version}}…',
   hint: 'If the error comes back, report it at github.com/DeckyReloaded/decky-reloaded/issues.',
   loader: 'DeckyReloaded',
   more: 'More options',

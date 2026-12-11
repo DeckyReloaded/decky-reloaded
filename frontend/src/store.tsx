@@ -23,6 +23,7 @@ import {
   reposDiffer,
   resolveSources,
   sourcesToSetting,
+  versionFromTag,
 } from './sources/sources';
 import { getSetting, setSetting } from './utils/settings';
 
@@ -271,7 +272,12 @@ export async function requestMultiplePluginInstalls(requests: PluginInstallReque
 }
 
 export async function checkForPluginUpdates(plugins: (Plugin | DisabledPlugin)[]): Promise<PluginUpdates> {
-  const [{ lists, errors }, origins, sources] = await Promise.all([loadSources(), getOrigins(), getUpdateSources()]);
+  const [{ lists, errors }, origins, sources, skipped] = await Promise.all([
+    loadSources(),
+    getOrigins(),
+    getUpdateSources(),
+    getSetting<Record<string, unknown>>('skippedUpdates', {}),
+  ]);
   if (errors.length > 0 && lists.every((list) => !list.plugins?.length)) throw errors[0].error;
   const updates: PluginUpdateMapping = new Map();
   const otherUpdates: OtherUpdateMapping = new Map();
@@ -280,6 +286,9 @@ export async function checkForPluginUpdates(plugins: (Plugin | DisabledPlugin)[]
     const own = await listsFor(plugin.name, origin, lists, sources);
     const found = await newestUpdate(plugin, origin, own.lists, getLatestVersion, own.changed);
     if (!found) continue;
+    // the user went back from it: docs/design/go-back.md
+    const skip = skipped?.[plugin.name];
+    if (typeof skip === 'string' && versionFromTag(skip) === versionFromTag(found.version.name)) continue;
     const { name, hash, artifact } = found.version;
     const update = { name, hash, artifact, source: found.plugin.source };
     if (found.moved) {

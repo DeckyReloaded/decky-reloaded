@@ -27,6 +27,10 @@ the shared name, so afterwards Decky runs with DeckyReloaded's folder, DeckyRelo
 Nothing is lost: Decky's own folder is still in `~/homebrew-decky`. Installing DeckyReloaded again takes the name back (Decky's
 new unit is kept in `/var/lib/decky-reloaded`), and going back to Decky afterwards restores Decky's folder as usual.
 
+`decky-reloaded.sh status` says so, with or without root: our service file is there, `plugin_loader.service` is a file and not our
+link, and `~/homebrew` is DeckyReloaded's folder. It tells to run `install`, and `uninstall` after it to go back to Decky
+(`tests/installer`; on Bazzite with `ujust setup-decky install`).
+
 ## Setting the machines up
 
 - Bazzite: the ISO from download.bazzite.gg (still Fedora 41 in December 2026) installs its embedded OCI image with a kickstart

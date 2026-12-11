@@ -6,6 +6,8 @@ All notable changes to DeckyReloaded, newest first.
 
 ### ✨ Added
 
+- `decky-reloaded.sh status` tells when Decky Loader's installer (also `ujust setup-decky` on Bazzite) was run while
+  DeckyReloaded was in use, and how to set it right.
 - Save report in General → About: versions, plugins and the logs since the loader started go into one file in
   `~/homebrew/logs`. Nothing is sent.
 - Works on the Steam beta client as well as the stable one: the loader detects how Steam's UI is built and loads

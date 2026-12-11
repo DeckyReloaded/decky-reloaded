@@ -412,6 +412,14 @@ start_decky_if_it_was_on() {
 cmd_status() {
     "$SYSTEMCTL" is-active --quiet "$UNIT" && echo "DeckyReloaded: running" || echo "DeckyReloaded: not running"
     ! has_decky_name && "$SYSTEMCTL" is-active --quiet "$DECKY_UNIT" && echo "Decky Loader: running" || echo "Decky Loader: not running"
+    # Decky Loader's installer (also `ujust setup-decky` on Bazzite) writes its own service over our other name and
+    # installs into the folder in use, ours. No resolve_user: status runs without root and changes nothing.
+    local user="${DRL_USER:-${SUDO_USER:-$(id -un)}}" home
+    home="${DRL_USER_HOME:-$(getent passwd "$user" | cut -d: -f6)}"
+    if [ -f "$UNIT_DIR/$UNIT" ] && ! has_decky_name && [ -f "$UNIT_DIR/$DECKY_UNIT" ] && [ -f "$home/homebrew/.decky-reloaded" ]; then
+        echo "Decky Loader was installed over DeckyReloaded and uses DeckyReloaded's folder; its own is in ~/homebrew-decky."
+        echo "Run 'install' to use DeckyReloaded again; to go back to Decky Loader with its own folder, then run 'uninstall'."
+    fi
 }
 
 cmd_menu() {

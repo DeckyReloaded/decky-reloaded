@@ -441,6 +441,29 @@ exec /usr/bin/cp "$@"
         self.assertEqual((self.park("decky") / "settings/SomePlugin/settings.json").read_text(), '{"keep": true}')
         self.assertFalse(self.park("reloaded").exists())
 
+    def test_status_tells_when_decky_was_installed_over_drl_and_install_repairs_it(self):
+        self.install_decky()
+        self.serve_token()
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        self.assertNotIn("installed over", self.run_script("status").stdout)
+        # what Decky Loader's installer does: its own unit over our other name, Decky in the folder in use, ours
+        units = self.root / "etc/systemd/system"
+        (units / DECKY).unlink()
+        (units / DECKY).write_text("[Service]\nExecStart=decky\n")
+        (self.state / "enabled" / DRL).unlink()
+        (self.state / "active" / DRL).unlink()
+        for kind in ("enabled", "active"):
+            (self.state / kind / DECKY).touch()
+        self.assertIn("Decky Loader was installed over DeckyReloaded", self.run_script("status").stdout)
+
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        self.assertEqual(os.readlink(units / DECKY), DRL)
+        self.assertEqual((self.drl_dir / (DECKY + ".decky")).read_text(), "[Service]\nExecStart=decky\n")
+        status = self.run_script("status").stdout
+        self.assertIn("DeckyReloaded: running", status)
+        self.assertNotIn("installed over", status)
+        self.assertEqual((self.park("decky") / "settings/SomePlugin/settings.json").read_text(), '{"keep": true}')
+
     def test_update_does_not_copy_again(self):
         self.install_decky()
         self.serve_token()

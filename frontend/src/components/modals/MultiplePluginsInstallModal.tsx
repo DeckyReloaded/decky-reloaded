@@ -1,4 +1,4 @@
-import { ConfirmModal, Focusable, Navigation, QuickAccessTab } from '@decky/ui';
+import { ConfirmModal, DialogButton, Focusable, Navigation, QuickAccessTab, showModal } from '@decky/ui';
 import { FC, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaCheck, FaDownload } from 'react-icons/fa';
@@ -8,6 +8,7 @@ import InstallError from './InstallError';
 import PluginFacts from './PluginFacts';
 import PluginInstallProgress from './PluginInstallProgress';
 import { useInstallCheck } from './useInstallCheck';
+import { WhatsNewModal } from './WhatsNew';
 
 interface MultiplePluginsInstallModalProps {
   requestId: string;
@@ -159,6 +160,23 @@ const MultiplePluginsInstallModal: FC<MultiplePluginsInstallModalProps> = ({
                     ) : (
                       <PluginFacts info={check} outside={outside(i)} />
                     ))}
+                  {check && !check.error && install_type === InstallType.UPDATE && (
+                    <DialogButton
+                      style={{ marginTop: '8px', width: 'auto', minWidth: '0', padding: '4px 16px' }}
+                      onClick={() =>
+                        showModal(
+                          <WhatsNewModal
+                            name={check.name}
+                            artifact={check.artifact}
+                            to={check.version ?? version}
+                            from={check.installed?.version}
+                          />,
+                        )
+                      }
+                    >
+                      {t('WhatsNew.header')}
+                    </DialogButton>
+                  )}
                 </Focusable>
               </li>
             );

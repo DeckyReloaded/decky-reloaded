@@ -1,6 +1,8 @@
 import { DisabledPlugin, InstallType, Plugin, installPlugin, installPlugins } from './plugin';
 import {
   PluginOrigin,
+  ReleaseNote,
+  ReleaseRequestError,
   SourceEntry,
   SourceList,
   SourcePlugin,
@@ -14,6 +16,7 @@ import {
   parseSource,
   pluginOrigin,
   pluginRepo,
+  releaseNotes,
   repoOfSource,
   repoOfUrl,
   repoPlugin,
@@ -23,7 +26,7 @@ import {
 } from './sources/sources';
 import { getSetting, setSetting } from './utils/settings';
 
-export type { SourceEntry, SourcePlugin, StorePlugin, StorePluginVersion } from './sources/sources';
+export type { ReleaseNote, SourceEntry, SourcePlugin, StorePlugin, StorePluginVersion } from './sources/sources';
 export { GithubRateLimitError } from './sources/sources';
 
 export enum SortOptions {
@@ -180,6 +183,25 @@ async function githubReleases(repo: string, etag: string | null): Promise<Respon
     etag,
   );
   return new Response(status === 304 ? null : body, { status, headers });
+}
+
+// What changed in a plugin's releases on GitHub: docs/design/whats-new.md. null: no repository is known for it.
+export async function getReleaseNotes(
+  name: string,
+  artifact: string | null | undefined,
+  to: string,
+  from?: string | null,
+): Promise<ReleaseNote[] | null> {
+  let repo = repoOfUrl(artifact);
+  if (!repo) {
+    const [origins, { lists }] = await Promise.all([getOrigins(), loadSources()]);
+    const found = installedRepo(name, pluginOrigin(origins, name), lists);
+    repo = found.state === 'found' ? found.repo : undefined;
+  }
+  if (!repo) return null;
+  const answer = await githubReleases(repo, null);
+  if (!answer.ok) throw new ReleaseRequestError(answer.status);
+  return releaseNotes(await answer.json(), to, from);
 }
 
 // Requests in flight, so several cards asking at once share one GitHub request.

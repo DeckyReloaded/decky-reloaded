@@ -784,3 +784,33 @@ export async function fetchHubRelease(hub: HubAsset, deps: ReleaseDeps): Promise
   save(deps.storage, key, { time: deps.now(), etag: response.headers.get('etag'), version });
   return version;
 }
+
+export interface ReleaseNote {
+  version: string;
+  title: string;
+  text: string; // the author's text, shown as plain text
+}
+
+export const MAX_NOTES = 10;
+const MAX_NOTE_CHARS = 20_000;
+
+// What changed, from GitHub's answer about a repository's releases: the releases after `from` up to `to`, the newest
+// first; without `from`, only the release of `to`. GitHub's answer is untrusted: only strings are kept, and cut.
+export function releaseNotes(releases: unknown, to: string, from?: string | null): ReleaseNote[] {
+  if (!Array.isArray(releases)) return [];
+  const last = versionFromTag(to);
+  const first = from ? versionFromTag(from) : null;
+  if (!validate(last) || (first && !validate(first))) return [];
+  const notes = new Map<string, ReleaseNote>();
+  for (const release of releases) {
+    if (!release || typeof release !== 'object' || release.draft === true || typeof release.tag_name !== 'string')
+      continue;
+    const version = versionFromTag(release.tag_name);
+    if (!validate(version) || notes.has(version) || compare(version, last, '>')) continue;
+    if (first ? !compare(version, first, '>') : !compare(version, last, '=')) continue;
+    const title = typeof release.name === 'string' && release.name.trim() ? release.name.trim() : release.tag_name;
+    const text = typeof release.body === 'string' ? release.body.trim().slice(0, MAX_NOTE_CHARS) : '';
+    notes.set(version, { version, title: title.slice(0, 200), text });
+  }
+  return [...notes.values()].sort((a, b) => (compare(a.version, b.version, '>') ? -1 : 1)).slice(0, MAX_NOTES);
+}

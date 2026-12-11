@@ -575,5 +575,15 @@
         "none": "This plugin has no log.",
         "reading": "Reading the log…",
         "title": "Log: {{name}}"
+    },
+    "WhatsNew": {
+        "all": "Full notes",
+        "failed": "What changed could not be read from GitHub.",
+        "header": "What's new",
+        "missing": "The author has not published notes for this version on GitHub.",
+        "no_text": "(no notes)",
+        "none": "This plugin's source does not give notes on what changed.",
+        "reading": "Reading what changed…",
+        "title": "What's new: {{name}}"
     }
 }

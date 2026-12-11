@@ -8,6 +8,7 @@ import { PanelError } from '../DeckyState';
 import { PanelErrorLine } from '../settings/pages/plugin_list/PluginListLabel';
 import PluginFacts from './PluginFacts';
 import PluginLogModal from './PluginLogModal';
+import WhatsNew from './WhatsNew';
 
 // "Information" of an installed plugin: what the install window says, without a question.
 interface PluginInfoModalProps {
@@ -48,6 +49,7 @@ const PluginInfoModal: FC<PluginInfoModalProps> = ({ name, panelError, closeModa
         </>
       )}
       {info ? <PluginFacts info={info} /> : info === null ? t('PluginFacts.error.broken') : t('PluginFacts.checking')}
+      {info?.version && <WhatsNew name={name} to={info.version} />}
     </ConfirmModal>
   );
 };

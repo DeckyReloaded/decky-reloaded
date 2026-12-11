@@ -607,5 +607,15 @@
         "none": "Ten plugin nie ma logu.",
         "reading": "Czytanie logu…",
         "title": "Log: {{name}}"
+    },
+    "WhatsNew": {
+        "all": "Cały opis",
+        "failed": "Nie udało się pobrać opisu zmian z GitHuba.",
+        "header": "Co nowego",
+        "missing": "Autor nie opublikował na GitHubie opisu tej wersji.",
+        "no_text": "(bez opisu)",
+        "none": "Źródło tego pluginu nie podaje opisu zmian.",
+        "reading": "Sprawdzanie, co się zmieniło…",
+        "title": "Co nowego: {{name}}"
     }
 }

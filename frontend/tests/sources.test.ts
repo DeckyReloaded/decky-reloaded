@@ -12,13 +12,14 @@ import {
   detectFormat,
   fetchHubRelease,
   findSourcePlugin,
-  installKind,
   firstRelease,
+  installKind,
   mergePlugins,
   nameHubRepos,
   newestUpdate,
   parseSource,
   pluginOrigin,
+  releaseNotes,
   repoOfSource,
   repoOfUrl,
   repoPlugin,
@@ -758,7 +759,8 @@ test('the category of a plugin comes from whichever list has one', () => {
 
 test('what installing a version means', () => {
   const versions = ['v1.3.0', '1.2.0', '1.1.0'];
-  const kinds = (installed?: string, update?: string) => versions.map((v) => installKind(installed, versions, v, update));
+  const kinds = (installed?: string, update?: string) =>
+    versions.map((v) => installKind(installed, versions, v, update));
   assert.deepEqual(kinds(), ['INSTALL', 'INSTALL', 'INSTALL']);
   assert.deepEqual(kinds('1.2.0', 'v1.3.0'), ['UPDATE', 'REINSTALL', 'DOWNGRADE']);
   assert.deepEqual(kinds('1.3.0'), ['REINSTALL', 'DOWNGRADE', 'DOWNGRADE']);
@@ -772,4 +774,32 @@ test('what installing a version means', () => {
   // versions that are no numbers: the list's order
   assert.equal(installKind('beta', ['gamma', 'beta', 'alpha'], 'gamma', undefined), 'UPDATE');
   assert.equal(installKind('beta', ['gamma', 'beta', 'alpha'], 'alpha', undefined), 'DOWNGRADE');
+});
+
+test('release notes: the versions after the installed one, newest first, as plain strings', () => {
+  const releases = [
+    { tag_name: 'v1.3.0', name: 'Big one', body: '- new option\n' },
+    { tag_name: 'v1.2.0', name: '', body: null },
+    { tag_name: 'v1.1.0', body: 'fixes' },
+    { tag_name: 'v1.0.0', body: 'first' },
+    { tag_name: 'v1.4.0', body: 'not yet offered' },
+    { tag_name: 'v1.2.5', draft: true, body: 'draft' },
+    { tag_name: 'nightly', body: 'no version' },
+    { tag_name: 7, body: 'bad' },
+    null,
+  ];
+  assert.deepEqual(releaseNotes(releases, '1.3.0', '1.0.0'), [
+    { version: '1.3.0', title: 'Big one', text: '- new option' },
+    { version: '1.2.0', title: 'v1.2.0', text: '' },
+    { version: '1.1.0', title: 'v1.1.0', text: 'fixes' },
+  ]);
+  assert.deepEqual(
+    releaseNotes(releases, 'v1.1.0').map((n) => n.text),
+    ['fixes'],
+  );
+  assert.deepEqual(releaseNotes({ message: 'Not Found' }, '1.0.0'), []);
+  assert.deepEqual(releaseNotes(releases, 'dev'), []);
+  const many = Array.from({ length: 15 }, (_, i) => ({ tag_name: `v2.${i}.0`, body: `${i}` }));
+  assert.equal(releaseNotes(many, '2.14.0', '1.0.0').length, 10);
+  assert.equal(releaseNotes([{ tag_name: 'v1.0.0', body: 'x'.repeat(30_000) }], '1.0.0')[0].text.length, 20_000);
 });

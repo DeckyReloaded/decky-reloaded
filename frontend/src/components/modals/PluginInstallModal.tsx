@@ -7,6 +7,7 @@ import InstallError from './InstallError';
 import PluginFacts from './PluginFacts';
 import PluginInstallProgress from './PluginInstallProgress';
 import { useInstallCheck } from './useInstallCheck';
+import WhatsNew from './WhatsNew';
 
 interface PluginInstallModalProps {
   artifact: string;
@@ -140,6 +141,14 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
       }
     >
       {check ? <PluginFacts info={check} outside={outside(0)} /> : t('PluginFacts.checking')}
+      {check && installType === InstallType.UPDATE && (
+        <WhatsNew
+          name={check.name}
+          artifact={check.artifact}
+          to={check.version ?? version}
+          from={check.installed?.version}
+        />
+      )}
       {disabled && <div style={{ marginTop: '10px' }}>{t('PluginInstallModal.disabled')}</div>}
       {loading && <PluginInstallProgress percentage={percentage} operationText={downloadInfo} />}
     </ConfirmModal>

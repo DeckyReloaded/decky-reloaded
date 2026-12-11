@@ -1,0 +1,39 @@
+# The installer on other systems
+
+`dist/decky-reloaded.sh` on systems other than SteamOS, in virtual machines (`scripts/dev/vm.py`: QEMU with KVM in WSL, no window;
+screen and keys through QMP, SSH on a local port). Steam's interface is not tested this way: that is left to testers.
+
+## Tested (2026-12-11)
+
+Both with a user named `tester`, not `deck`, a local build of 0.1.0 and a plugin with a Python backend (Battery Tracker).
+
+| System | Decky before | Install | Update | Back to Decky | After a reboot |
+|---|---|---|---|---|---|
+| Bazzite 45.20261207 (bazzite-deck, SELinux enforcing) | `ujust setup-decky install` (v4.0.0-pre2) | yes | yes | yes | yes |
+| CachyOS Handheld (`linux-cachyos-deckify` 7.3.8, `cachyos-handheld` 1.4.3) | Decky's `install_release.sh` | yes | yes | yes | yes |
+
+In each: Decky's folder stays as it was in `~/homebrew-decky`; going back restores it and starts Decky; installing again brings
+DeckyReloaded's plugins back from `~/homebrew-reloaded`.
+
+On Bazzite with SELinux: `drl-core` gets `bin_t`, the core and the plugin host run as `unconfined_service_t`, Python in
+`/opt/decky-reloaded` is `usr_t` and runs; no AVC denials after the start, a plugin's backend and a reboot. Bazzite also links
+`/home/deck` to the user's home for plugins that assume `deck`.
+
+## Decky's installer while DeckyReloaded is in use
+
+`ujust setup-decky install` on Bazzite (and Decky's `install_release.sh` anywhere) replaces the link `plugin_loader.service` with
+Decky's own unit and puts `services/PluginLoader` into the active `~/homebrew`. Stopping `plugin_loader` stops DeckyReloaded through
+the shared name, so afterwards Decky runs with DeckyReloaded's folder, DeckyReloaded is disabled and `status` says Decky is running.
+Nothing is lost: Decky's own folder is still in `~/homebrew-decky`. Installing DeckyReloaded again takes the name back (Decky's
+new unit is kept in `/var/lib/decky-reloaded`), and going back to Decky afterwards restores Decky's folder as usual.
+
+## Setting the machines up
+
+- Bazzite: the ISO from download.bazzite.gg (still Fedora 41 in December 2026) installs its embedded OCI image with a kickstart
+  (`ostreecontainer --url=/run/install/repo/bazzite-deck-stable --transport=oci`, `part / --fstype=xfs`; btrfs from a plain
+  `part` line did not mount), given in GRUB's command line as `inst.ks=http://10.0.2.2:8800/...`. Then `rpm-ostree upgrade`
+  and a reboot bring the current image.
+- CachyOS: the handheld ISO's live desktop and its headless `cachyos-installer` ran out of memory and space in 8 GB; booted
+  instead with `systemd.unit=multi-user.target copytoram=n` and installed with `pacstrap` (`base linux-cachyos-deckify
+  cachyos-handheld` and the keyrings), `systemd-boot`, `systemd-networkd`.
+- In OVMF only devices with a `bootindex` are tried, so the disk has one after the CD.

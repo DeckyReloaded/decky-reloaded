@@ -2,16 +2,17 @@ import { ButtonItem, Focusable, PanelSection, PanelSectionRow, joinClassNames } 
 import { vrDashboardClasses } from '@decky/ui-esm';
 import { FC, PropsWithChildren, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaBan, FaEyeSlash } from 'react-icons/fa';
+import { FaBan, FaExclamationTriangle, FaEyeSlash } from 'react-icons/fa';
 
 import { useDeckyState } from './DeckyState';
-import NotificationBadge from './NotificationBadge';
 import PanelCrashed from './PanelCrashed';
 import PluginBoundary from './PluginBoundary';
 import { useQuickAccessVisible } from './QuickAccessVisibleState';
 import SafeModeBox from './SafeModeBox';
 import TitleView from './TitleView';
 import UpdateBanner from './UpdateBanner';
+
+const updateDot = { width: '10px', height: '10px', borderRadius: '50%', background: 'orange', flexShrink: 0 };
 
 // Its effect runs only when the whole panel was drawn.
 const Opened: FC<PropsWithChildren<{ onOpened(): void }>> = ({ children, onOpened }) => {
@@ -25,6 +26,7 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
     disabledPlugins,
     hiddenPlugins,
     updates,
+    panelErrors,
     activePlugin,
     pluginOrder,
     sortPlugins,
@@ -108,10 +110,24 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
           {pluginList.map(({ name, icon }) => (
             <PanelSectionRow key={name}>
               <ButtonItem layout="below" onClick={() => setActivePlugin(name)}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  {icon}
-                  <div>{name}</div>
-                  <NotificationBadge show={updates?.has(name)} style={{ top: '-5px', right: '-5px' }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <span style={{ display: 'flex', justifyContent: 'center', width: '24px', flexShrink: 0 }}>
+                    {icon}
+                  </span>
+                  <div
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      textAlign: 'left',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {name}
+                  </div>
+                  {panelErrors.has(name) && <FaExclamationTriangle style={{ color: '#fee75c', flexShrink: 0 }} />}
+                  {updates?.has(name) && <span style={updateDot} />}
                 </div>
               </ButtonItem>
             </PanelSectionRow>

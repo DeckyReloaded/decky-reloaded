@@ -1,6 +1,6 @@
 import { FC } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaBan, FaExclamationTriangle, FaEyeSlash, FaLock, FaRedo, FaStore } from 'react-icons/fa';
+import { FaBan, FaExclamationTriangle, FaEyeSlash, FaLock, FaRedo } from 'react-icons/fa';
 
 import { PanelError } from '../../../DeckyState';
 import { PluginState, useSecondsUntil } from './usePluginStates';
@@ -53,8 +53,8 @@ const PluginListLabel: FC<PluginListLabelProps> = ({
         {name}
         {version && (
           <>
-            {' - '}
-            <span style={{ color: frozen ? '#67707b' : 'inherit' }}>
+            {'  '}
+            <span style={{ color: frozen ? '#67707b' : '#a7abb3', fontSize: '0.8rem', marginLeft: '6px' }}>
               {frozen && (
                 <>
                   <FaLock />{' '}
@@ -65,6 +65,7 @@ const PluginListLabel: FC<PluginListLabelProps> = ({
           </>
         )}
       </div>
+      {source?.place && <div style={{ fontSize: '0.8rem', color: '#a7abb3' }}>{source.place}</div>}
       {hidden && (
         <div
           style={{
@@ -112,12 +113,6 @@ const PluginListLabel: FC<PluginListLabelProps> = ({
         </div>
       )}
       {panelError && <PanelErrorLine error={panelError} />}
-      {source?.place && (
-        <div style={line}>
-          <FaStore />
-          {source.place}
-        </div>
-      )}
       {source?.unavailable && (
         <div style={line}>
           <FaExclamationTriangle />

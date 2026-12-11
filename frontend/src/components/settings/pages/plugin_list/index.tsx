@@ -2,22 +2,23 @@ import {
   DialogBody,
   DialogButton,
   DialogControlsSection,
+  DropdownItem,
+  Field,
   Focusable,
+  GamepadButton,
   GamepadEvent,
   Menu,
   MenuItem,
   NavEntryPositionPreferences,
-  ReorderableEntry,
-  ReorderableList,
   showContextMenu,
   showModal,
 } from '@decky/ui';
 import { TFunction } from 'i18next';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaDownload, FaEllipsisH, FaRecycle } from 'react-icons/fa';
+import { FaDownload, FaEllipsisH } from 'react-icons/fa';
 
-import { InstallType, enablePlugin } from '../../../../plugin';
+import { DisabledPlugin, InstallType, Plugin, enablePlugin } from '../../../../plugin';
 import {
   pluginOrigin,
   pluginRepo,
@@ -38,13 +39,14 @@ import {
   requestMultiplePluginInstalls,
   requestPluginInstall,
 } from '../../../../store';
-import { useSetting } from '../../../../utils/hooks/useSetting';
+import { movedInOrder } from '../../../../utils/order';
 import { getPluginDisplayName } from '../../../../utils/pluginHelpers';
+import { setSetting } from '../../../../utils/settings';
 import { PanelError, useDeckyState } from '../../../DeckyState';
 import { originPlace } from '../../../modals/PluginFacts';
 import PluginInfoModal from '../../../modals/PluginInfoModal';
 import PluginListLabel, { PluginSourceInfo } from './PluginListLabel';
-import { usePluginStates } from './usePluginStates';
+import { PluginState, usePluginStates } from './usePluginStates';
 
 async function reinstallPlugin(pluginName: string, currentVersion: string | undefined, t: TFunction) {
   const say = (body: string) => DeckyPluginLoader.toaster.toast({ title: pluginName, body });
@@ -77,49 +79,39 @@ async function reinstallPlugin(pluginName: string, currentVersion: string | unde
   say(t('PluginSource.version_gone', { version: currentVersion }));
 }
 
-type PluginTableData = PluginData & {
-  name: string;
-  disabled: boolean;
-  frozen: boolean;
-  onFreeze(): void;
-  onUnfreeze(): void;
-  hidden: boolean;
-  onHide(): void;
-  onShow(): void;
-  isDeveloper: boolean;
-  otherUpdate?: StorePluginVersion;
-  panelError?: PanelError;
-};
-
 const reloadPluginBackend = DeckyBackend.callable<[pluginName: string], void>('loader/reload_plugin');
 
-function PluginInteractables(props: { entry: ReorderableEntry<PluginTableData> }) {
+interface PluginRowProps {
+  plugin: Plugin | DisabledPlugin;
+  disabled: boolean;
+  frozen: boolean;
+  hidden: boolean;
+  isDeveloper: boolean;
+  source: PluginSourceInfo | null;
+  state?: PluginState;
+  update?: StorePluginVersion;
+  otherUpdate?: StorePluginVersion;
+  panelError?: PanelError;
+  moving: 'this' | 'other' | null;
+  onMove?(): void; // not there while the list is sorted by name
+  onDrop(): void;
+}
+
+function PluginRow(props: PluginRowProps) {
   const { t } = useTranslation();
-
-  // nothing to display without this data...
-  if (!props.entry.data) {
-    return null;
-  }
-
-  const {
-    name,
-    update,
-    otherUpdate,
-    panelError,
-    version,
-    onHide,
-    onShow,
-    hidden,
-    onFreeze,
-    onUnfreeze,
-    frozen,
-    isDeveloper,
-    disabled,
-  } = props.entry.data;
+  const { plugin, disabled, frozen, hidden, isDeveloper, update, otherUpdate, panelError, moving, onMove, onDrop } =
+    props;
+  const { name, version } = plugin;
+  const { frozenPlugins, hiddenPlugins } = useDeckyState();
+  const { frozenPluginsService, hiddenPluginsService } = DeckyPluginLoader;
 
   const showCtxMenu = (e: MouseEvent | GamepadEvent) => {
     showContextMenu(
       <Menu label={t('PluginListIndex.plugin_actions')}>
+        {onMove && <MenuItem onSelected={onMove}>{t('PluginListIndex.move')}</MenuItem>}
+        <MenuItem onSelected={() => showModal(<PluginInfoModal name={name} panelError={panelError} />)}>
+          {t('PluginFacts.information')}
+        </MenuItem>
         {!disabled && (
           <MenuItem
             onSelected={async () => {
@@ -133,21 +125,28 @@ function PluginInteractables(props: { entry: ReorderableEntry<PluginTableData> }
             {t('PluginListIndex.reload')}
           </MenuItem>
         )}
-        <MenuItem onSelected={() => showModal(<PluginInfoModal name={name} panelError={panelError} />)}>
-          {t('PluginFacts.information')}
-        </MenuItem>
-        <MenuItem
-          onSelected={() =>
-            DeckyPluginLoader.uninstallPlugin(
-              name,
-              t('PluginLoader.plugin_uninstall.title', { name }),
-              t('PluginLoader.plugin_uninstall.button'),
-              t('PluginLoader.plugin_uninstall.desc', { name }),
-            )
-          }
-        >
-          {t('PluginListIndex.uninstall')}
-        </MenuItem>
+        <MenuItem onSelected={() => reinstallPlugin(name, version, t)}>{t('PluginListIndex.reinstall')}</MenuItem>
+        {!disabled &&
+          (hidden ? (
+            <MenuItem onSelected={() => hiddenPluginsService.update(hiddenPlugins.filter((n) => n !== name))}>
+              {t('PluginListIndex.show')}
+            </MenuItem>
+          ) : (
+            <MenuItem onSelected={() => hiddenPluginsService.update([...hiddenPlugins, name])}>
+              {t('PluginListIndex.hide')}
+            </MenuItem>
+          ))}
+        {frozen ? (
+          <MenuItem onSelected={() => frozenPluginsService.update(frozenPlugins.filter((n) => n !== name))}>
+            {t('PluginListIndex.unfreeze')}
+          </MenuItem>
+        ) : (
+          isDeveloper && (
+            <MenuItem onSelected={() => frozenPluginsService.update([...frozenPlugins, name])}>
+              {t('PluginListIndex.freeze')}
+            </MenuItem>
+          )
+        )}
         {disabled ? (
           <MenuItem onSelected={() => enablePlugin(name)}>{t('PluginListIndex.enable')}</MenuItem>
         ) : (
@@ -164,78 +163,83 @@ function PluginInteractables(props: { entry: ReorderableEntry<PluginTableData> }
             {t('PluginListIndex.disable')}
           </MenuItem>
         )}
-        {!disabled &&
-          (hidden ? (
-            <MenuItem onSelected={onShow}>{t('PluginListIndex.show')}</MenuItem>
-          ) : (
-            <MenuItem onSelected={onHide}>{t('PluginListIndex.hide')}</MenuItem>
-          ))}
-        {frozen ? (
-          <MenuItem onSelected={onUnfreeze}>{t('PluginListIndex.unfreeze')}</MenuItem>
-        ) : (
-          isDeveloper && <MenuItem onSelected={onFreeze}>{t('PluginListIndex.freeze')}</MenuItem>
-        )}
+        <MenuItem
+          onSelected={() =>
+            DeckyPluginLoader.uninstallPlugin(
+              name,
+              t('PluginLoader.plugin_uninstall.title', { name }),
+              t('PluginLoader.plugin_uninstall.button'),
+              t('PluginLoader.plugin_uninstall.desc', { name }),
+            )
+          }
+        >
+          {t('PluginListIndex.uninstall')}
+        </MenuItem>
       </Menu>,
       e.currentTarget ?? window,
     );
   };
 
+  const offer = update ?? otherUpdate;
   return (
-    <Focusable navEntryPreferPosition={NavEntryPositionPreferences.MAINTAIN_X} style={{ display: 'flex' }}>
-      {update ? (
-        <DialogButton
-          style={{ height: '40px', minWidth: '60px', marginRight: '10px' }}
-          onClick={() => requestPluginInstall(name, update, InstallType.UPDATE)}
-          onOKButton={() => requestPluginInstall(name, update, InstallType.UPDATE)}
-        >
-          <div style={{ display: 'flex', minWidth: '180px', justifyContent: 'space-between', alignItems: 'center' }}>
-            {t('PluginListIndex.update_to', { name: update.name })}
-            <FaDownload style={{ paddingLeft: '1rem' }} />
-          </div>
-        </DialogButton>
-      ) : otherUpdate ? (
-        <DialogButton
-          style={{ height: '40px', minWidth: '60px', marginRight: '10px' }}
-          onClick={() => requestPluginInstall(name, otherUpdate, InstallType.UPDATE)}
-          onOKButton={() => requestPluginInstall(name, otherUpdate, InstallType.UPDATE)}
-        >
-          <div style={{ minWidth: '180px' }}>{t('PluginSource.show')}</div>
-        </DialogButton>
-      ) : (
-        <DialogButton
-          style={{ height: '40px', minWidth: '60px', marginRight: '10px' }}
-          onClick={() => reinstallPlugin(name, version, t)}
-          onOKButton={() => reinstallPlugin(name, version, t)}
-        >
-          <div style={{ display: 'flex', minWidth: '180px', justifyContent: 'space-between', alignItems: 'center' }}>
-            {t('PluginListIndex.reinstall')}
-            <FaRecycle style={{ paddingLeft: '1rem' }} />
-          </div>
-        </DialogButton>
-      )}
-      <DialogButton
-        style={{
-          height: '40px',
-          width: '40px',
-          padding: '10px 12px',
-          minWidth: '40px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-        }}
-        onClick={showCtxMenu}
-        onOKButton={showCtxMenu}
+    <div
+      style={{
+        opacity: moving === 'other' ? 0.6 : 1,
+        outline: moving === 'this' ? '2px solid #1a9fff' : undefined,
+        borderRadius: '2px',
+      }}
+    >
+      <Field
+        focusable={false}
+        childrenContainerWidth="min"
+        label={
+          <PluginListLabel
+            name={name}
+            version={version}
+            disabled={disabled}
+            frozen={frozen}
+            hidden={hidden}
+            source={props.source}
+            state={props.state}
+            panelError={panelError}
+          />
+        }
       >
-        <FaEllipsisH />
-      </DialogButton>
-    </Focusable>
+        <Focusable
+          navEntryPreferPosition={NavEntryPositionPreferences.MAINTAIN_X}
+          style={{ display: 'flex', gap: '10px' }}
+          // A row that is held is put down by the same button
+          onSecondaryButton={moving ? onDrop : onMove}
+          onSecondaryActionDescription={moving ? undefined : onMove && t('PluginListIndex.move')}
+          onOKActionDescription={moving ? t('PluginListIndex.put_down') : undefined}
+        >
+          {offer && (
+            <DialogButton
+              style={{ height: '40px', width: 'auto', minWidth: '180px' }}
+              onClick={moving ? onDrop : () => requestPluginInstall(name, offer, InstallType.UPDATE)}
+            >
+              {update ? t('PluginListIndex.update_to', { name: versionFromTag(update.name) }) : t('PluginSource.show')}
+            </DialogButton>
+          )}
+          <DialogButton
+            style={{
+              height: '40px',
+              width: '40px',
+              padding: '10px 12px',
+              minWidth: '40px',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+            }}
+            onClick={moving ? onDrop : showCtxMenu}
+          >
+            <FaEllipsisH />
+          </DialogButton>
+        </Focusable>
+      </Field>
+    </div>
   );
 }
-
-type PluginData = {
-  update?: StorePluginVersion;
-  version?: string;
-};
 
 interface PluginSources {
   lists: Map<string, SourceLoadResult['lists']>; // by plugin
@@ -257,12 +261,7 @@ function sourceInfo(
   const nextSource = (other ?? update)?.source ?? (updates.state === 'found' && updates.plugin.source);
   const next = nextSource && nextSource !== origin?.source ? sourceLabel(nextSource) : null;
   return {
-    place: [
-      from && t('PluginCard.plugin_source', { source: from }),
-      next && t(from ? 'PluginSource.updates_from' : 'PluginSource.updates_only', { source: next }),
-    ]
-      .filter(Boolean)
-      .join(' · '),
+    place: [from, next && (from ? t('PluginSource.updates_from', { source: next }) : next)].filter(Boolean).join(' · '),
     unavailable:
       updates.state === 'unavailable' && !update
         ? t('PluginSource.unavailable', { source: sourceLabel(updates.source) })
@@ -287,11 +286,8 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
     frozenPlugins,
     hiddenPlugins,
     sortPlugins,
+    setSortPlugins,
   } = useDeckyState();
-  const [_, setPluginOrderSetting] = useSetting<string[]>(
-    'pluginOrder',
-    installedPlugins.map((plugin) => plugin.name),
-  );
   const { t } = useTranslation();
   const pluginStates = usePluginStates();
 
@@ -312,67 +308,37 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
       .catch((error) => console.error('Failed to load plugin sources', error));
   }, [installedPlugins]);
 
-  const [pluginEntries, setPluginEntries] = useState<ReorderableEntry<PluginTableData>[]>([]);
-  const hiddenPluginsService = DeckyPluginLoader.hiddenPluginsService;
-  const frozenPluginsService = DeckyPluginLoader.frozenPluginsService;
+  // The plugin that is held, and the order as it would be when it is put down
+  const [moving, setMoving] = useState<{ name: string; order: string[] } | null>(null);
+  const order = useMemo(
+    () =>
+      [...installedPlugins]
+        .sort((a, b) =>
+          sortPlugins
+            ? a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+            : pluginOrder.indexOf(a.name) - pluginOrder.indexOf(b.name),
+        )
+        .map((plugin) => plugin.name),
+    [installedPlugins, pluginOrder, sortPlugins],
+  );
+  // One that was installed or removed meanwhile ends the moving
+  useEffect(() => setMoving(null), [installedPlugins]);
 
-  const sortedPlugins = useMemo(() => {
-    return sortPlugins
-      ? [...installedPlugins].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
-      : installedPlugins;
-  }, [installedPlugins, sortPlugins]);
+  const drop = () => {
+    if (!moving) return;
+    setMoving(null);
+    setPluginOrder(moving.order);
+    setSetting('pluginOrder', moving.order);
+  };
 
-  useEffect(() => {
-    setPluginEntries(
-      installedPlugins.map(({ name, version }) => {
-        const frozen = frozenPlugins.includes(name);
-        const hidden = hiddenPlugins.includes(name);
-        const otherUpdate = frozen ? undefined : otherUpdates?.get(name);
-
-        return {
-          label: (
-            <PluginListLabel
-              name={name}
-              frozen={frozen}
-              hidden={hidden}
-              version={version}
-              disabled={disabledPlugins.find((p) => p.name == name) !== undefined}
-              source={sources && sourceInfo(name, sources, updates?.get(name), otherUpdate, t)}
-              state={pluginStates[name]}
-              panelError={panelErrors.get(name)}
-            />
-          ),
-          position: sortPlugins ? sortedPlugins.findIndex((p) => p.name === name) : pluginOrder.indexOf(name),
-          data: {
-            name,
-            disabled: disabledPlugins.some((disabledPlugin) => disabledPlugin.name === name),
-            frozen,
-            hidden,
-            isDeveloper,
-            version,
-            update: updates?.get(name),
-            otherUpdate,
-            panelError: panelErrors.get(name),
-            onFreeze: () => frozenPluginsService.update([...frozenPlugins, name]),
-            onUnfreeze: () => frozenPluginsService.update(frozenPlugins.filter((pluginName) => name !== pluginName)),
-            onHide: () => hiddenPluginsService.update([...hiddenPlugins, name]),
-            onShow: () => hiddenPluginsService.update(hiddenPlugins.filter((pluginName) => name !== pluginName)),
-          },
-        };
-      }),
-    );
-  }, [
-    installedPlugins,
-    updates,
-    otherUpdates,
-    panelErrors,
-    hiddenPlugins,
-    disabledPlugins,
-    sortPlugins,
-    sortedPlugins,
-    sources,
-    pluginStates,
-  ]);
+  const onButtonDown = (e: GamepadEvent) => {
+    const { button } = e.detail;
+    if (!moving || (button !== GamepadButton.DIR_UP && button !== GamepadButton.DIR_DOWN)) return;
+    const next = movedInOrder(moving.order, moving.name, button === GamepadButton.DIR_UP ? -1 : 1);
+    // The focus moves on by itself and lands on the held plugin, as the rows are drawn by their place. At the ends it stays.
+    if (next) setMoving({ ...moving, order: next });
+    else e.stopPropagation();
+  };
 
   if (installedPlugins.length === 0) {
     return (
@@ -380,16 +346,6 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
         <p>{t('PluginListIndex.no_plugin')}</p>
       </div>
     );
-  }
-
-  function onSave(entries: ReorderableEntry<PluginTableData>[]) {
-    if (sortPlugins) {
-      return;
-    }
-    const newOrder = entries.map((entry) => entry.data!.name);
-    console.log(newOrder);
-    setPluginOrder(newOrder);
-    setPluginOrderSetting(newOrder);
   }
 
   return (
@@ -419,12 +375,50 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
         </DialogButton>
       )}
       <DialogControlsSection style={{ marginTop: 0 }}>
-        <ReorderableList<PluginTableData>
-          entries={pluginEntries}
-          onSave={onSave}
-          interactables={PluginInteractables}
-          disableReordering={sortPlugins}
+        <DropdownItem
+          label={t('PluginListIndex.order.label')}
+          rgOptions={[
+            { data: false, label: t('PluginListIndex.order.own') },
+            { data: true, label: t('PluginListIndex.order.name') },
+          ]}
+          selectedOption={sortPlugins}
+          onChange={({ data }) => {
+            setMoving(null);
+            setSortPlugins(data);
+            setSetting('sortPlugins', data);
+          }}
         />
+        <Focusable
+          style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '16px' }}
+          onButtonDown={onButtonDown}
+          onCancelButton={moving ? () => setMoving(null) : undefined}
+          onCancelActionDescription={moving ? t('PluginListIndex.put_back') : undefined}
+        >
+          {(moving?.order ?? order).map((name, place) => {
+            const plugin = installedPlugins.find((p) => p.name === name);
+            if (!plugin) return null;
+            const frozen = frozenPlugins.includes(name);
+            const otherUpdate = frozen ? undefined : otherUpdates?.get(name);
+            return (
+              <PluginRow
+                key={place}
+                plugin={plugin}
+                disabled={disabledPlugins.some((p) => p.name === name)}
+                frozen={frozen}
+                hidden={hiddenPlugins.includes(name)}
+                isDeveloper={isDeveloper}
+                source={sources && sourceInfo(name, sources, updates?.get(name), otherUpdate, t)}
+                state={pluginStates[name]}
+                update={updates?.get(name)}
+                otherUpdate={otherUpdate}
+                panelError={panelErrors.get(name)}
+                moving={moving && (moving.name === name ? 'this' : 'other')}
+                onMove={sortPlugins ? undefined : () => setMoving({ name, order })}
+                onDrop={drop}
+              />
+            );
+          })}
+        </Focusable>
       </DialogControlsSection>
     </DialogBody>
   );

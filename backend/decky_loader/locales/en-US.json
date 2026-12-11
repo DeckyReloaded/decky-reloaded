@@ -192,8 +192,16 @@
         "enable": "Enable",
         "freeze": "Freeze updates",
         "hide": "Quick access: Hide",
+        "move": "Move",
         "no_plugin": "No plugins installed!",
+        "order": {
+            "label": "Order",
+            "name": "Alphabetical",
+            "own": "My own"
+        },
         "plugin_actions": "Plugin Actions",
+        "put_back": "Put back",
+        "put_down": "Put down",
         "reinstall": "Reinstall",
         "reload": "Reload",
         "show": "Quick access: Show",
@@ -269,7 +277,6 @@
         "unavailable": "{{source}} is not answering, updates were not checked",
         "unavailable_short": "{{source}} is not answering",
         "updates_from": "updates: {{source}}",
-        "updates_only": "Updates: {{source}}",
         "version_gone": "The source no longer has version {{version}}",
         "zip": "ZIP file"
     },
@@ -334,9 +341,6 @@
         },
         "other": {
             "header": "Other"
-        },
-        "sort_plugins": {
-            "label": "Sort plugins alphabetically"
         },
         "updates": {
             "header": "Updates"

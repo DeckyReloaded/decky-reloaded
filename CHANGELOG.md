@@ -56,6 +56,10 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🔧 Changed
 
+- The Quick Access menu shows a plugin's name next to its icon, an orange dot for an update and a yellow sign when its panel fails.
+- Plugins in the settings: the large button is there only when there is an update, "Reinstall" moved into the menu "…". The order, own or
+  alphabetical, is chosen above the list instead of in the general settings.
+- Moving a plugin with a gamepad: "Move" in its menu or the button shown at the bottom, then up and down; A puts it down, B takes it back.
 - A plugin whose panel fails when it is opened stays on; its panel says so, with a button to try again and one to turn it off. Before, the loader turned such a plugin off.
 - A plugin is updated from the source that has its newest version, and from the one it was installed from when several have it. Only files
   of the same author count.

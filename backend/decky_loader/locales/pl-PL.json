@@ -214,8 +214,16 @@
         "enable": "Włącz",
         "freeze": "Zablokuj aktualizacje",
         "hide": "Szybki dostęp: Ukryj",
+        "move": "Przenieś",
         "no_plugin": "Brak zainstalowanych pluginów!",
+        "order": {
+            "label": "Kolejność",
+            "name": "Alfabetyczna",
+            "own": "Własna"
+        },
         "plugin_actions": "Akcje pluginów",
+        "put_back": "Cofnij",
+        "put_down": "Odłóż",
         "reinstall": "Reinstalacja",
         "reload": "Załaduj ponownie",
         "show": "Szybki dostęp: Pokaż",
@@ -295,7 +303,6 @@
         "unavailable": "{{source}} nie odpowiada, nie sprawdzono aktualizacji",
         "unavailable_short": "{{source}} nie odpowiada",
         "updates_from": "aktualizacje: {{source}}",
-        "updates_only": "Aktualizacje: {{source}}",
         "version_gone": "Źródło nie ma już wersji {{version}}",
         "zip": "plik ZIP"
     },
@@ -364,9 +371,6 @@
         },
         "other": {
             "header": "Inne"
-        },
-        "sort_plugins": {
-            "label": "Sortuj pluginy alfabetycznie"
         },
         "updates": {
             "header": "Aktualizacje"

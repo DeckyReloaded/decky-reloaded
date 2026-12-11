@@ -608,9 +608,9 @@
         }
     },
     "WarnThirdParty": {
-        "button_idle": "Dalej",
+        "button_idle": "Dodaj",
         "button_processing": "Poczekaj {{timer}} s",
-        "desc_repo": "Zespół DeckyReloaded nie prowadzi tego źródła pluginów. Ono i jego pluginy mogą zawierać złośliwe oprogramowanie, np. kradnące konto Steam albo szkodzące urządzeniu. Dodając je, przyjmujesz całe ryzyko na siebie.",
-        "title_repo": "Źródło pluginów innej firmy"
+        "desc_repo": "Nikt z DeckyReloaded nie sprawdza jego pluginów. Mogą np. wykraść konto Steam albo uszkodzić urządzenie. Dodaj tylko, jeśli ufasz autorowi.",
+        "title_repo": "Dodać źródło {{name}}?"
     }
 }

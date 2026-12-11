@@ -1,6 +1,7 @@
 import type { ToastData } from '@decky/api';
 import { Focusable, Navigation, findClassModule, joinClassNames } from '@decky/ui';
 import { toastClasses } from '@decky/ui-esm';
+import i18n from 'i18next';
 import { FC, memo } from 'react';
 
 import Logger from '../logger';
@@ -89,7 +90,7 @@ const GamepadUIQAMToast: FC<ToastProps> = memo(({ toast, newIndicator }) => {
             {/* TODO check how valve does this */}
             {toast.timestamp && (
               <div className={templateClasses.Timestamp}>
-                {toast.timestamp.toLocaleTimeString(undefined, { timeStyle: 'short' })}
+                {toast.timestamp.toLocaleTimeString(i18n.language, { timeStyle: 'short' })}
               </div>
             )}
           </div>

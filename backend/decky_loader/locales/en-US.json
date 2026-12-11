@@ -564,10 +564,10 @@
         }
     },
     "WarnThirdParty": {
-        "button_idle": "Continue",
+        "button_idle": "Add",
         "button_processing": "Please wait {{timer}} seconds",
-        "desc_repo": "The DeckyReloaded team does not maintain this plugin store. It and its plugins may contain malware, such as software to steal your Steam account or harm your device. By adding this store, you agree you have assumed all risks to your device.",
-        "title_repo": "Third-Party Store Selection"
+        "desc_repo": "Nobody at DeckyReloaded checks its plugins. They could steal your Steam account or harm the device. Add it only if you trust its author.",
+        "title_repo": "Add the source {{name}}?"
     },
     "UpdateBanner": {
         "title": "DeckyReloaded update available",

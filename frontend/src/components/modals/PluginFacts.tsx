@@ -25,7 +25,7 @@ import {
 } from '../../sources/sources';
 import { BlockReason, CheckedPlugin, PluginInfo } from '../../store';
 
-const WARNING = '#fee75c';
+export const WARNING = '#fee75c';
 
 export const FactLine: FC<{ icon: ReactNode; color?: string; children: ReactNode }> = ({ icon, color, children }) => (
   <div style={{ display: 'flex', gap: '10px', marginTop: '8px', color: color ?? '#dcdedf', fontSize: '0.8rem' }}>

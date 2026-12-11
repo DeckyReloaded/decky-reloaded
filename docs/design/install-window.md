@@ -88,7 +88,7 @@ A code (`not_zip`, `not_plugin`, `packed_wrong`, `source_code`, `several_plugins
 - `arch` is only for plugins that get their programs later; otherwise the loader sees it in the files.
 - Without it the plugin works as always and the window has one grey line about it.
 - An unknown permission is shown as it is written, so an old loader does not hide a new one.
-- In stage 1 this is information. Stage 2 enforces it, for plugins without root that declare it.
+- In stage 1 this is information. Enforcing it, for plugins without root that declare it, comes after the public release.
 
 ## The window
 
@@ -172,7 +172,7 @@ Who decides: the owner. Until the repository is public it answers 404, which cou
 
 - Asking again when an update declares more than before, and the plugin's own update source: part 3,
   [plugin-updates.md](plugin-updates.md). Root is the exception, it asks already here.
-- Enforcing permissions, and hardware conflicts: stage 2.
+- Hardware conflicts: stage 2. Enforcing permissions: after the public release.
 - Signing the block list: whoever could change it can only turn plugins off.
 
 ## Tests

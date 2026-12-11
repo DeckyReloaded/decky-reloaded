@@ -5,7 +5,6 @@ import { FaArrowDown, FaArrowUp, FaTrash } from 'react-icons/fa';
 
 import { isHttpUrl, sourceLabel } from '../../../../sources/sources';
 import { SourceEntry, getSources, loadSources, saveSources } from '../../../../store';
-import { WarnThirdPartyType } from '../../../../utils/globalTypes';
 import { useSetting } from '../../../../utils/hooks/useSetting';
 import { setSetting } from '../../../../utils/settings';
 import WarnThirdParty from '../../../modals/WarnThirdParty';
@@ -86,7 +85,7 @@ const SourceList: FC = () => {
     if (!isHttpUrl(url) || sources.some((s) => s.url === url)) return;
     showModal(
       <WarnThirdParty
-        type={WarnThirdPartyType.REPO}
+        name={sourceLabel(url)}
         seconds={acceptedWarning ? 0 : 5}
         onOK={() => {
           setAcceptedWarning(true);
@@ -95,7 +94,6 @@ const SourceList: FC = () => {
           const at = sources.filter((s) => !s.legacy).length;
           save([...sources.slice(0, at), { url, enabled: true }, ...sources.slice(at)]);
         }}
-        onCancel={() => {}}
       />,
     );
   };

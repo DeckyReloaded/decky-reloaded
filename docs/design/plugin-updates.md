@@ -29,7 +29,7 @@ The core compares the new file with the installed plugin. "More" is:
   gets `drl/confirm_install(request_id, skip)`, next to Decky's route, which stays as it is.
 - The install windows always answer with `drl/confirm_install`, so the core knows that the user was asked. Plugins that confirm their
   own update use Decky's route; they are not stopped by this, as with root, but agree to nothing.
-- Like the declaration itself, this is information until stage 2 enforces permissions.
+- Like the declaration itself, this is information until permissions are enforced, after the public release.
 
 ## A plugin's own update source
 

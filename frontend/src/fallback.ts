@@ -62,16 +62,17 @@ interface Window {
 
     function getGamepadNavigationTrees(): any {
       const focusNav = getFocusNavController();
-      const context = focusNav.m_ActiveContext || focusNav.m_LastActiveContext;
+      const context = focusNav?.m_ActiveContext || focusNav?.m_LastActiveContext;
       return context?.m_rgGamepadNavigationTrees;
     }
 
-    function findSP(): Window {
+    function findSP(): Window | undefined {
       // old (SP as host)
       if (document.title == 'SP') return window;
       // new (SP as popup)
       const navTrees = getGamepadNavigationTrees();
-      return navTrees?.find((x: any) => x.m_ID == 'root_1_').Root.Element.ownerDocument.defaultView;
+      const ids = ['GamepadUI_Full_Root', 'root_1_', 'GamepadUI_VR_Full_Root'];
+      return navTrees?.find((x: any) => ids.includes(x.m_ID))?.Root?.Element?.ownerDocument?.defaultView;
     }
     // #endregion
 
@@ -113,19 +114,21 @@ interface Window {
 
     await sleep(4000);
 
-    const win = findSP() || window;
-
-    const container = Object.assign(document.createElement('div'), {
-      innerHTML: fallbackHTML,
-    });
-    container.classList.add('fallbackContainer');
-
-    win.document.body.appendChild(container);
+    try {
+      const win = findSP() || window;
+      const container = Object.assign(win.document.createElement('div'), {
+        innerHTML: fallbackHTML,
+      });
+      container.classList.add('fallbackContainer');
+      win.document.body.appendChild(container);
+    } catch (e) {
+      console.error('Error showing fallback!', e); // Steam restarts all the same
+    }
 
     await sleep(10000);
 
     SteamClient.User.StartShutdown(false);
   } catch (e) {
-    console.error('Error showing fallback!', e);
+    console.error('Error in fallback!', e);
   }
 })();

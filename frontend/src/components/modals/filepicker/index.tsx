@@ -135,7 +135,7 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
   onSubmit,
   closeModal,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   if (startPath !== '/' && startPath.endsWith('/')) startPath = startPath.substring(0, startPath.length - 1); // remove trailing path
   const [path, setPath] = useState<string>(startPath);
@@ -330,7 +330,9 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
                       }}
                     >
                       {file.isdir ? t('FilePickerIndex.folder.label') : filesize(file.size, { standard: 'iec' })}
-                      <span style={{ marginLeft: 'auto' }}>{new Date(file.modified * 1000).toLocaleString()}</span>
+                      <span style={{ marginLeft: 'auto' }}>
+                        {new Date(file.modified * 1000).toLocaleString(i18n.language)}
+                      </span>
                     </div>
                   </DialogButton>
                 );

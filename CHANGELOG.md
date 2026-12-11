@@ -67,6 +67,7 @@ All notable changes to DeckyReloaded, newest first.
 - The store can be filtered by category. Search, sorting and the filter are in one line. The "About" tab describes DeckyReloaded's store.
 - Plugin sources and installing from a ZIP file or an address have a settings page of their own, "Sources". Each source says how many plugins
   it has or that it does not answer; the address is only shown for your own sources.
+- The question before adding a source of your own names it and is shorter.
 - The Quick Access menu shows a plugin's name next to its icon, an orange dot for an update and a yellow sign when its panel fails.
 - Plugins in the settings: the large button is there only when there is an update, "Reinstall" moved into the menu "…". The order, own or
   alphabetical, is chosen above the list instead of in the general settings.
@@ -96,6 +97,9 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🐛 Fixed
 
+- The screen after Steam crashed several times in a row is there again, and Steam restarts after it. It looked for Steam's window by an old
+  name, so nothing happened.
+- Dates and times in the file picker, the notifications and the store are written as in the panel's language.
 - The warning about a missing checksum also shows for plugins from a source, not only for some.
 - "Reinstall" says why when it cannot: the source is not answering or no longer has that version.
 - Names with `&`, `/` or an apostrophe no longer show as codes in the panel's texts.

@@ -126,6 +126,10 @@ Part B on the code with all three fixed (commit `fecc425`), 401 plugins with rea
 install, 23 are broken at source. Five differ, all known: Ally Companion, Legion Go 2 Controller, and AI Deck, Decky Easytier and SpoofDPI
 Armada without a `package.json`. With Proton VPN Decky itself took too long once; the second run was identical.
 
+Part A again at the end of stage 1c, 2026-12-11, with the install windows, update sources, crash report and connection to GitHub in the core:
+1138 plugins, 1026 work, 62 are broken at source and 50 need the network to install. 13 differ, all of them known: SteamU, Legion Go 2
+Controller and the 11 plugins without a `package.json`. No regression.
+
 Part C, 2026-12-10, DeckyReloaded `51ee500` on a Legion Go 2 (`scripts/dev/panels.py`): the 19 installed plugins and 31 official ones, 24
 new-style and 7 old-style, each installed, opened, looked at on a game's page and removed. All 19 panels open, and 27 of the 31. The
 other four fail because of their own code; nothing in them depends on the loader (read in their code, not run on Decky):

@@ -153,6 +153,15 @@ Safe mode did not help with the last one, as Steam's window hung and did not clo
 The same day on the Steam beta (client 1796769581, the build with ES modules), DeckyReloaded `9e8f954`: all 19 installed panels,
 the settings, the store and safe mode after a window that hangs work as on stable.
 
+Part C again at the end of stage 1c, 2026-12-11, DeckyReloaded `9408fdd` (the core of `50a417b`) on the same device with the stable client: the
+19 installed panels and 30 of the 31 official plugins, the same as before: 27 open, CheatDeck, TabMaster and PlayTime fail as in the table.
+Deck Shelves hung Steam's window right after the install, and the core restarted the window after a minute. Started again later it did not
+always hang. With it and a test plugin that hangs the window 3 s after it loads, safe mode came after the third time and named Deck
+Shelves, the one that had really hung the window then.
+
+ScreenSaver 1.1.2 writes its own times into Steam's settings when it is removed (dim after 5 minutes, sleep after 10), so the device went to
+sleep during the test; whoever runs the list has to set them again.
+
 ## What it does not prove
 
 - Plugin functions that need the network, a game, SteamOS services or hardware are only started, not exercised.

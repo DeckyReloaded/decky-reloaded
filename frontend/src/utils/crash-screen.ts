@@ -1,0 +1,97 @@
+// What the crash screen says and offers (docs/design/crash-screen.md). No React and nothing of Steam.
+import type { ErrorSource } from './errors';
+
+export type CrashKind = 'steam' | 'loader' | 'plugin' | 'plugin_off';
+export type MainAction = 'retry' | 'restart_steam' | 'turn_off';
+
+/** `loaded`: whether the plugin runs; one that does not was turned off before, and that did not help. */
+export function crashKind([, wasPlugin, isSteam]: ErrorSource, loaded: boolean): CrashKind {
+  if (wasPlugin) return loaded ? 'plugin' : 'plugin_off';
+  return isSteam ? 'steam' : 'loader';
+}
+
+/** The main one first. */
+export function mainActions(kind: CrashKind): MainAction[] {
+  if (kind === 'plugin') return ['turn_off', 'retry', 'restart_steam'];
+  return kind === 'plugin_off' ? ['restart_steam', 'retry'] : ['retry', 'restart_steam'];
+}
+
+export interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export type Direction = 'up' | 'down' | 'left' | 'right';
+
+/** The button next to `from` in a direction; `from` itself when there is none. */
+export function nextButton(boxes: Box[], from: number, direction: Direction): number {
+  const middle = (box: Box) => ({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+  const start = middle(boxes[from]);
+  const sideways = direction === 'left' || direction === 'right';
+  const sign = direction === 'right' || direction === 'down' ? 1 : -1;
+  let best = from;
+  let shortest = Infinity;
+  boxes.forEach((box, i) => {
+    const { x, y } = middle(box);
+    const sameRow = Math.abs(y - start.y) < Math.min(box.height, boxes[from].height) / 2;
+    const along = sign * (sideways ? x - start.x : y - start.y);
+    if (i === from || sameRow !== sideways || along <= 0) return;
+    // the nearest row counts first, then the place in it
+    const distance = sideways ? along : along * 1000 + Math.abs(x - start.x);
+    if (distance < shortest) [best, shortest] = [i, distance];
+  });
+  return best;
+}
+
+// Also in the translations as `CrashScreen`, a test compares them. Here for when those cannot be read.
+export const ENGLISH = {
+  all_plugins: 'All plugins',
+  cause_loader: 'The cause is probably DeckyReloaded itself.',
+  cause_plugin: 'Probably because of the plugin {{name}}.',
+  cause_plugin_off: 'The plugin {{name}} is already turned off, but the error is still there.',
+  cause_steam: 'The cause is probably Steam itself, not a plugin.',
+  channel: 'Channel: {{name}}',
+  check: 'Check',
+  checking: 'Checking for updates…',
+  confirm: 'Press again',
+  debug: 'Remote debugging and SSH',
+  debug_desc: 'For developers, until the next start.',
+  debug_on: 'On. Debugger: http://{{ip}}:8081, SSH: deck@{{ip}}',
+  debug_on_no_ip: 'On.',
+  details: 'Error details',
+  failed: 'That did not work: {{reason}}',
+  hint: 'If the error comes back, report it at github.com/DeckyReloaded/decky-reloaded/issues.',
+  loader: 'DeckyReloaded',
+  more: 'More options',
+  no_answer: 'DeckyReloaded does not answer.',
+  plugin: 'Plugin {{name}}',
+  plugin_desc: 'Uninstalling keeps its data.',
+  restart: 'Restart',
+  restart_steam: 'Restart Steam',
+  restarting_loader: 'Restarting DeckyReloaded…',
+  restarting_steam: 'Restarting Steam…',
+  retry: 'Try again',
+  save: 'Save report',
+  saved: 'Saved: {{path}}',
+  title: "Steam's interface stopped working",
+  turn_off: 'Turn off',
+  turn_off_name: 'Turn off {{name}}',
+  turn_on: 'Turn on',
+  turning_off: 'Turning off {{name}}…',
+  uninstall: 'Uninstall',
+  uninstalling: 'Uninstalling {{name}}…',
+  until_next_start: 'DeckyReloaded until the next start',
+  up_to_date: 'You have the newest version.',
+  update_to: 'Update to {{name}}',
+  updates: 'Updates',
+  updating: 'Updating… {{percent}}%',
+  working: 'One moment…',
+};
+
+export type CrashText = keyof typeof ENGLISH;
+
+export function fill(text: string, values: Record<string, string | number> = {}): string {
+  return text.replace(/{{(\w+)}}/g, (all, name) => String(values[name] ?? all));
+}

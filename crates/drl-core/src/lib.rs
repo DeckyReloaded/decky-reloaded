@@ -19,6 +19,7 @@ pub mod net;
 mod owners;
 pub mod plugins;
 mod refusals;
+mod report;
 pub mod requests;
 pub mod routes;
 pub mod safe_mode;

@@ -56,6 +56,9 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🔧 Changed
 
+- A new crash screen: it says in one sentence what failed and why, with one main button that fits the cause. Everything the old one could do
+  is under "More options"; uninstalling, turning everything off and SSH need a second press. It works with a gamepad, in English and Polish.
+- The crash screen can save a report with the error, the versions and the list of plugins to `~/homebrew/logs`. Nothing is sent.
 - The store fits six plugins on the screen instead of two. A plugin opens a window with its full description, repository, tags and
   the choice of a version. The button says "Update to …" or "Installed". Plugins without a picture show their first letter.
 - The store can be filtered by category. Search, sorting and the filter are in one line. The "About" tab describes DeckyReloaded's store.

@@ -12,7 +12,7 @@ use crate::supervisor::PluginStates;
 use crate::system::Task;
 use crate::updater::{Place, Updater};
 use crate::ws::reply;
-use crate::{filepicker, host_user, legacy, net, refusals, requests};
+use crate::{filepicker, host_user, legacy, net, refusals, report, requests};
 use drl_settings::Settings;
 use serde_json::{Map, Value};
 
@@ -231,6 +231,19 @@ impl Routes {
         match (route, args) {
             ("utilities/ping", []) => Some(Ok(Value::from("pong"))),
             ("drl/blocked_plugins", []) => Some(Ok(self.installer.blocklist.news())),
+            ("drl/save_report", [Value::String(time), Value::String(text)]) => {
+                let plugins = self.manager.call("loader/get_plugins", &[]);
+                let plugins = plugins.and_then(Result::ok).unwrap_or_default();
+                let logs = self.manager.home().join("logs");
+                let saved = report::save(&logs, time, text, &plugins);
+                Some(match saved {
+                    Ok(path) => Ok(path.to_string_lossy().into()),
+                    Err(e) => Err(RouteError {
+                        name: "OSError",
+                        message: e.to_string(),
+                    }),
+                })
+            }
             ("drl/plugin_states", []) => Some(Ok(self.manager.states.all())),
             ("utilities/get_user_info", []) => {
                 let user = host_user::name()?;

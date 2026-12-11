@@ -1,11 +1,13 @@
-import { joinClassNames, sleep } from '@decky/ui';
-import { FunctionComponent, useEffect, useReducer, useState } from 'react';
+import i18n from 'i18next';
+import { FC, ReactNode, useEffect, useRef, useState } from 'react';
 
 import { disablePlugin, uninstallPlugin } from '../plugin';
-import { VerInfo, doRestart, doShutdown } from '../updater';
+import { VerInfo, checkForUpdates, doRestart, doShutdown, doUpdate } from '../updater';
+import { CrashText, Direction, ENGLISH, crashKind, fill, mainActions, nextButton } from '../utils/crash-screen';
 import { ValveReactErrorInfo, getLikelyErrorSourceFromValveReactError } from '../utils/errors';
-import { useSetting } from '../utils/hooks/useSetting';
-import { UpdateBranch } from './settings/pages/general/BranchSelect';
+import { getSetting, setSetting } from '../utils/settings';
+
+// Plain HTML: @decky/ui and Steam's own parts may be what failed (docs/design/crash-screen.md).
 
 interface DeckyErrorBoundaryProps {
   error: ValveReactErrorInfo;
@@ -20,422 +22,374 @@ declare global {
   }
 }
 
-const classes = {
-  root: 'deckyErrorBoundary',
-  likelyOccurred: 'likely-occured-msg',
-  panel: 'panel-section',
-  panelHeader: 'panel-header',
-  trace: 'trace',
-  rowList: 'row-list',
-  rowItem: 'row-item',
-  buttonDescRow: 'button-description-row',
-  flexRowWGap: 'flex-row',
-  marginBottom: 'margin-bottom',
-  swipePrompt: 'swipe-prompt',
-};
+const startSSH = DeckyBackend.callable('utilities/start_ssh');
+const allowRemoteDebugging = DeckyBackend.callable('utilities/allow_remote_debugging');
 
-const vars = {
-  scrollBarwidth: '18px',
-  rootMarginLeft: '15px',
-  panelXPadding: '20px',
-};
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const CHANNELS = ['Stable', 'Pre-Release', 'Testing'];
+// Steam's numbers of the buttons that are taken; all others still do what they always do
+const PRESS = 1;
+const DIRECTIONS: Record<number, Direction> = { 9: 'up', 10: 'down', 11: 'left', 12: 'right' };
 
-export const startSSH = DeckyBackend.callable('utilities/start_ssh');
-export const starrCEFForwarding = DeckyBackend.callable('utilities/allow_remote_debugging');
+const css = `
+  *:has(> .drlCrash) { margin-top: var(--basicui-header-height); overflow-y: auto !important; background: #0e141b; }
+  .drlCrash { color: #dcdedf; font-size: 16px; line-height: 1.5; width: 100%; max-width: 860px; box-sizing: border-box; margin: 0 auto; padding: 32px 20px 60px; }
+  .drlCrash h1 { color: #fff; font-size: 24px; line-height: 1.3; margin: 0 0 4px; }
+  .drlCrash .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+  .drlCrash .main { margin: 24px 0; min-height: 44px; align-items: center; }
+  .drlCrash button { border: none; border-radius: 4px; padding: 10px 20px; min-height: 44px; background: #3d4450;
+    color: #fff; font: inherit; text-align: center; outline: none; }
+  .drlCrash button.first { background: #1a9fff; }
+  .drlCrash button.danger { background: #8c2f2f; }
+  .drlCrash button.focused { box-shadow: 0 0 0 2px #0e141b, 0 0 0 4px #fff; }
+  .drlCrash button.fold { display: flex; justify-content: space-between; width: 100%; background: #23262e; margin-top: 8px; }
+  .drlCrash .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+    background: #1b1d23; border-radius: 4px; padding: 8px 8px 8px 20px; margin-top: 4px; }
+  .drlCrash .row > :first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+  .drlCrash .small { color: #a7abb3; font-size: 13px; overflow-wrap: anywhere; }
+  .drlCrash .failure { color: #ff9c8a; margin-top: 8px; overflow-wrap: anywhere; }
+  .drlCrash .details { background: #1b1d23; border-radius: 4px; padding: 16px 20px; margin-top: 4px; }
+  .drlCrash pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font-size: 12px; margin: 12px 0; }
+`;
 
-function ipToString(ip: number) {
-  return [(ip >>> 24) & 255, (ip >>> 16) & 255, (ip >>> 8) & 255, (ip >>> 0) & 255].join('.');
+function text(key: CrashText, values?: Record<string, string | number>): string {
+  try {
+    const found = i18n.t(`CrashScreen.${key}`, { defaultValue: '', skipInterpolation: true }) as unknown;
+    if (typeof found === 'string' && found) return fill(found, values);
+  } catch {
+    // English then
+  }
+  return fill(ENGLISH[key], values);
 }
 
-// Intentionally not localized since we can't really trust React here
-const DeckyErrorBoundary: FunctionComponent<DeckyErrorBoundaryProps> = ({ error, identifier, reset }) => {
-  const [actionLog, addLogLine] = useReducer((log: string, line: string) => (log += '\n' + line), '');
-  const [actionsEnabled, setActionsEnabled] = useState<boolean>(true);
-  const [debugAllowed, setDebugAllowed] = useState<boolean>(true);
-  // Intentionally doesn't use DeckyState.
-  const [versionInfo, setVersionInfo] = useState<VerInfo>();
-  const [errorSource, wasCausedByPlugin, shouldReportToValve] = getLikelyErrorSourceFromValveReactError(error);
+/** The backend may be what failed: a call that is never answered must not leave the screen without buttons. */
+function answered<T>(call: Promise<T>, seconds = 20): Promise<T> {
+  const late = sleep(seconds * 1000).then(() => {
+    throw new Error(text('no_answer'));
+  });
+  return Promise.race([call, late]);
+}
+
+function address(): string | undefined {
+  const ip = window.SystemNetworkStore?.wirelessNetworkDevice?.ip4?.addresses?.[0]?.ip;
+  return ip && [24, 16, 8, 0].map((shift) => (ip >>> shift) & 255).join('.');
+}
+
+/** Two digits each, in the user's time: 2026-12-11 12.30.05 */
+function now(): string {
+  const local = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString();
+  return local.slice(0, 19).replace('T', ' ').replaceAll(':', '.');
+}
+
+const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, reset }) => {
+  const root = useRef<HTMLDivElement>(null);
+  const [source] = useState(() => getLikelyErrorSourceFromValveReactError(error));
+  const name = source[0];
+  // as it was when the screen came up: turning the plugin off must not change the screen under the user's finger
+  const [kind] = useState(() => crashKind(source, DeckyPluginLoader.hasPlugin(name)));
+  const isPlugin = source[1];
+
+  const [focused, setFocused] = useState<string>(() => mainActions(kind)[0]);
+  const [armed, setArmed] = useState<string | null>(null); // waits for a second press
+  const [doing, setDoing] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const [details, setDetails] = useState(false);
+  const [version, setVersion] = useState<string>();
+  const [channel, setChannel] = useState(0);
+  const [update, setUpdate] = useState<string | null>(null); // '': there is none
+  const [debugging, setDebugging] = useState<string | null>(null);
+  const [report, setReport] = useState<string | null>(null);
+
   useEffect(() => {
-    if (!shouldReportToValve) DeckyPluginLoader.errorBoundaryHook.temporarilyDisableReporting();
-    DeckyPluginLoader.updateVersion().then(setVersionInfo);
-  }, []);
+    if (!source[2]) DeckyPluginLoader.errorBoundaryHook.temporarilyDisableReporting();
+    DeckyPluginLoader.updateVersion()
+      .then((info) => setVersion(info?.current))
+      .catch(() => {});
+    getSetting<number>('branch', 0)
+      .then(setChannel)
+      .catch(() => {});
 
-  const [selectedBranch, setSelectedBranch] = useSetting<UpdateBranch>('branch', UpdateBranch.Stable);
-  const [isChecking, setIsChecking] = useState<boolean>(false);
-  const [updateProgress, setUpdateProgress] = useState<number>(-1);
-  const [versionToUpdateTo, setSetVersionToUpdateTo] = useState<string>('');
-
-  useEffect(() => {
-    const a = DeckyBackend.addEventListener('updater/update_download_percentage', (percentage) => {
-      setUpdateProgress(percentage);
-    });
-
-    const b = DeckyBackend.addEventListener('updater/finish_download', () => {
-      setUpdateProgress(-2);
-    });
-
+    const onProgress = (percent: number) => setDoing(text('updating', { percent }));
+    const onFinish = () => setDoing(text('restarting_loader'));
+    DeckyBackend.addEventListener('updater/update_download_percentage', onProgress);
+    DeckyBackend.addEventListener('updater/finish_download', onFinish);
     return () => {
-      DeckyBackend.removeEventListener('updater/update_download_percentage', a);
-      DeckyBackend.removeEventListener('updater/finish_download', b);
+      DeckyBackend.removeEventListener('updater/update_download_percentage', onProgress);
+      DeckyBackend.removeEventListener('updater/finish_download', onFinish);
     };
   }, []);
 
+  useEffect(() => {
+    if (!armed) return;
+    const timer = setTimeout(() => setArmed(null), 5000);
+    return () => clearTimeout(timer);
+  }, [armed]);
+
+  const at = useRef(focused);
+  at.current = focused;
+  useEffect(() => {
+    const controller = window.FocusNavController;
+    const onButton = (button: number, down: boolean): boolean => {
+      const element = root.current;
+      const direction = DIRECTIONS[button];
+      if (!element?.getClientRects().length || (button !== PRESS && !direction)) return false;
+      // the menus are windows of their own and work as always
+      const active = controller.GetActiveContext?.()?.m_rootWindow;
+      if (active && active !== element.ownerDocument.defaultView) return false;
+      if (!down) return true;
+      const buttons = [...element.querySelectorAll('button')];
+      if (buttons.length === 0) return true;
+      const index = buttons.findIndex((button) => button.dataset.id === at.current);
+      if (button === PRESS) {
+        if (index >= 0) buttons[index].click();
+        return true;
+      }
+      const boxes = buttons.map((button) => button.getBoundingClientRect());
+      const next = buttons[index < 0 ? 0 : nextButton(boxes, index, direction)];
+      setFocused(next.dataset.id!);
+      next.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return true;
+    };
+    try {
+      const taken = controller?.SetCatchAllGamepadInput?.(onButton);
+      return () => taken?.Unregister?.();
+    } catch (e) {
+      console.error('The crash screen has no gamepad', e); // touch works
+      return undefined;
+    }
+  }, []);
+
+  const run = async (what: string, action: () => Promise<unknown>) => {
+    setFailure(null);
+    setDoing(what);
+    try {
+      await action();
+    } catch (e) {
+      console.error('An action of the crash screen failed', e);
+      setFailure(text('failed', { reason: e instanceof Error ? e.message : String(e) }));
+    }
+    setDoing(null);
+  };
+
+  const restartSteam = async () => {
+    setDoing(text('restarting_steam'));
+    SteamClient.User.StartRestart(false);
+    await sleep(30_000); // the buttons come back if it does not
+  };
+  const restartLoader = async () => {
+    setDoing(text('restarting_loader'));
+    doRestart().catch(() => {}); // it ends before it answers
+    await sleep(3000);
+  };
+  const turnOff = () =>
+    run(text('turning_off', { name }), async () => {
+      await answered(disablePlugin(name));
+      await restartSteam();
+    });
+
+  const button = (
+    id: string,
+    label: string,
+    press: () => void,
+    { first, confirm }: { first?: boolean; confirm?: boolean } = {},
+  ): ReactNode => (
+    <button
+      key={id}
+      data-id={id}
+      className={[first && 'first', focused === id && 'focused', armed === id && 'danger'].filter(Boolean).join(' ')}
+      onClick={() => {
+        setFocused(id);
+        setArmed(confirm && armed !== id ? id : null);
+        if (!confirm || armed === id) press();
+      }}
+    >
+      {armed === id ? text('confirm') : label}
+    </button>
+  );
+  const fold = (id: string, label: string, open: boolean, setOpen: (open: boolean) => void) => (
+    <button
+      data-id={id}
+      className={`fold ${focused === id ? 'focused' : ''}`}
+      aria-expanded={open}
+      onClick={() => {
+        setFocused(id);
+        setOpen(!open);
+      }}
+    >
+      {label}
+      <span aria-hidden>{open ? '▴' : '▾'}</span>
+    </button>
+  );
+  const row = (label: string, desc: string | null, ...buttons: ReactNode[]) => (
+    <div className="row">
+      <div>
+        {label}
+        {desc && <div className="small">{desc}</div>}
+      </div>
+      <div className="buttons">{buttons}</div>
+    </div>
+  );
+
+  const actions = mainActions(kind);
+  const first = actions[0];
+  const main = {
+    retry: () => button('retry', text('retry'), reset, { first: first === 'retry' }),
+    restart_steam: () =>
+      button('restart_steam', text('restart_steam'), () => run('', restartSteam), { first: first === 'restart_steam' }),
+    turn_off: () => button('turn_off', text('turn_off_name', { name }), turnOff, { first: first === 'turn_off' }),
+  };
+  const stack = `${error.error?.stack ?? error.error}\n\nComponent stack:${error.info?.componentStack ?? ''}`;
+
   return (
     <>
-      <style>
-        {`
-          *:has(> .${classes.root}) {
-            margin-top: var(--basicui-header-height);
-            overflow: scroll !important;
-            background: #000;
-          }
-          *:has(> .${classes.root})::-webkit-scrollbar {
-            display: initial !important;
-            width: ${vars.scrollBarwidth};
-            height: 0px;
-          }
-          *:has(> .${classes.root})::-webkit-scrollbar-thumb {
-            background: #4349535e;
-          }
-          .${classes.root} {
-            color: #93929e;
-            font-size: 15px;
-            margin: 10px 0px 40px ${vars.rootMarginLeft};
-            overflow: visible;
-          }
-          .${classes.root} button,
-          .${classes.root} select {
-            border: none;
-            padding: 4px 16px !important;
-            background: #333;
-            color: #ddd;
-            font-size: 12px;
-            border-radius: 3px;
-            outline: none;
-            height: 28px;
-          }
-          .${classes.panel} {
-            background: #080808;
-            padding: 8px ${vars.panelXPadding};
-            border-radius: 3px;
-            /* box-shadow: 9px 9px 20px -5px rgb(0 0 0 / 89%); */
-          }
-          .${classes.panelHeader} {
-            font-size: 18px;
-            font-weight: bolder;
-            text-transform: uppercase;
-          }
-          .${classes.likelyOccurred} {
-            font-size: 22px;
-            font-weight: bold;
-            color: #588fb4;
-          }
-          .${classes.rowItem} {
-            position: relative;
-          }
-          .${classes.rowItem}:not(:last-child)::after {
-            content: '';
-            position: absolute;
-            bottom: -4.5px;
-            left: 5px;
-            right: 15px;
-            height: 0.5px;
-            background: #3c3c3c47;
-          }
-          .${classes.flexRowWGap},
-          .${classes.buttonDescRow},
-          .${classes.rowList},
-          .${classes.panel} {
-            display: flex;
-          }
-
-          .${classes.rowList},
-          .${classes.panel} {
-            flex-direction: column;
-          }
-          .${classes.flexRowWGap},
-          .${classes.rowList} {
-            gap: 8px;
-          }
-          .${classes.marginBottom} {
-            margin-bottom: 10px;
-          }
-          .${classes.buttonDescRow} {
-            justify-content: space-between;
-            align-items: center;
-          }
-
-          .${classes.swipePrompt} {
-            display: flex;
-            align-items: center;
-            text-align: center;
-            position: relative;
-            font-style: italic;
-            font-size: small;
-            margin: 16px 0;
-          }
-          .${classes.swipePrompt} span {
-            padding: 0 8px;
-            background-color: #000;
-            position: relative;
-            z-index: 1;
-          }
-          .${classes.swipePrompt}::before,
-          .${classes.swipePrompt}::after {
-            content: "";
-            flex-grow: 1;
-            border-bottom: 1px solid #474752;
-            top: 50%;
-          }
-          .${classes.swipePrompt}::before {
-            right: 50%;
-            margin-right: 8px;
-          }
-          .${classes.swipePrompt}::after {
-            left: 50%;
-            margin-left: 8px;
-          }
-        `}
-      </style>
-      <div className={classes.root}>
-        <div className={classes.marginBottom}>An error occurred while rendering this content.</div>
-        <pre className={joinClassNames(classes.marginBottom)} style={{ marginTop: '0px' }}>
-          <code>
-            {identifier && `Error Reference: ${identifier}`}
-            {versionInfo?.current && `\nDecky Version: ${versionInfo.current}${versionInfo.supported ? '' : '[U]'}`}
-          </code>
-        </pre>
-        <div className={joinClassNames(classes.likelyOccurred, classes.marginBottom)}>
-          This error likely occurred in {errorSource}.
-        </div>
-        {actionLog?.length > 0 && (
-          <pre>
-            <code>
-              Running actions...
-              {actionLog}
-            </code>
-          </pre>
-        )}
-        {actionsEnabled && (
-          <div className={classes.panel}>
-            <div className={classes.flexRowWGap} style={{ alignItems: 'center', marginBottom: '8px' }}>
-              <div className={classes.panelHeader}>Actions</div>
-              <div style={{ fontSize: 'small', fontStyle: 'italic' }}>
-                Use the touch screen. Solutions are listed in the recommended order. If you are still experiencing
-                issues, please report them at github.com/DeckyReloaded/decky-reloaded/issues.
-              </div>
-            </div>
-            <div className={classes.rowList}>
-              <div className={joinClassNames(classes.rowItem, classes.buttonDescRow)}>
-                Retry the action or restart
-                <div className={classes.flexRowWGap}>
-                  <button onClick={reset}>Retry</button>
-                  <button
-                    onClick={() => {
-                      addLogLine('Restarting Steam...');
-                      SteamClient.User.StartRestart(false);
-                    }}
-                  >
-                    Restart Steam
-                  </button>
-                  <button
-                    onClick={async () => {
-                      setActionsEnabled(false);
-                      addLogLine('Restarting Decky...');
-                      doRestart();
-                      await sleep(2000);
-                      addLogLine('Reloading UI...');
-                    }}
-                  >
-                    Restart Decky
-                  </button>
-                </div>
-              </div>
-              {wasCausedByPlugin && (
-                <div className={joinClassNames(classes.rowItem, classes.buttonDescRow)}>
-                  Disable or uninstall the suspected plugin
-                  <div className={classes.flexRowWGap}>
-                    <button
-                      onClick={async () => {
-                        setActionsEnabled(false);
-                        addLogLine(`Disabling ${errorSource}...`);
-                        await disablePlugin(errorSource);
-                        await sleep(1000);
-                        addLogLine('Restarting Decky...');
-                        doRestart();
-                        await sleep(2000);
-                        addLogLine('Restarting Steam...');
-                        await sleep(500);
-                        SteamClient.User.StartRestart(false);
-                      }}
-                    >
-                      Disable {errorSource}
-                    </button>
-                    <button
-                      onClick={async () => {
-                        setActionsEnabled(false);
-                        addLogLine(`Uninstalling ${errorSource}...`);
-                        await uninstallPlugin(errorSource);
-                        await DeckyPluginLoader.frozenPluginsService.invalidate();
-                        await DeckyPluginLoader.hiddenPluginsService.invalidate();
-                        await sleep(1000);
-                        addLogLine('Restarting Decky...');
-                        doRestart();
-                        await sleep(2000);
-                        addLogLine('Restarting Steam...');
-                        await sleep(500);
-                        SteamClient.User.StartRestart(false);
-                      }}
-                    >
-                      Uninstall {errorSource}
-                    </button>
-                  </div>
-                </div>
-              )}
-              <div className={joinClassNames(classes.rowItem, classes.buttonDescRow)}>
-                Disable all plugins
-                <button
-                  onClick={async () => {
-                    setActionsEnabled(false);
-                    addLogLine(`Disabling plugins...`);
-                    await DeckyBackend.call('utilities/set_all_plugins_disabled');
-                    await sleep(1000);
-                    addLogLine('Restarting Decky...');
-                    doRestart();
-                    await sleep(2000);
-                    addLogLine('Restarting Steam...');
-                    await sleep(500);
-                    SteamClient.User.StartRestart(false);
-                  }}
-                >
-                  Disable All Plugins
-                </button>
-              </div>
-              {
-                <div className={joinClassNames(classes.rowItem, classes.buttonDescRow)}>
-                  {updateProgress > -1
-                    ? 'Update in progress... ' + updateProgress + '%'
-                    : updateProgress == -2
-                      ? 'Update complete. Restarting...'
-                      : 'Check for Decky updates'}
-                  {
-                    <div className={classes.flexRowWGap}>
-                      {updateProgress == -1 && (
-                        <>
-                          <select
-                            onChange={async (e) => {
-                              const branch = parseInt(e.target.value);
-                              setSelectedBranch(branch);
-                              setSetVersionToUpdateTo('');
-                            }}
-                          >
-                            <option value="0" selected={selectedBranch == UpdateBranch.Stable}>
-                              Stable
-                            </option>
-                            <option value="1" selected={selectedBranch == UpdateBranch.Prerelease}>
-                              Pre-Release
-                            </option>
-                            <option value="2" selected={selectedBranch == UpdateBranch.Testing}>
-                              Testing
-                            </option>
-                          </select>
-                          <button
-                            disabled={updateProgress != -1 || isChecking}
-                            onClick={async () => {
-                              if (versionToUpdateTo == '') {
-                                setIsChecking(true);
-                                const versionInfo = (await DeckyBackend.callable(
-                                  'updater/check_for_updates',
-                                )()) as unknown as VerInfo;
-                                setIsChecking(false);
-                                if (versionInfo?.remote && versionInfo?.remote?.tag_name != versionInfo?.current) {
-                                  setSetVersionToUpdateTo(versionInfo.remote.tag_name);
-                                } else {
-                                  setSetVersionToUpdateTo('');
-                                }
-                              } else {
-                                setUpdateProgress(0);
-                                DeckyBackend.callable('updater/do_update')().catch(() => setUpdateProgress(-1));
-                              }
-                            }}
-                          >
-                            {' '}
-                            {isChecking
-                              ? 'Checking for updates...'
-                              : versionToUpdateTo != ''
-                                ? 'Update to ' + versionToUpdateTo
-                                : 'Check for updates'}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  }
-                </div>
-              }
-              <div className={joinClassNames(classes.rowItem, classes.buttonDescRow)}>
-                Disable Decky until next boot
-                <button
-                  onClick={async () => {
-                    setActionsEnabled(false);
-                    addLogLine('Stopping Decky...');
-                    doShutdown();
-                    await sleep(5000);
-                    addLogLine('Restarting Steam...');
-                    SteamClient.User.StartRestart(false);
-                  }}
-                >
-                  Disable Decky
-                </button>
-              </div>
-              {debugAllowed && (
-                <div className={joinClassNames(classes.rowItem, classes.buttonDescRow)}>
-                  Enable remote debugging and SSH until next boot (for developers)
-                  <button
-                    onClick={async () => {
-                      setDebugAllowed(false);
-                      addLogLine('Enabling CEF debugger forwarding...');
-                      await starrCEFForwarding();
-                      addLogLine('Enabling SSH...');
-                      await startSSH();
-                      addLogLine('Ready for debugging!');
-                      if (window?.SystemNetworkStore?.wirelessNetworkDevice?.ip4?.addresses?.[0]?.ip) {
-                        const ip = ipToString(window.SystemNetworkStore.wirelessNetworkDevice.ip4.addresses[0].ip);
-                        addLogLine(`CEF Debugger: http://${ip}:8081`);
-                        addLogLine(`SSH: deck@${ip}`);
-                      }
-                    }}
-                  >
-                    Enable
-                  </button>
-                </div>
-              )}
-            </div>
+      <style>{css}</style>
+      <div className="drlCrash" ref={root}>
+        <h1>{text('title')}</h1>
+        <div>{text(`cause_${kind}`, { name })}</div>
+        {failure && (
+          <div role="alert" className="failure">
+            {failure}
           </div>
         )}
-        {actionsEnabled && (
-          <div className={classes.swipePrompt}>
-            <span>Swipe to scroll</span>
+        {doing !== null ? (
+          <div role="status" className="main">
+            {doing || text('working')}
           </div>
+        ) : (
+          <>
+            <div className="buttons main">{actions.map((action) => main[action]())}</div>
+            {fold('more', text('more'), more, setMore)}
+            {more && (
+              <>
+                {row(
+                  text('loader'),
+                  null,
+                  button('restart_loader', text('restart'), () => run('', restartLoader)),
+                )}
+                {isPlugin &&
+                  row(
+                    text('plugin', { name }),
+                    text('plugin_desc'),
+                    button(
+                      'uninstall',
+                      text('uninstall'),
+                      () =>
+                        run(text('uninstalling', { name }), async () => {
+                          await answered(uninstallPlugin(name), 60);
+                          await DeckyPluginLoader.frozenPluginsService.invalidate();
+                          await DeckyPluginLoader.hiddenPluginsService.invalidate();
+                          await restartSteam();
+                        }),
+                      { confirm: true },
+                    ),
+                  )}
+                {row(
+                  text('all_plugins'),
+                  null,
+                  button(
+                    'all_off',
+                    text('turn_off'),
+                    () =>
+                      run(text('turning_off', { name: text('all_plugins') }), async () => {
+                        await answered(DeckyBackend.call('utilities/set_all_plugins_disabled'));
+                        await restartLoader();
+                        await restartSteam();
+                      }),
+                    { confirm: true },
+                  ),
+                )}
+                {row(
+                  text('updates'),
+                  update === '' ? text('up_to_date') : null,
+                  button('channel', text('channel', { name: CHANNELS[channel] ?? channel }), () => {
+                    const next = (channel + 1) % CHANNELS.length;
+                    setChannel(next);
+                    setUpdate(null);
+                    setSetting('branch', next).catch((e) => setFailure(text('failed', { reason: String(e) })));
+                  }),
+                  update
+                    ? button('update', text('update_to', { name: update }), () =>
+                        run(text('updating', { percent: 0 }), async () => {
+                          await doUpdate();
+                          await sleep(30_000);
+                        }),
+                      )
+                    : button('update', text('check'), () =>
+                        run(text('checking'), async () => {
+                          const info: VerInfo = await answered(checkForUpdates(), 60);
+                          const newest = info?.remote?.tag_name;
+                          setUpdate(newest && newest !== info.current ? newest : '');
+                        }),
+                      ),
+                )}
+                {row(
+                  text('until_next_start'),
+                  null,
+                  button(
+                    'loader_off',
+                    text('turn_off'),
+                    () =>
+                      run(text('turning_off', { name: text('loader') }), async () => {
+                        doShutdown().catch(() => {}); // it ends before it answers
+                        await sleep(5000);
+                        await restartSteam();
+                      }),
+                    { confirm: true },
+                  ),
+                )}
+                {row(
+                  text('debug'),
+                  debugging ?? text('debug_desc'),
+                  !debugging &&
+                    button(
+                      'debug',
+                      text('turn_on'),
+                      () =>
+                        run('', async () => {
+                          await answered(allowRemoteDebugging());
+                          await answered(startSSH());
+                          const ip = address();
+                          setDebugging(ip ? text('debug_on', { ip }) : text('debug_on_no_ip'));
+                        }),
+                      { confirm: true },
+                    ),
+                )}
+              </>
+            )}
+            {fold('details', text('details'), details, setDetails)}
+            {details && (
+              <div className="details">
+                <div className="small">
+                  {[version && `DeckyReloaded ${version}`, identifier].filter(Boolean).join(' · ')}
+                </div>
+                <pre>{stack}</pre>
+                {report ? (
+                  <div className="small">{text('saved', { path: report })}</div>
+                ) : (
+                  button('save', text('save'), () =>
+                    run('', async () => {
+                      const content = `DeckyReloaded ${version ?? '?'}\nReference: ${identifier}\nLikely cause: ${name}\n\n${stack}`;
+                      setFocused('details'); // the button goes away
+                      setReport(
+                        await answered(
+                          DeckyBackend.call<[string, string], string>(
+                            'drl/save_report',
+                            now(),
+                            content.slice(0, 60_000),
+                          ),
+                        ),
+                      );
+                    }),
+                  )
+                )}
+                <div className="small" style={{ marginTop: '12px' }}>
+                  {text('hint')}
+                </div>
+              </div>
+            )}
+          </>
         )}
-        <div className={classes.panel}>
-          <div className={classes.panelHeader}>Trace</div>
-          <pre
-            style={{
-              margin: `8px calc(-1 * ${vars.panelXPadding})`,
-              userSelect: 'auto',
-              overflowX: 'scroll',
-              padding: `0px ${vars.panelXPadding}`,
-              maskImage: `linear-gradient(to right, transparent, black ${vars.panelXPadding}, black calc(100% - ${vars.panelXPadding}), transparent)`,
-            }}
-          >
-            <code>
-              {error.error.stack}
-              {'\n\n'}
-              Component Stack:
-              {error.info.componentStack}
-            </code>
-          </pre>
-        </div>
       </div>
     </>
   );

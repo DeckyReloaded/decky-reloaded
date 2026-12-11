@@ -89,7 +89,10 @@ interface Window {
         position: absolute;
         top: 0;
         left: 0;
-        backdrop-filter: blur(8px) brightness(40%);
+        background: #0e141b;
+        color: #dcdedf;
+        font-size: 16px;
+        line-height: 1.5;
       }
       .fallbackDeckyIcon {
         width: 96px;
@@ -102,9 +105,9 @@ interface Window {
       <style>${fallbackCSS}</style>
       ${fallbackIcon}
       <span class="fallbackText">
-        <b>A crash loop has been detected and DeckyReloaded has been disabled for this boot.</b>
+        <b style="font-size: 24px; color: #fff">Steam crashed several times in a row</b>
         <br>
-        <i>Steam will restart in 10 seconds...</i>
+        DeckyReloaded is off until the next start. Steam restarts in 10 seconds.
       </span>
     `;
 

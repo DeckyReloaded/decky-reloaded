@@ -274,9 +274,10 @@ impl Updater {
         identity: &Identity,
         place: &Place,
     ) -> Result<Value, String> {
+        // first: Decky's testing channel becomes stable also when GitHub cannot be reached
+        let prereleases = self.wants_prereleases(&identity.version)?;
         let url = format!("{}/repos/{}/releases", place.api, identity.repo);
         let releases = get_json(&self.github, client, &url).await?;
-        let prereleases = self.wants_prereleases(&identity.version)?;
         let releases = releases.as_array().ok_or("GitHub sent no list")?;
         let all: Vec<Value> = releases
             .iter()

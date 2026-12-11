@@ -4,8 +4,7 @@
 //! - the file is created empty when missing and read on open;
 //! - an unreadable file gives empty settings; other than in Decky, the next write keeps it as `<name>.json.broken`;
 //! - every `set` rewrites the whole file like Python's `json.dump(indent=4, ensure_ascii=False)`, byte for byte,
-//!   keeping key order;
-//! - `*.json` files lying in the Homebrew root are moved into the settings directory.
+//!   keeping key order.
 
 use std::fs;
 use std::io::{self, Write};
@@ -119,29 +118,6 @@ fn parse(bytes: &[u8]) -> Result<Map<String, Value>, String> {
         // until a real file like that shows up.
         other => Err(format!("expected an object, found {other}")),
     }
-}
-
-/// Moves every `*.json` file from the Homebrew root into the settings directory (Decky's old layout).
-pub fn migrate_root_json(homebrew: &Path, settings_dir: &Path) -> io::Result<()> {
-    fs::create_dir_all(settings_dir)?;
-    for entry in fs::read_dir(homebrew)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        if name.to_string_lossy().ends_with(".json") {
-            fs::rename(entry.path(), settings_dir.join(name))?;
-        }
-    }
-    Ok(())
-}
-
-/// Gives `dir` to `uid:gid` when it belongs to someone else (Decky does this for the settings directory).
-#[cfg(unix)]
-pub fn ensure_owner(dir: &Path, uid: u32, gid: u32) -> io::Result<()> {
-    use std::os::unix::fs::MetadataExt;
-    if fs::metadata(dir)?.uid() != uid {
-        std::os::unix::fs::chown(dir, Some(uid), Some(gid))?;
-    }
-    Ok(())
 }
 
 /// Serializes like Python's `json.dump(value, indent=4, ensure_ascii=False)`.

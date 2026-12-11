@@ -33,7 +33,6 @@
             "desc": "Je i sigurt që don ta instalojsh {{artifact}} {{version}}?",
             "title": "Instalo {{artifact}}"
         },
-        "no_hash": "Ky shtesë nuk ka hash, ti e instalon me rrezikun tuaj.",
         "reinstall": {
             "button_idle": "Riinstalo",
             "button_processing": "Riinstalohet",
@@ -76,8 +75,6 @@
         "third_party_plugins": {
             "button_install": "Instalo",
             "button_zip": "Kërko",
-            "header": "Shtesa të Huaj",
-            "label_desc": "URL",
             "label_url": "Instalo Shtes Nga URL",
             "label_zip": "Instalo Shtes Nga ZIP"
         }
@@ -106,16 +103,6 @@
         },
         "store_tabs": {
             "title": "Kërko"
-        }
-    },
-    "StoreSelect": {
-        "store_channel": {
-            "label": "Kanali Dyqanit"
-        }
-    },
-    "Updater": {
-        "updates": {
-            "cur_version": "Versioni e tanishëme: {{ver}}"
         }
     }
 }

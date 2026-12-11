@@ -84,7 +84,6 @@
             "desc": "Haluatko varmasti asentaa {{artifact}} {{version}}?",
             "title": "Asenna {{artifact}}"
         },
-        "no_hash": "Tällä laajennuksella ei ole hashia, asennat sen omalla vastuullasi.",
         "reinstall": {
             "button_idle": "Uudelleenasenna",
             "button_processing": "Uudelleenasennetaan",
@@ -119,7 +118,6 @@
         "error": "Virhe",
         "plugin_error_uninstall": "{{name}} lataaminen aiheutti yllä olevan poikkeuksen. Tämä tarkoittaa yleensä sitä, että laajennus vaatii päivityksen uudelle SteamUI-versiolle. Tarkista, onko päivitystä saatavilla, tai harkitse laajennuksen poistoa DeckyReloaded-asetuksista, laajennukset-osiosta.",
         "plugin_load_error": {
-            "message": "Virhe ladattaessa {{name}}-laajennusta",
             "toast": "Virhe ladattaessa {{name}}"
         },
         "plugin_uninstall": {
@@ -155,8 +153,6 @@
         "third_party_plugins": {
             "button_install": "Asenna",
             "button_zip": "Selaa",
-            "header": "Kolmannen osapuolen laajennukset",
-            "label_desc": "URL-osoite",
             "label_url": "Asenna laajennus URL-osoitteesta",
             "label_zip": "Asenna laajennus ZIP-tiedostosta"
         },
@@ -209,18 +205,6 @@
             "title": "Selaa"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "Mukautettu myymälä",
-            "url_label": "URL-osoite"
-        },
-        "store_channel": {
-            "custom": "Mukautettu",
-            "default": "Oletus",
-            "label": "Myymäläkanava",
-            "testing": "Testaus"
-        }
-    },
     "TitleView": {
         "decky_store_desc": "Avaa DeckyReloaded-myymälä",
         "settings_desc": "Avaa DeckyReloaded-asetukset"
@@ -232,7 +216,6 @@
         "updates": {
             "check_button": "Tarkista päivitykset",
             "checking": "Tarkistetaan",
-            "cur_version": "Nykyinen versio: {{ver}}",
             "install_button": "Asenna päivitys",
             "label": "Päivitykset",
             "lat_version": "Ajan tasalla: versio {{ver}}",

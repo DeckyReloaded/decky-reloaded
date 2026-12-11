@@ -88,7 +88,6 @@
             "desc": "Você tem certeza que deseja instalar {{artifact}} {{version}}?",
             "title": "Instalar {{artifact}}"
         },
-        "no_hash": "Este plugin não tem um hash, você o está instalando por sua conta em risco.",
         "reinstall": {
             "button_idle": "Reinstalar",
             "button_processing": "Reinstalando",
@@ -126,7 +125,6 @@
         "error": "Erro",
         "plugin_error_uninstall": "Um erro aconteceu ao carregar {{name}}, como mostrado acima. Isso normalmente significa que o plugin precisa de uma atualização para a nova versão do SteamUI. Confira se existe uma atualização ou avalie a remoção do plugin nas configurações do DeckyReloaded, na sessão de plugins.",
         "plugin_load_error": {
-            "message": "Erro ao carregar o plugin {{name}}",
             "toast": "Erro ao carregar {{name}}"
         },
         "plugin_uninstall": {
@@ -164,8 +162,6 @@
         "third_party_plugins": {
             "button_install": "Instalar",
             "button_zip": "Navegar",
-            "header": "Plugins de terceiros",
-            "label_desc": "URL",
             "label_url": "Instalar Plugin a partir da URL",
             "label_zip": "Instalar Plugin a partir de um arquivo ZIP"
         },
@@ -232,18 +228,6 @@
             "title": "Navegar"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "Loja Personalizada",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "Personalizada",
-            "default": "Padrão",
-            "label": "Canal da Loja",
-            "testing": "Em Teste"
-        }
-    },
     "Testing": {
         "download": "Download",
         "error": "Erro ao instalar PR",
@@ -262,7 +246,6 @@
         "updates": {
             "check_button": "Buscar Atualizações",
             "checking": "Buscando",
-            "cur_version": "Versão atual: {{ver}}",
             "install_button": "Instalar Atualização",
             "label": "Atualizações",
             "lat_version": "Atualizado: rodando {{ver}}",

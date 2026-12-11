@@ -262,7 +262,6 @@
             "desc": "Zainstalować {{artifact}} {{version}}?",
             "title": "Zainstaluj {{artifact}}"
         },
-        "not_installed": "(nie zainstalowano)",
         "overwrite": {
             "button_idle": "Nadpisz",
             "button_processing": "Nadpisywanie",
@@ -343,7 +342,6 @@
         "plugin_error_uninstall": "Ładowanie {{name}} spowodowało wyjątek, jak pokazano powyżej. Zwykle oznacza to, że plugin wymaga aktualizacji do nowej wersji SteamUI. Sprawdź, czy aktualizacja jest obecna lub rozważ usunięcie go w ustawieniach DeckyReloaded, w sekcji Pluginy.",
         "plugin_install_error": "Instalacja nie powiodła się",
         "plugin_load_error": {
-            "message": "Błąd ładowania pluginu {{name}}",
             "toast": "Błąd ładowania {{name}}"
         },
         "plugin_memory": {
@@ -494,16 +492,6 @@
         "category": {
             "all": "Wszystkie",
             "label": "Kategoria",
-            "names": {
-                "Controllers": "Kontrolery",
-                "Customization": "Wygląd",
-                "Frame Generation": "Generowanie klatek",
-                "Game Libraries": "Biblioteki gier",
-                "Launch Options": "Opcje uruchamiania",
-                "Mod Managers": "Menedżery modów",
-                "Performance": "Wydajność",
-                "Utilities": "Narzędzia"
-            },
             "other": "Inne"
         },
         "download_progress_info": {
@@ -518,8 +506,7 @@
         },
         "errors": {
             "load_failed": "Nie udało się wczytać listy pluginów. Spróbuj ponownie.",
-            "source_failed": "Nie udało się wczytać: {{source}}.",
-            "update_required": "Zaktualizuj DeckyReloaded, żeby korzystać z listy pluginów."
+            "source_failed": "Nie udało się wczytać: {{source}}."
         },
         "nothing_found": "Żaden plugin nie pasuje. Spróbuj innego słowa albo kategorii.",
         "retry": "Spróbuj ponownie",
@@ -539,18 +526,6 @@
             "downloads_asce": "Najmniej pobrań",
             "downloads_desc": "Najwięcej pobrań",
             "title": "Przeglądaj"
-        }
-    },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "Niestandardowy sklep",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "Niestandardowy",
-            "default": "Domyślny",
-            "label": "Kanał sklepu",
-            "testing": "Testowy"
         }
     },
     "Testing": {
@@ -583,7 +558,6 @@
         "updates": {
             "check_button": "Sprawdź aktualizacje",
             "checking": "Sprawdzanie",
-            "cur_version": "Aktualna wersja: {{ver}}",
             "install_button": "Zainstaluj aktualizację",
             "label": "Aktualizacje",
             "lat_version": "Aktualizacje zainstalowane. Aktualna wersja: {{ver}}",

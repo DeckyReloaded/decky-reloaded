@@ -106,8 +106,6 @@
             "desc": "Sei sicuro di voler installare {{artifact}} {{version}}?",
             "title": "Installa {{artifact}}"
         },
-        "no_hash": "Questo plugin non ha un hash associato, lo stai installando a tuo rischio e pericolo.",
-        "not_installed": "(non installato)",
         "overwrite": {
             "button_idle": "Sovrascrivi",
             "button_processing": "Sovrascrivendo",
@@ -151,7 +149,6 @@
         "error": "Errore",
         "plugin_error_uninstall": "Il plugin {{name}} ha causato un'eccezione che è descritta sopra. Questo tipicamente significa che il plugin deve essere aggiornato per funzionare sulla nuova versione di SteamUI. Controlla se è disponibile un aggiornamento o valutane la rimozione andando nelle impostazioni di DeckyReloaded nella sezione Plugins.",
         "plugin_load_error": {
-            "message": "Errore caricando il plugin {{name}}",
             "toast": "Errore caricando {{name}}"
         },
         "plugin_uninstall": {
@@ -189,8 +186,6 @@
         "third_party_plugins": {
             "button_install": "Installa",
             "button_zip": "Seleziona",
-            "header": "Plugin di terze parti",
-            "label_desc": "URL",
             "label_url": "Installa plugin da un'indirizzo web",
             "label_zip": "Installa plugin da un file ZIP"
         },
@@ -258,18 +253,6 @@
             "title": "Sfoglia"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "Negozio custom",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "Personalizzato",
-            "default": "Default",
-            "label": "Canale del negozio",
-            "testing": "In prova"
-        }
-    },
     "Testing": {
         "download": "Scarica",
         "error": "Errore durante l'installazione della PR",
@@ -288,7 +271,6 @@
         "updates": {
             "check_button": "Cerca aggiornamenti",
             "checking": "Controllando",
-            "cur_version": "Versione attuale: {{ver}}",
             "install_button": "Installa aggiornamento",
             "label": "Aggiornamenti",
             "lat_version": "Aggiornato. Eseguendo {{ver}}",

@@ -100,8 +100,6 @@
             "desc": "Är du säker på att du vill installera {{artifact}} {{version}}?",
             "title": "Installera {{artifact}}"
         },
-        "no_hash": "Denna insticksmodul har inte någon kontrollsumma. Du installerar den på egen risk.",
-        "not_installed": "(inte installerad)",
         "overwrite": {
             "button_idle": "Skriv över",
             "button_processing": "Skriver över",
@@ -144,7 +142,6 @@
         "error": "Fel",
         "plugin_error_uninstall": "Inläsning av {{name}} orsakade ett undantag som visas nedan. Detta betyder oftast att insticksmodulen kräver en uppdatering för den nya versionen av SteamUI. Kontrollera om en uppdatering finns eller fundera på att ta bort den i DeckyReloaded-inställningarna, under insticksmoduler.",
         "plugin_load_error": {
-            "message": "Fel vid inläsning av insticksmodulen {{name}}",
             "toast": "Fel vid inläsning {{name}}"
         },
         "plugin_uninstall": {
@@ -180,8 +177,6 @@
         "third_party_plugins": {
             "button_install": "Installera",
             "button_zip": "Bläddra",
-            "header": "Insticksmoduler från tredjepart",
-            "label_desc": "URL",
             "label_url": "Installera insticksmodul från URL",
             "label_zip": "Installera insticksmodul från ZIP-fil"
         },
@@ -249,18 +244,6 @@
             "title": "Bläddra"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "Anpassad affär",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "Anpassad",
-            "default": "Standard",
-            "label": "Affärskanal",
-            "testing": "Testning"
-        }
-    },
     "Testing": {
         "download": "Hämta",
         "error": "Fel vid installation av PR",
@@ -279,7 +262,6 @@
         "updates": {
             "check_button": "Leta efter uppdateringar",
             "checking": "Letar",
-            "cur_version": "Aktuell version: {{ver}}",
             "install_button": "Installera uppdatering",
             "label": "Uppdateringar",
             "lat_version": "Uppdaterad: kör {{ver}}",

@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use drl_settings::{Settings, Value, migrate_root_json, to_python_json};
+use drl_settings::{Settings, Value, to_python_json};
 
 const PYTHON_DUMP: &[u8] = include_bytes!("fixtures/python_dump.json");
 const COMPACT_INPUT: &[u8] = include_bytes!("fixtures/compact_input.json");
@@ -96,15 +96,4 @@ fn a_file_being_written_is_not_taken_for_an_empty_one() {
     let settings = Settings::open(&dir, "loader").unwrap();
     writing.join().unwrap();
     assert_eq!(settings.get("store"), Some(&Value::from(2)));
-}
-
-#[test]
-fn moves_json_files_from_the_homebrew_root() {
-    let home = temp_dir("migrate");
-    fs::write(home.join("loader.json"), b"{}").unwrap();
-    fs::write(home.join("notes.txt"), b"x").unwrap();
-    migrate_root_json(&home, &home.join("settings")).unwrap();
-    assert!(home.join("settings/loader.json").exists());
-    assert!(!home.join("loader.json").exists());
-    assert!(home.join("notes.txt").exists());
 }

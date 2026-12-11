@@ -106,8 +106,6 @@
             "desc": "Вы уверены, что хотите установить {{artifact}} {{version}}?",
             "title": "Установить {{artifact}}"
         },
-        "no_hash": "У данного плагина отсутствует хэш, устанавливайте на свой страх и риск.",
-        "not_installed": "(не установлено)",
         "overwrite": {
             "button_idle": "Перезаписать",
             "button_processing": "Перезаписывание",
@@ -151,7 +149,6 @@
         "error": "Ошибка",
         "plugin_error_uninstall": "Загрузка {{name}} вызвала исключение, указанное выше. Обычно это означает, что плагин требует обновления для новой версии SteamUI. Проверьте наличие обновления или попробуйте его удалить в настройках DeckyReloaded, в разделе Плагины.",
         "plugin_load_error": {
-            "message": "Ошибка загрузки плагина {{name}}",
             "toast": "Ошибка загрузки {{name}}"
         },
         "plugin_uninstall": {
@@ -189,8 +186,6 @@
         "third_party_plugins": {
             "button_install": "Установить",
             "button_zip": "Обзор",
-            "header": "Сторонние плагины",
-            "label_desc": "Ссылка",
             "label_url": "Установить плагин из URL",
             "label_zip": "Установить плагин из ZIP файла"
         },
@@ -258,18 +253,6 @@
             "title": "Обзор"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "Сторонний магазин",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "Сторонний",
-            "default": "По-умолчанию",
-            "label": "Канал магазина",
-            "testing": "Тестовый"
-        }
-    },
     "Testing": {
         "download": "Загрузить",
         "error": "Ошибка при установке PR",
@@ -288,7 +271,6 @@
         "updates": {
             "check_button": "Проверить обновления",
             "checking": "Проверка",
-            "cur_version": "Текущая версия: {{ver}}",
             "install_button": "Установить обновление",
             "label": "Обновления",
             "lat_version": "Обновлено: версия {{ver}}",

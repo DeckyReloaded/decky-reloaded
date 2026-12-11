@@ -88,7 +88,6 @@
             "desc": "De certeza que queres instalar {{artifact}} {{version}}?",
             "title": "Instalar {{artifact}}"
         },
-        "no_hash": "Este plugin não tem uma hash, estás a instalá-lo por tua conta e risco.",
         "reinstall": {
             "button_idle": "Reinstalar",
             "button_processing": "Reinstalação em curso",
@@ -126,7 +125,6 @@
         "error": "Erro",
         "plugin_error_uninstall": "Ao carregar {{name}}, ocorreu uma exceção, como pode ser verificado acima. Pode ter sido porque o plugin requer a última versão do SteamUI. Verifica se há uma atualização disponível ou desinstala o plugin nas definições do DeckyReloaded.",
         "plugin_load_error": {
-            "message": "Erro ao carregar o plugin {{name}}",
             "toast": "Erro ao carregar {{name}}"
         },
         "plugin_uninstall": {
@@ -164,8 +162,6 @@
         "third_party_plugins": {
             "button_install": "Instalar",
             "button_zip": "Navegar",
-            "header": "Plugins de terceiros",
-            "label_desc": "URL",
             "label_url": "Instalar plugin a partir de um URL",
             "label_zip": "Instalar plugin a partir de um ficheiro ZIP"
         },
@@ -232,18 +228,6 @@
             "title": "Navegar"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "Loja personalizada",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "Personalizada",
-            "default": "Padrão",
-            "label": "Canal da loja",
-            "testing": "Em testes"
-        }
-    },
     "Testing": {
         "download": "Transferir",
         "error": "Erro ao instalar PR",
@@ -262,7 +246,6 @@
         "updates": {
             "check_button": "Procurar atualizações",
             "checking": "A verificar atualizações",
-            "cur_version": "Versão atual: {{ver}}",
             "install_button": "Instalar Atualização",
             "label": "Atualizações",
             "lat_version": "Atualizado: a executar {{ver}}",

@@ -106,8 +106,6 @@
             "desc": "Sigur vreți să instalați {{artifact}} {{version}}?",
             "title": "Instalați {{artifact}}"
         },
-        "no_hash": "Acest plugin nu are hash, îl instalați pe propriul risc.",
-        "not_installed": "(neinstalat)",
         "overwrite": {
             "button_idle": "Suprascriere",
             "button_processing": "Suprascriere",
@@ -151,7 +149,6 @@
         "error": "Eroare",
         "plugin_error_uninstall": "Încărcarea pluginului {{name}} a cauzat o excepție, așa cum se arată mai sus. Aceasta înseamnă de obicei că pluginul necesită o actualizare pentru noua versiune de SteamUI. Verificați dacă există o actualizare sau evaluați eliminarea acesteia în setările DeckyReloaded, în secțiunea Plugin-uri.",
         "plugin_load_error": {
-            "message": "Eroare la încărcarea pluginului {{name}}",
             "toast": "Eroare la încărcarea {{name}}"
         },
         "plugin_uninstall": {
@@ -189,8 +186,6 @@
         "third_party_plugins": {
             "button_install": "Instalați",
             "button_zip": "Răsfoiți",
-            "header": "Pluginuri terțe",
-            "label_desc": "URL",
             "label_url": "Instalați pluginul de la URL",
             "label_zip": "Instalați pluginul din fișierul ZIP"
         },
@@ -258,18 +253,6 @@
             "title": "Răsfoiți"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "Magazin personalizat",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "Personalizat",
-            "default": "Standard",
-            "label": "Canalul Magazinului",
-            "testing": "Testare"
-        }
-    },
     "Testing": {
         "download": "Descărcare",
         "error": "Eroare la instalarea PR-ului",
@@ -288,7 +271,6 @@
         "updates": {
             "check_button": "Verificare pentru actualizări",
             "checking": "Verificare",
-            "cur_version": "Versiunea curentă: {{ver}}",
             "install_button": "Instalați actualizarea",
             "label": "Actualizări",
             "lat_version": "La zi cu actualizările: rulează {{ver}}",

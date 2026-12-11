@@ -113,7 +113,6 @@
         "decky_update_available": "{{tag_name}} güncellemesi mevcut!",
         "error": "Hata",
         "plugin_load_error": {
-            "message": "{{name}} eklentisi yüklenirken bir hata oluştu",
             "toast": "{{name}} yüklenirken hata oluştu"
         },
         "plugin_uninstall": {
@@ -139,8 +138,6 @@
         "third_party_plugins": {
             "button_install": "Yükle",
             "button_zip": "Gözat",
-            "header": "Üçüncü Parti Eklentiler",
-            "label_desc": "URL",
             "label_url": "URL'den Eklenti Yükle",
             "label_zip": "ZIP Dosyasından Eklenti Yükle"
         }
@@ -192,15 +189,6 @@
             "title": "Gözat"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "Özel",
-            "default": "Varsayılan"
-        }
-    },
     "Testing": {
         "download": "İndir"
     },
@@ -215,7 +203,6 @@
         "updates": {
             "check_button": "Güncellemeleri Kontrol Et",
             "checking": "Kontrol ediliyor",
-            "cur_version": "Mevcut Versiyon: {{ver}}",
             "install_button": "Güncellemeyi Yükle",
             "label": "Güncellemeler",
             "updating": "Güncelleniyor"

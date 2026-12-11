@@ -94,8 +94,6 @@
             "desc": "{{artifact}} {{version}} をインストールしてもよろしいですか？",
             "title": "{{artifact}} をインストール"
         },
-        "no_hash": "このプラグインにはハッシュがありません。ご自身の責任でインストールしてください。",
-        "not_installed": "(インストールされていません)",
         "overwrite": {
             "button_idle": "上書き",
             "button_processing": "上書き中",
@@ -137,7 +135,6 @@
         "error": "エラー",
         "plugin_error_uninstall": "{{name}} プラグインを読み込む際に上記のような例外が発生しました。 これは通常、SteamUIの最新バージョンに合ったプラグインのアップデートが必要な場合に発生します。Decky設定のプラグインセクションでアップデートがあるかどうかを確認するか、アンインストールをお試しください。",
         "plugin_load_error": {
-            "message": "プラグイン {{name}} の読み込みエラー",
             "toast": "{{name}} の読み込みエラー"
         },
         "plugin_uninstall": {
@@ -171,8 +168,6 @@
         "third_party_plugins": {
             "button_install": "インストール",
             "button_zip": "開く",
-            "header": "サードパーティプラグイン",
-            "label_desc": "URL",
             "label_url": "URLからプラグインをインストール",
             "label_zip": "ZIPファイルからプラグインをインストール"
         },
@@ -240,18 +235,6 @@
             "title": "閲覧"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "カスタムストア",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "カスタム",
-            "default": "デフォルト",
-            "label": "ストアチャンネル",
-            "testing": "テスト"
-        }
-    },
     "Testing": {
         "download": "ダウンロード",
         "error": "PRのインストールエラー",
@@ -270,7 +253,6 @@
         "updates": {
             "check_button": "アップデートを確認",
             "checking": "確認中",
-            "cur_version": "現在のバージョン: {{ver}}",
             "install_button": "アップデートをインストール",
             "label": "アップデート",
             "lat_version": "アップデート: {{ver}} を実行中",

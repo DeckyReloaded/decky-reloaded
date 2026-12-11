@@ -106,8 +106,6 @@
             "desc": "Jste si jisti, že chcete nainstalovat {{artifact}} {{version}}?",
             "title": "Instalovat {{artifact}}"
         },
-        "no_hash": "Tento plugin nemá hash, instalujete jej na vlastní nebezpečí.",
-        "not_installed": "(nenainstalováno)",
         "overwrite": {
             "button_idle": "Přepsat",
             "button_processing": "Přepisování",
@@ -151,7 +149,6 @@
         "error": "Chyba",
         "plugin_error_uninstall": "Načítání {{name}} způsobilo chybu uvedenou výše. To obvykle znamená, že plugin vyžaduje aktualizaci SteamUI. Zkontrolujte, zda je aktualizace k dispozici, nebo zvažte odstranění pluginu v nastavení DeckyReloaded v sekci Pluginy.",
         "plugin_load_error": {
-            "message": "Chyba při načítání pluginu {{name}}",
             "toast": "Chyba při načítání {{name}}"
         },
         "plugin_uninstall": {
@@ -189,8 +186,6 @@
         "third_party_plugins": {
             "button_install": "Instalovat",
             "button_zip": "Procházet",
-            "header": "Pluginy třetí strany",
-            "label_desc": "URL",
             "label_url": "Instalovat plugin z URL",
             "label_zip": "Instalovat plugin ze ZIP souboru"
         },
@@ -258,18 +253,6 @@
             "title": "Procházet"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "Vlastní obchod",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "Vlastní",
-            "default": "Výchozí",
-            "label": "Kanál obchodu",
-            "testing": "Testování"
-        }
-    },
     "Testing": {
         "download": "Stáhnout",
         "error": "Chyba při instalaci PR",
@@ -288,7 +271,6 @@
         "updates": {
             "check_button": "Zkontrolovat aktualizace",
             "checking": "Kontrolování",
-            "cur_version": "Aktuální verze: {{ver}}",
             "install_button": "Instalovat aktualizaci",
             "label": "Aktualizace",
             "lat_version": "Aktuální: běží na verzi {{ver}}",

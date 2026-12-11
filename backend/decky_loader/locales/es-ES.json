@@ -106,8 +106,6 @@
             "desc": "¿Estás seguro de que quieres instalar {{artifact}} {{version}}?",
             "title": "Instalar {{artifact}}"
         },
-        "no_hash": "Este plugin no tiene un hash, lo estás instalando bajo tu propia responsabilidad.",
-        "not_installed": "(no instalado)",
         "overwrite": {
             "button_idle": "Sobrescribir",
             "button_processing": "Sobrescribiendo",
@@ -151,7 +149,6 @@
         "error": "Error",
         "plugin_error_uninstall": "Al cargar {{name}} se ha producido una excepción como se muestra arriba. Esto suele significar que el plugin requiere una actualización para la nueva versión de SteamUI. Comprueba si hay una actualización disponible o valora eliminarlo en los ajustes de DeckyReloaded, en la sección Plugins.",
         "plugin_load_error": {
-            "message": "Se ha producido un error al cargar el plugin {{name}}",
             "toast": "Se ha producido un error al cargar {{name}}"
         },
         "plugin_uninstall": {
@@ -189,8 +186,6 @@
         "third_party_plugins": {
             "button_install": "Instalar",
             "button_zip": "Navegar",
-            "header": "Plugins de terceros",
-            "label_desc": "URL",
             "label_url": "Instalar plugin desde URL",
             "label_zip": "Instalar plugin desde archivo ZIP"
         },
@@ -258,18 +253,6 @@
             "title": "Navegar"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "Tienda personalizada",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "Personalizada",
-            "default": "Por defecto",
-            "label": "Canal de la Tienda",
-            "testing": "En pruebas"
-        }
-    },
     "Testing": {
         "download": "Descargar",
         "error": "Error instalando PR",
@@ -288,7 +271,6 @@
         "updates": {
             "check_button": "Buscar actualizaciones",
             "checking": "Buscando",
-            "cur_version": "Versión actual: {{ver}}",
             "install_button": "Instalar actualización",
             "label": "Actualizaciones",
             "lat_version": "Actualizado: ejecutando {{ver}}",

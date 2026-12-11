@@ -69,8 +69,7 @@ body:
   - type: textarea
     attributes:
       label: Plugin Info
-      description: "Include all plugins installed including their version. Helpful script here: https://github.com/SteamDeckHomebrew/decky-loader/blob/main/scripts/plugin-info.sh"
-      placeholder: "If you don't want to collect this info manually you can download a helpful script linked in this item's description and place it into your home directory, chmod +x plugin-info.sh and then run it with ./plugin-info.sh"
+      description: "All installed plugins with their versions, as the plugin list in the settings shows them."
     validations:
       required: true
  

@@ -84,7 +84,6 @@
             "desc": "Weet je zeker dat je {{artifact}} {{version}} wilt installeren?",
             "title": "Installeer {{artifact}}"
         },
-        "no_hash": "Deze plug-in heeft geen hash, je installeert deze op eigen risico.",
         "reinstall": {
             "button_idle": "Opnieuw installeren",
             "button_processing": "Bezig met opnieuw te installeren",
@@ -121,7 +120,6 @@
         "error": "Fout",
         "plugin_error_uninstall": "Het laden van {{name}} veroorzaakte een fout zoals hierboven weergegeven. Dit betekent meestal dat de plug-in moet worden bijgewerkt voor de nieuwe versie van SteamUI. Controleer of er een update aanwezig is of evalueer de verwijdering ervan in de DeckyReloaded-instellingen, in het gedeelte Plug-ins.",
         "plugin_load_error": {
-            "message": "Fout bij het laden van plug-in {{name}}",
             "toast": "Fout bij het laden van {{name}}"
         },
         "plugin_uninstall": {
@@ -157,8 +155,6 @@
         "third_party_plugins": {
             "button_install": "Installeren",
             "button_zip": "Bladeren",
-            "header": "Plug-ins van derden",
-            "label_desc": "URL",
             "label_url": "Installeer plug-in via een URL",
             "label_zip": "Installeer plug-in via een ZIP-bestand"
         },
@@ -225,18 +221,6 @@
             "title": "Bladeren"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "Aangepaste winkel",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "Aangepast",
-            "default": "Standaard",
-            "label": "Winkelkanaal",
-            "testing": "Testen"
-        }
-    },
     "Testing": {
         "download": "Downloaden",
         "error": "Fout bij installatie van PR",
@@ -255,7 +239,6 @@
         "updates": {
             "check_button": "Op updates controleren",
             "checking": "Bezig met controleren op updates",
-            "cur_version": "Huidige versie: {{ver}}",
             "install_button": "Bijwerken",
             "label": "Bijwerkingen",
             "lat_version": "Bijwerkt: versie {{ver}}",

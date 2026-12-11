@@ -100,8 +100,6 @@
             "desc": "Bist du dir sicher, dass du {{artifact}} {{version}} installieren willst?",
             "title": "Installiere {{artifact}}"
         },
-        "no_hash": "Diese Erweiterung besitzt keine Prüfsumme, Installation auf eigene Gefahr.",
-        "not_installed": "(nicht installiert)",
         "overwrite": {
             "button_idle": "Überschreiben",
             "button_processing": "Wird überschrieben",
@@ -144,7 +142,6 @@
         "error": "Fehler",
         "plugin_error_uninstall": "Das Laden von {{name}} hat einen Fehler verursacht. Dies bedeutet normalerweise, dass die Erweiterung ein Update für die neue Version von SteamUI benötigt. Prüfe in den DeckyReloaded-Einstellungen im Bereich Erweiterungen, ob ein Update vorhanden ist.",
         "plugin_load_error": {
-            "message": "Fehler beim Laden von {{name}}",
             "toast": "Fehler beim Laden von {{name}}"
         },
         "plugin_uninstall": {
@@ -180,8 +177,6 @@
         "third_party_plugins": {
             "button_install": "Installieren",
             "button_zip": "Durchsuchen",
-            "header": "Erweiterungen von Drittanbietern",
-            "label_desc": "URL",
             "label_url": "Installiere Erweiterung via URL",
             "label_zip": "Installiere Erweiterung via ZIP Datei"
         },
@@ -249,18 +244,6 @@
             "title": "Durchstöbern"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "Benutzerdefiniertes Store",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "Benutzerdefiniert",
-            "default": "Standard",
-            "label": "Store Kanal",
-            "testing": "Test"
-        }
-    },
     "Testing": {
         "download": "Download",
         "error": "Fehler beim Installieren von PR",
@@ -279,7 +262,6 @@
         "updates": {
             "check_button": "Auf Aktualisierungen prüfen",
             "checking": "Wird überprüft",
-            "cur_version": "Aktualle Version: {{ver}}",
             "install_button": "Aktualisierung installieren",
             "label": "Aktualisierungen",
             "lat_version": "{{ver}} ist die aktuellste",

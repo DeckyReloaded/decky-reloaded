@@ -20,7 +20,6 @@ import { FaBan, FaDownload, FaExclamationCircle, FaExclamationTriangle, FaPlug }
 import DeckyIcon from './components/DeckyIcon';
 import { DeckyState, DeckyStateContextProvider, UserInfo, useDeckyState } from './components/DeckyState';
 import { File, FileSelectionType } from './components/modals/filepicker';
-import { deinitFilepickerPatches, initFilepickerPatches } from './components/modals/filepicker/patches';
 import MultiplePluginsInstallModal from './components/modals/MultiplePluginsInstallModal';
 import PluginDisableModal from './components/modals/PluginDisableModal';
 import PluginInstallModal from './components/modals/PluginInstallModal';
@@ -197,8 +196,6 @@ class PluginLoader extends Logger {
     });
 
     initSteamFixes();
-
-    initFilepickerPatches();
 
     this.initPluginBackendAPI();
 
@@ -576,7 +573,7 @@ class PluginLoader extends Logger {
     this.routerHook.removeRoute('/decky/store');
     this.routerHook.removeRoute('/decky/settings');
     deinitSteamFixes();
-    deinitFilepickerPatches();
+
     this.routerHook.deinit();
     this.tabsHook.deinit();
     this.vrDashboardBarHook.deinit();

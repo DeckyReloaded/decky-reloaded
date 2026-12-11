@@ -80,7 +80,6 @@
             "desc": "您確定要安裝 {{artifact}} {{version}} 嗎？",
             "title": "安裝 {{artifact}}"
         },
-        "no_hash": "此外掛程式沒有提供 hash 驗證，安裝可能有風險。",
         "reinstall": {
             "button_idle": "重新安裝",
             "button_processing": "正在重新安裝",
@@ -116,7 +115,6 @@
         "error": "錯誤",
         "plugin_error_uninstall": "載入 {{name}} 導致上述異常。這通常意味著該外掛程式需要針對新版本的 SteamUI 進行更新。在 DeckyReloaded 設定中檢查是否存在更新，或評估刪除此外掛程式。",
         "plugin_load_error": {
-            "message": "載入外掛程式 {{name}} 發生錯誤",
             "toast": "{{name}} 載入出錯"
         },
         "plugin_uninstall": {
@@ -150,8 +148,6 @@
         "third_party_plugins": {
             "button_install": "安裝",
             "button_zip": "瀏覽",
-            "header": "第三方外掛程式",
-            "label_desc": "網址",
             "label_url": "從網址安裝外掛程式",
             "label_zip": "從 ZIP 檔案安裝外掛程式"
         },
@@ -209,18 +205,6 @@
             "title": "瀏覽"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "自訂商店",
-            "url_label": "網址"
-        },
-        "store_channel": {
-            "custom": "自訂",
-            "default": "預設",
-            "label": "商店頻道",
-            "testing": "測試"
-        }
-    },
     "Testing": {
         "download": "下載"
     },
@@ -235,7 +219,6 @@
         "updates": {
             "check_button": "檢查更新",
             "checking": "正在檢查",
-            "cur_version": "目前版本：{{ver}}",
             "install_button": "安裝更新",
             "label": "更新",
             "lat_version": "已是最新：執行 {{ver}}",

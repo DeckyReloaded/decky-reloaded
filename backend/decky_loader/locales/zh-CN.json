@@ -80,7 +80,6 @@
             "desc": "你确定要安装 {{artifact}} {{version}} 吗?",
             "title": "安装 {{artifact}}"
         },
-        "no_hash": "此插件没有哈希校验值，你需要自行承担安装风险。",
         "reinstall": {
             "button_idle": "重新安装",
             "button_processing": "正在重新安装",
@@ -116,7 +115,6 @@
         "error": "错误",
         "plugin_error_uninstall": "加载 {{name}} 时引起了上述异常。这通常意味着插件需要更新以适应 SteamUI 的新版本。请检查插件是否有更新，或在 DeckyReloaded 设置中的插件部分将其移除。",
         "plugin_load_error": {
-            "message": "加载插件 {{name}} 错误",
             "toast": "加载插件 {{name}} 发生了错误"
         },
         "plugin_uninstall": {
@@ -150,8 +148,6 @@
         "third_party_plugins": {
             "button_install": "安装",
             "button_zip": "浏览文件",
-            "header": "第三方插件",
-            "label_desc": "URL",
             "label_url": "从 URL 安装插件",
             "label_zip": "从 ZIP 压缩文件安装插件"
         },
@@ -218,18 +214,6 @@
             "title": "浏览"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "自定义商店",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "自定义",
-            "default": "默认",
-            "label": "商店通道",
-            "testing": "测试"
-        }
-    },
     "Testing": {
         "download": "下载",
         "error": "安装 PR 时出错",
@@ -248,7 +232,6 @@
         "updates": {
             "check_button": "检查更新",
             "checking": "检查中",
-            "cur_version": "当前版本: {{ver}}",
             "install_button": "安装更新",
             "label": "更新",
             "lat_version": "已是最新版本: {{ver}} 运行中",

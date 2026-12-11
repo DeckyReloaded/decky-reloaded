@@ -150,7 +150,18 @@ function PluginRow(props: PluginRowProps) {
           )
         )}
         {disabled ? (
-          <MenuItem onSelected={() => enablePlugin(name)}>{t('PluginListIndex.enable')}</MenuItem>
+          <MenuItem
+            onSelected={() =>
+              enablePlugin(name).catch((e) =>
+                DeckyPluginLoader.toaster.toast({
+                  title: t('PluginLoader.plugin_enable.error', { name }),
+                  body: e instanceof Error ? e.message : `${e}`,
+                }),
+              )
+            }
+          >
+            {t('PluginListIndex.enable')}
+          </MenuItem>
         ) : (
           <MenuItem
             onSelected={() =>

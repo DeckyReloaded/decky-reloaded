@@ -80,7 +80,6 @@
             "desc": "{{artifact}} {{version}}을(를) 설치하겠습니까?",
             "title": "{{artifact}} 설치"
         },
-        "no_hash": "이 플러그인은 해시 확인을 하지 않습니다, 설치에 따른 위험은 사용자가 감수해야 합니다.",
         "reinstall": {
             "button_idle": "재설치",
             "button_processing": "재설치 중",
@@ -116,7 +115,6 @@
         "error": "오류",
         "plugin_error_uninstall": "{{name}} 플러그인을 불러올 때 위와 같은 예외가 발생했습니다. 이는 보통 SteamUI 최신 버전에 맞는 플러그인 업데이트가 필요할 때 발생합니다. DeckyReloaded 설정의 플러그인 섹션에서 업데이트가 있는지 확인하거나 설치 제거를 시도 해 보세요.",
         "plugin_load_error": {
-            "message": "{{name}} 플러그인 불러오기 오류",
             "toast": "{{name}} 불러오기 오류"
         },
         "plugin_uninstall": {
@@ -150,8 +148,6 @@
         "third_party_plugins": {
             "button_install": "설치",
             "button_zip": "검색",
-            "header": "서드파티 플러그인",
-            "label_desc": "URL",
             "label_url": "URL에서 플러그인 설치",
             "label_zip": "ZIP 파일에서 플러그인 설치"
         },
@@ -218,18 +214,6 @@
             "title": "검색"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "사용자 지정 스토어",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "사용자 지정",
-            "default": "기본",
-            "label": "스토어 배포 채널",
-            "testing": "테스트"
-        }
-    },
     "Testing": {
         "download": "다운로드",
         "error": "PR 설치 오류",
@@ -248,7 +232,6 @@
         "updates": {
             "check_button": "업데이트 확인",
             "checking": "확인 중",
-            "cur_version": "현재 버전: {{ver}}",
             "install_button": "업데이트 설치",
             "label": "업데이트",
             "lat_version": "최신 상태: {{ver}} 실행 중",

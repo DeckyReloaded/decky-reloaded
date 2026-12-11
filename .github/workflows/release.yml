@@ -11,19 +11,10 @@ on:
           - none
           - prerelease
           - release
-      bump:
-        type: choice
-        description: Semver to bump
-        default: 'none'
-        options:
-          - none
-          - patch
-          - minor
-          - major
       version:
         type: string
-        description: Exact version without "v", e.g. 0.1.0 or 0.1.1-pre1 (overrides the bump)
-        default: ''
+        description: Version without "v", e.g. 0.1.0 or 0.1.1-pre1
+        required: true
 
 permissions:
   contents: write
@@ -39,91 +30,13 @@ jobs:
     - name: Checkout 🧰
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-    - name: Install semver-tool asdf
-      uses: asdf-vm/actions/install@b7bcd026f18772e44fe1026d729e1611cc435d47 # v4
-      with:
-        tool_versions: |
-          semver 3.4.0
-
-    - name: Get latest release
-      uses: rez0n/actions-github-release@05fabbd6b2b3ce3383299555ea518faea69b736d # v2.1
-      id: latest_release
-      with:
-        token: ${{ secrets.GITHUB_TOKEN }}
-        repository: ${{ github.repository }}
-        type: "nodraft"
-
-    - name: Prepare tag ⚙️
+    - name: Check the version
       id: ready_tag
       env:
-        EXACT: ${{ github.event.inputs.version }}
+        VERSION: ${{ github.event.inputs.version }}
       run: |
-        if [[ -n "$EXACT" ]]; then
-          [[ "$EXACT" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-pre[0-9]+)?$ ]] || { echo "bad version: $EXACT"; exit 1; }
-          echo "tag_name=v$EXACT" >> "$GITHUB_OUTPUT"
-          exit 0
-        fi
-        export VERSION=${{ steps.latest_release.outputs.release }}
-        echo "VERS: $VERSION"
-        if [[ ${{github.event.inputs.release}} == "release" ]]; then
-          OUT="notsemver"
-          if [[ "$VERSION" =~ "-pre" ]]; then
-            printf "is prerelease, bumping to release\n"
-            OUT=$(semver bump release "$VERSION")
-            printf "OUT: ${OUT}\n"\
-            printf "bumping by selected type.\n"
-            if [[ "${{github.event.inputs.bump}}" != "none" ]]; then
-              OUT=$(semver bump ${{github.event.inputs.bump}} "$OUT")
-              printf "OUT: ${OUT}\n"
-            else
-              printf "no type selected, not bumping for release.\n"
-            fi
-          elif [[ ! "$VERSION" =~ "-pre" ]]; then
-            printf "previous tag is a release, bumping by selected type.\n"
-            if [[ "${{github.event.inputs.bump}}" != "none" ]]; then
-              OUT=$(semver bump ${{github.event.inputs.bump}} "$VERSION")
-              printf "OUT: ${OUT}\n"
-            else
-              printf "previous tag is a release, but no bump selected. Defaulting to a patch bump.\n"
-              OUT=$(semver bump patch "$VERSION")
-              printf "OUT: ${OUT}\n"
-            fi
-          fi
-        else
-          OUT=""
-          if [[ ! "$VERSION" =~ "-pre" ]]; then
-            printf "pre-release from release, bumping by selected type and prerel\n"
-            if [[ ! ${{ github.event.inputs.bump }} == "none" ]]; then
-              OUT=$(semver bump ${{github.event.inputs.bump}} "$VERSION")
-              printf "OUT: ${OUT}\n"
-            else
-              printf "type not selected, defaulting to patch\n"
-              OUT=$(semver bump patch "$VERSION")
-              printf "OUT: ${OUT}\n"
-            fi
-            OUT="$OUT-pre"
-            OUT=$(semver bump prerel "$OUT")
-            printf "OUT: ${OUT}\n"
-          elif [[ "$VERSION" =~ "-pre" ]]; then
-            printf "pre-release to pre-release, bumping by selected type and or prerel version\n"
-            if [[ ! ${{ github.event.inputs.bump }} == "none" ]]; then
-              OUT=$(semver bump ${{github.event.inputs.bump}} "$VERSION")
-              printf "OUT: ${OUT}\n"
-              OUT="$OUT-pre"
-              printf "OUT: ${OUT}\n"
-              printf "bumping prerel\n"
-              OUT=$(semver bump prerel "$OUT")
-              printf "OUT: ${OUT}\n"
-            else
-              printf "type not selected, defaulting to new pre-release only\n"
-              printf "bumping prerel\n"
-              OUT=$(semver bump prerel "$VERSION")
-              printf "OUT: ${OUT}\n"
-            fi
-          fi
-        fi
-        echo "vOUT: v${OUT}"
-        echo tag_name=v$OUT >> $GITHUB_OUTPUT
+        [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-pre[0-9]+)?$ ]] || { echo "bad version: $VERSION"; exit 1; }
+        echo "tag_name=v$VERSION" >> "$GITHUB_OUTPUT"
 
     - name: Push tag 📤
       uses: rickstaa/action-create-tag@a1c7777fcb2fee4f19b0f283ba888afa11678b72 # v1.7.2

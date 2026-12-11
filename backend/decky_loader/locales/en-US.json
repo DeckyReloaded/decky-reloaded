@@ -240,7 +240,6 @@
             "desc": "Install {{artifact}} {{version}}?",
             "title": "Install {{artifact}}"
         },
-        "not_installed": "(not installed)",
         "overwrite": {
             "button_idle": "Overwrite",
             "button_processing": "Overwriting",
@@ -319,7 +318,6 @@
         "plugin_error_uninstall": "Loading {{name}} caused an exception as shown above. This usually means that the plugin requires an update for the new version of SteamUI. Check if an update is present or evaluate its removal in the DeckyReloaded settings, in the Plugins section.",
         "plugin_install_error": "The installation failed",
         "plugin_load_error": {
-            "message": "Error loading plugin {{name}}",
             "toast": "Error loading {{name}}"
         },
         "plugin_memory": {
@@ -476,8 +474,7 @@
         },
         "errors": {
             "load_failed": "Unable to load the plugin store. Please try again.",
-            "source_failed": "Could not load {{source}}.",
-            "update_required": "Update DeckyReloaded to use the plugin store."
+            "source_failed": "Could not load {{source}}."
         },
         "nothing_found": "No plugin matches. Try another word or category.",
         "retry": "Retry",
@@ -499,18 +496,6 @@
             "title": "Browse"
         }
     },
-    "StoreSelect": {
-        "custom_store": {
-            "label": "Custom Store",
-            "url_label": "URL"
-        },
-        "store_channel": {
-            "custom": "Custom",
-            "default": "Default",
-            "label": "Store Channel",
-            "testing": "Testing"
-        }
-    },
     "Testing": {
         "download": "Download",
         "error": "Error Installing PR",
@@ -522,8 +507,6 @@
         "decky_store_desc": "Open DeckyReloaded Store",
         "settings_desc": "Open DeckyReloaded Settings"
     },
-    "undefined_repo": "",
-    "undefined_zip": "",
     "Updater": {
         "decky_updates": "DeckyReloaded Updates",
         "no_patch_notes_desc": "no patch notes for this version",
@@ -531,7 +514,6 @@
         "updates": {
             "check_button": "Check For Updates",
             "checking": "Checking",
-            "cur_version": "Current version: {{ver}}",
             "install_button": "Install Update",
             "label": "Updates",
             "lat_version": "Up to date: running {{ver}}",

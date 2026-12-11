@@ -117,11 +117,19 @@
             "source_code": "This is source code, not a finished plugin. Download the file from the author's release."
         },
         "information": "Information",
+        "more_title_one": "{{name}} wants more than before",
+        "more_title_other": "{{count}} plugins want more than before",
+        "new_permissions": "New: {{list}}",
         "outside": "Not from a source. Nobody has checked this file.",
         "permission": {
             "games": "games",
             "hardware": "hardware",
             "network": "network"
+        },
+        "permission_desc": {
+            "games": "Games: it can change their files and launch options",
+            "hardware": "Hardware: it can change settings of the device, such as power and fan",
+            "network": "Network: it can talk to the internet"
         },
         "refused": "Cannot be installed",
         "replaces": "Takes the place of {{name}} {{version}}",
@@ -131,6 +139,12 @@
         "root_desc_other": "They can change or delete anything on this device. Only install them if you trust the authors.",
         "root_title_one": "{{name}} gets full access",
         "root_title_other": "{{count}} plugins get full access",
+        "skip_one": "Skip this plugin",
+        "skip_other": "Skip these plugins",
+        "undeclared": "The author no longer says what the plugin uses",
+        "updates_also": "Updates also from: {{place}}",
+        "updates_change": "Updates will come from another place: {{place}} (before: {{before}})",
+        "updates_from": "Updates from: {{place}}",
         "uses": "Uses: {{list}}",
         "uses_unknown": "The author did not say what the plugin uses"
     },

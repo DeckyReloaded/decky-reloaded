@@ -51,12 +51,13 @@ A list, one entry per plugin:
 |---|---|
 | `name`, `version`, `author` | from the file, not from the list |
 | `artifact`, `source` | as in part 1 |
-| `installed` | version and root flag of the plugin it replaces, or null |
+| `installed` | `version`, `root`, `permissions` and `updates` (the address the user agreed to) of the plugin it replaces, or null |
 | `root`, `backend` | the `root` flag; whether it has a `main.py` |
 | `arch`, `fits`, `device` | of its programs; whether one of them runs on this device; the device's |
 | `downloads` | number and hosts of `remote_binary` |
 | `checksum` | `ok` or `missing`; a wrong one is an error |
 | `permissions` | what it declares, or null |
+| `updates` | the address it names for its updates ([plugin-updates.md](plugin-updates.md)), or null |
 | `sha256` | of the file |
 | `error` | `code`, `text` and, when blocked, `reason` by language, instead of all that; `name` and `version` are then what was asked for |
 
@@ -163,14 +164,14 @@ Who decides: the owner. Until the repository is public it answers 404, which cou
 | `crates/drl-core/src/installer.rs` | download and check apart from unpacking; a waiting request keeps its folder |
 | `crates/drl-core/src/inspect.rs` (new) | reading a ZIP without unpacking: skeleton, ELF architectures, declaration |
 | `crates/drl-core/src/blocklist.rs` (new) | reading, keeping and matching the list; turning installed plugins off |
-| `PluginFacts.tsx`, `useInstallCheck.ts`, `RootModal.tsx`, `PluginInfoModal.tsx` | the lines above, in the two install windows and in `Information` |
+| `PluginFacts.tsx`, `useInstallCheck.ts`, `RootModal.tsx` (since part 3 `MoreModal.tsx`), `PluginInfoModal.tsx` | the lines above, in the two install windows and in `Information` |
 | `settings/pages/general` | ZIP and URL |
 | `plugin-list` (its own repository) | `blocked/`, `build.py`, `FORMAT.md` |
 
 ## Not in this part
 
-- Asking again when an update declares more than before, and the plugin's own update source: part 3. Root is the exception, it
-  asks already here.
+- Asking again when an update declares more than before, and the plugin's own update source: part 3,
+  [plugin-updates.md](plugin-updates.md). Root is the exception, it asks already here.
 - Enforcing permissions, and hardware conflicts: stage 2.
 - Signing the block list: whoever could change it can only turn plugins off.
 

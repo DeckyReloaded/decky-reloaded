@@ -8,12 +8,21 @@ import {
   FaFileArchive,
   FaListUl,
   FaMicrochip,
+  FaPlusCircle,
   FaQuestionCircle,
   FaShieldAlt,
   FaStore,
 } from 'react-icons/fa';
 
-import { PluginOrigin, blockReason, placeOfArtifact, repoOfUrl, sourceLabel } from '../../sources/sources';
+import {
+  PluginOrigin,
+  blockReason,
+  placeOfArtifact,
+  repoOfUrl,
+  sourceLabel,
+  updatesElsewhere,
+  wantsMore,
+} from '../../sources/sources';
 import { BlockReason, CheckedPlugin, PluginInfo } from '../../store';
 
 const WARNING = '#fee75c';
@@ -51,13 +60,16 @@ const PluginFacts: FC<PluginFactsProps> = ({ info, outside }) => {
   const zip = t('PluginSource.zip');
   const place = artifact && placeOfArtifact(artifact);
   const from = artifact && ([source && sourceLabel(source), place].filter(Boolean).join(' · ') || zip);
-  const uses = permissions?.map((permission) =>
+  const permissionName = (permission: string) =>
     // t('PluginFacts.permission.hardware')
     // t('PluginFacts.permission.network')
     // t('PluginFacts.permission.games')
     // An unknown one is shown as it is written, so an old loader does not hide a new permission
-    t(`PluginFacts.permission.${permission}`, { defaultValue: permission }),
-  );
+    t(`PluginFacts.permission.${permission}`, { defaultValue: permission });
+  const uses = permissions?.map(permissionName);
+  // Only of an update: in "Information" there is nothing to compare with
+  const more = installed && artifact ? wantsMore({ ...info, artifact, source: source ?? null, installed }) : null;
+  const updates = updatesElsewhere(info.updates, artifact, source);
   const oldPlace = installedFrom && (originPlace(installedFrom) ?? zip);
   return (
     <div>
@@ -74,8 +86,17 @@ const PluginFacts: FC<PluginFactsProps> = ({ info, outside }) => {
         </FactLine>
       )}
       {uses?.length !== 0 && (
-        <FactLine icon={uses ? <FaListUl /> : <FaQuestionCircle />}>
-          {uses ? t('PluginFacts.uses', { list: uses.join(', ') }) : t('PluginFacts.uses_unknown')}
+        <FactLine icon={uses ? <FaListUl /> : <FaQuestionCircle />} color={more?.undeclared ? WARNING : undefined}>
+          {uses
+            ? t('PluginFacts.uses', { list: uses.join(', ') })
+            : more?.undeclared
+              ? t('PluginFacts.undeclared')
+              : t('PluginFacts.uses_unknown')}
+        </FactLine>
+      )}
+      {!!more?.permissions.length && (
+        <FactLine icon={<FaPlusCircle />} color={WARNING}>
+          {t('PluginFacts.new_permissions', { list: more.permissions.map(permissionName).join(', ') })}
         </FactLine>
       )}
       {info.root && (
@@ -83,6 +104,19 @@ const PluginFacts: FC<PluginFactsProps> = ({ info, outside }) => {
           {t('PluginFacts.root')}
         </FactLine>
       )}
+      {updates &&
+        (more?.updates && installed?.updates ? (
+          <FactLine icon={<FaExchangeAlt />} color={WARNING}>
+            {t('PluginFacts.updates_change', {
+              place: sourceLabel(updates),
+              before: sourceLabel(installed.updates),
+            })}
+          </FactLine>
+        ) : (
+          <FactLine icon={<FaStore />} color={more?.updates ? WARNING : undefined}>
+            {t('PluginFacts.updates_also', { place: sourceLabel(updates) })}
+          </FactLine>
+        ))}
       {!info.fits && (
         <FactLine icon={<FaMicrochip />} color={WARNING}>
           {t('PluginFacts.arch', { arch: info.arch.join(', '), device: info.device })}

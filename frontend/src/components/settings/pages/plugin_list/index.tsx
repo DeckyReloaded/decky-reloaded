@@ -32,6 +32,8 @@ import {
   StorePluginVersion,
   findRelease,
   getOrigins,
+  getUpdateSources,
+  listsFor,
   loadSources,
   requestMultiplePluginInstalls,
   requestPluginInstall,
@@ -46,12 +48,14 @@ import { usePluginStates } from './usePluginStates';
 
 async function reinstallPlugin(pluginName: string, currentVersion: string | undefined, t: TFunction) {
   const say = (body: string) => DeckyPluginLoader.toaster.toast({ title: pluginName, body });
-  const [{ lists }, origins] = await Promise.all([loadSources(), getOrigins()]);
-  const source = updateSource(pluginName, pluginOrigin(origins, pluginName), lists);
+  const [loaded, origins, sources] = await Promise.all([loadSources(), getOrigins(), getUpdateSources()]);
+  const origin = pluginOrigin(origins, pluginName);
+  const { lists } = await listsFor(pluginName, origin, loaded.lists, sources);
+  const source = updateSource(pluginName, origin, lists);
   if (source.state === 'unavailable') {
     return say(t('PluginSource.unavailable_short', { source: sourceLabel(source.source) }));
   }
-  if (source.state === 'found' && !reposDiffer(source.repo, pluginRepo(source.plugin))) {
+  if (source.state === 'found' && (!source.moved || !reposDiffer(source.repo, pluginRepo(source.plugin)))) {
     let { plugin } = source;
     let versions = plugin.versions;
     if (source.plugin.hub) {
@@ -231,16 +235,21 @@ type PluginData = {
   version?: string;
 };
 
+interface PluginSources {
+  lists: Map<string, SourceLoadResult['lists']>; // by plugin
+  origins: unknown;
+}
+
 // What the list says about where a plugin comes from and where its updates do
 function sourceInfo(
   name: string,
-  { lists, origins }: { lists: SourceLoadResult['lists']; origins: unknown },
+  { lists, origins }: PluginSources,
   update: StorePluginVersion | undefined,
   other: ReturnType<OtherUpdateMapping['get']>,
   t: TFunction,
 ): PluginSourceInfo {
   const origin = pluginOrigin(origins, name);
-  const updates = updateSource(name, origin, lists);
+  const updates = updateSource(name, origin, lists.get(name) ?? []);
   const from = origin && (originPlace(origin) ?? t('PluginSource.zip'));
   // The newest version can be in another list than the plugin's own
   const nextSource = (other ?? update)?.source ?? (updates.state === 'found' && updates.plugin.source);
@@ -287,10 +296,16 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
     DeckyPluginLoader.checkPluginUpdates();
   }, [installedPlugins, frozenPlugins]);
 
-  const [sources, setSources] = useState<{ lists: SourceLoadResult['lists']; origins: unknown } | null>(null);
+  const [sources, setSources] = useState<PluginSources | null>(null);
   useEffect(() => {
-    Promise.all([loadSources(), getOrigins()])
-      .then(([{ lists }, origins]) => setSources({ lists, origins }))
+    Promise.all([loadSources(), getOrigins(), getUpdateSources()])
+      .then(async ([{ lists }, origins, sources]) => {
+        const own = installedPlugins.map(async ({ name }) => {
+          const { lists: all } = await listsFor(name, pluginOrigin(origins, name), lists, sources);
+          return [name, all] as const;
+        });
+        setSources({ lists: new Map(await Promise.all(own)), origins });
+      })
       .catch((error) => console.error('Failed to load plugin sources', error));
   }, [installedPlugins]);
 

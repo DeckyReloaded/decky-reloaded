@@ -29,6 +29,12 @@ export interface HubAsset {
   tagInclude: string;
   include: string[];
   exclude: string[];
+  only?: boolean; // a release where several files fit is left out, instead of taking the first
+}
+
+// owner/name of an update source that is a repository; the core writes those always in this way.
+export function repoOfSource(url: string | null | undefined): string | undefined {
+  return url?.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)$/)?.[1];
 }
 
 export interface SourcePlugin extends StorePlugin {
@@ -94,10 +100,12 @@ export function nameKey(name: string): string {
   return name.trim().toLowerCase();
 }
 
-// Display name of a source: built-in name or the host of its URL.
+// Display name of a source: built-in name, the repository a plugin names, or the host of its URL.
 export function sourceLabel(url: string): string {
   const builtin = DEFAULT_SOURCES.find((s) => s.url === url);
   if (builtin) return builtin.name;
+  const repo = repoOfSource(url);
+  if (repo) return `github.com/${repo}`;
   try {
     return new URL(url).host;
   } catch {
@@ -321,6 +329,7 @@ export function pluginOrigin(origins: unknown, name: string): PluginOrigin | und
 export interface SourceList {
   url: string;
   plugins: SourcePlugin[] | null;
+  own?: boolean; // only for one plugin, which names it itself: docs/design/plugin-updates.md
 }
 
 export type UpdateSource =
@@ -342,7 +351,7 @@ export function updateSource(name: string, origin: PluginOrigin | undefined, lis
       if (!list.plugins) return { state: 'unavailable', source: list.url };
       const found = findSourcePlugin(list.plugins, name, known);
       if (!found) continue;
-      if (!reposDiffer(known, pluginRepo(found))) {
+      if (list.own || !reposDiffer(known, pluginRepo(found))) {
         plugin = found;
         break;
       }
@@ -359,7 +368,8 @@ export function updateSource(name: string, origin: PluginOrigin | undefined, lis
     repo = result.repo;
   }
   const fromFile = !!origin && !origin.source && !known;
-  return { state: 'found', plugin, repo, moved: fromFile || reposDiffer(repo, pluginRepo(plugin)) };
+  const named = lists.some((list) => list.own && list.plugins?.includes(plugin));
+  return { state: 'found', plugin, repo, moved: !named && (fromFile || reposDiffer(repo, pluginRepo(plugin))) };
 }
 
 // Where an installed plugin is from; without an address that says so, the first list that knows a plugin of its name does.
@@ -418,25 +428,28 @@ export async function newestUpdate(
   origin: PluginOrigin | undefined,
   lists: SourceList[],
   newest: (plugin: SourcePlugin) => Promise<StorePluginVersion | null>,
+  changed?: SourceList, // the source the plugin names now, without the user's yes
 ): Promise<Update | null> {
   const { name } = installed;
+  const named = (plugin: SourcePlugin) => lists.some((list) => list.own && list.plugins?.includes(plugin));
   const base = updateSource(name, origin, lists);
-  if (base.state === 'none') return null;
+  if (base.state === 'none' && !changed) return null;
   const from = installedRepo(name, origin, lists);
   const repo = from.state === 'found' ? from.repo : undefined;
   // Without knowing who wrote the installed plugin, another list could not be told from a fork
-  if (base.state === 'unavailable' && !repo) return null;
+  if (base.state === 'unavailable' && !repo && !lists.some((list) => list.own)) return null;
 
   // Decky's CDN has the plugins of Decky's store: those of the author whom the lists name first
   const listed = installedRepo(name, undefined, lists);
   const onDeckysCdn = listed.state === 'found' && !reposDiffer(repo, listed.repo);
   const sameAuthor = (plugin: SourcePlugin) => {
+    if (named(plugin)) return true;
     const other = pluginRepo(plugin);
     return other ? !!repo && !reposDiffer(repo, other) : onDeckysCdn && plugin.versions[0]?.artifact === null;
   };
 
   const own = base.state === 'found' ? base.plugin : undefined;
-  const otherAuthor = !!own && reposDiffer(repo, pluginRepo(own));
+  const otherAuthor = !!own && !named(own) && reposDiffer(repo, pluginRepo(own));
   const entries = own && !otherAuthor ? [own] : [];
   for (const list of lists) {
     const plugin = list.plugins ? findSourcePlugin(list.plugins, name, repo) : undefined;
@@ -463,9 +476,70 @@ export async function newestUpdate(
     return found;
   };
   const update = await best(entries);
-  if (update) return { ...update, repo, moved: !!origin && !origin.source && !repoOfUrl(origin.artifact) };
-  const other = own && otherAuthor ? await best([own]) : null;
+  if (update) {
+    const fromFile = !!origin && !origin.source && !repoOfUrl(origin.artifact);
+    return { ...update, repo, moved: fromFile && !named(update.plugin) };
+  }
+  const others = [...(own && otherAuthor ? [own] : []), ...(changed?.plugins ?? [])];
+  const other = await best(others);
   return other && { ...other, repo, moved: true };
+}
+
+// A repository that a plugin names for its updates, as an entry of a list.
+export function repoPlugin(name: string, repo: string, source: string): SourcePlugin {
+  return {
+    id: name,
+    name,
+    versions: [],
+    author: repo.split('/')[0],
+    description: '',
+    tags: [],
+    image_url: '',
+    source,
+    aliases: [],
+    root: false,
+    hub: { repo, tagInclude: '', include: ['.zip'], exclude: [], only: true },
+  };
+}
+
+// What an update wants that the installed version did not, or a new plugin that gets root.
+export interface More {
+  root: boolean;
+  permissions: string[];
+  undeclared: boolean; // it declared permissions before and does not any more
+  updates?: string; // another address for its updates
+}
+
+interface Wants {
+  root: boolean;
+  permissions: string[] | null;
+  updates?: string | null;
+}
+
+// The address a plugin names for its updates, unless that is where it comes from anyway.
+export function updatesElsewhere(
+  updates: string | null | undefined,
+  artifact: string | undefined,
+  source: string | null | undefined,
+): string | undefined {
+  if (!updates || updates === source) return undefined;
+  const repo = repoOfSource(updates);
+  return repo && repo.toLowerCase() === repoOfUrl(artifact)?.toLowerCase() ? undefined : updates;
+}
+
+export function wantsMore(
+  plugin: Wants & { artifact: string; source: string | null; installed: Wants | null },
+): More | null {
+  const { installed, permissions } = plugin;
+  const before = installed?.permissions;
+  const elsewhere = updatesElsewhere(plugin.updates, plugin.artifact, plugin.source);
+  const more: More = {
+    root: plugin.root && !installed?.root,
+    permissions: before ? (permissions ?? []).filter((p) => !before.includes(p)) : [],
+    undeclared: !!before && !permissions,
+    updates: installed && elsewhere !== installed.updates ? elsewhere : undefined,
+  };
+  return more.root || more.permissions.length > 0 || more.undeclared || more.updates ? more : null;
 }
 
 // A release can have a higher number than the plugin in it; without this it would be offered again and again.
@@ -534,15 +608,16 @@ export function selectHubRelease(releases: unknown, hub: HubAsset): StorePluginV
   for (const r of Array.isArray(releases) ? releases : []) {
     if (!isObject(r) || r.draft === true || !str(r.tag_name)) continue;
     if (hub.tagInclude && !str(r.tag_name).includes(hub.tagInclude)) continue;
-    const asset = (Array.isArray(r.assets) ? r.assets : []).find((a: unknown) => {
+    const assets = (Array.isArray(r.assets) ? r.assets : []).filter((a: unknown) => {
       if (!isObject(a) || !isHttpUrl(a.browser_download_url)) return false;
       const name = str(a.name).toLowerCase();
       return (
         hub.include.every((s) => name.includes(s.toLowerCase())) &&
         !hub.exclude.some((s) => name.includes(s.toLowerCase()))
       );
-    }) as Record<string, unknown> | undefined;
-    if (!asset) continue;
+    }) as Record<string, unknown>[];
+    const asset = assets[0];
+    if (!asset || (hub.only && assets.length > 1)) continue;
     const digest = str(asset.digest);
     candidates.push({
       version: {

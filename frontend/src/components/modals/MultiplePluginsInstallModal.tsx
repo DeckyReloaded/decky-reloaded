@@ -13,7 +13,7 @@ interface MultiplePluginsInstallModalProps {
   requestId: string;
   requests: { name: string; version: string; install_type: InstallType }[];
   disabledPlugins: DisabledPlugin[];
-  onOK(): void | Promise<void>;
+  onOK(skip: number[]): void | Promise<void>;
   onCancel(): void | Promise<void>;
   closeModal?(): void;
 }
@@ -90,13 +90,14 @@ const MultiplePluginsInstallModal: FC<MultiplePluginsInstallModalProps> = ({
       closeModal={closeModal}
       onOK={async () => {
         if (refused) return onCancel();
-        if (!(await agree())) {
+        const skip = await agree();
+        if (!skip) {
           await onCancel();
           closeModal?.();
           return;
         }
         setLoading(true);
-        await onOK();
+        await onOK(skip);
         setTimeout(() => Navigation.OpenQuickAccessMenu(QuickAccessTab.Decky), 250);
         setTimeout(() => DeckyPluginLoader.checkPluginUpdates(), 1000);
       }}

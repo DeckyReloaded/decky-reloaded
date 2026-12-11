@@ -74,7 +74,7 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
       bOKDisabled={loading || !check || wait > 0}
       closeModal={closeModal}
       onOK={async () => {
-        if (!(await agree())) {
+        if ((await agree()) === null) {
           await onCancel();
           closeModal?.();
           return;

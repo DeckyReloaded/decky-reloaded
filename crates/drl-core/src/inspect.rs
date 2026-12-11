@@ -65,13 +65,64 @@ pub(crate) fn inspect_installed(plugins: &Path, name: &str) -> Result<Value, Str
     facts(&dir, plugin, programs)
 }
 
+/// What a plugin says about itself to this loader, in `decky_reloaded` of its `plugin.json`.
+#[derive(Default)]
+pub(crate) struct Declared {
+    pub(crate) permissions: Option<Vec<String>>,
+    arch: Option<Vec<String>>,
+    /// Where to look for its updates (docs/design/plugin-updates.md).
+    pub(crate) updates: Option<String>,
+}
+
+pub(crate) fn declared(dir: &Path) -> Result<Declared, String> {
+    let manifest = installed::object(&dir.join("plugin.json"))?;
+    let Some(declared) = manifest.get("decky_reloaded") else {
+        return Ok(Declared::default());
+    };
+    let texts = |key| declared.get(key).and_then(texts);
+    let updates = declared.get("updates").and_then(|value| {
+        let address = value.as_str().and_then(update_source);
+        if address.is_none() {
+            let name = &manifest["name"];
+            eprintln!("core: {name} names {value} for its updates, which is no address this loader can use");
+        }
+        address
+    });
+    Ok(Declared {
+        permissions: texts("permissions"),
+        arch: texts("arch"),
+        updates,
+    })
+}
+
+/// A GitHub repository, always written in the same way, or a list (`….json`).
+fn update_source(text: &str) -> Option<String> {
+    let rest = text.strip_prefix("https://")?;
+    let (host, path) = rest.split_once('/')?;
+    if host.is_empty() || host.contains('@') || !rest.chars().all(|c| c.is_ascii_graphic()) {
+        return None;
+    }
+    if host.eq_ignore_ascii_case("github.com") {
+        let path = path.trim_end_matches('/');
+        let parts: Vec<&str> = path.trim_end_matches(".git").split('/').collect();
+        if let [owner, name] = parts[..] {
+            let word = |part: &str| {
+                let known = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
+                part.chars().all(known) && part.chars().any(|c| c != '.')
+            };
+            return (word(owner) && word(name))
+                .then(|| format!("https://github.com/{owner}/{name}"));
+        }
+    }
+    let file = path.split(['?', '#']).next().unwrap_or_default();
+    file.ends_with(".json").then(|| text.to_owned())
+}
+
 /// `programs`: the architectures found in the files, for a plugin that does not declare its own.
 fn facts(dir: &Path, plugin: Plugin, programs: BTreeSet<&str>) -> Result<Value, String> {
-    let manifest = installed::object(&dir.join("plugin.json"))?;
-    let declared = manifest.get("decky_reloaded");
-    let permissions = declared.and_then(|d| texts(d.get("permissions")?));
+    let declared = declared(dir)?;
     let arch = declared
-        .and_then(|d| texts(d.get("arch")?))
+        .arch
         .unwrap_or_else(|| programs.into_iter().map(str::to_owned).collect());
     let device = std::env::consts::ARCH;
     Ok(json!({
@@ -83,7 +134,8 @@ fn facts(dir: &Path, plugin: Plugin, programs: BTreeSet<&str>) -> Result<Value, 
         "arch": arch,
         "fits": fits(&arch, device),
         "device": device,
-        "permissions": permissions,
+        "permissions": declared.permissions,
+        "updates": declared.updates,
     }))
 }
 
@@ -193,6 +245,41 @@ fn host(url: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn update_sources_are_repositories_or_lists() {
+        for same in [
+            "https://github.com/a/b",
+            "https://github.com/a/b/",
+            "https://GitHub.com/a/b.git",
+        ] {
+            assert_eq!(
+                update_source(same).as_deref(),
+                Some("https://github.com/a/b"),
+                "{same}"
+            );
+        }
+        for list in [
+            "https://example.org/plugins.json",
+            "https://example.org/x.json?y=1",
+        ] {
+            assert_eq!(update_source(list).as_deref(), Some(list));
+        }
+        for wrong in [
+            "",
+            "a/b",
+            "http://github.com/a/b",
+            "https://github.com/a",
+            "https://github.com/a/b/releases",
+            "https://github.com/../b",
+            "https://example.org/",
+            "https://me@example.org/x.json",
+            "https://example.org/a b.json",
+            "file:///x.json",
+        ] {
+            assert_eq!(update_source(wrong), None, "{wrong}");
+        }
+    }
     use std::io::Write;
     use std::path::PathBuf;
 
@@ -249,7 +336,7 @@ mod tests {
         ]);
         let expected = json!({
             "name": "A", "version": "1.0", "author": "me", "root": true, "backend": true,
-            "arch": ["aarch64", "x86_64"], "fits": true, "permissions": ["network", "later"],
+            "arch": ["aarch64", "x86_64"], "fits": true, "permissions": ["network", "later"], "updates": null,
             "downloads": {"count": 2, "hosts": ["github.com"]}, "device": std::env::consts::ARCH,
         });
         assert_eq!(look(&zip, "A", "1.0"), Ok(expected.clone()));

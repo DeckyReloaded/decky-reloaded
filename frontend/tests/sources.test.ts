@@ -18,14 +18,19 @@ import {
   newestUpdate,
   parseSource,
   pluginOrigin,
+  repoOfSource,
   repoOfUrl,
+  repoPlugin,
   resolveSources,
   selectHubRelease,
   sortPlugins,
+  sourceLabel,
   sourcesToSetting,
   storeEntries,
   updateSource,
+  updatesElsewhere,
   versionFromTag,
+  wantsMore,
 } from '../src/sources/sources.ts';
 
 const HASH = 'a'.repeat(64);
@@ -605,4 +610,71 @@ test('the reason for blocking a plugin is in the language of the user, or in Eng
   assert.equal(blockReason(reason, 'de-DE'), 'Steals logins.');
   assert.equal(blockReason(null, 'pl-PL'), '');
   assert.equal(blockReason({ en: { not: 'a text' } }, 'en-US'), '');
+});
+
+test('updates: a source the plugin names itself', async () => {
+  const url = 'https://github.com/owner/mine';
+  const own = { url, plugins: [repoPlugin('Bluetooth', 'owner/mine', url)], own: true };
+  const origin = from(DECKY_EXTENDED_URL, release('Outpox/Bluetooth', '3.1.0').artifact);
+  const find = async (tag: string | null, lists: Parameters<typeof newestUpdate>[2], changed?: typeof own) => {
+    const installed = { name: 'Bluetooth', version: '3.1.0' };
+    const newest = async (p: {
+      hub?: { repo: string };
+      versions: { name: string; hash: string; artifact?: string | null }[];
+    }) => (p.hub ? (tag ? release(p.hub.repo, tag) : null) : (p.versions[0] as ReturnType<typeof release>));
+    const found = await newestUpdate(installed, origin, lists, newest, changed);
+    return found && `${found.plugin.source} ${found.version.name}${found.moved ? ' moved' : ''}`;
+  };
+  // newer, equal, older, without a file; the list has 3.1.1
+  assert.equal(await find('3.2.0', [own, extendedList]), `${url} 3.2.0`);
+  assert.equal(await find('3.1.1', [own, extendedList]), `${DECKY_EXTENDED_URL} 3.1.1`);
+  assert.equal(await find('3.0.0', [own, extendedList]), `${DECKY_EXTENDED_URL} 3.1.1`);
+  assert.equal(await find(null, [own, extendedList]), `${DECKY_EXTENDED_URL} 3.1.1`);
+  // in no list
+  assert.equal(await find('3.2.0', [own]), `${url} 3.2.0`);
+  // a source nobody agreed to is shown apart, and never hides an ordinary update
+  assert.equal(await find('3.2.0', [], own), `${url} 3.2.0 moved`);
+  assert.equal(await find('3.2.0', [extendedList], own), `${DECKY_EXTENDED_URL} 3.1.1`);
+});
+
+test('a release of a named repository counts only when one file fits', () => {
+  const { hub } = repoPlugin('x', 'owner/mine', 'https://github.com/owner/mine');
+  const asset = (name: string) => ({
+    name,
+    digest: `sha256:${HASH}`,
+    browser_download_url: `https://github.com/owner/mine/releases/download/v2/${name}`,
+  });
+  const releases = (...names: string[]) => [{ tag_name: 'v2', assets: names.map(asset) }];
+  assert.equal(selectHubRelease(releases('a.zip', 'a.txt'), hub!)?.name, 'v2');
+  assert.equal(selectHubRelease(releases('a.zip', 'b.zip'), hub!), null);
+  assert.equal(selectHubRelease(releases('a.zip', 'b.zip'), { ...hub!, only: undefined })?.name, 'v2');
+});
+
+test('what an update wants more than the installed version', () => {
+  const artifact = 'https://github.com/a/b/releases/download/v2/x.zip';
+  const [mine, other] = ['https://github.com/a/b', 'https://github.com/c/d'];
+  const wants = (permissions: string[] | null, updates: string | null = null, root = false) => ({
+    permissions,
+    updates,
+    root,
+  });
+  const more = (now: ReturnType<typeof wants>, before: ReturnType<typeof wants> | null) =>
+    wantsMore({ ...now, artifact, source: null, installed: before });
+  const none = { root: false, permissions: [], undeclared: false, updates: undefined };
+  assert.equal(more(wants(['network']), wants(['network', 'hardware'])), null);
+  assert.equal(more(wants(['network']), wants(null)), null);
+  assert.deepEqual(more(wants(['network', 'hardware']), wants(['network'])), { ...none, permissions: ['hardware'] });
+  assert.deepEqual(more(wants(null), wants([])), { ...none, undeclared: true });
+  assert.deepEqual(more(wants(null, null, true), wants(null)), { ...none, root: true });
+  assert.equal(more(wants(null, null, true), wants(null, null, true)), null);
+  // the repository it comes from is no other address
+  assert.equal(more(wants(null, mine), wants(null)), null);
+  assert.equal(more(wants(null, other), wants(null, other)), null);
+  assert.deepEqual(more(wants(null, other), wants(null, mine)), { ...none, updates: other });
+  // a new plugin: only root asks, the window shows the rest
+  assert.equal(more(wants(['hardware'], other), null), null);
+  assert.deepEqual(more(wants(['hardware'], other, true), null), { ...none, root: true });
+  assert.equal(updatesElsewhere(other, artifact, other), undefined);
+  assert.equal(repoOfSource('https://example.org/x.json'), undefined);
+  assert.equal(sourceLabel(mine), 'github.com/a/b');
 });

@@ -837,10 +837,15 @@ async fn crashed_plugins_restart_unless_something_else_came_first() {
 }
 
 fn zip_of(dir: &std::path::Path, name: &str, folder: &str, version: &str) -> String {
+    zip_with(dir, name, folder, version, "")
+}
+
+/// `more`: what else `plugin.json` has, starting with a comma.
+fn zip_with(dir: &std::path::Path, name: &str, folder: &str, version: &str, more: &str) -> String {
     use std::io::Write;
     let path = dir.join(format!("{folder}-{version}.zip"));
     let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
-    let plugin = format!(r#"{{"name": "{name}", "author": "x", "flags": []}}"#);
+    let plugin = format!(r#"{{"name": "{name}", "author": "x", "flags": []{more}}}"#);
     let package = format!(r#"{{"version": "{version}"}}"#);
     let main = String::new();
     for (file, text) in [
@@ -1074,7 +1079,7 @@ async fn installs_updates_and_uninstalls() {
     let found = page.until_answer(74).await.1["result"][0].clone();
     assert_eq!(
         found["installed"],
-        json!({"version": "3.0", "root": false}),
+        json!({"version": "3.0", "root": false, "permissions": null, "updates": null}),
         "{found}"
     );
     assert_eq!(core.folders().len(), 3, "the waiting file");
@@ -1245,4 +1250,73 @@ async fn blocked_plugins_are_turned_off_once_and_not_installed() {
     core.asks_nothing().await;
     assert_eq!(core.folders(), ["bad", "good"]);
     assert_eq!(core.disabled(), json!([]), "and it stays on");
+}
+
+#[tokio::test]
+async fn an_update_source_counts_once_the_user_agreed_to_it() {
+    let core = Core::with_plugins("updates", &["Old"]).await;
+    let mut page = core.frontend().await;
+    let says = |url: &str| {
+        format!(r#", "decky_reloaded": {{"updates": "{url}", "permissions": ["network"]}}"#)
+    };
+    let (first, other) = ("https://github.com/a/b", "https://github.com/c/d");
+    // nobody was asked about a plugin that was here before
+    let file = core.dir.join("plugins/old/plugin.json");
+    let text = format!(
+        r#"{{"name": "Old", "author": "x", "flags": []{}}}"#,
+        says(first)
+    );
+    std::fs::write(file, text).unwrap();
+    page.route(1, "drl/update_sources", json!([])).await;
+    let sources = page.until_answer(1).await.1["result"].clone();
+    assert_eq!(sources, json!({"Old": {"url": first, "agreed": true}}));
+
+    // two updates in one window, one of them left out
+    let new = zip_with(&core.dir, "New", "new", "1.0", &says(first));
+    let old = zip_with(&core.dir, "Old", "old", "2.0", &says(other));
+    let wanted = |name: &str, version: &str, artifact: &str| json!({"name": name, "version": version, "hash": "", "artifact": artifact, "source": "https://example.org/list.json"});
+    let asked = json!([[wanted("Old", "2.0", &old), wanted("New", "1.0", &new)]]);
+    page.route(2, "utilities/install_plugins", asked).await;
+    let id = page.message().await["args"][0].clone();
+    page.until_answer(2).await;
+    page.route(3, "drl/check_install", json!([id])).await;
+    let found = page.until_answer(3).await.1["result"].clone();
+    assert_eq!(found[0]["updates"], other);
+    assert_eq!(found[0]["installed"]["updates"], first);
+    assert_eq!(found[0]["installed"]["permissions"], json!(["network"]));
+    let host = agree(core, 1);
+    page.route(4, "drl/confirm_install", json!([id, [0]])).await;
+    let answer = page.until_answer(4).await.1;
+    assert_eq!(answer["result"], Value::Null, "{answer}");
+    let (core, asked) = host.await.unwrap();
+    assert_eq!(asked, [json!(["start", "new"])]);
+    assert_eq!(
+        core.settings()["drl_plugin_origins"]["New"]["updates"],
+        first
+    );
+
+    // an update that confirms itself does not agree to another source, even when the window looked at it already
+    let new = zip_with(&core.dir, "New", "new", "2.0", &says(other));
+    let host = agree(core, 2);
+    page.route(
+        5,
+        "utilities/install_plugin",
+        json!([new, "New", "2.0", "", 2]),
+    )
+    .await;
+    let id = page.message().await["args"][2].clone();
+    page.until_answer(5).await;
+    page.route(6, "drl/check_install", json!([id])).await;
+    page.until_answer(6).await;
+    page.route(8, "utilities/confirm_plugin_install", json!([id]))
+        .await;
+    page.until_answer(8).await;
+    let (core, _) = host.await.unwrap();
+    page.route(7, "drl/update_sources", json!([])).await;
+    let sources = page.until_answer(7).await.1["result"].clone();
+    assert_eq!(sources["New"], json!({"url": other, "agreed": false}));
+    assert_eq!(
+        core.settings()["drl_plugin_origins"]["New"]["updates"],
+        first
+    );
 }

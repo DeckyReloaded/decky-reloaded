@@ -43,6 +43,10 @@ All notable changes to DeckyReloaded, newest first.
   processor, what it downloads on top and which plugin it replaces. A file that cannot be installed says so there.
 - A plugin that gets root for the first time has its own question.
 - Plugins can declare what they use (`decky_reloaded` in `plugin.json`: hardware, network, games).
+- An update that wants more than the installed version has a question of its own: new permissions, another address for updates, or no
+  word any more about what the plugin uses. In "Update all" those plugins can be skipped, the others are updated.
+- A plugin can name its own source of updates (`decky_reloaded.updates` in `plugin.json`: a GitHub repository or a list), so one that is in
+  none of the sources gets updates too.
 - "Information" in the menu of an installed plugin says the same about it.
 - A public list of harmful plugins: one that is on it cannot be installed, and an installed one is turned off once, with a notification that
   says why. The loader only reads the list and sends nothing.

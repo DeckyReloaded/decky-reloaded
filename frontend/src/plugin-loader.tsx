@@ -460,9 +460,10 @@ class PluginLoader extends Logger {
   }
 
   // A failed install leaves the installed version as it was; without a word it would look like it worked
-  private async confirmPluginInstall(request_id: string) {
+  // `skip`: the places in the request of the plugins to leave out
+  private async confirmPluginInstall(request_id: string, skip: number[] = []) {
     try {
-      await DeckyBackend.call<[string]>('utilities/confirm_plugin_install', request_id);
+      await DeckyBackend.call<[string, number[]]>('drl/confirm_install', request_id, skip);
     } catch (e) {
       this.error('Install failed', e);
       this.toaster.toast({
@@ -503,7 +504,7 @@ class PluginLoader extends Logger {
         requestId={request_id}
         requests={requests}
         disabledPlugins={this.deckyState.publicState().disabledPlugins}
-        onOK={() => this.confirmPluginInstall(request_id)}
+        onOK={(skip) => this.confirmPluginInstall(request_id, skip)}
         onCancel={() => DeckyBackend.call<[string]>('utilities/cancel_plugin_install', request_id)}
       />,
     );

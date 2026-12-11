@@ -131,11 +131,21 @@
             "source_code": "To kod źródłowy, a nie gotowy plugin. Pobierz plik z wydania autora."
         },
         "information": "Informacje",
+        "more_title_few": "{{count}} pluginy chcą więcej niż dotąd",
+        "more_title_many": "{{count}} pluginów chce więcej niż dotąd",
+        "more_title_one": "{{name}} chce więcej niż dotąd",
+        "more_title_other": "{{count}} pluginu chce więcej niż dotąd",
+        "new_permissions": "Nowe: {{list}}",
         "outside": "Spoza źródeł. Nikt nie sprawdził tego pliku.",
         "permission": {
             "games": "gry",
             "hardware": "sprzęt",
             "network": "internet"
+        },
+        "permission_desc": {
+            "games": "Gry: może zmieniać ich pliki i opcje uruchamiania",
+            "hardware": "Sprzęt: może zmieniać ustawienia urządzenia, np. moc i wentylator",
+            "network": "Internet: może łączyć się z internetem"
         },
         "refused": "Nie można zainstalować",
         "replaces": "Zastąpi {{name}} {{version}}",
@@ -149,6 +159,14 @@
         "root_title_many": "{{count}} pluginów dostanie pełny dostęp",
         "root_title_one": "{{name}} dostanie pełny dostęp",
         "root_title_other": "{{count}} pluginu dostanie pełny dostęp",
+        "skip_few": "Pomiń te pluginy",
+        "skip_many": "Pomiń te pluginy",
+        "skip_one": "Pomiń ten plugin",
+        "skip_other": "Pomiń te pluginy",
+        "undeclared": "Autor nie podaje już, z czego plugin korzysta",
+        "updates_also": "Aktualizacje także z: {{place}}",
+        "updates_change": "Aktualizacje będą z innego miejsca: {{place}} (dotąd: {{before}})",
+        "updates_from": "Aktualizacje z: {{place}}",
         "uses": "Korzysta z: {{list}}",
         "uses_unknown": "Autor nie podał, z czego plugin korzysta"
     },

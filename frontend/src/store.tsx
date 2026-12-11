@@ -6,6 +6,7 @@ import {
   SourcePlugin,
   StorePluginVersion,
   fetchHubRelease,
+  findSourcePlugin,
   firstRelease,
   installedRepo,
   nameHubRepos,
@@ -13,7 +14,9 @@ import {
   parseSource,
   pluginOrigin,
   pluginRepo,
+  repoOfSource,
   repoOfUrl,
+  repoPlugin,
   reposDiffer,
   resolveSources,
   sourcesToSetting,
@@ -122,6 +125,46 @@ export async function loadSources(
 // Where the installed plugins came from, written by the core; read it with `pluginOrigin`.
 export const getOrigins = () => getSetting<unknown>('drl_plugin_origins', null);
 
+// The update source every plugin names itself, and whether the user agreed to it.
+export type UpdateSources = Record<string, { url: string; agreed: boolean }>;
+
+export const getUpdateSources = () => DeckyBackend.call<[], UpdateSources>('drl/update_sources');
+
+// The user's lists and, before them, the source the plugin names: docs/design/plugin-updates.md.
+export async function listsFor(
+  name: string,
+  origin: PluginOrigin | undefined,
+  lists: SourceList[],
+  sources: UpdateSources,
+): Promise<{ lists: SourceList[]; changed?: SourceList }> {
+  const source = sources[name];
+  if (!source) return { lists };
+  const { url } = source;
+  const repo = repoOfSource(url);
+  let list: SourceList;
+  if (repo) {
+    const installed = installedRepo(name, origin, lists);
+    const same = installed.state === 'found' && installed.repo?.toLowerCase() === repo.toLowerCase();
+    const listed = lists.some((l) => {
+      const plugin = l.plugins && findSourcePlugin(l.plugins, name, repo);
+      return plugin && pluginRepo(plugin)?.toLowerCase() === repo.toLowerCase();
+    });
+    if (same && listed) return { lists }; // a list asks about it already
+    list = { url, plugins: [repoPlugin(name, repo, url)] };
+  } else {
+    try {
+      const plugin = findSourcePlugin(await fetchSource({ url, enabled: true }, '', false), name);
+      list = { url, plugins: plugin ? [plugin] : [] };
+    } catch (error) {
+      console.warn(`The update source of ${name} did not load`, error);
+      if (origin?.source !== url) return { lists };
+      list = { url, plugins: null };
+    }
+  }
+  const agreed = source.agreed || (!!repo && repo.toLowerCase() === repoOfUrl(origin?.artifact)?.toLowerCase());
+  return agreed ? { lists: [{ ...list, own: true }, ...lists] } : { lists, changed: list };
+}
+
 function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
@@ -193,12 +236,14 @@ export async function requestMultiplePluginInstalls(requests: PluginInstallReque
 }
 
 export async function checkForPluginUpdates(plugins: (Plugin | DisabledPlugin)[]): Promise<PluginUpdates> {
-  const [{ lists, errors }, origins] = await Promise.all([loadSources(), getOrigins()]);
+  const [{ lists, errors }, origins, sources] = await Promise.all([loadSources(), getOrigins(), getUpdateSources()]);
   if (errors.length > 0 && lists.every((list) => !list.plugins?.length)) throw errors[0].error;
   const updates: PluginUpdateMapping = new Map();
   const otherUpdates: OtherUpdateMapping = new Map();
   for (let plugin of plugins) {
-    const found = await newestUpdate(plugin, pluginOrigin(origins, plugin.name), lists, getLatestVersion);
+    const origin = pluginOrigin(origins, plugin.name);
+    const own = await listsFor(plugin.name, origin, lists, sources);
+    const found = await newestUpdate(plugin, origin, own.lists, getLatestVersion, own.changed);
     if (!found) continue;
     const { name, hash, artifact } = found.version;
     const update = { name, hash, artifact, source: found.plugin.source };
@@ -222,6 +267,7 @@ export interface PluginInfo {
   fits: boolean;
   device: string;
   permissions: string[] | null; // null: the author did not say
+  updates: string | null; // the address it names for its updates
   blocked?: BlockReason; // only of an installed one: it is on the list of harmful plugins
 }
 
@@ -230,7 +276,8 @@ export interface CheckedPlugin extends PluginInfo {
   source: string | null; // the list, null for a ZIP or URL
   checksum: 'ok' | 'missing';
   downloads: { count: number; hosts: string[] };
-  installed: { version: string | null; root: boolean } | null; // the plugin it takes the place of
+  // The plugin it takes the place of; `updates`: the address the user agreed to
+  installed: Pick<PluginInfo, 'version' | 'root' | 'permissions' | 'updates'> | null;
   installedFrom?: PluginOrigin;
   // Set when that one is from somewhere else: its repository, or the file it was installed from
   replaces?: { repo: string } | { artifact: string };

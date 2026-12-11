@@ -59,7 +59,7 @@ lists. `shortcut:` two lists that each hold a different single plugin of one sha
 ## A plugin's own source
 
 Every installed plugin has one, for "Reinstall", for the store and for the question whether an update changes the origin. The order is
-the owner's (2026-12-10): the list it was installed from, then the source the plugin names (part 3), then the other lists in the user's
+the owner's (2026-12-10): the list it was installed from, then the source the plugin names ([plugin-updates.md](plugin-updates.md)), then the other lists in the user's
 order. Updates themselves come from the list with the newest version, see below.
 
 1. The list it was installed from is enabled:
@@ -152,7 +152,7 @@ user's yes stays the only gate until the permissions of part 2.
   GitHub whether one exists proves nothing.
 - Following a repository that is renamed after the plugin was installed: the next update asks once, as for another author. One that
   DeckyHub lists under an old name (4 of 1108) is recognised, from the address of its last release.
-- The plugin's own update source: part 3.
+- The plugin's own update source: part 3, [plugin-updates.md](plugin-updates.md).
 
 ## Tests
 

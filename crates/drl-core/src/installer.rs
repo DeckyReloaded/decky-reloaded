@@ -15,7 +15,7 @@ use hyper::Method;
 use serde_json::{Value, json};
 
 use crate::blocklist::{Blocklist, Entry, Known, ORIGINS, TURNED_OFF, object};
-use crate::inspect::{inspect, inspect_installed};
+use crate::inspect::{declared, inspect, inspect_installed};
 use crate::installed::{self, Plugin};
 use crate::legacy::truthy;
 use crate::manager::Manager;
@@ -175,7 +175,17 @@ impl Installer {
                     answer(Ok(()));
                 });
             }
-            ("utilities/confirm_plugin_install", [Value::String(request)]) => {
+            (
+                route @ ("utilities/confirm_plugin_install" | "drl/confirm_install"),
+                [Value::String(request), rest @ ..],
+            ) => {
+                let agreed = route == "drl/confirm_install";
+                // the places in the request of the plugins the user left out
+                let skipped: Vec<Value> = match (route, rest) {
+                    ("drl/confirm_install", [Value::Array(skipped)]) => skipped.clone(),
+                    ("utilities/confirm_plugin_install", []) => vec![],
+                    _ => return false,
+                };
                 let Some(identity) = self.manager.identity() else {
                     return false;
                 };
@@ -185,14 +195,20 @@ impl Installer {
                 let client = client.clone();
                 tokio::spawn(async move {
                     let (mut failed, mut refused) = (vec![], vec![]);
-                    let all = requests.len();
-                    for waiting in requests {
+                    let asked = requests.into_iter().enumerate();
+                    let asked = asked.filter(|(i, _)| !skipped.contains(&json!(i)));
+                    let asked: Vec<Waiting> = asked.map(|(_, waiting)| waiting).collect();
+                    let all = asked.len();
+                    for waiting in asked {
                         let name = &waiting.request.name;
                         if let Checked::Refused(e) = &waiting.checked {
                             refused.push(format!("{name}: {e}"));
                             continue;
                         }
-                        if let Err(e) = me.install(&client, &identity.user_agent, &waiting).await {
+                        if let Err(e) = me
+                            .install(&client, &identity.user_agent, &waiting, agreed)
+                            .await
+                        {
                             eprintln!("core: {name} was not installed: {e}");
                             failed.push(format!("{name}: {e}"));
                         }
@@ -221,6 +237,12 @@ impl Installer {
                         Value::Null
                     });
                     lock(&me.manager.processes.frontend).finish(id, token, reply(id, Ok(found)));
+                });
+            }
+            ("drl/update_sources", []) => {
+                tokio::task::spawn_blocking(move || {
+                    let sources = me.update_sources();
+                    lock(&me.manager.processes.frontend).finish(id, token, reply(id, Ok(sources)));
                 });
             }
             ("drl/check_install", [Value::String(request)]) => {
@@ -366,6 +388,30 @@ impl Installer {
         })
     }
 
+    /// Where the loader may look for updates of the plugin in `dir`, besides the lists: what it declared when the user agreed
+    /// to install it. One without an origin was there before this loader, so what it declares counts.
+    fn agreed_updates(&self, name: &str, dir: &Path) -> Option<String> {
+        let origin = self.manager.settings(|s| object(s, ORIGINS).remove(name));
+        match origin.flatten() {
+            Some(origin) => origin["updates"].as_str().map(str::to_owned),
+            None => declared(dir).ok()?.updates,
+        }
+    }
+
+    /// The update source every plugin names, and whether the user agreed to it.
+    fn update_sources(&self) -> Value {
+        let plugins = self.manager.plugins_dir();
+        let mut sources = serde_json::Map::new();
+        for plugin in self.manager.loaded() {
+            let dir = plugins.join(&plugin.folder);
+            if let Some(url) = declared(&dir).ok().and_then(|d| d.updates) {
+                let agreed = self.agreed_updates(&plugin.name, &dir).as_ref() == Some(&url);
+                sources.insert(plugin.name, json!({"url": url, "agreed": agreed}));
+            }
+        }
+        sources.into()
+    }
+
     async fn look_into(
         &self,
         client: &Client,
@@ -386,6 +432,7 @@ impl Installer {
         } else {
             "ok"
         };
+        let me = self.clone();
         let looked = tokio::task::spawn_blocking(move || {
             let disk = |e: io::Error| Refusal("disk", format!("cannot save the file: {e}"));
             let stage = Stage::new(&plugins, number).map_err(disk)?;
@@ -399,7 +446,12 @@ impl Installer {
                 .and_then(|name| installed::find(&plugins, name))
                 .and_then(|folder| installed::read(&plugins, &folder).ok());
             found["installed"] = installed.map_or(Value::Null, |plugin| {
-                json!({"version": plugin.version, "root": has_flag(&plugin.flags, "root")})
+                let dir = plugins.join(&plugin.folder);
+                json!({
+                    "version": plugin.version, "root": has_flag(&plugin.flags, "root"),
+                    "permissions": declared(&dir).ok().and_then(|d| d.permissions),
+                    "updates": me.agreed_updates(&plugin.name, &dir),
+                })
             });
             found["checksum"] = checksum.into();
             found["sha256"] = sum.into();
@@ -410,7 +462,14 @@ impl Installer {
 
     // ---- installing ----
 
-    async fn install(&self, client: &Client, agent: &str, waiting: &Waiting) -> Result<(), String> {
+    /// `agreed`: the answer came from the window; a plugin can confirm its own update without the user.
+    async fn install(
+        &self,
+        client: &Client,
+        agent: &str,
+        waiting: &Waiting,
+        agreed: bool,
+    ) -> Result<(), String> {
         let request = &waiting.request;
         let name = &request.name;
         let plugins = self.manager.plugins_dir();
@@ -475,8 +534,12 @@ impl Installer {
 
         let (tx, rx) = tokio::sync::oneshot::channel();
         let (me, name, request) = (self.clone(), plugin.name.clone(), request.clone());
+        let agreed = agreed && matches!(waiting.checked, Checked::Ready(..));
         self.manager.queue(&name, async move {
-            let _ = tx.send(me.put_in_place(&stage, plugin, &request, &sum).await);
+            let _ = tx.send(
+                me.put_in_place(&stage, plugin, &request, &sum, agreed)
+                    .await,
+            );
         });
         rx.await.map_err(|e| e.to_string())??;
         self.manager
@@ -484,16 +547,22 @@ impl Installer {
         Ok(())
     }
 
-    /// Replaces the old version, if there is one, and loads the new one.
+    /// Replaces the old version, if there is one, and loads the new one. `agreed`: the user saw what the window says about it.
     async fn put_in_place(
         &self,
         stage: &Stage,
         plugin: Plugin,
         request: &Request,
         sha256: &str,
+        agreed: bool,
     ) -> Result<(), String> {
         let plugins = self.manager.plugins_dir();
         let old = installed::find(&plugins, &plugin.name);
+        let updates = match (agreed, &old) {
+            (true, _) => declared(&stage.new_dir().join(&plugin.folder))?.updates,
+            (false, Some(old)) => self.agreed_updates(&plugin.name, &plugins.join(old)),
+            (false, None) => None,
+        };
         if old.is_some() {
             self.progress(80, "uninstalling_previous");
             self.stop(&plugin.name).await;
@@ -529,6 +598,7 @@ impl Installer {
             let origin = json!({
                 "artifact": artifact, "source": source, "version": plugin.version,
                 "time": time.unwrap_or_default().as_secs(), "sha256": sha256,
+                "updates": updates,
             });
             origins.insert(plugin.name.clone(), origin);
             s.set(ORIGINS, origins.into())

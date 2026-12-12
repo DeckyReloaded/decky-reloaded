@@ -210,8 +210,9 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(self.unit_state(DECKY), (True, True))
         self.assertFalse(self.drl_dir.exists())
 
-    def fake_github(self, assets, digest_of=None):
-        """A curl on PATH that serves one release with `assets` ({name: bytes}); real curl for localhost."""
+    def fake_github(self, assets, digest_of=None, tags=("v0.1.0",)):
+        """A curl on PATH that serves releases `tags` (newest published first) with `assets` ({name: bytes}); real curl
+        for localhost."""
         gh = self.tmp / "gh"
         shutil.rmtree(gh, ignore_errors=True)
         (gh / "files").mkdir(parents=True)
@@ -222,7 +223,7 @@ class InstallerTest(unittest.TestCase):
             listed.append({"name": name, "size": len(data), "digest": f"sha256:{digest}",
                            "browser_download_url": f"https://example.invalid/download/{name}"})
         (gh / "releases.json").write_text(json.dumps(
-            [{"tag_name": "v0.1.0", "draft": False, "prerelease": False, "assets": listed}]))
+            [{"tag_name": tag, "draft": False, "prerelease": "-" in tag, "assets": listed} for tag in tags]))
         bin_dir = self.tmp / "bin"
         bin_dir.mkdir(exist_ok=True)
         real = "/usr/bin/curl"
@@ -250,6 +251,18 @@ esac
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"arm core")
         self.assertEqual((self.root / "opt/decky-reloaded/python-1/bin/python3.14").read_bytes(), b"arm python")
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_the_highest_version_wins_not_the_last_published(self):
+        good = {"decky-reloaded-x86_64.tar.gz": program(b"core"), "python-1-x86_64.tar.gz": self.python.read_bytes()}
+        # a fix for 1.0 published after the 1.1 betas
+        self.fake_github(good, tags=("v1.0.1", "v1.1.0-rc.2", "v1.1.0-rc.10", "v1.0.0", "nightly"))
+        self.serve_token()
+        for args, tag in [((), "v1.0.1"), (("--beta",), "v1.1.0-rc.10")]:
+            with self.subTest(tag):
+                r = self.run_script("install", *args)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn(f"Downloading DeckyReloaded {tag}\n", r.stdout + r.stderr)
 
     @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
     def test_bad_releases_change_nothing(self):

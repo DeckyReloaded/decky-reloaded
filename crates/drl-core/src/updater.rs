@@ -279,11 +279,17 @@ impl Updater {
         let url = format!("{}/repos/{}/releases", place.api, identity.repo);
         let releases = get_json(&self.github, client, &url).await?;
         let releases = releases.as_array().ok_or("GitHub sent no list")?;
-        let all: Vec<Value> = releases
+        let mut all: Vec<Value> = releases
             .iter()
             .filter(|release| is_offered(release, prereleases))
             .cloned()
             .collect();
+        // the highest number, not the last published: a fix for an old version must not take beta users back
+        all.sort_by_key(|release| {
+            std::cmp::Reverse(version_key(
+                release["tag_name"].as_str().unwrap_or_default(),
+            ))
+        });
         {
             let mut state = lock(&self.state);
             state.newest = all.first().cloned().unwrap_or(Value::Null);
@@ -490,31 +496,40 @@ fn enough_room(place: &Place, name: &str, size: u64) -> Result<(), String> {
     Ok(())
 }
 
-/// `v0.2.0-pre1` and `0.1.0`: numbers first, a prerelease before its release. Anything else (`dev`, a pull request's build)
-/// is never older.
+/// `v1.0.0-rc.2`, `v0.2.0-pre1` and `0.1.0` in order: numbers first, a prerelease before its release. `None` for anything
+/// else (`dev`, a pull request's build), which sorts below every version.
+fn version_key(version: &str) -> Option<(u64, u64, u64, u64)> {
+    let version = version.strip_prefix('v').unwrap_or(version);
+    let (base, pre) = match version.split_once('-') {
+        Some((base, pre)) => {
+            let number = pre.strip_prefix("rc").or(pre.strip_prefix("pre"))?;
+            (base, number.trim_start_matches('.').parse().ok()?)
+        }
+        None => (version, u64::MAX),
+    };
+    let mut numbers = base.split(['.', '+']).map(str::parse::<u64>);
+    Some((
+        numbers.next()?.ok()?,
+        numbers.next()?.ok()?,
+        numbers.next()?.ok()?,
+        pre,
+    ))
+}
+
+/// Anything that is no version is never older.
 pub(crate) fn is_older(tag: &str, version: &str) -> bool {
-    fn key(version: &str) -> Option<(u64, u64, u64, u64)> {
-        let version = version.strip_prefix('v').unwrap_or(version);
-        let (base, pre) = match version.split_once("-pre") {
-            Some((base, pre)) => (base, pre.parse().ok()?),
-            None => (version, u64::MAX),
-        };
-        let mut numbers = base.split(['.', '+']).map(str::parse::<u64>);
-        Some((
-            numbers.next()?.ok()?,
-            numbers.next()?.ok()?,
-            numbers.next()?.ok()?,
-            pre,
-        ))
-    }
-    key(tag)
-        .zip(key(version))
+    version_key(tag)
+        .zip(version_key(version))
         .is_some_and(|(tag, version)| tag < version)
+}
+
+fn is_prerelease_tag(tag: &str) -> bool {
+    tag.contains("-pre") || tag.contains("-rc")
 }
 
 fn is_offered(release: &Value, prereleases: bool) -> bool {
     let tag = release["tag_name"].as_str().unwrap_or_default();
-    let is_prerelease = release["prerelease"] == true || tag.contains("-pre");
+    let is_prerelease = release["prerelease"] == true || is_prerelease_tag(tag);
     tag.starts_with('v') && (prereleases || !is_prerelease)
 }
 
@@ -876,7 +891,7 @@ pub(crate) fn channel(manager: &Manager, version: &str) -> Option<i64> {
     manager.settings(|s| match s.get("branch").and_then(Value::as_i64) {
         Some(branch) if branch != -1 => branch,
         _ => {
-            let branch = i64::from(version.starts_with('v') && version.contains("-pre"));
+            let branch = i64::from(version.starts_with('v') && is_prerelease_tag(version));
             if let Err(e) = s.set("branch", branch.into()) {
                 eprintln!("core: cannot write the update channel: {e}");
             }
@@ -887,7 +902,7 @@ pub(crate) fn channel(manager: &Manager, version: &str) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
-    use super::is_older;
+    use super::{is_older, version_key};
 
     #[test]
     fn a_stable_version_before_the_installed_beta_is_older() {
@@ -900,5 +915,10 @@ mod tests {
         assert!(!is_older("v0.1.0", "0.1.0.post5.dev0+g1234567")); // a build after the tag is no newer version
         assert!(!is_older("v0.1.0", "dev"));
         assert!(!is_older("nightly", "v0.2.0"));
+        assert!(is_older("v1.0.0-rc.2", "v1.0.0"));
+        assert!(is_older("v1.0.0-rc.2", "v1.0.0-rc.10"));
+        assert!(is_older("v0.9.0", "v1.0.0-rc.1"));
+        assert!(!is_older("v1.0.0", "v1.0.0-rc.3"));
+        assert_eq!(version_key("v1.0.0-beta.1"), None);
     }
 }

@@ -218,7 +218,7 @@ prepare_new() {
     mv "$PYTHONS/$python.new" "$PYTHONS/$python"
 }
 
-# Sets RELEASE (JSON) and TAG to the newest stable release (or newest of any kind with --beta).
+# Sets RELEASE (JSON) and TAG to the highest stable version (or highest of any kind with --beta), not the last published.
 find_release() {
     local prerelease="$1" json auth=()
     command -v jq >/dev/null || die "jq is required."
@@ -226,7 +226,10 @@ find_release() {
     json="$(curl -fsSL --max-time 30 "${auth[@]}" "https://api.github.com/repos/$REPO/releases")" \
         || die "could not reach GitHub."
     RELEASE="$(jq -c --argjson pre "$prerelease" \
-        '[.[] | select(.draft | not) | select($pre or (.prerelease | not))][0] // empty' <<<"$json")"
+        '[.[] | select(.draft | not) | select($pre or (.prerelease | not))
+          | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-(pre|rc\\.?)[0-9]+)?$"))]
+          | max_by(.tag_name | ltrimstr("v") | capture("^(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)(-(pre|rc\\.?)(?<p>[0-9]+))?")
+                   | [.a, .b, .c, (.p // "1e18")] | map(tonumber)) // empty' <<<"$json")"
     [ -n "$RELEASE" ] || die "no release found in $REPO."
     TAG="$(jq -r .tag_name <<<"$RELEASE")"
 }

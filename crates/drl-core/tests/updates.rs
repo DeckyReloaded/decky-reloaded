@@ -208,7 +208,7 @@ printf '%s\n' \"$@\" >> {}
             asset(python, packed(&[("python3.14", python)])),
         ]);
         let releases = versions.iter().map(
-            |tag| json!({"tag_name": tag, "prerelease": tag.contains("-pre"), "assets": assets}),
+            |tag| json!({"tag_name": tag, "prerelease": tag.contains("-pre") || tag.contains("-rc"), "assets": assets}),
         );
         let releases: Value = releases.collect();
         self.publish("/repos/o/r/releases", releases.to_string());
@@ -488,6 +488,24 @@ async fn prereleases_only_for_those_who_want_them() {
         serde_json::from_str::<Value>(&settings).unwrap()["branch"],
         0
     );
+}
+
+#[tokio::test]
+async fn the_highest_version_wins_not_the_last_published() {
+    let mut me = Loader::start("highest").await;
+    // GitHub lists the newest first: a fix for 1.0 published after the 1.1 beta
+    me.release(
+        &["v1.0.1", "v1.1.0-rc.2", "v1.1.0-rc.10", "v1.0.0"],
+        "x",
+        "python-1",
+    );
+    for (branch, newest) in [(0, "v1.0.1"), (1, "v1.1.0-rc.10")] {
+        std::fs::create_dir_all(me.dir.join("settings")).unwrap();
+        let settings = json!({"branch": branch}).to_string();
+        std::fs::write(me.dir.join("settings/loader.json"), settings).unwrap();
+        let (_, answer) = me.call("updater/check_for_updates", json!([])).await;
+        assert_eq!(answer["result"]["remote"]["tag_name"], newest, "{answer}");
+    }
 }
 
 #[tokio::test]

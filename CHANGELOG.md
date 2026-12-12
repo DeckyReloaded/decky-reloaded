@@ -83,6 +83,8 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🔧 Changed
 
+- Updates and the installer take the highest version in the channel, not the last published one, so a fix for an older
+  version never takes Beta users back. Betas are numbered `1.0.0-rc.1`, `1.0.0-rc.2` and so on.
 - The update channels are Stable and Beta. After a switch from Beta to Stable, when the newest stable version is older, the
   settings offer to go back to it instead of calling it an update. The Testing page for builds of pull requests is gone; a
   Testing channel carried over from Decky Loader becomes Stable. The installer says beta too: `install --beta`.

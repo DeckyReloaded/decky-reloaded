@@ -13,7 +13,7 @@ on:
           - release
       version:
         type: string
-        description: Version without "v", e.g. 0.1.0 or 0.1.1-pre1
+        description: Version without "v", e.g. 1.0.0 or 1.0.0-rc.1
         required: true
 
 permissions:
@@ -35,7 +35,7 @@ jobs:
       env:
         VERSION: ${{ github.event.inputs.version }}
       run: |
-        [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-pre[0-9]+)?$ ]] || { echo "bad version: $VERSION"; exit 1; }
+        [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "bad version: $VERSION"; exit 1; }
         echo "tag_name=v$VERSION" >> "$GITHUB_OUTPUT"
 
     - name: Push tag 📤
@@ -71,7 +71,7 @@ jobs:
         env:
           TAG: ${{ needs.create_tag.outputs.tag_name }}
         run: |
-          ver="${TAG#v}"; ver="${ver%%-pre*}"
+          ver="${TAG#v}"; ver="${ver%%-rc*}"
           {
             if [[ "$ver" == 0.* ]]; then
               echo "> **Early alpha.** Tested only on the maintainer's own device. Going back to Decky Loader is one command:"

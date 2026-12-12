@@ -131,7 +131,9 @@ Unchanged: the check every 6 hours (first after 30 s, off with `updateAutoCheck`
 mode 755, the restart without waiting for it.
 
 Channels (owner's decision, 2026-12-11): the setting `branch` is 0 Stable or 1 Beta (Decky's Prerelease: releases marked as
-such or with `-pre` in the tag). Decky's 2, testing builds of pull requests, is not offered before the public start: the
+such or with `-rc` or `-pre` in the tag). Versions are `1.0.0` and `1.0.0-rc.N` (the release workflow takes no other
+form); the loader reports the tag as its version. In a channel the core and the installer take the highest version, not
+the last published, so a fix for an older version released after a newer beta never takes beta users back. Decky's 2, testing builds of pull requests, is not offered before the public start: the
 panel has no testing page, and the core turns 2 into 0 at the next check. Its routes stay, as the contract has them. After
 a switch from Beta to Stable the newest stable release can be older than the installed beta: the answer says `older`, the
 settings offer to go back to it, and the banner, the notification and the crash screen do not call it an update.

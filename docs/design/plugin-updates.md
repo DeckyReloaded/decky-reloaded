@@ -45,7 +45,7 @@ Optional, in `plugin.json`, next to `permissions`; Decky ignores it. Two kinds o
 | Address | What the loader reads |
 |---|---|
 | `https://github.com/owner/name` | the newest GitHub release that is no prerelease, and its ZIP. The SHA-256 comes from GitHub |
-| `https://…/plugins.json` | a list in the format of `plugin-list` (`FORMAT.md`); only the entry with this plugin's name counts |
+| `https://…/plugins.json` | a list in DeckyReloaded's format (`docs/source-format.md`); only the entry with this plugin's name counts |
 
 - Only `https`. Anything else counts as not declared and is logged.
 - **Several ZIPs in one release:** the loader does not guess. Such a plugin needs a list, which names the file. Of the plugins in DeckyHub
@@ -95,7 +95,7 @@ Whoever controls that address can offer the next version, so the user hears of i
 | `sources.ts` | an address to a list with one plugin; `newestUpdate` with that list at its place; what an update wants more |
 | `store.tsx` | reads them for the update check and for "Reinstall" |
 | `MoreModal.tsx` (was `RootModal.tsx`) | the question about everything that is more |
-| `plugin-list/FORMAT.md` | says that a plugin can name a list of its own |
+| `docs/source-format.md` | says that a plugin can name a list of its own |
 
 ## Not in this part
 

@@ -132,7 +132,7 @@ Decky show their permissions; nothing asks about them.
 
 For harmful plugins only. A broken plugin does not belong there.
 
-`blocked.json` on the `list` branch of `DeckyReloaded/plugin-list`, built from one small file per entry, like the list itself:
+`blocked.json` on the `list` branch of `DeckyReloaded/plugin-list`, built from one small file per entry (the repository holds only this list):
 
 ```json
 {

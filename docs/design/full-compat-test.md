@@ -134,7 +134,8 @@ Part B on the same code (commit `0827b20`), 401 plugins with real root: 361 work
 Four differ, all known: AI Deck, Decky Easytier, SpoofDPI Armada and Legion Go 2 Controller. No regression.
 
 Part A again, 2026-12-11, after the code review at the end of stage 1c (requests under foreign names refused, calls answered from one
-place): the same numbers and the same 13 plugins. No regression.
+place): the same numbers and the same 13 plugins. No regression. Part B on that code (commit `f9a82d4`): the same numbers and the same four
+plugins as on `0827b20`. No regression.
 
 Part C, 2026-12-10, DeckyReloaded `51ee500` on a Legion Go 2 (`scripts/dev/panels.py`): the 19 installed plugins and 31 official ones, 24
 new-style and 7 old-style, each installed, opened, looked at on a game's page and removed. All 19 panels open, and 27 of the 31. The

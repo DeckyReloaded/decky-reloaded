@@ -83,6 +83,8 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🔧 Changed
 
+- Updates of DeckyReloaded are signed: the loader and the installer only take a release signed with the maintainer's key,
+  kept offline, and check every file against it. Builds of pull requests can no longer be installed.
 - Updates and the installer take the highest version in the channel, not the last published one, so a fix for an older
   version never takes Beta users back. Betas are numbered `1.0.0-rc.1`, `1.0.0-rc.2` and so on.
 - The update channels are Stable and Beta. After a switch from Beta to Stable, when the newest stable version is older, the

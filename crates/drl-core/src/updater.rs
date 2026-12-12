@@ -20,6 +20,7 @@ use crate::net::Client;
 use crate::plugins::lock;
 use crate::requests::Identity;
 use crate::routes::{self, RouteError};
+use crate::signature;
 use crate::system::{has_systemd, run};
 
 const SERVICE: &str = "decky-reloaded";
@@ -70,6 +71,8 @@ pub struct Place {
     pub api: String,
     pub web: String,
     pub nightly: String,
+    /// The public key releases are signed with, PEM (`signature::RELEASE_KEY`).
+    pub release_key: String,
     /// The new version must answer this many seconds in a row ...
     pub steady: u32,
     /// ... within this many.
@@ -95,6 +98,7 @@ impl Place {
             api: server("https://api.github.com"),
             web: server("https://github.com"),
             nightly: server("https://nightly.link"),
+            release_key: signature::RELEASE_KEY.into(),
             steady: 10,
             patience: 90,
         })
@@ -355,16 +359,26 @@ impl Updater {
         let release = lock(&self.state).newest.clone();
         let version = release["tag_name"].as_str();
         let version = version.ok_or("no new version is known, check for updates first")?;
-        let files = wanted(place, release["assets"].as_array())?;
+        let assets = release["assets"].as_array();
+        let files = wanted(place, assets)?;
         let mut progress = Progress::new(self, files.iter().map(|f| f.size).sum());
+        let mut signed = vec![];
+        for name in [signature::SUMS, signature::SIGNATURE] {
+            let asset = assets
+                .into_iter()
+                .flatten()
+                .find(|asset| asset["name"] == name);
+            let asset = asset.ok_or(format!("the release is not signed: it has no {name}"))?;
+            let url = text(asset, "browser_download_url")?;
+            let file = download(client, &url, &identity.user_agent, &mut progress).await;
+            signed.push(file.map_err(|e| format!("{name}: {e}"))?);
+        }
+        let sums = signature::signed_sums(&place.release_key, &signed[0], &signed[1])?;
         let mut data = vec![];
         for File { name, asset, size } in &files {
-            let hash = asset["digest"]
-                .as_str()
-                .and_then(|d| d.strip_prefix("sha256:"));
-            let hash = hash
-                .filter(|hash| !hash.is_empty())
-                .ok_or(format!("{name} has no checksum in the release"))?;
+            let hash = sums
+                .get(*name)
+                .ok_or(format!("{name} is not in the signed checksums"))?;
             let url = text(asset, "browser_download_url")?;
             enough_room(place, name, *size)?;
             let file = download(client, &url, &identity.user_agent, &mut progress).await;
@@ -375,7 +389,8 @@ impl Updater {
         Build::new(version, data)
     }
 
-    /// What GitHub built for a commit of a pull request. These builds have no published checksum.
+    /// What GitHub built for a commit of a pull request. These builds are not signed, so a release build refuses them
+    /// (docs/design/installer.md, "Signed releases").
     async fn testing_build(
         &self,
         client: &Client,
@@ -384,6 +399,11 @@ impl Updater {
         pr: &Value,
         commit: &str,
     ) -> Result<Build, String> {
+        if !cfg!(debug_assertions) {
+            return Err(
+                "builds of pull requests are not signed, only releases can be installed".into(),
+            );
+        }
         let is_commit = commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_hexdigit());
         if !is_commit {
             return Err(format!("\"{commit}\" is not a commit"));
@@ -822,6 +842,7 @@ pub async fn watch(args: &[String]) -> Result<(), String> {
         api: String::new(),
         web: String::new(),
         nightly: String::new(),
+        release_key: String::new(),
         steady: number(steady)?,
         patience: number(patience)?,
     };

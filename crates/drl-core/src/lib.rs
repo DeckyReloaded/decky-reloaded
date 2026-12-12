@@ -26,6 +26,7 @@ mod report;
 pub mod requests;
 pub mod routes;
 pub mod safe_mode;
+pub mod signature;
 #[cfg(unix)]
 pub mod sleep;
 pub mod steam;

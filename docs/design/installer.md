@@ -138,6 +138,19 @@ panel has no testing page, and the core turns 2 into 0 at the next check. Its ro
 a switch from Beta to Stable the newest stable release can be older than the installed beta: the answer says `older`, the
 settings offer to go back to it, and the banner, the notification and the crash screen do not call it an update.
 
+### Signed releases
+
+A release has `SHA256SUMS` (every file of the release, as `sha256sum` writes it) and `SHA256SUMS.sig`, a raw Ed25519
+signature of that file. The private key is the maintainer's, kept offline and never in CI; its public half is
+`dist/release-key.pem`, built into the core (`signature.rs`) and written into `decky-reloaded.sh` (a test checks they
+are the same). The Release workflow only makes a draft with `SHA256SUMS`; `scripts/sign-release.sh` checks that it lists
+exactly the release's files with GitHub's checksums, signs it, uploads the signature and publishes the release.
+
+The core's updater and the installer refuse a release without the signature or with another key, and then take each
+file's checksum from the signed `SHA256SUMS` only. Builds of pull requests cannot be signed, so a release build of the
+core refuses them (tests still install them). A local `--file` install is the user's own choice and is not checked. Not
+covered: the installer script itself, fetched with `curl` from GitHub, and the key: a new key needs a new installer.
+
 ### Going back by itself
 
 The new version cannot be trusted to watch itself, so the old core does it from outside the service:

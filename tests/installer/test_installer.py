@@ -210,17 +210,35 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(self.unit_state(DECKY), (True, True))
         self.assertFalse(self.drl_dir.exists())
 
-    def fake_github(self, assets, digest_of=None, tags=("v0.1.0",)):
-        """A curl on PATH that serves releases `tags` (newest published first) with `assets` ({name: bytes}); real curl
-        for localhost."""
+    def key(self, name):
+        """A test release key: the private key's path and the public key."""
+        private = self.tmp / f"{name}.key"
+        if not private.exists():
+            subprocess.run(["openssl", "genpkey", "-algorithm", "ed25519", "-out", str(private)], check=True)
+        public = subprocess.run(["openssl", "pkey", "-in", str(private), "-pubout"], check=True, capture_output=True)
+        return private, public.stdout.decode()
+
+    def fake_github(self, assets, digest_of=None, tags=("v0.1.0",), signed_with="release"):
+        """A curl on PATH that serves releases `tags` (newest published first) with `assets` ({name: bytes}) and their
+        SHA256SUMS (`digest_of` in place of the real ones), signed with the test release key (`signed_with`: another key,
+        or None); real curl for localhost."""
         gh = self.tmp / "gh"
         shutil.rmtree(gh, ignore_errors=True)
         (gh / "files").mkdir(parents=True)
+        self.env["DRL_TEST_RELEASE_KEY"] = self.key("release")[1]
+        sums = "".join(f"{(digest_of or {}).get(name, hashlib.sha256(data).hexdigest())}  {name}\n"
+                       for name, data in assets.items())
+        (gh / "files" / "SHA256SUMS").write_text(sums)
+        assets = {**assets, "SHA256SUMS": sums.encode()}
+        if signed_with:
+            subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(self.key(signed_with)[0]), "-rawin",
+                            "-in", str(gh / "files" / "SHA256SUMS"), "-out", str(gh / "files" / "SHA256SUMS.sig")],
+                           check=True)
+            assets["SHA256SUMS.sig"] = (gh / "files" / "SHA256SUMS.sig").read_bytes()
         listed = []
         for name, data in assets.items():
             (gh / "files" / name).write_bytes(data)
-            digest = (digest_of or {}).get(name, hashlib.sha256(data).hexdigest())
-            listed.append({"name": name, "size": len(data), "digest": f"sha256:{digest}",
+            listed.append({"name": name, "size": len(data), "digest": f"sha256:{hashlib.sha256(data).hexdigest()}",
                            "browser_download_url": f"https://example.invalid/download/{name}"})
         (gh / "releases.json").write_text(json.dumps(
             [{"tag_name": tag, "draft": False, "prerelease": "-" in tag, "assets": listed} for tag in tags]))
@@ -263,6 +281,23 @@ esac
                 r = self.run_script("install", *args)
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertIn(f"Downloading DeckyReloaded {tag}\n", r.stdout + r.stderr)
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_only_a_release_signed_with_the_release_key_is_installed(self):
+        self.install_decky()
+        good = {"decky-reloaded-x86_64.tar.gz": program(b"core"), "python-1-x86_64.tar.gz": self.python.read_bytes()}
+        for signed_with, message in [(None, "has no SHA256SUMS.sig"), ("other", "not signed with DeckyReloaded's key")]:
+            with self.subTest(signed_with):
+                self.fake_github(good, signed_with=signed_with)
+                r = self.run_script("install")
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(message, r.stderr)
+                self.assertEqual(self.unit_state(DECKY), (True, True))
+                self.assert_nothing_left()
+
+    def test_the_built_in_key_is_the_release_key(self):
+        key = (REPO / "dist" / "release-key.pem").read_text().strip()
+        self.assertIn(f"RELEASE_KEY='{key}'\n", SCRIPT.read_text())
 
     @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
     def test_bad_releases_change_nothing(self):

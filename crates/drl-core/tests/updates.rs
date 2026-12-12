@@ -13,6 +13,7 @@ use std::time::Duration;
 use drl_core::updater::{Place, watch};
 use futures_util::{SinkExt, StreamExt};
 use graviola::hashing::{Hash, Sha256};
+use graviola::signing::eddsa::Ed25519SigningKey;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream, UnixStream};
@@ -91,8 +92,25 @@ struct Loader {
     front: WebSocketStream<TcpStream>,
     calls: i64,
     place: Place,
+    /// Signs releases; its public key is the place's release key.
+    signer: Ed25519SigningKey,
     /// Keeps the channel open.
     _host: UnixStream,
+}
+
+fn hex(data: &[u8]) -> String {
+    Sha256::hash(data)
+        .as_ref()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+fn pem(signer: &Ed25519SigningKey) -> String {
+    let mut der = [0; 64];
+    let der = signer.public_key().to_spki_der(&mut der).unwrap();
+    let base64 = data_encoding::BASE64.encode(der);
+    format!("-----BEGIN PUBLIC KEY-----\n{base64}\n-----END PUBLIC KEY-----\n")
 }
 
 impl Loader {
@@ -135,6 +153,7 @@ printf '%s\n' \"$@\" >> {}
         .await;
 
         let server = format!("http://{server}");
+        let signer = Ed25519SigningKey::generate().unwrap();
         let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
         let place = Place {
             dir: dir.clone(),
@@ -148,6 +167,7 @@ printf '%s\n' \"$@\" >> {}
             api: server.clone(),
             web: server.clone(),
             nightly: format!("{server}/nightly"),
+            release_key: pem(&signer),
             steady: 2,
             patience: 3,
         };
@@ -175,6 +195,7 @@ printf '%s\n' \"$@\" >> {}
             front: WebSocketStream::from_raw_socket(s, Role::Client, None).await,
             calls: 0,
             place,
+            signer,
             _host: host,
         }
     }
@@ -184,14 +205,33 @@ printf '%s\n' \"$@\" >> {}
         files.insert(path.to_owned(), data.into());
     }
 
-    /// Releases of these versions, the newest first; the files are those of the newest.
+    /// `SHA256SUMS` of the published files, signed with `signer`.
+    fn sign(&self, signer: &Ed25519SigningKey) {
+        let files = self.github.lock().unwrap();
+        let mut sums: Vec<String> = files
+            .iter()
+            .filter_map(|(path, data)| {
+                Some(format!(
+                    "{}  {}\n",
+                    hex(data),
+                    path.strip_prefix("/files/")?
+                ))
+            })
+            .filter(|line| !line.contains("SHA256SUMS"))
+            .collect();
+        drop(files);
+        sums.sort();
+        let sums = sums.concat();
+        self.publish("/files/SHA256SUMS.sig", signer.sign(sums.as_bytes()));
+        self.publish("/files/SHA256SUMS", sums);
+    }
+
+    /// Releases of these versions, the newest first; the files are those of the newest, signed.
     /// `core`: its drl-core; `python`: the Python it needs.
     fn release(&self, versions: &[&str], core: &str, python: &str) {
         let asset = |name: &str, data: Vec<u8>| {
             let name = format!("{name}-{CPU}.tar.gz");
-            let hash = Sha256::hash(&data);
-            let hash: String = hash.as_ref().iter().map(|b| format!("{b:02x}")).collect();
-            let asset = json!({"name": name, "size": data.len(), "digest": format!("sha256:{hash}"),
+            let asset = json!({"name": name, "size": data.len(), "digest": format!("sha256:{}", hex(&data)),
                 "browser_download_url": format!("{}/files/{name}", self.server)});
             self.publish(&format!("/files/{name}"), data);
             asset
@@ -206,12 +246,15 @@ printf '%s\n' \"$@\" >> {}
             {"name": "decky-reloaded-riscv.tar.gz"},
             asset("decky-reloaded", packed(&app)),
             asset(python, packed(&[("python3.14", python)])),
+            {"name": "SHA256SUMS", "browser_download_url": format!("{}/files/SHA256SUMS", self.server)},
+            {"name": "SHA256SUMS.sig", "browser_download_url": format!("{}/files/SHA256SUMS.sig", self.server)},
         ]);
         let releases = versions.iter().map(
             |tag| json!({"tag_name": tag, "prerelease": tag.contains("-pre") || tag.contains("-rc"), "assets": assets}),
         );
         let releases: Value = releases.collect();
         self.publish("/repos/o/r/releases", releases.to_string());
+        self.sign(&self.signer);
     }
 
     /// The answer, and the events before it.
@@ -453,20 +496,46 @@ async fn a_version_without_its_python_changes_nothing() {
     let app = packed(&app);
     let mut releases: Value =
         serde_json::from_slice(&me.github.lock().unwrap()["/repos/o/r/releases"]).unwrap();
-    let hash = Sha256::hash(&app);
-    let hash: String = hash.as_ref().iter().map(|b| format!("{b:02x}")).collect();
     for asset in releases[0]["assets"].as_array_mut().unwrap() {
         if asset["name"] == name {
-            asset["digest"] = format!("sha256:{hash}").into();
+            asset["digest"] = format!("sha256:{}", hex(&app)).into();
         }
     }
     me.publish("/repos/o/r/releases", releases.to_string());
     me.publish(&format!("/files/{name}"), app);
+    me.sign(&me.signer);
     me.call("updater/check_for_updates", json!([])).await;
     let (_, answer) = me.call("updater/do_update", json!([])).await;
     let message = answer["error"]["message"].as_str().unwrap();
     assert!(message.contains("python-3"), "{message}");
     assert_eq!(me.installed(), V1);
+}
+
+#[tokio::test]
+async fn only_a_release_signed_with_the_release_key_is_taken() {
+    for (test, expected) in [
+        ("unsigned", "has no SHA256SUMS.sig"),
+        ("other-key", "not signed with"),
+    ] {
+        let mut me = with_release(test, "core v2", "python-2").await;
+        match test {
+            "unsigned" => drop(me.github.lock().unwrap().remove("/files/SHA256SUMS.sig")),
+            _ => me.sign(&Ed25519SigningKey::generate().unwrap()),
+        }
+        if test == "unsigned" {
+            let mut releases: Value =
+                serde_json::from_slice(&me.github.lock().unwrap()["/repos/o/r/releases"]).unwrap();
+            let assets = releases[0]["assets"].as_array_mut().unwrap();
+            assets.retain(|asset| asset["name"] != "SHA256SUMS.sig");
+            me.publish("/repos/o/r/releases", releases.to_string());
+        }
+        me.call("updater/check_for_updates", json!([])).await;
+        let (_, answer) = me.call("updater/do_update", json!([])).await;
+        let message = answer["error"]["message"].as_str().unwrap();
+        assert!(message.contains(expected), "{message}");
+        assert_eq!(me.installed(), V1);
+        assert_eq!(me.left(), ONLY_V1);
+    }
 }
 
 #[tokio::test]

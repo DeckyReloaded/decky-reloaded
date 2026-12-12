@@ -37,6 +37,13 @@ find_pythons() {
     [ -d "$PYTHONS" ] || mkdir -p "$PYTHONS" 2>/dev/null || PYTHONS="$SYSROOT/var/opt/decky-reloaded"
 }
 
+# Releases are signed offline with this key (docs/design/installer.md, "Signed releases"); the same as dist/release-key.pem.
+RELEASE_KEY='-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAGL6/1/tiM+cf6wzqKmf41NIn81G3gjr6Yfsfi9MY1hU=
+-----END PUBLIC KEY-----'
+# tests only, like SYSROOT: their own key
+[ -z "$SYSROOT" ] || [ -z "${DRL_TEST_RELEASE_KEY:-}" ] || RELEASE_KEY="$DRL_TEST_RELEASE_KEY"
+
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
@@ -232,6 +239,27 @@ find_release() {
                    | [.a, .b, .c, (.p // "1e18")] | map(tonumber)) // empty' <<<"$json")"
     [ -n "$RELEASE" ] || die "no release found in $REPO."
     TAG="$(jq -r .tag_name <<<"$RELEASE")"
+    check_signature
+}
+
+# Sets SUMS to the release's SHA256SUMS when it is signed with RELEASE_KEY; otherwise nothing is installed.
+check_signature() {
+    local name url files="$DRL_DIR/signed"
+    command -v openssl >/dev/null || die "openssl is required."
+    rm -rf "$files" && mkdir -p "$files"
+    for name in SHA256SUMS SHA256SUMS.sig; do
+        url="$(jq -r --arg a "$name" '.assets[] | select(.name == $a) | .browser_download_url' <<<"$RELEASE")"
+        [ -n "$url" ] || { rm -rf "$files"; die "release $TAG is not signed: it has no $name."; }
+        curl -fsSL --max-time 30 -o "$files/$name" "$url" || { rm -rf "$files"; die "download of $name failed."; }
+    done
+    printf '%s\n' "$RELEASE_KEY" >"$files/key.pem"
+    if ! openssl pkeyutl -verify -pubin -inkey "$files/key.pem" -rawin -in "$files/SHA256SUMS" \
+        -sigfile "$files/SHA256SUMS.sig" >/dev/null 2>&1; then
+        rm -rf "$files"
+        die "release $TAG is not signed with DeckyReloaded's key, nothing was changed."
+    fi
+    SUMS="$(cat "$files/SHA256SUMS")"
+    rm -rf "$files"
 }
 
 check_sha() {  # file, expected sha256 (empty: no check)
@@ -239,13 +267,14 @@ check_sha() {  # file, expected sha256 (empty: no check)
         || fail_new "checksum mismatch for $(basename "$1" .tar.gz), nothing was changed."
 }
 
-# Downloads asset $1 of RELEASE to $2, checking its size and checksum.
+# Downloads asset $1 of RELEASE to $2, checking its size and its checksum in the signed SUMS.
 fetch_asset() {
-    local name="$1" dest="$2" url="" size="" sha=""
-    read -r url size sha < <(jq -r --arg a "$name" '.assets[] | select(.name == $a)
-        | "\(.browser_download_url) \(.size) \(.digest // "" | sub("^sha256:"; ""))"' <<<"$RELEASE") || true
+    local name="$1" dest="$2" url="" size="" sha
+    read -r url size < <(jq -r --arg a "$name" '.assets[] | select(.name == $a)
+        | "\(.browser_download_url) \(.size)"' <<<"$RELEASE") || true
     [ -n "$url" ] || fail_new "release $TAG has no $name build."
-    [ -n "$sha" ] || fail_new "release $TAG has no checksum for $name."
+    sha="$(awk -v n="$name" '$2 == n || $2 == "*" n { print tolower($1); exit }' <<<"$SUMS")"
+    [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || fail_new "$name is not in the signed checksums of release $TAG."
     curl -fL --max-time 600 -o "$dest" "$url" || fail_new "download of $name failed."
     [ "$(stat -c %s "$dest")" = "$size" ] || fail_new "download of $name is incomplete."
     check_sha "$dest" "$sha"

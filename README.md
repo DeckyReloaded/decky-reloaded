@@ -35,7 +35,11 @@ curl -fsSL https://github.com/DeckyReloaded/decky-reloaded/releases/latest/downl
 ```
 
 Decky Loader comes back exactly as it was before. DeckyReloaded's plugins and settings stay in
-`~/homebrew-reloaded` for the next time.
+`~/homebrew-reloaded` for the next time; the installer lists the plugins Decky Loader does not have or has in an older
+version.
+
+When the panel does not start, `bash decky-reloaded.sh report` saves a problem report in `~/homebrew/logs`. With
+`install --version TAG` the installer puts a chosen release in place, also an older one.
 
 ## Development
 

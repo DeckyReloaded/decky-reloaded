@@ -6,6 +6,9 @@ All notable changes to DeckyReloaded, newest first.
 
 ### ✨ Added
 
+- `decky-reloaded.sh report` saves a problem report like the panel's when the panel or the loader does not start; the
+  installer's menu has it too. `install --version TAG` installs a chosen release, also an older one.
+- Going back to Decky Loader lists the plugins it does not have, or has in an older version.
 - Plugins can tell they run on DeckyReloaded, with its version and features: `DRL_VERSION` and `DRL_FEATURES` in the
   backend, `window.DeckyReloaded` in the panel. On Decky Loader neither is there, so one plugin works on both.
 - Events for plugins: a game starts or ends, the device goes to sleep or wakes up. A plugin writes `_drl_game_start`,

@@ -250,7 +250,7 @@ all=("$@"); out=""; url=""
 while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; -H|--max-time) shift ;; -*) ;; *) url="$1" ;; esac; shift; done
 case "$url" in
   http://127.0.0.1*) exec {real} "${{all[@]}}" ;;
-  */releases) cat {gh}/releases.json ;;
+  */releases*) cat {gh}/releases.json ;;
   *) cp "{gh}/files/${{url##*/}}" "$out" ;;
 esac
 """)
@@ -281,6 +281,20 @@ esac
                 r = self.run_script("install", *args)
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertIn(f"Downloading DeckyReloaded {tag}\n", r.stdout + r.stderr)
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_a_chosen_version_also_an_older_one(self):
+        good = {"decky-reloaded-x86_64.tar.gz": program(b"core"), "python-1-x86_64.tar.gz": self.python.read_bytes()}
+        self.fake_github(good, tags=("v1.1.0", "v1.0.0-rc.2", "v1.0.0"))
+        self.serve_token()
+        for wanted, tag in [("1.0.0-rc.2", "v1.0.0-rc.2"), ("v1.0.0", "v1.0.0")]:
+            with self.subTest(wanted):
+                r = self.run_script("install", "--version", wanted)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn(f"Downloading DeckyReloaded {tag}\n", r.stdout + r.stderr)
+        r = self.run_script("install", "--version", "0.9.0")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("release v0.9.0 not found", r.stderr)
 
     @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
     def test_only_a_release_signed_with_the_release_key_is_installed(self):
@@ -380,6 +394,60 @@ esac
         self.assertFalse(self.drl_dir.exists())
         self.assertFalse((self.root / "opt/decky-reloaded").exists())
         self.assertEqual(self.user_file.read_text(), '{"keep": true}')
+
+    @staticmethod
+    def plugin(homebrew, folder, name, version):
+        (homebrew / "plugins" / folder).mkdir(parents=True, exist_ok=True)
+        (homebrew / "plugins" / folder / "plugin.json").write_text(json.dumps({"name": name}))
+        (homebrew / "plugins" / folder / "package.json").write_text(json.dumps({"version": version}))
+
+    @unittest.skipUnless(shutil.which("jq"), "the plugin list needs jq, as on SteamOS")
+    def test_going_back_tells_which_plugins_decky_lacks(self):
+        self.install_decky()
+        for folder, name, version in [("a", "Same", "1.0"), ("b", "Older", "1.2"), ("n", "Newer here", "1.10")]:
+            self.plugin(self.home / "homebrew", folder, name, version)
+        self.serve_token()
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        drl = self.home / "homebrew"
+        self.plugin(drl, "n", "Newer here", "1.11")
+        self.plugin(drl, "b", "Older", "1.1")
+        self.plugin(drl, "x", "Only here", "0.3")
+        r = self.run_script("uninstall")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        lines = r.stdout.splitlines()
+        only = lines.index(f"==> Only in DeckyReloaded, so not in Decky Loader (they stay in {self.home / 'homebrew-reloaded'}):")
+        self.assertEqual(lines[only + 1], "    Only here 0.3")
+        newer = lines.index("==> Newer in DeckyReloaded than in Decky Loader:")
+        self.assertEqual(lines[newer + 1:newer + 2], ["    Newer here 1.11 (Decky Loader has 1.10)"])
+        self.assertNotIn("Older", r.stdout)
+        self.assertEqual(json.loads((self.home / "homebrew/plugins/n/package.json").read_text())["version"], "1.10")
+
+    def test_report_without_the_panel(self):
+        self.serve_token()
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        homebrew = self.home / "homebrew"
+        self.plugin(homebrew, "p", "Some Plugin", "2.0")
+        self.plugin(homebrew, "q", "Off Plugin", "1.0")
+        (homebrew / "settings" / "loader.json").write_text(json.dumps({"disabled_plugins": ["Off Plugin"]}))
+        token = "ghp_" + "a" * 36
+        (homebrew / "logs" / "Some Plugin").mkdir(parents=True)
+        (homebrew / "logs" / "Some Plugin" / "old.log").write_text("old start\n")
+        os.utime(homebrew / "logs" / "Some Plugin" / "old.log", (1, 1))
+        (homebrew / "logs" / "Some Plugin" / "new.log").write_text(f"new start {token}\nsent Bearer {'b' * 20}\n")
+        (homebrew / "logs" / "Linked").symlink_to(self.tmp)
+        r = self.run_script("report")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        reports = list((homebrew / "logs").glob("report-*.txt"))
+        self.assertEqual(len(reports), 1, r.stdout)
+        text = reports[0].read_text()
+        self.assertIn("Installed: none, Python python-1\n", text)  # a test build has no version
+        self.assertIn("DeckyReloaded: running", text)
+        self.assertIn("Some Plugin/new.log:\nnew start [hidden]\nsent [hidden]\n", text)
+        self.assertNotIn(token, text)
+        self.assertNotIn("old start", text)
+        self.assertNotIn("Linked", text)
+        if shutil.which("jq"):
+            self.assertIn("Some Plugin 2.0\nOff Plugin 1.0 (off)\n", text.replace("Off Plugin 1.0 (off)\nSome Plugin 2.0\n", "Some Plugin 2.0\nOff Plugin 1.0 (off)\n"))
 
     def test_uninstall_leaves_disabled_decky_off(self):
         self.install_decky(enabled=False)

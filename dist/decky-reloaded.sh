@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # DeckyReloaded installer.
 #
-#   decky-reloaded.sh install [--beta]
+#   decky-reloaded.sh install [--beta | --version TAG]   TAG: a release, also an older one to go back to
 #   decky-reloaded.sh install --file PATH --python-file PATH [--sha256 HASH] [--python-sha256 HASH]   local build
 #   decky-reloaded.sh uninstall [--keep-files]   go back to Decky Loader
 #   decky-reloaded.sh status
+#   decky-reloaded.sh report                     a problem report, when the panel or the loader does not start
 #   decky-reloaded.sh menu                       interactive (used by the desktop launcher)
 #
 # One-line install:  curl -fsSL <release>/decky-reloaded.sh | sudo bash -s -- install
@@ -144,7 +145,7 @@ switch_to_decky() {
 }
 
 as_user() {
-    if [ -n "$SYSROOT" ]; then "$@"; else sudo -u "$TARGET_USER" "$@"; fi
+    if [ -n "$SYSROOT" ] || [ "$(id -u)" -ne 0 ]; then "$@"; else sudo -u "$TARGET_USER" "$@"; fi
 }
 
 # Release assets (scripts/pack.sh): decky-reloaded-<cpu>.tar.gz and python-<version>-<cpu>.tar.gz.
@@ -225,19 +226,25 @@ prepare_new() {
     mv "$PYTHONS/$python.new" "$PYTHONS/$python"
 }
 
-# Sets RELEASE (JSON) and TAG to the highest stable version (or highest of any kind with --beta), not the last published.
+# Sets RELEASE (JSON) and TAG to release $2 (`--version`), or else to the highest stable version (or highest of any
+# kind with --beta), not the last published.
 find_release() {
-    local prerelease="$1" json auth=()
+    local prerelease="$1" wanted="${2:-}" json auth=()
     command -v jq >/dev/null || die "jq is required."
     [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
-    json="$(curl -fsSL --max-time 30 "${auth[@]}" "https://api.github.com/repos/$REPO/releases")" \
+    json="$(curl -fsSL --max-time 30 "${auth[@]}" "https://api.github.com/repos/$REPO/releases?per_page=100")" \
         || die "could not reach GitHub."
-    RELEASE="$(jq -c --argjson pre "$prerelease" \
-        '[.[] | select(.draft | not) | select($pre or (.prerelease | not))
-          | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-(pre|rc\\.?)[0-9]+)?$"))]
-          | max_by(.tag_name | ltrimstr("v") | capture("^(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)(-(pre|rc\\.?)(?<p>[0-9]+))?")
-                   | [.a, .b, .c, (.p // "1e18")] | map(tonumber)) // empty' <<<"$json")"
-    [ -n "$RELEASE" ] || die "no release found in $REPO."
+    if [ -n "$wanted" ]; then
+        RELEASE="$(jq -c --arg t "v${wanted#v}" '[.[] | select(.draft | not) | select(.tag_name == $t)][0] // empty' <<<"$json")"
+        [ -n "$RELEASE" ] || die "release v${wanted#v} not found in $REPO."
+    else
+        RELEASE="$(jq -c --argjson pre "$prerelease" \
+            '[.[] | select(.draft | not) | select($pre or (.prerelease | not))
+              | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-(pre|rc\\.?)[0-9]+)?$"))]
+              | max_by(.tag_name | ltrimstr("v") | capture("^(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)(-(pre|rc\\.?)(?<p>[0-9]+))?")
+                       | [.a, .b, .c, (.p // "1e18")] | map(tonumber)) // empty' <<<"$json")"
+        [ -n "$RELEASE" ] || die "no release found in $REPO."
+    fi
     TAG="$(jq -r .tag_name <<<"$RELEASE")"
     check_signature
 }
@@ -318,10 +325,11 @@ healthy() {
 }
 
 cmd_install() {
-    local prerelease=false file="" sha="" python_file="" python_sha="" tag
+    local prerelease=false version="" file="" sha="" python_file="" python_sha="" tag
     while [ $# -gt 0 ]; do
         case "$1" in
             --beta | --prerelease) prerelease=true ;;  # --prerelease: the old name
+            --version) version="${2:?}"; shift ;;
             --file) file="${2:?}"; shift ;;
             --sha256) sha="${2:?}"; shift ;;
             --python-file) python_file="${2:?}"; shift ;;
@@ -343,7 +351,7 @@ cmd_install() {
         check_sha "$DRL_DIR/program.tar.gz" "$sha"
         prepare_new file "$python_file" "$python_sha"
     else
-        find_release "$prerelease"
+        find_release "$prerelease" "$version"
         tag="$TAG"
         say "Downloading DeckyReloaded $tag"
         fetch_asset "decky-reloaded-$CPU.tar.gz" "$DRL_DIR/program.tar.gz"
@@ -412,6 +420,7 @@ cmd_uninstall() {
     if [ -f "$MARKER" ] && [ -e "$PARK_DRL" ]; then
         die "$PARK_DRL already exists. Move it away and run this again; nothing was changed."
     fi
+    tell_what_decky_lacks
     say "Stopping DeckyReloaded"
     "$SYSTEMCTL" disable --now "$UNIT" >/dev/null 2>&1 || true
     rm -f "$UNIT_DIR/$UNIT"
@@ -459,13 +468,93 @@ cmd_status() {
     fi
 }
 
+# The plugins in homebrew folder $1, one line each: name, version, folder (tab-separated). Read as the user: the folder
+# is theirs. Needs jq; without it nothing.
+plugins_in() {
+    local dir
+    command -v jq >/dev/null || return 0
+    for dir in "$1"/plugins/*/; do
+        [ -f "$dir/plugin.json" ] && [ ! -L "${dir%/}" ] || continue
+        as_user jq -r --arg folder "$(basename "$dir")" --arg version \
+            "$(as_user jq -r '.version // "?"' "$dir/package.json" 2>/dev/null || echo '?')" \
+            '[(.name // $folder | tostring), $version, $folder] | @tsv' "$dir/plugin.json" 2>/dev/null || true
+    done
+}
+
+# Is version $1 newer than $2?
+is_newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
+
+# Before going back: the plugins Decky Loader's folder does not have, or has older. Its folder is not changed.
+tell_what_decky_lacks() {
+    [ -f "$MARKER" ] && [ -d "$PARK_DECKY" ] && command -v jq >/dev/null || return 0
+    local name version folder only=() newer=()
+    declare -A decky
+    while IFS=$'\t' read -r name version folder; do decky[$name]="$version"; done < <(plugins_in "$PARK_DECKY")
+    while IFS=$'\t' read -r name version folder; do
+        if [ -z "${decky[$name]+set}" ]; then
+            only+=("$name $version")
+        elif is_newer "$version" "${decky[$name]}"; then
+            newer+=("$name $version (Decky Loader has ${decky[$name]})")
+        fi
+    done < <(plugins_in "$HOMEBREW")
+    if [ ${#only[@]} -gt 0 ]; then
+        say "Only in DeckyReloaded, so not in Decky Loader (they stay in $PARK_DRL):"
+        printf '    %s\n' "${only[@]}"
+    fi
+    if [ ${#newer[@]} -gt 0 ]; then
+        say "Newer in DeckyReloaded than in Decky Loader:"
+        printf '    %s\n' "${newer[@]}"
+    fi
+}
+
+# Like the panel's report (docs/design/report.md), for when the panel or the loader does not start: written to the
+# user's ~/homebrew/logs (or home), sent nowhere. Steam's and the hardware's details only the panel can add.
+cmd_report() {
+    TARGET_USER="${DRL_USER:-${SUDO_USER:-$(id -un)}}"
+    local home logs out dir log disabled="" installed name version folder
+    home="${DRL_USER_HOME:-$(getent passwd "$TARGET_USER" | cut -d: -f6)}"
+    logs="$home/homebrew/logs"
+    [ -d "$logs" ] && [ ! -L "$logs" ] && [ ! -L "$home/homebrew" ] || logs="$home"
+    out="$logs/report-$(date '+%Y-%m-%d %H.%M.%S').txt"
+    command -v jq >/dev/null && disabled="$(as_user jq -r '.disabled_plugins[]?' "$home/homebrew/settings/loader.json" 2>/dev/null || true)"
+    installed="$(ls -d "$APP"/backend/decky_loader-*.dist-info 2>/dev/null || true)"
+    installed="${installed%%$'\n'*}" && installed="${installed##*/decky_loader-}" && installed="${installed%.dist-info}"
+    {
+        echo "DeckyReloaded problem report from decky-reloaded.sh report, $(date -Is)"
+        echo "(the panel's report also has Steam's version and the hardware)"
+        echo
+        echo "Installed: ${installed:-none}, Python $(cat "$APP/python" 2>/dev/null || echo none)"
+        cmd_status
+        echo "System: $( . /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-} ${VERSION_ID:-} ${BUILD_ID:-}")"
+        echo "Kernel: $(uname -r), CPU: $(grep -m1 'model name' /proc/cpuinfo 2>/dev/null | cut -d: -f2- | sed 's/^ //')"
+        echo
+        echo "Plugins:"
+        while IFS=$'\t' read -r name version folder; do
+            grep -qxF "$name" <<<"$disabled" && echo "$name $version (off)" || echo "$name $version"
+        done < <(plugins_in "$home/homebrew")
+        echo
+        echo "Loader log, this boot:"
+        journalctl -u "$UNIT" -b -o short-iso --no-pager -q -n 2000 2>&1 || echo "(cannot read the journal)"
+        for dir in "$home"/homebrew/logs/*/; do
+            [ ! -L "${dir%/}" ] || continue
+            log="$(ls -t "$dir"*.log 2>/dev/null | head -1 || true)"
+            [ -n "$log" ] && [ -f "$log" ] && [ ! -L "$log" ] || continue
+            printf '\n%s:\n' "${log#"$home"/homebrew/logs/}"
+            as_user tail -n 300 -- "$log" 2>&1 | tail -c 32768
+        done
+    } 2>&1 | sed -E 's/gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|[Bb][Ee][Aa][Rr][Ee][Rr][[:space:]]+[A-Za-z0-9._~+/=-]{16,}/[hidden]/g' \
+        | as_user bash -c 'set -o noclobber; cat > "$1"' _ "$out" || die "could not write $out"
+    say "Report saved: $out"
+    say "It has your plugins' logs: look through it before you pass it on."
+}
+
 cmd_menu() {
     local choice
     if [ -f "$UNIT_DIR/$UNIT" ]; then
-        printf '1) Update DeckyReloaded\n2) Update to the latest beta\n3) Go back to Decky Loader\n4) Cancel\n'
+        printf '1) Update DeckyReloaded\n2) Update to the latest beta\n3) Go back to Decky Loader\n4) Save a problem report\n5) Cancel\n'
         read -rp 'Choose: ' choice
         case "$choice" in
-            1) cmd_install ;; 2) cmd_install --beta ;; 3) cmd_uninstall ;; *) exit 0 ;;
+            1) cmd_install ;; 2) cmd_install --beta ;; 3) cmd_uninstall ;; 4) cmd_report ;; *) exit 0 ;;
         esac
     else
         printf '1) Install DeckyReloaded\n2) Install the latest beta\n3) Cancel\n'
@@ -482,6 +571,7 @@ main() {
     case "$cmd" in
         install|uninstall|menu) become_root "$cmd" "$@"; find_pythons; "cmd_$cmd" "$@" ;;
         status) cmd_status ;;
+        report) cmd_report ;;
         *) sed -n '2,8p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 2 ;;
     esac
 }

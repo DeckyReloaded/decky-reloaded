@@ -161,6 +161,18 @@ test key in `dist/release-key.pem`; everything else is that version's code. Two 
 is released) to this commit, and from this commit as `1.0.0-rc.1` to the same commit as `1.0.0` (a stable release is the
 last beta with another number).
 
+### The installer script
+
+Besides `install`, `uninstall` and `status`, `dist/decky-reloaded.sh` has (tests: `tests/installer`):
+
+- `install --version TAG`: that release, also an older one to go back to by hand; its signature is checked as for the
+  newest. The channel setting is not changed.
+- `report`: the panel's report for when the panel or the loader does not start ([report.md](report.md)), without sudo; also
+  in the menu of the desktop launcher.
+- `uninstall` first lists the plugins that Decky Loader's parked folder does not have, or has in an older version (by
+  name from `plugin.json`, version from `package.json`, `sort -V`). They stay in `~/homebrew-reloaded`; Decky Loader's
+  folder is not changed. The plugin files are read as the user, never as root.
+
 ### Going back by itself
 
 The new version cannot be trusted to watch itself, so the old core does it from outside the service:

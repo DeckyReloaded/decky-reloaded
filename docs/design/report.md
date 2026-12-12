@@ -17,6 +17,14 @@ shorter report is in [crash-screen.md](crash-screen.md); both are written by `re
 GitHub tokens (`ghp_…`, `github_pat_…`) and anything sent as `Bearer …` in the logs become `[hidden]`. Plugins can write anything
 else in their logs, so the panel asks to look through the file before passing it on.
 
+## Without the panel
+
+`decky-reloaded.sh report` writes the same kind of file when the panel or the loader does not start, as the user
+(SteamOS lets `deck` read the journal): the installed version and Python, `status`, the system, kernel and CPU, the
+plugins with their versions and which are off, the loader's journal of this boot (newest 2000 lines) and each plugin's
+newest `.log` (300 lines, 32 KiB). Folders and logs that are links are skipped, the file is never written over another,
+and the same tokens are hidden. Steam's version and the hardware's details only the panel has.
+
 ## One plugin's log
 
 A plugin's menu → Information → Log (owner's decision, 2026-12-11) shows the end of the plugin's newest `.log` in

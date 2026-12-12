@@ -170,6 +170,11 @@ again, as stage 2a does not change how panels load.
 Part B on the same code (run 48985286062), 401 plugins with real root: 361 work, 17 need the network to install, 23 are broken at source.
 Five differ, all known: AI Deck, Decky Easytier, SpoofDPI Armada, Legion Go 2 Controller and Ally Companion. No regression.
 
+Part A at the stage 2b checkpoint, 2026-12-12, DeckyReloaded `4a79ee3` (DRL detection, more `plugin.json` fields, events): 1138 plugins,
+1026 work, 50 need the network to install, 62 are broken at source. The same 13 differ as at stage 2a, in the same fields. No regression.
+Part B on the same code (run 49002338896): 361 work, 17 need the network to install, 23 are broken at source; the same five differ. No
+regression.
+
 ## What it does not prove
 
 - Plugin functions that need the network, a game, SteamOS services or hardware are only started, not exercised.

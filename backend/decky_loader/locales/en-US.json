@@ -292,6 +292,13 @@
         }
     },
     "PluginListIndex": {
+        "all": {
+            "label": "All plugins",
+            "off": "Turn all off",
+            "on": "Turn all on",
+            "off_title": "Turn off all plugins ({{count}})?",
+            "off_desc": "They stay installed with their settings. Turn them on again here, all at once or one by one."
+        },
         "disable": "Disable",
         "enable": "Enable",
         "freeze": "Freeze updates",
@@ -348,6 +355,15 @@
             "error": "Error enabling {{name}}"
         },
         "plugin_error_uninstall": "Loading {{name}} caused an exception as shown above. This usually means that the plugin requires an update for the new version of SteamUI. Check if an update is present or evaluate its removal in the DeckyReloaded settings, in the Plugins section.",
+        "install_problem": {
+            "expired": "{{name}}: the question was open too long. Start the install again.",
+            "download": "{{name}}: the download failed. Check the connection and try again.",
+            "checksum": "{{name}}: the downloaded file is not the one that was published.",
+            "unpack": "{{name}}: the plugin's files are broken.",
+            "blocked": "{{name}} is on the list of harmful plugins: {{detail}}",
+            "remote_binary": "{{name}}: a file the plugin needs could not be downloaded.",
+            "other": "{{name}}: {{detail}}"
+        },
         "plugin_install_error": "The installation failed",
         "plugin_load_error": {
             "toast": "Error loading {{name}}"
@@ -481,7 +497,7 @@
     },
     "SourcesSettings": {
         "add_button": "Add",
-        "add_label": "Add a source (address of a list)",
+        "add_label": "Add a source (address of a list or of a GitHub repository)",
         "header": "Plugin sources",
         "install_header": "Install from a file or an address",
         "legacy": "from the old custom store setting",

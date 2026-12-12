@@ -44,6 +44,7 @@ import { isEsmSteam, refreshSteamLookups, startFeature } from './steam-ui';
 import { deinitSteamFixes, initSteamFixes } from './steamfixes';
 import { BlockReason, PluginUpdateMapping, checkForPluginUpdates } from './store';
 import { getVersionInfo } from './updater';
+import { installProblems } from './utils/install-problems';
 import { getPluginDisplayName } from './utils/pluginHelpers';
 import { getSetting, setSetting } from './utils/settings';
 import TranslationHelper, { TranslationClass } from './utils/TranslationHelper';
@@ -494,7 +495,7 @@ class PluginLoader extends Logger {
       this.error('Install failed', e);
       this.toaster.toast({
         title: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="plugin_install_error" />,
-        body: e instanceof Error ? e.message : '' + e,
+        body: installProblems(e instanceof Error ? e.message : '' + e, (key, args) => i18n.t(key, args)),
         icon: <FaExclamationCircle />,
       });
     }
@@ -549,7 +550,7 @@ class PluginLoader extends Logger {
   }
 
   public disablePlugin(name: string, title: string, buttonText: string, description: string) {
-    showModal(<PluginDisableModal name={name} title={title} buttonText={buttonText} description={description} />);
+    showModal(<PluginDisableModal names={[name]} title={title} buttonText={buttonText} description={description} />);
   }
 
   public hasPlugin(name: string) {

@@ -15,8 +15,7 @@ use tokio::task::JoinHandle;
 use crate::ws::{Fields, LocalCalls, Outbox};
 
 /// The panel shows these texts, and plugins get them.
-pub(crate) const CRASHED: &str =
-    "backend stopped unexpectedly; reload the plugin to start it again";
+pub(crate) const CRASHED: &str = "backend stopped unexpectedly; it starts again by itself, and if it keeps stopping, reload the plugin";
 pub(crate) const STOPPED: &str = "Plugin has been stopped";
 /// How long the last replies of a crashed process may take to be read.
 const LAST_REPLIES: Duration = Duration::from_secs(1);

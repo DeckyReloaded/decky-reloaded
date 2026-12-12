@@ -6,14 +6,15 @@ import { FaExclamationCircle } from 'react-icons/fa';
 import { disablePlugin } from '../../plugin';
 
 interface PluginDisableModalProps {
-  name: string;
+  /** One after the other; one that fails does not stop the others. */
+  names: string[];
   title: string;
   buttonText: string;
   description: string;
   closeModal?(): void;
 }
 
-const PluginDisableModal: FC<PluginDisableModalProps> = ({ name, title, buttonText, description, closeModal }) => {
+const PluginDisableModal: FC<PluginDisableModalProps> = ({ names, title, buttonText, description, closeModal }) => {
   const [disabling, setDisabling] = useState<boolean>(false);
   const { t } = useTranslation();
   return (
@@ -21,14 +22,16 @@ const PluginDisableModal: FC<PluginDisableModalProps> = ({ name, title, buttonTe
       closeModal={closeModal}
       onOK={async () => {
         setDisabling(true);
-        try {
-          await disablePlugin(name);
-        } catch (e) {
-          DeckyPluginLoader.toaster.toast({
-            title: t('PluginLoader.plugin_disable.error', { name }),
-            body: e instanceof Error ? e.message : `${e}`,
-            icon: <FaExclamationCircle />,
-          });
+        for (const name of names) {
+          try {
+            await disablePlugin(name);
+          } catch (e) {
+            DeckyPluginLoader.toaster.toast({
+              title: t('PluginLoader.plugin_disable.error', { name }),
+              body: e instanceof Error ? e.message : `${e}`,
+              icon: <FaExclamationCircle />,
+            });
+          }
         }
         closeModal?.();
       }}

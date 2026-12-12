@@ -23,10 +23,12 @@ import {
   repoOfSource,
   repoOfUrl,
   repoPlugin,
+  repoSourcePlugin,
   resolveSources,
   selectHubRelease,
   sortEntries,
   sourceLabel,
+  sourceUrl,
   sourcesToSetting,
   storeEntries,
   updateSource,
@@ -804,4 +806,35 @@ test('release notes: the versions after the installed one, newest first, as plai
   const many = Array.from({ length: 15 }, (_, i) => ({ tag_name: `v2.${i}.0`, body: `${i}` }));
   assert.equal(releaseNotes(many, '2.14.0', '1.0.0').length, 10);
   assert.equal(releaseNotes([{ tag_name: 'v1.0.0', body: 'x'.repeat(30_000) }], '1.0.0')[0].text.length, 20_000);
+});
+
+test('a GitHub repository as a source of its own', () => {
+  for (const written of [
+    'https://github.com/Owner/My.Plugin',
+    ' https://github.com/Owner/My.Plugin/ ',
+    'https://github.com/Owner/My.Plugin.git',
+    'https://www.github.com/Owner/My.Plugin/releases/latest',
+  ]) {
+    assert.equal(sourceUrl(written), 'https://github.com/Owner/My.Plugin', written);
+  }
+  assert.equal(sourceUrl('https://example.org/list.json'), 'https://example.org/list.json');
+  assert.equal(repoOfSource(sourceUrl('https://github.com/Owner/My.Plugin/')), 'Owner/My.Plugin');
+  assert.equal(sourceLabel('https://github.com/Owner/My.Plugin'), 'github.com/Owner/My.Plugin');
+
+  const url = 'https://github.com/Owner/My.Plugin';
+  const json = {
+    name: 'My Plugin',
+    author: 'Someone Else',
+    publish: { description: 'D', image: 'https://i/x.png', tags: ['a'] },
+  };
+  const plugin = repoSourcePlugin(json, 'Owner/My.Plugin', url);
+  assert.equal(plugin.name, 'My Plugin');
+  assert.equal(plugin.author, 'Owner', "the repository's owner, not what plugin.json says");
+  assert.equal(plugin.source, url);
+  assert.equal(plugin.description, 'D');
+  assert.deepEqual(plugin.tags, ['a']);
+  assert.equal(plugin.hub?.repo, 'Owner/My.Plugin');
+  assert.equal(repoSourcePlugin({ name: 'X', publish: { image: 'javascript:1' } }, 'a/b', url).image_url, '');
+  assert.throws(() => repoSourcePlugin({ author: 'x' }, 'a/b', url), /no plugin.json/);
+  assert.throws(() => repoSourcePlugin('<html>', 'a/b', url), /no plugin.json/);
 });

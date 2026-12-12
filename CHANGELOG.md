@@ -6,6 +6,8 @@ All notable changes to DeckyReloaded, newest first.
 
 ### ✨ Added
 
+- "Turn all off" and "Turn all on" in the settings' plugin list, to look for the plugin behind a problem.
+- A GitHub repository can be added as a source of its own: one plugin, by the repository's owner, from its releases.
 - `decky-reloaded.sh report` saves a problem report like the panel's when the panel or the loader does not start; the
   installer's menu has it too. `install --version TAG` installs a chosen release, also an older one.
 - Going back to Decky Loader lists the plugins it does not have, or has in an older version.
@@ -131,6 +133,8 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🐛 Fixed
 
+- An install that fails after the user's yes says why in the panel's language, not in English.
+- A plugin whose backend stopped no longer says to reload it while it restarts by itself.
 - The screen after Steam crashed several times in a row is there again, and Steam restarts after it. It looked for Steam's window by an old
   name, so nothing happened.
 - Sorting the store by downloads or date works for plugins that are in several sources. Only 12 of 1168 had a number before, because the

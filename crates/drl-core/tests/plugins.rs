@@ -18,7 +18,7 @@ use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::{Role, WebSocketConfig};
 
-const CRASHED: &str = "backend stopped unexpectedly; reload the plugin to start it again";
+const CRASHED: &str = "backend stopped unexpectedly; it starts again by itself, and if it keeps stopping, reload the plugin";
 
 async fn read_head(s: &mut TcpStream) {
     let mut head = Vec::new();
@@ -1323,6 +1323,15 @@ async fn blocked_plugins_are_turned_off_once_and_not_installed() {
     let (_, answer) = page.install(105, json!([zip, "Bad", "2.0", "", 2])).await;
     let message = answer["error"]["message"].as_str().unwrap();
     assert!(message.contains("Steals."), "{answer}");
+    // the window's yes: each problem with its step, for the panel to say in its language
+    page.route(107, "drl/confirm_install", json!([question, []]))
+        .await;
+    let answer = page.until_answer(107).await.1;
+    let problems: Value =
+        serde_json::from_str(answer["error"]["message"].as_str().unwrap()).unwrap();
+    assert_eq!(problems[0]["name"], "Bad", "{problems}");
+    assert_eq!(problems[0]["step"], "other");
+    assert!(problems[0]["detail"].as_str().unwrap().contains("Steals."));
     core.asks_nothing().await;
     assert_eq!(core.folders(), ["bad", "good"]);
     assert_eq!(core.disabled(), json!([]), "and it stays on");

@@ -45,6 +45,7 @@ import { movedInOrder } from '../../../../utils/order';
 import { getPluginDisplayName } from '../../../../utils/pluginHelpers';
 import { setSetting } from '../../../../utils/settings';
 import { PanelError, useDeckyState } from '../../../DeckyState';
+import PluginDisableModal from '../../../modals/PluginDisableModal';
 import { originPlace } from '../../../modals/PluginFacts';
 import PluginInfoModal from '../../../modals/PluginInfoModal';
 import PluginListLabel, { PluginSourceInfo } from './PluginListLabel';
@@ -307,6 +308,53 @@ function sourceInfo(
   };
 }
 
+/** Every plugin off, as when looking for the one that causes a problem, and on again. */
+function AllOnOrOff({
+  installed,
+  disabled,
+}: {
+  installed: readonly { name: string }[];
+  disabled: readonly DisabledPlugin[];
+}) {
+  const { t } = useTranslation();
+  const off = disabled.map((p) => p.name);
+  const on = installed.map((p) => p.name).filter((name) => !off.includes(name));
+  const enableAll = async () => {
+    for (const name of off) {
+      await enablePlugin(name).catch((e) =>
+        DeckyPluginLoader.toaster.toast({
+          title: t('PluginLoader.plugin_enable.error', { name }),
+          body: e instanceof Error ? e.message : `${e}`,
+        }),
+      );
+    }
+  };
+  return (
+    <Field label={t('PluginListIndex.all.label')}>
+      <Focusable style={{ display: 'flex', gap: '8px' }}>
+        <DialogButton
+          disabled={on.length === 0}
+          onClick={() =>
+            showModal(
+              <PluginDisableModal
+                names={on}
+                title={t('PluginListIndex.all.off_title', { count: on.length })}
+                buttonText={t('PluginListIndex.all.off')}
+                description={t('PluginListIndex.all.off_desc')}
+              />,
+            )
+          }
+        >
+          {t('PluginListIndex.all.off')}
+        </DialogButton>
+        <DialogButton disabled={off.length === 0} onClick={enableAll}>
+          {t('PluginListIndex.all.on')}
+        </DialogButton>
+      </Focusable>
+    </Field>
+  );
+}
+
 export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
   const {
     installedPlugins,
@@ -430,6 +478,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
             setSetting('sortPlugins', data);
           }}
         />
+        <AllOnOrOff installed={installedPlugins} disabled={disabledPlugins} />
         <Focusable
           style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '16px' }}
           onButtonDown={onButtonDown}

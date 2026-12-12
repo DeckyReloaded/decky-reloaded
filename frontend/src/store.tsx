@@ -20,6 +20,7 @@ import {
   repoOfSource,
   repoOfUrl,
   repoPlugin,
+  repoSourcePlugin,
   reposDiffer,
   resolveSources,
   sourcesToSetting,
@@ -89,11 +90,19 @@ const listCache = new Map<string, { time: number; list: Promise<SourcePlugin[]> 
 
 async function fetchSource(source: SourceEntry, query: string, force: boolean) {
   // Static lists (*.json) are fetched as is; anything else is treated like the Decky store API.
-  const deckyApi = !new URL(source.url).pathname.endsWith('.json');
+  const deckyApi = !new URL(source.url).pathname.endsWith('.json') && !repoOfSource(source.url);
   const url = deckyApi && query ? source.url + (source.url.includes('?') ? '&' : '?') + query : source.url;
   const cached = listCache.get(url);
   if (!force && cached && Date.now() - cached.time < LIST_CACHE_MS) return cached.list;
+  const repo = repoOfSource(source.url);
   const list = (async () => {
+    if (repo) {
+      const plugin = await fetch(`https://raw.githubusercontent.com/${repo}/HEAD/plugin.json`, {
+        signal: AbortSignal.timeout(LIST_TIMEOUT_MS),
+      });
+      if (!plugin.ok) throw new StoreRequestError(plugin.status);
+      return [repoSourcePlugin(await plugin.json(), repo, source.url)];
+    }
     const headers: Record<string, string> = {};
     if (deckyApi) headers['X-Decky-Version'] = (await window.DeckyPluginLoader.updateVersion()).current;
     // a server that takes the question and never answers must not hold up the other lists

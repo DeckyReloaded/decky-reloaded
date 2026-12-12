@@ -314,6 +314,13 @@
         }
     },
     "PluginListIndex": {
+        "all": {
+            "label": "Wszystkie pluginy",
+            "off": "Wyłącz wszystkie",
+            "on": "Włącz wszystkie",
+            "off_title": "Wyłączyć wszystkie pluginy ({{count}})?",
+            "off_desc": "Zostaną zainstalowane razem z ustawieniami. Włączysz je tutaj, wszystkie naraz albo po jednym."
+        },
         "disable": "Wyłącz",
         "enable": "Włącz",
         "freeze": "Zablokuj aktualizacje",
@@ -372,6 +379,15 @@
             "error": "Błąd przy włączaniu {{name}}"
         },
         "plugin_error_uninstall": "Ładowanie {{name}} spowodowało wyjątek, jak pokazano powyżej. Zwykle oznacza to, że plugin wymaga aktualizacji do nowej wersji SteamUI. Sprawdź, czy aktualizacja jest obecna lub rozważ usunięcie go w ustawieniach DeckyReloaded, w sekcji Pluginy.",
+        "install_problem": {
+            "expired": "{{name}}: pytanie czekało za długo. Zacznij instalację od nowa.",
+            "download": "{{name}}: pobieranie się nie udało. Sprawdź połączenie i spróbuj ponownie.",
+            "checksum": "{{name}}: pobrany plik nie jest tym, który został opublikowany.",
+            "unpack": "{{name}}: pliki pluginu są uszkodzone.",
+            "blocked": "{{name}} jest na liście szkodliwych pluginów: {{detail}}",
+            "remote_binary": "{{name}}: nie udało się pobrać pliku, którego plugin potrzebuje.",
+            "other": "{{name}}: {{detail}}"
+        },
         "plugin_install_error": "Instalacja nie powiodła się",
         "plugin_load_error": {
             "toast": "Błąd ładowania {{name}}"
@@ -511,7 +527,7 @@
     },
     "SourcesSettings": {
         "add_button": "Dodaj",
-        "add_label": "Dodaj źródło (adres listy)",
+        "add_label": "Dodaj źródło (adres listy albo repozytorium GitHub)",
         "header": "Źródła pluginów",
         "install_header": "Instalacja z pliku lub adresu",
         "legacy": "ze starego ustawienia własnego sklepu",

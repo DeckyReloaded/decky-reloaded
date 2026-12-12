@@ -85,6 +85,19 @@ struct Waiting {
     checked: Checked,
 }
 
+/// Where an install failed, for the panel to say in its language (`PluginLoader.install_problem`).
+const EXPIRED: &str = "expired";
+const DOWNLOAD: &str = "download";
+const CHECKSUM: &str = "checksum";
+const UNPACK: &str = "unpack";
+const BLOCKED: &str = "blocked";
+const REMOTE_BINARY: &str = "remote_binary";
+const OTHER: &str = "other";
+
+fn problem(name: &str, step: &str, detail: &str) -> Value {
+    json!({"name": name, "step": step, "detail": detail})
+}
+
 #[derive(Clone)]
 enum Checked {
     No,
@@ -177,24 +190,38 @@ impl Installer {
                     for waiting in asked {
                         let name = &waiting.request.name;
                         if let Checked::Refused(e) = &waiting.checked {
-                            refused.push(format!("{name}: {e}"));
+                            refused.push(problem(name, OTHER, e));
                             continue;
                         }
-                        if let Err(e) = me
+                        if let Err((step, e)) = me
                             .install(&client, &identity.user_agent, &waiting, agreed)
                             .await
                         {
                             eprintln!("core: {name} was not installed: {e}");
-                            problems.push(format!("{name}: {e}"));
+                            problems.push(problem(name, step, &e));
                         }
                     }
                     if refused.len() == all {
                         problems = refused;
                     }
-                    match problems.is_empty() {
-                        true => Ok(Value::Null),
-                        false => Err(failed(problems.join("\n"))),
+                    if problems.is_empty() {
+                        return Ok(Value::Null);
                     }
+                    // the panel says each in its language (`step`); Decky's route, which plugins call, keeps the text
+                    Err(failed(match agreed {
+                        true => Value::from(problems).to_string(),
+                        false => problems
+                            .iter()
+                            .map(|p| {
+                                format!(
+                                    "{}: {}",
+                                    p["name"].as_str().unwrap_or_default(),
+                                    p["detail"].as_str().unwrap_or_default()
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                            .join("\n"),
+                    }))
                 })
             }
             // null: not installed, or its files are broken
@@ -535,18 +562,23 @@ impl Installer {
         agent: &str,
         waiting: &Waiting,
         agreed: bool,
-    ) -> Result<(), String> {
+    ) -> Result<(), (&'static str, String)> {
+        let at = |step: &'static str| move |e: String| (step, e);
         let request = &waiting.request;
         let name = &request.name;
         let plugins = self.manager.plugins_dir();
         self.manager
             .event("loader/plugin_download_start", json!([name]));
         self.progress(5, "start");
-        let too_old = "the question is too old, start again";
+        let too_old = || Err((EXPIRED, "the question is too old, start again".into()));
         let checked = match &waiting.checked {
-            Checked::Ready(_, since) if since.elapsed() > PATIENCE => return Err(too_old.into()),
-            Checked::Ready(stage, _) => Some(read_file(&stage.zip().to_string_lossy()).await?),
-            Checked::Expired => return Err(too_old.into()),
+            Checked::Ready(_, since) if since.elapsed() > PATIENCE => return too_old(),
+            Checked::Ready(stage, _) => Some(
+                read_file(&stage.zip().to_string_lossy())
+                    .await
+                    .map_err(at(DOWNLOAD))?,
+            ),
+            Checked::Expired => return too_old(),
             Checked::No | Checked::Refused(_) => None,
         };
         let zip = match request.artifact.strip_prefix("file://") {
@@ -555,7 +587,7 @@ impl Installer {
                 self.progress(10, "open_zip");
                 match checked {
                     Some(zip) => zip,
-                    None => read_file(path).await?,
+                    None => read_file(path).await.map_err(at(DOWNLOAD))?,
                 }
             }
             None => {
@@ -563,7 +595,9 @@ impl Installer {
                 self.progress(10, "download_zip");
                 let zip = match checked {
                     Some(zip) => zip,
-                    None => download(client, &request.artifact, agent).await?,
+                    None => download(client, &request.artifact, agent)
+                        .await
+                        .map_err(at(DOWNLOAD))?,
                 };
                 self.progress(70, "increment_count");
                 let update = installed::find(&plugins, name).is_some();
@@ -572,33 +606,38 @@ impl Installer {
             }
         };
         self.progress(75, "parse_zip");
-        let sum = check_hash(&zip, &request.hash)?;
+        let sum = check_hash(&zip, &request.hash).map_err(at(CHECKSUM))?;
 
         let number = self.stages.fetch_add(1, Ordering::Relaxed);
-        let stage = Stage::new(&plugins, number).map_err(|e| format!("cannot unpack it: {e}"))?;
+        let stage =
+            Stage::new(&plugins, number).map_err(|e| (UNPACK, format!("cannot unpack it: {e}")))?;
         let unpacked = tokio::task::spawn_blocking({
             let new = stage.new_dir();
             move || unpack(&zip, &new)
         });
-        let unpacked = unpacked.await.map_err(|e| e.to_string())?;
-        unpacked.map_err(|e| e.to_string())?;
-        let folder = plugin_folder(&stage.new_dir(), name, &request.version).map_err(|e| e.1)?;
+        let unpacked = unpacked.await.map_err(|e| (UNPACK, e.to_string()))?;
+        unpacked.map_err(|e| (UNPACK, e.to_string()))?;
+        let folder =
+            plugin_folder(&stage.new_dir(), name, &request.version).map_err(|e| (UNPACK, e.1))?;
         let plugin = installed::read(&stage.new_dir(), &folder)
-            .map_err(|e| format!("the plugin's files are wrong: {e}"))?;
+            .map_err(|e| (UNPACK, format!("the plugin's files are wrong: {e}")))?;
         // also without the window: some plugins confirm their own update
         self.blocklist.refresh(client).await;
         if let Some(entry) = self.blocked(request, &plugin.name, &plugin.author, &sum) {
-            return Err(entry.text());
+            return Err((BLOCKED, entry.text()));
         }
 
         self.progress(78, "download_remote");
         let dir = stage.new_dir().join(&folder);
-        remote_binaries(client, agent, &dir)
-            .await
-            .map_err(|e| format!("Could not download remote binaries: {e}"))?;
+        remote_binaries(client, agent, &dir).await.map_err(|e| {
+            (
+                REMOTE_BINARY,
+                format!("Could not download remote binaries: {e}"),
+            )
+        })?;
         let owned = tokio::task::spawn_blocking(move || owners::give_plugin(&dir));
-        let owned = owned.await.map_err(|e| e.to_string())?;
-        owned.map_err(|e| format!("cannot set its owner: {e}"))?;
+        let owned = owned.await.map_err(|e| (OTHER, e.to_string()))?;
+        owned.map_err(|e| (OTHER, format!("cannot set its owner: {e}")))?;
 
         let (tx, rx) = tokio::sync::oneshot::channel();
         let (me, name, request) = (self.clone(), plugin.name.clone(), request.clone());
@@ -609,7 +648,9 @@ impl Installer {
                     .await,
             );
         });
-        rx.await.map_err(|e| e.to_string())??;
+        rx.await
+            .map_err(|e| (OTHER, e.to_string()))?
+            .map_err(at(OTHER))?;
         self.manager
             .event("loader/plugin_download_finish", json!([name]));
         Ok(())

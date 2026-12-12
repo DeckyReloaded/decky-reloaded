@@ -145,6 +145,15 @@ Nothing changes in `loader.json`: `artifact` and `source` are enough. Plugins ca
 This protects from mix-ups, not from plugins: a plugin shares the panel with the loader and can ask for any install. The
 user's yes stays the only gate until the permissions of part 2.
 
+## A GitHub repository as a source
+
+Owner's decision, 2026-12-12: besides the address of a list, the user can add a GitHub repository
+(`https://github.com/owner/name`; a trailing `/`, `.git` or `/releases/…` is dropped). It is a list with one plugin: its
+name and `publish` (description, image, tags) come from `plugin.json` on the default branch, the author is the
+repository's owner whatever the file says, and the files are those of its releases, found as for DeckyHub (`repoSourcePlugin`,
+`sourceUrl` in `sources.ts`). Without a `plugin.json` with a name the source shows as not answering. Adding it gives the
+same warning as any source of the user's own (`WarnThirdParty`), and everything above holds for it as for a list.
+
 ## Not in this part
 
 - Choosing another source for one plugin by hand. Turning a list off or moving it does it for all.

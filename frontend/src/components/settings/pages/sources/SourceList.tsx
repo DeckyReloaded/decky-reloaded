@@ -3,7 +3,7 @@ import { FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaArrowDown, FaArrowUp, FaTrash } from 'react-icons/fa';
 
-import { isHttpUrl, sourceLabel } from '../../../../sources/sources';
+import { isHttpUrl, sourceLabel, sourceUrl } from '../../../../sources/sources';
 import { SourceEntry, getSources, loadSources, saveSources } from '../../../../store';
 import { useSetting } from '../../../../utils/hooks/useSetting';
 import { setSetting } from '../../../../utils/settings';
@@ -81,7 +81,7 @@ const SourceList: FC = () => {
   };
 
   const add = () => {
-    const url = newUrl.trim();
+    const url = sourceUrl(newUrl);
     if (!isHttpUrl(url) || sources.some((s) => s.url === url)) return;
     showModal(
       <WarnThirdParty

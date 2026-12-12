@@ -487,6 +487,26 @@ export async function newestUpdate(
   return other && { ...other, repo, moved: true };
 }
 
+// A GitHub repository as the user writes or copies it (`/`, `.git`, `/releases` at the end) in the form the sources keep.
+export function sourceUrl(value: string): string {
+  const repo = value.trim().match(/^https?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/i);
+  return repo ? `https://github.com/${repo[1]}/${repo[2]}` : value.trim();
+}
+
+// A repository the user added as a source: one plugin, named in its plugin.json, by the repository's owner, with the
+// files of its releases.
+export function repoSourcePlugin(pluginJson: unknown, repo: string, source: string): SourcePlugin {
+  const name = isObject(pluginJson) ? str(pluginJson.name).trim() : '';
+  if (!name) throw new Error(`${repo} has no plugin.json with a name`);
+  const publish = isObject(pluginJson) && isObject(pluginJson.publish) ? pluginJson.publish : {};
+  return {
+    ...repoPlugin(name, repo, source),
+    description: str(publish.description),
+    image_url: isHttpUrl(publish.image) ? publish.image : '',
+    tags: strings(publish.tags),
+  };
+}
+
 // A repository that a plugin names for its updates, as an entry of a list.
 export function repoPlugin(name: string, repo: string, source: string): SourcePlugin {
   return {

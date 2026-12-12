@@ -31,7 +31,7 @@ class Plugin:
     async def probe(self):
         return {"name": __name__, "executable": os.path.basename(sys.executable), "argv": sys.argv[1:],
                 "library_path": [os.environ["LD_LIBRARY_PATH"], os.environ["LD_LIBRARY_PATH_ORIG"]],
-                "channel": os.environ.get("DRL_HOST_SOCKET"), "plugin": decky.DECKY_PLUGIN_NAME,
+                "channel": os.environ.get("DRL_HOST_SOCKET"), "plugin": decky.DECKY_PLUGIN_NAME, "drl": os.environ.get("DRL_VERSION"),
                 "handlers": signal.getsignal(signal.SIGCHLD) == signal.SIG_DFL,
                 "program": os.system("true"), "own_host_module": importlib.util.find_spec("host") is None, "settings": SettingsManager.__name__}
     async def child(self):
@@ -119,7 +119,9 @@ class ForkHost(unittest.TestCase):
 
     def test_plugins_run_apart_and_end_when_asked(self):
         a, b = self.start("A"), self.start("B")
-        self.assertEqual(self.call(a, "probe"), {
+        probe = self.call(a, "probe")
+        self.assertRegex(probe.pop("drl"), r"^(dev|unknown|\d+\.\d+\.\d+.*)$")  # no "v", unlike DECKY_VERSION
+        self.assertEqual(probe, {
             "name": "_", "executable": os.path.basename(sys.executable), "argv": [], "library_path": ["", ""], "channel": None,
             "plugin": "A", "handlers": True, "program": 0, "own_host_module": True, "settings": "SettingsManager"})
         self.assertTrue(Path(f"/proc/{a['pid']}/cmdline").read_text().startswith(f"A ({self.home}/plugins/A/main.py)\0"))

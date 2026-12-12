@@ -58,6 +58,8 @@ declare global {
     __DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit?: {
       connect: (version: number, key: string) => any; // Returns the backend API used above, no real point adding types to this.
     };
+    /** Only on DeckyReloaded: how a plugin's panel knows where it runs (docs/design/detection.md). */
+    DeckyReloaded?: Readonly<{ version: string; features: readonly string[] }>;
   }
 }
 
@@ -200,7 +202,7 @@ class PluginLoader extends Logger {
 
     this.initPluginBackendAPI();
 
-    Promise.all([this.getUserInfo(), this.updateVersion()])
+    Promise.all([this.getUserInfo(), this.updateVersion(), this.setAbout()])
       .then(() => this.loadPlugins())
       .then(() => this.log('Initialized'))
       .then(() => {
@@ -401,6 +403,12 @@ class PluginLoader extends Logger {
     const userInfo = await DeckyBackend.call<[], UserInfo>('utilities/get_user_info');
     setSetting('user_info.user_name', userInfo.username);
     setSetting('user_info.user_home', userInfo.path);
+  }
+
+  /** Before any plugin loads, so one can look at it right away. */
+  private async setAbout() {
+    const about = await DeckyBackend.call<[], { version: string; features: string[] }>('drl/about');
+    window.DeckyReloaded = Object.freeze({ version: about.version, features: Object.freeze(about.features) });
   }
 
   public async updateVersion() {

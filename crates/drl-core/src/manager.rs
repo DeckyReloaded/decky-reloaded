@@ -190,6 +190,11 @@ impl Manager {
                 Some(Ok(Value::Null))
             }
             ("drl/safe_mode", []) => Some(Ok(self.safe_mode.value())),
+            ("drl/about", []) => {
+                let identity = self.identity()?;
+                let version = identity.version.trim_start_matches('v');
+                Some(Ok(json!({"version": version, "features": crate::FEATURES})))
+            }
             ("drl/careful", []) => Some(Ok(self.safe_mode.careful().into())),
             ("drl/loading_plugin", [Value::String(_) | Value::Null]) => {
                 self.safe_mode.set_loading(args[0].as_str());

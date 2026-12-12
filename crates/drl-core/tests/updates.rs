@@ -297,6 +297,11 @@ async fn installs_a_new_version_and_keeps_the_old_one() {
         me.call("updater/get_version_info", json!([])).await.1["result"],
         *info
     );
+    let about = me.call("drl/about", json!([])).await.1["result"].clone();
+    assert_eq!(
+        about,
+        json!({"version": "1", "features": ["permissions", "updates"]})
+    );
 
     let (events, answer) = me.call("updater/do_update", json!([])).await;
     assert_eq!(answer["result"], Value::Null, "{answer}");

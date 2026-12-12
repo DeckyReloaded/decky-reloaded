@@ -206,6 +206,7 @@ def main() -> None:
     if os.path.exists(build):  # written by scripts/pack.sh; plugins see the same in Decky
         with open(build, encoding="utf-8") as f:
             os.environ.update(load(f))
+    os.environ["DRL_VERSION"] = get_loader_version().removeprefix("v")  # how a plugin knows it runs on DeckyReloaded
     core = socket.socket(socket.AF_UNIX)
     # taken out, so plugins see the same environment as under Decky
     core.connect(os.environ.pop("DRL_HOST_SOCKET"))

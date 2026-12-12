@@ -3,10 +3,12 @@ name: Builder
 # The files of a release for Linux x86_64 and arm64 (scripts/pack.sh), each as an artifact of its own name: the updater
 # looks for this workflow and those names to install the build of a pull request.
 
+# Not on every push: the private repository has few Actions minutes, and Rust and the contract test build the core anyway.
+# A release calls it; by hand when a package is needed.
 on:
-  push:
   pull_request:
   workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read

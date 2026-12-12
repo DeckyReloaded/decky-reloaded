@@ -11,7 +11,8 @@ A plugin loader for the Steam Deck and other SteamOS / Gamescope handhelds. It r
 
 - **Drop-in replacement:** everything that works on Decky Loader works on DeckyReloaded, plugins included.
 - **Stability:** plugins isolated and restarted after a crash, a safe mode when the Steam UI keeps crashing.
-- **No central store:** you choose where plugins come from (DeckyReloaded's list, DeckyHub, Decky Extended, any Decky-format store).
+- **No central store:** you choose where plugins come from (DeckyHub and Decky Extended by default, Decky's store when you turn it on, any
+  other list or GitHub repository); DeckyReloaded keeps no plugin list of its own.
 - **Safety from the loader:** permissions shown before install, checked downloads, a block list.
 - **Handhelds:** SteamOS, Bazzite, CachyOS Handheld and Armada, on x86_64 and ARM64.
 

@@ -58,14 +58,16 @@ export interface SourceEntry {
   legacy?: boolean;
 }
 
-export const DECKY_RELOADED_LIST_URL = 'https://raw.githubusercontent.com/DeckyReloaded/plugin-list/list/plugins.json';
 export const DECKYHUB_URL = 'https://raw.githubusercontent.com/mazillka/deckyhub-registry/main/registry/apps.json';
 export const DECKY_EXTENDED_URL = 'https://decky-extended-plugins.beallio.com/plugins.json';
+export const DECKY_STORE_URL = 'https://plugins.deckbrew.xyz/plugins';
+// DeckyReloaded keeps no plugin list of its own (since 1.0.0); a saved copy of the old default is dropped.
+export const RETIRED_SOURCES = ['https://raw.githubusercontent.com/DeckyReloaded/plugin-list/list/plugins.json'];
 
-export const DEFAULT_SOURCES: { url: string; name: string }[] = [
-  { url: DECKY_RELOADED_LIST_URL, name: 'DeckyReloaded' },
-  { url: DECKYHUB_URL, name: 'DeckyHub' },
-  { url: DECKY_EXTENDED_URL, name: 'Decky Extended' },
+export const DEFAULT_SOURCES: { url: string; name: string; enabled: boolean }[] = [
+  { url: DECKYHUB_URL, name: 'DeckyHub', enabled: true },
+  { url: DECKY_EXTENDED_URL, name: 'Decky Extended', enabled: true },
+  { url: DECKY_STORE_URL, name: 'Decky Loader', enabled: false },
 ];
 
 const LEGACY_CUSTOM_STORE = 2;
@@ -119,10 +121,10 @@ export function resolveSources(stored: unknown, legacyStore: unknown, legacyUrl:
   const list: SourceEntry[] = [];
   const has = (url: string) => list.some((s) => s.url === url);
   for (const entry of Array.isArray(stored) ? stored : []) {
-    if (!isObject(entry) || !isHttpUrl(entry.url) || has(entry.url)) continue;
+    if (!isObject(entry) || !isHttpUrl(entry.url) || has(entry.url) || RETIRED_SOURCES.includes(entry.url)) continue;
     list.push({ url: entry.url, enabled: entry.enabled !== false });
   }
-  for (const def of DEFAULT_SOURCES) if (!has(def.url)) list.push({ url: def.url, enabled: true });
+  for (const def of DEFAULT_SOURCES) if (!has(def.url)) list.push({ url: def.url, enabled: def.enabled });
   for (const s of list) if (DEFAULT_SOURCES.some((d) => d.url === s.url)) s.builtin = true;
   if (Number(legacyStore) === LEGACY_CUSTOM_STORE && isHttpUrl(legacyUrl) && !has(legacyUrl)) {
     list.push({ url: legacyUrl, enabled: true, legacy: true });

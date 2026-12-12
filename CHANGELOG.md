@@ -89,6 +89,8 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🔧 Changed
 
+- Default plugin sources are DeckyHub and Decky Extended; Decky Loader's store is on the list, turned off. DeckyReloaded keeps no
+  plugin list of its own any more, and drops it from the sources of those who had it.
 - Installing a plugin no longer holds its whole ZIP in memory: a 50 MB plugin used to raise the loader's memory by 52 MB. The
   loader also runs on fewer threads (5 instead of 18 on a Legion Go 2), with plugin calls as fast as before.
 - Updates of DeckyReloaded are signed: the loader and the installer only take a release signed with the maintainer's key,
@@ -136,6 +138,7 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🐛 Fixed
 
+- Decky Loader's store as a source loads: it refused the list to DeckyReloaded's version number.
 - An install that fails after the user's yes says why in the panel's language, not in English.
 - A plugin whose backend stopped no longer says to reload it while it restarts by itself.
 - The screen after Steam crashed several times in a row is there again, and Steam restarts after it. It looked for Steam's window by an old

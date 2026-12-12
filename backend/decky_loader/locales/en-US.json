@@ -508,7 +508,7 @@
     "Store": {
         "about": {
             "adding": {
-                "desc": "The authors of plugins add them to DeckyReloaded's list themselves. How to do that: github.com/DeckyReloaded/plugin-list.",
+                "desc": "DeckyReloaded keeps no plugin list of its own: authors add their plugins to DeckyHub or Decky Extended. A plugin can also be installed from a GitHub repository or a file, and can name where its updates come from.",
                 "label": "Adding a plugin"
             },
             "safety": {

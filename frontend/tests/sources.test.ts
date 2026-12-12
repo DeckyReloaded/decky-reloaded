@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import {
   DECKYHUB_URL,
   DECKY_EXTENDED_URL,
-  DECKY_RELOADED_LIST_URL,
+  DECKY_STORE_URL,
+  RETIRED_SOURCES,
   GithubRateLimitError,
   RELEASE_FRESH_MS,
   blockReason,
@@ -108,7 +109,7 @@ test('parses the DeckyReloaded list with AI and root info', () => {
         }),
       ],
     },
-    DECKY_RELOADED_LIST_URL,
+    'https://list.example/plugins.json',
   );
   assert.equal(plugins[0].ai, 'partly');
   assert.equal(plugins[0].root, true);
@@ -276,30 +277,34 @@ test('sorts by what any list knows about a plugin, unknown ones last', () => {
 });
 
 test('sources: defaults, saved order, legacy custom store URL', () => {
+  // Decky's store is on the list, but off.
   assert.deepEqual(resolveSources(null, 0, null), [
-    { url: DECKY_RELOADED_LIST_URL, enabled: true, builtin: true },
     { url: DECKYHUB_URL, enabled: true, builtin: true },
     { url: DECKY_EXTENDED_URL, enabled: true, builtin: true },
+    { url: DECKY_STORE_URL, enabled: false, builtin: true },
   ]);
 
   const saved = [
     { url: DECKYHUB_URL, enabled: false },
     { url: 'https://mine.example/list.json', enabled: true },
+    { url: RETIRED_SOURCES[0], enabled: true },
     { url: 'ftp://bad.example', enabled: true },
     { url: 'https://mine.example/list.json', enabled: false },
+    { url: DECKY_STORE_URL, enabled: true },
   ];
   const list = resolveSources(saved, 2, 'https://custom.example/plugins');
   assert.deepEqual(list, [
     { url: DECKYHUB_URL, enabled: false, builtin: true },
     { url: 'https://mine.example/list.json', enabled: true },
-    { url: DECKY_RELOADED_LIST_URL, enabled: true, builtin: true },
+    { url: DECKY_STORE_URL, enabled: true, builtin: true },
     { url: DECKY_EXTENDED_URL, enabled: true, builtin: true },
     { url: 'https://custom.example/plugins', enabled: true, legacy: true },
   ]);
+  // The old DeckyReloaded list is gone from the setting when it is saved again.
   assert.deepEqual(sourcesToSetting(list), [
     { url: DECKYHUB_URL, enabled: false },
     { url: 'https://mine.example/list.json', enabled: true },
-    { url: DECKY_RELOADED_LIST_URL, enabled: true },
+    { url: DECKY_STORE_URL, enabled: true },
     { url: DECKY_EXTENDED_URL, enabled: true },
   ]);
 

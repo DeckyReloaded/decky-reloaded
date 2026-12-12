@@ -77,9 +77,10 @@ Looked at on a Legion Go 2 with 19 plugins, 2026-12-11:
   and not a page, so that going back leaves the search, the filter and the place in the list as they were.
 - The button says what it does: `Install`, `Update to 1.3.0`, `Installed`.
 - A filter by category (DeckyHub has 8). A plugin from another list gets the category DeckyHub has for the same plugin, else it counts as `Other`.
-- Downloads and the date of the last update for sorting come from whichever list has them, like the category: DeckyHub and DeckyReloaded's list
-  have neither. On 2026-12-11 that is 356 of 1168 plugins, all from Decky Extended; the others come last in both directions.
-- `About` says what the sources are, that nobody checks the files of most of them, and how a plugin gets into DeckyReloaded's list.
+- Downloads and the date of the last update for sorting come from whichever list has them, like the category: DeckyHub has
+  neither. On 2026-12-11 that is 356 of 1168 plugins, all from Decky Extended; the others come last in both directions.
+- `About` says what the sources are, that nobody checks the files of most of them, and that a plugin gets in through DeckyHub or Decky Extended
+  (DeckyReloaded keeps no list of its own; sources by default: DeckyHub, Decky Extended, Decky's store turned off).
 - 40 rows are drawn at first and more before their end comes into sight, so typing in the search does not stutter with 1168 plugins.
 - The class names of the old cards (`deckyStoreCard…`) stay on the parts that are still there: themes use them.
 

@@ -3,6 +3,7 @@ import { FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { InstallType, InstallTypeTranslationMapping } from '../../plugin';
+import { versionFromTag } from '../../sources/sources';
 import InstallError from './InstallError';
 import PluginFacts from './PluginFacts';
 import PluginInstallProgress from './PluginInstallProgress';
@@ -105,7 +106,8 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
             check
               ? t(`PluginInstallModal.${installTypeTranslationKey}.desc`, {
                   artifact: check.name,
-                  version: check.version ?? version,
+                  // a release's tag, "v1.1.0", as the list of plugins writes it: "1.1.0"
+                  version: versionFromTag(check.version ?? version),
                 })
               : t(`PluginInstallModal.${installTypeTranslationKey}.title`, { artifact: artifact })
           }

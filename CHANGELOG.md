@@ -138,6 +138,12 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🐛 Fixed
 
+- The install and update windows name a plugin's own repository once as its source, write a release's version as the plugin list
+  does ("1.1.0", not "v1.1.0"), and start the warning about something another plugin also changes with a capital letter.
+- "What's new" shows a release's text without its Markdown marks, and the message that there is no text once, not twice.
+- An uninstall that leaves files behind names them in the panel's language and short enough for the notification.
+- The screen after Steam crashed several times in a row is also in Polish.
+- DeckyReloaded's logo in a notification has room around it and fits Steam's short notification.
 - An install agreed to after the question had closed (the loader started again in between) says so, instead of a notification
   with no reason.
 - After "Save report" with a controller, the field with the saved file is selected; nothing was.

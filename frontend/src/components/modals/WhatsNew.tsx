@@ -87,7 +87,7 @@ const WhatsNew: FC<WhatsNewProps> = (props) => {
   return (
     <div style={{ marginTop: '12px' }}>
       <div style={{ fontSize: '0.8rem', textTransform: 'uppercase', opacity: 0.7 }}>{t('WhatsNew.header')}</div>
-      {text ?? (
+      {text === null && (
         <>
           <div style={{ maxHeight: '7.5em', overflow: 'hidden', marginTop: '4px' }}>
             <Notes notes={notes as ReleaseNote[]} />

@@ -6,6 +6,7 @@ import { FaExclamationCircle } from 'react-icons/fa';
 
 import { uninstallPlugin } from '../../plugin';
 import { PluginInfo } from '../../store';
+import { uninstallLeft } from '../../utils/install-problems';
 import { DeckyState } from '../DeckyState';
 
 interface PluginUninstallModalProps {
@@ -56,9 +57,13 @@ const PluginUninstallModal: FC<PluginUninstallModalProps> = ({
           await (removeData ? uninstallPlugin(name, true) : uninstallPlugin(name));
         } catch (e) {
           console.error(`${name} was not uninstalled completely`, e);
+          // the core's reason is English and long: the toast names what is left, the log keeps the reason
+          const left = uninstallLeft(e instanceof Error ? e.message : `${e}`);
           DeckyPluginLoader.toaster.toast({
             title: t('PluginUninstall.incomplete', { name }),
-            body: e instanceof Error ? e.message : `${e}`,
+            body: left.length
+              ? t('PluginUninstall.incomplete_left', { list: left.join(', ') })
+              : t('PluginUninstall.incomplete_unknown'),
             icon: <FaExclamationCircle />,
           });
         }

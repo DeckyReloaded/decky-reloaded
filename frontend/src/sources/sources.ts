@@ -808,7 +808,33 @@ export async function fetchHubRelease(hub: HubAsset, deps: ReleaseDeps): Promise
 export interface ReleaseNote {
   version: string;
   title: string;
-  text: string; // the author's text, shown as plain text
+  text: string; // the author's text, its Markdown marks taken out (plainNote)
+}
+
+// GitHub's release text is Markdown; the window shows plain text, so the marks go and their text stays.
+export function plainNote(markdown: string): string {
+  // code blocks keep their text as written, only their ``` lines go
+  return markdown
+    .replace(/\r\n?/g, '\n')
+    .split(/^[ \t]*```.*$/m)
+    .map((part, i) => (i % 2 ? part.replace(/^\n|\n$/g, '') : plainMarks(part)))
+    .join('')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function plainMarks(text: string): string {
+  return text
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(https?:\/\/[^>\s]+)>/g, '$1')
+    .replace(/<\/?[A-Za-z][^>\n]*>/g, '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^[ \t]*#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/gm, '$1')
+    .replace(/^[ \t]*(?:[-*_][ \t]*){3,}$/gm, '')
+    .replace(/^([ \t]*)[-*+][ \t]+/gm, '$1• ')
+    .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '$1')
+    .replace(/`([^`\n]+)`/g, '$1');
 }
 
 export const MAX_NOTES = 10;
@@ -829,7 +855,7 @@ export function releaseNotes(releases: unknown, to: string, from?: string | null
     if (!validate(version) || notes.has(version) || compare(version, last, '>')) continue;
     if (first ? !compare(version, first, '>') : !compare(version, last, '=')) continue;
     const title = typeof release.name === 'string' && release.name.trim() ? release.name.trim() : release.tag_name;
-    const text = typeof release.body === 'string' ? release.body.trim().slice(0, MAX_NOTE_CHARS) : '';
+    const text = typeof release.body === 'string' ? plainNote(release.body.slice(0, MAX_NOTE_CHARS)) : '';
     notes.set(version, { version, title: title.slice(0, 200), text });
   }
   return [...notes.values()].sort((a, b) => (compare(a.version, b.version, '>') ? -1 : 1)).slice(0, MAX_NOTES);

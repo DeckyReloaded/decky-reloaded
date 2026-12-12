@@ -6,9 +6,9 @@ import {
   DECKYHUB_URL,
   DECKY_EXTENDED_URL,
   DECKY_STORE_URL,
-  RETIRED_SOURCES,
   GithubRateLimitError,
   RELEASE_FRESH_MS,
+  RETIRED_SOURCES,
   blockReason,
   detectFormat,
   fetchHubRelease,
@@ -19,6 +19,7 @@ import {
   nameHubRepos,
   newestUpdate,
   parseSource,
+  plainNote,
   pluginOrigin,
   releaseNotes,
   repoOfSource,
@@ -798,7 +799,7 @@ test('release notes: the versions after the installed one, newest first, as plai
     null,
   ];
   assert.deepEqual(releaseNotes(releases, '1.3.0', '1.0.0'), [
-    { version: '1.3.0', title: 'Big one', text: '- new option' },
+    { version: '1.3.0', title: 'Big one', text: '• new option' },
     { version: '1.2.0', title: 'v1.2.0', text: '' },
     { version: '1.1.0', title: 'v1.1.0', text: 'fixes' },
   ]);
@@ -842,4 +843,19 @@ test('a GitHub repository as a source of its own', () => {
   assert.equal(repoSourcePlugin({ name: 'X', publish: { image: 'javascript:1' } }, 'a/b', url).image_url, '');
   assert.throws(() => repoSourcePlugin({ author: 'x' }, 'a/b', url), /no plugin.json/);
   assert.throws(() => repoSourcePlugin('<html>', 'a/b', url), /no plugin.json/);
+});
+
+test('release text loses its Markdown marks', () => {
+  assert.equal(
+    plainNote(
+      "## What's new\r\n\r\n* **Fixed** the `fan` curve\r\n- See [the guide](https://x.y/z)\r\n  + nested\r\n\r\n\r\n---\r\n![shot](a.png)<!-- note -->\r\n#1 is not a heading, 2 * 3 * 4 stays",
+    ),
+    "What's new\n\n• Fixed the fan curve\n• See the guide\n  • nested\n\n#1 is not a heading, 2 * 3 * 4 stays",
+  );
+  assert.equal(
+    plainNote(
+      'Works on Decky <3.0 and >2.5, see <https://x.y/guide><br>\n## Support for C# ##\nFixed `__init__.py`\n* * *\n```py\n# comment\n- x\n```\ndone',
+    ),
+    'Works on Decky <3.0 and >2.5, see https://x.y/guide\nSupport for C#\nFixed __init__.py\n\n# comment\n- x\ndone',
+  );
 });

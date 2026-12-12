@@ -16,7 +16,8 @@ The panel is measured too: from `systemctl start` until Steam's reloaded page li
 the JavaScript heap of Steam's page after the settling time.
 
 --install MB measures the loader's peak memory (VmHWM of its main process) while it installs a test plugin of MB
-megabytes, served from this device, and removes the plugin afterwards.
+megabytes, served from this device, and removes the plugin afterwards. With --count N it installs N such plugins in one
+request, as "Update all" does.
 
 --calls N measures plugin calls instead: it adds a small test plugin, restarts the loader, and times N calls one
 after another from Steam's own page (the panel's connection), through Chrome's debugging port. The plugin is removed
@@ -305,12 +306,12 @@ INSTALL_PLUGIN = "DRL Install Size"
 INSTALL_JS = """(async () => {
   const id = new Promise((resolve) => {
     const take = (...args) => {
-      DeckyBackend.removeEventListener('loader/add_plugin_install_prompt', take);
-      resolve(args[2]);
+      DeckyBackend.removeEventListener(%(event)s, take);
+      resolve(args[%(at)d]);
     };
-    DeckyBackend.addEventListener('loader/add_plugin_install_prompt', take);
+    DeckyBackend.addEventListener(%(event)s, take);
   });
-  await DeckyBackend.call('utilities/install_plugin', %(url)s, %(name)s, '1.0.0', %(hash)s, 0);
+  await %(call)s;
   const request = await id;
   await new Promise((r) => setTimeout(r, 5000)); // the install window looks into the file first, as when a user reads it
   const start = Date.now();
@@ -327,27 +328,39 @@ def peak_mib(unit: str) -> float:
     raise ValueError("no VmHWM")
 
 
-def measure_install(unit: str, label: str, mb: int, runs: int, settle: int) -> None:
+def measure_install(unit: str, label: str, mb: int, runs: int, settle: int, count: int = 1) -> None:
     work = Path("/tmp/drl-measure-install")
-    folder = PLUGINS / "drl-install-size"
-    if work.exists() or folder.exists():
-        sys.exit(f"{work} or {folder} already exists: left by an earlier run? Remove it first")
+    folders = [PLUGINS / f"drl-install-size{i or ''}" for i in range(count)]
+    names = [f"{INSTALL_PLUGIN}{f' {i}' if i else ''}" for i in range(count)]
+    if work.exists() or any(f.exists() for f in folders):
+        sys.exit(f"{work} or {folders[0]}… already exists: left by an earlier run? Remove it first")
     expected = len([n for n in plugin_names() if n not in read_settings().get("disabled_plugins", [])])
     server = None
     try:
         work.mkdir()
-        zip_path = work / "plugin.zip"
-        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_STORED) as z:
-            z.writestr("drl-install-size/plugin.json", json.dumps(
-                {"name": INSTALL_PLUGIN, "author": "DeckyReloaded", "flags": [], "api_version": 1}))
-            z.writestr("drl-install-size/main.py", "class Plugin:\n    pass\n")
-            z.writestr("drl-install-size/data.bin", os.urandom(mb * 1024 * 1024))  # does not compress
-        digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+        digests = []
+        for folder, name in zip(folders, names):
+            zip_path = work / f"{folder.name}.zip"
+            with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_STORED) as z:
+                z.writestr(f"{folder.name}/plugin.json", json.dumps(
+                    {"name": name, "author": "DeckyReloaded", "flags": [], "api_version": 1}))
+                z.writestr(f"{folder.name}/main.py", "class Plugin:\n    pass\n")
+                z.writestr(f"{folder.name}/data.bin", os.urandom(mb * 1024 * 1024))  # does not compress
+            digests.append(hashlib.sha256(zip_path.read_bytes()).hexdigest())
 
         handler = lambda *a: http.server.SimpleHTTPRequestHandler(*a, directory=str(work))  # noqa: E731
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        url = f"http://127.0.0.1:{server.server_address[1]}/plugin.zip"
+        urls = [f"http://127.0.0.1:{server.server_address[1]}/{f.name}.zip" for f in folders]
+        if count == 1:
+            call = (f"DeckyBackend.call('utilities/install_plugin', {json.dumps(urls[0])}, {json.dumps(names[0])}, '1.0.0', "
+                    f"{json.dumps(digests[0])}, 0)")
+            event, at = "loader/add_plugin_install_prompt", 2
+        else:
+            requests = [{"artifact": u, "name": n, "version": "1.0.0", "hash": h, "install_type": 0}
+                        for u, n, h in zip(urls, names, digests)]
+            call = f"DeckyBackend.call('utilities/install_plugins', {json.dumps(requests)})"
+            event, at = "loader/add_multiple_plugins_install_prompt", 0
 
         for i in range(runs):
             mark_page()
@@ -356,20 +369,22 @@ def measure_install(unit: str, label: str, mb: int, runs: int, settle: int) -> N
             panel_time(expected, started, t)
             time.sleep(settle)
             before = peak_mib(unit)
-            install_ms = evaluate(INSTALL_JS % {"url": json.dumps(url), "name": json.dumps(INSTALL_PLUGIN),
-                                                "hash": json.dumps(digest)})
+            install_ms = evaluate(INSTALL_JS % {"call": call, "event": json.dumps(event), "at": at})
             after = peak_mib(unit)
-            evaluate(f"DeckyBackend.call('utilities/uninstall_plugin', {json.dumps(INSTALL_PLUGIN)})")
+            for name in names:
+                evaluate(f"DeckyBackend.call('utilities/uninstall_plugin', {json.dumps(name)})")
             print(json.dumps({"label": label, "unit": unit, "run": i + 1, "machine": os.uname().machine, "zip_mib": mb,
+                              "plugins": count,
                               "install_ms": install_ms, "peak_before_mib": before, "peak_after_mib": after,
                               "peak_rise_mib": round(after - before, 1)}), flush=True)
     finally:
         if server:
             server.shutdown()
         shutil.rmtree(work, ignore_errors=True)
-        shutil.rmtree(folder, ignore_errors=True)
-        for leftover in ("settings", "data", "logs"):
-            shutil.rmtree(HOME / "homebrew" / leftover / folder.name, ignore_errors=True)
+        for folder in folders:
+            shutil.rmtree(folder, ignore_errors=True)
+            for leftover in ("settings", "data", "logs"):
+                shutil.rmtree(HOME / "homebrew" / leftover / folder.name, ignore_errors=True)
 
 
 def main() -> int:
@@ -383,6 +398,7 @@ def main() -> int:
     ap.add_argument("--disable", action="append", default=[], help="plugin name to leave out")
     ap.add_argument("--calls", type=int, default=0, metavar="N", help="measure the latency of N plugin calls instead")
     ap.add_argument("--install", type=int, default=0, metavar="MB", help="measure peak memory installing MB instead")
+    ap.add_argument("--count", type=int, default=1, metavar="N", help="with --install: N plugins in one request")
     args = ap.parse_args()
     if os.geteuid() != 0:
         sys.exit("run as root")
@@ -392,7 +408,7 @@ def main() -> int:
         measure_calls(args.unit, args.label, args.calls, args.runs, args.settle)
         return 0
     if args.install:
-        measure_install(args.unit, args.label, args.install, args.runs, args.settle)
+        measure_install(args.unit, args.label, args.install, args.runs, args.settle, args.count)
         return 0
 
     original = read_settings().get("disabled_plugins", [])

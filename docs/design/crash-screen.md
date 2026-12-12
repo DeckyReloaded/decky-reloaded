@@ -68,6 +68,7 @@ back with the reason. A call the loader does not answer within 20 s counts as fa
 ## Not in this part
 
 - The screen of the crash loop (`fallback.ts`), shown when Steam does not start: it has no choices to offer. It only gets the same look.
+  It cannot load translations, so its two sentences are in the file, in English and Polish, by Steam's language.
 - Sending reports.
 
 ## Tests

@@ -19,3 +19,12 @@ export function installProblems(message: string, t: Translate): string {
     })
     .join('\n');
 }
+
+// shortcut: a path with ": " in it is cut there (the core does not quote paths), quote them in installer.rs if it matters.
+// What an uninstall left behind, from the core's "cannot remove <path>: <error>; ..." (installer.rs): short enough for
+// one line of a toast, "data/X" in ~/homebrew, "~/..." elsewhere in home.
+export function uninstallLeft(message: string): string[] {
+  return [...message.matchAll(/cannot remove (\/.+?): /g)].map(([, path]) =>
+    path.replace(/^\/home\/[^/]+\/homebrew\//, '').replace(/^\/home\/[^/]+(?=\/)/, '~'),
+  );
+}

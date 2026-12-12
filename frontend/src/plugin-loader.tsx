@@ -18,7 +18,7 @@ import { FC, lazy } from 'react';
 import { FaBan, FaDownload, FaExclamationCircle, FaExclamationTriangle, FaPlug } from 'react-icons/fa';
 
 import { installRestored } from './backup';
-import DeckyIcon from './components/DeckyIcon';
+import { DeckyToastLogo } from './components/DeckyIcon';
 import { DeckyState, DeckyStateContextProvider, UserInfo, useDeckyState } from './components/DeckyState';
 import { File, FileSelectionType } from './components/modals/filepicker';
 import MultiplePluginsInstallModal from './components/modals/MultiplePluginsInstallModal';
@@ -319,7 +319,7 @@ class PluginLoader extends Logger {
       this.toaster.toast({
         title: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="decky_unsupported" />,
         body: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="decky_unsupported_body" />,
-        logo: <DeckyIcon />,
+        logo: <DeckyToastLogo />,
         icon: <FaExclamationTriangle />,
         onClick: () => Navigation.Navigate('/decky/settings'),
       });
@@ -365,7 +365,7 @@ class PluginLoader extends Logger {
         body: blockReason(reason, i18n.language) || (
           <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="plugin_blocked.desc" />
         ),
-        logo: <DeckyIcon />,
+        logo: <DeckyToastLogo />,
         icon: <FaBan />,
         onClick: () => Navigation.Navigate('/decky/settings/plugins'),
       });
@@ -388,7 +388,7 @@ class PluginLoader extends Logger {
           i18nArgs={{ size: (bytes / 2 ** 30).toFixed(1) }}
         />
       ),
-      logo: <DeckyIcon />,
+      logo: <DeckyToastLogo />,
       icon: <FaExclamationTriangle />,
       onClick: () => Navigation.Navigate('/decky/settings/plugins'),
     });
@@ -440,7 +440,7 @@ class PluginLoader extends Logger {
               i18nArgs={{ tag_name: versionInfo?.remote?.tag_name }}
             />
           ),
-          logo: <DeckyIcon />,
+          logo: <DeckyToastLogo />,
           icon: <FaDownload />,
           onClick: () => Navigation.Navigate('/decky/settings'),
         });
@@ -479,7 +479,7 @@ class PluginLoader extends Logger {
             i18nArgs={{ count: updates.size }}
           />
         ),
-        logo: <DeckyIcon />,
+        logo: <DeckyToastLogo />,
         icon: <FaDownload />,
         onClick: () => Navigation.Navigate('/decky/settings/plugins'),
       });

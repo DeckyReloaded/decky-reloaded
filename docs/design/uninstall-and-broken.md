@@ -39,7 +39,8 @@ The uninstall window has a switch, off by default:
 - Order in the core, as built: stop the plugin with `_unload` and `_uninstall`, end its programs, remove its folder, then the three
   folders. A link is removed, never what it points to.
 - When something cannot be deleted, the user hears of it: with the second argument the route answers with an error, and the panel shows a
-  notification. Without it the route answers as in Decky.
+  notification. Without it the route answers as in Decky. The notification names what is left, short (`data/X` in `~/homebrew`), in
+  the panel's language; the core's English reason goes to the log.
 - An update never asks and never deletes.
 - "Uninstall" on the crash screen has no switch and keeps the data. That screen is part 6.
 

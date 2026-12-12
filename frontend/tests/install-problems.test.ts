@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { test } from 'node:test';
 
-import { installProblems } from '../src/utils/install-problems.ts';
+import { installProblems, uninstallLeft } from '../src/utils/install-problems.ts';
 
 const texts = (language: string) =>
   JSON.parse(readFileSync(new URL(`../../backend/decky_loader/locales/${language}.json`, import.meta.url), 'utf8'))
@@ -36,4 +36,14 @@ test('every step has a text in English and Polish', () => {
       assert.equal(typeof texts(language)[step], 'string', `${language} ${step}`);
     }
   }
+});
+
+test('what an uninstall left behind', () => {
+  assert.deepEqual(
+    uninstallLeft(
+      'cannot remove /home/deck/homebrew/plugins/X: Operation not permitted (os error 1); cannot remove /home/deck/.config/X: y; cannot remove /var/tmp/x: y',
+    ),
+    ['plugins/X', '~/.config/X', '/var/tmp/x'],
+  );
+  assert.deepEqual(uninstallLeft('the host is gone'), []);
 });

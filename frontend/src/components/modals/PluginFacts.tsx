@@ -28,6 +28,9 @@ import { BlockReason, CheckedPlugin, PluginInfo } from '../../store';
 
 export const WARNING = '#fee75c';
 
+// A text that starts with a value, such as a resource's name in lower case, starts a sentence all the same
+const sentence = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+
 export const FactLine: FC<{ icon: ReactNode; color?: string; children: ReactNode }> = ({ icon, color, children }) => (
   <div style={{ display: 'flex', gap: '10px', marginTop: '8px', color: color ?? '#dcdedf', fontSize: '0.8rem' }}>
     <span style={{ flexShrink: 0, marginTop: '2px' }}>{icon}</span>
@@ -60,7 +63,8 @@ const PluginFacts: FC<PluginFactsProps> = ({ info, outside }) => {
   const { artifact, source, replaces, installed, installedFrom, downloads, permissions } = info;
   const zip = t('PluginSource.zip');
   const place = artifact && placeOfArtifact(artifact);
-  const from = artifact && ([source && sourceLabel(source), place].filter(Boolean).join(' · ') || zip);
+  // A source that is the plugin's own repo is named once, not "github.com/X · github.com/X"
+  const from = artifact && ([...new Set([source && sourceLabel(source), place])].filter(Boolean).join(' · ') || zip);
   const permissionName = (permission: string) =>
     // t('PluginFacts.permission.hardware')
     // t('PluginFacts.permission.network')
@@ -111,7 +115,7 @@ const PluginFacts: FC<PluginFactsProps> = ({ info, outside }) => {
       )}
       {Object.entries(info.shared ?? {}).map(([resource, names]) => (
         <FactLine key={resource} icon={<FaExclamationTriangle />} color={WARNING}>
-          {t('PluginFacts.shared', { resource: resourceName(resource), names: names.join(', ') })}
+          {sentence(t('PluginFacts.shared', { resource: resourceName(resource), names: names.join(', ') }))}
         </FactLine>
       ))}
       {info.needs && (

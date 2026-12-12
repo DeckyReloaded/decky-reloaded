@@ -2,7 +2,7 @@ import { ErrorBoundary, Navigation, Patch, callOriginal, findModuleExport, repla
 import { FaExclamationTriangle } from 'react-icons/fa';
 
 import DeckyErrorBoundary, { answered } from './components/DeckyErrorBoundary';
-import DeckyIcon from './components/DeckyIcon';
+import { DeckyToastLogo } from './components/DeckyIcon';
 import Logger from './logger';
 import { findInSteam } from './steam-ui';
 import { CrashAction, CrashGuard } from './utils/crash-guard';
@@ -185,7 +185,7 @@ class ErrorBoundaryHook extends Logger {
           />
         ),
         body: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="plugin_auto_disabled.desc" />,
-        logo: <DeckyIcon />,
+        logo: <DeckyToastLogo />,
         icon: <FaExclamationTriangle />,
         onClick: () => Navigation.Navigate('/decky/settings/plugins'),
       });

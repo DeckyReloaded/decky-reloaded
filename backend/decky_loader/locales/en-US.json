@@ -405,6 +405,8 @@
         "elsewhere_decky": "{{list}} stays: Decky Loader has this plugin too and uses it.",
         "elsewhere_named": "It also deletes {{list}}. Other files it saved elsewhere stay.",
         "incomplete": "{{name}} was not uninstalled completely",
+        "incomplete_left": "Left: {{list}}",
+        "incomplete_unknown": "Some of its files could not be removed. The details are in the log.",
         "kept": "Off: they are kept for when you install it again.",
         "remove_data": "Also delete its settings, data and logs ({{size}})"
     },

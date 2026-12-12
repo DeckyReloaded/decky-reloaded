@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { FaCheck, FaDownload } from 'react-icons/fa';
 
 import { DisabledPlugin, InstallType, InstallTypeTranslationMapping } from '../../plugin';
+import { versionFromTag } from '../../sources/sources';
 import InstallError from './InstallError';
 import PluginFacts from './PluginFacts';
 import PluginInstallProgress from './PluginInstallProgress';
@@ -143,7 +144,7 @@ const MultiplePluginsInstallModal: FC<MultiplePluginsInstallModalProps> = ({
             // t('MultiplePluginsInstallModal.description.overwrite')
             const description = t(`MultiplePluginsInstallModal.description.${installTypeStr}`, {
               name: check?.name || name,
-              version: check?.version ?? version,
+              version: versionFromTag(check?.version ?? version),
             });
             const disabled = disabledPlugins.some((p) => p.name === name);
             return (

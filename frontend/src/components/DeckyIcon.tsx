@@ -10,4 +10,11 @@ const DeckyIcon: FC<SVGAttributes<SVGElement>> = (props) => (
   </svg>
 );
 
+// In a toast: the logo's box is Steam's, the size of an app's picture, and the mark needs room around it.
+export const DeckyToastLogo: FC = () => (
+  <div style={{ width: '100%', height: '100%', padding: '15%', boxSizing: 'border-box' }}>
+    <DeckyIcon />
+  </div>
+);
+
 export default DeckyIcon;

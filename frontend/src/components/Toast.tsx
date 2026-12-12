@@ -54,7 +54,18 @@ const GamepadUIPopupToast: FC<Omit<ToastProps, 'newIndicator'>> = memo(({ toast 
       onClick={toast.onClick}
       className={joinClassNames(popupClasses.ShortTemplate, toast.className || '', 'DeckyGamepadUIPopupToast')}
     >
-      {toast.logo && <div className={templateClasses.StandardLogoDimensions}>{toast.logo}</div>}
+      {/* the short toast is 40 px high: Steam's own short logo box, the standard 44 px one stuck out */}
+      {toast.logo && (
+        <div
+          className={
+            popupClasses.ShortLogoDimensions ??
+            templateClasses.ShortLogoDimensions ??
+            templateClasses.StandardLogoDimensions
+          }
+        >
+          {toast.logo}
+        </div>
+      )}
       <div className={joinClassNames(popupClasses.Content, toast.contentClassName || '')}>
         <div className={popupClasses.Header}>
           {toast.icon && <div className={popupClasses.Icon}>{toast.icon}</div>}

@@ -24,8 +24,9 @@ notes; when the release is there without text, or not there, it says the author 
 
 ## Untrusted text
 
-The text is the author's: it is shown as plain text (no Markdown, no links, no pictures), only strings are kept, each
-release's text is cut at 20,000 characters and its title at 200.
+The text is the author's: it is shown as plain text (no links, no pictures), only strings are kept, each
+release's text is cut at 20,000 characters and its title at 200. Its Markdown marks are taken out and their text stays
+(`plainNote`): headings, `**bold**`, inline code, links (their text), list marks as `•`; code blocks stay as written.
 
 ## Code
 

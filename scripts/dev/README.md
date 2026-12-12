@@ -15,6 +15,7 @@ run in WSL. Python always runs in WSL (Python 3.14 only).
 | `vm.py` | WSL with KVM | a test machine in QEMU without a window: start from an ISO, screen to PNG, keys, stop (`docs/design/other-systems.md`); needs `qemu-system-x86 qemu-utils ovmf` and the `kvm` group |
 | `panels.py` | a device with DeckyReloaded, Game Mode | part C of the full test: opens the panels of installed plugins, or installs, opens and removes the ones in a list; results and pictures in a folder |
 | `shot.py` | a device with DeckyReloaded, Game Mode | a picture of one Steam page over the debugging port, also of toasts and the Quick Access menu, after JavaScript run in `SharedJSContext`; with DeckyReloaded's Python (`/opt/decky-reloaded/python-*/bin/python3`) |
+| `blackguard.py` | a device with DeckyReloaded, Game Mode | a black layer on Steam's page while Magic Black cannot cover the OLED screen (tests that restart Steam or the loader); stops after 15 minutes or at `/tmp/drl-blackguard.stop` |
 
 Each of the others ends with `ALL OK` or `FAIL: ...` and a matching exit code.
 

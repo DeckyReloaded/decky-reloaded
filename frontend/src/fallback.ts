@@ -75,13 +75,26 @@ interface Window {
       }
     `;
 
+    // No translations can be loaded here: the texts are in this file, English when Steam's language has none
+    const texts: Record<string, [string, string]> = {
+      en: [
+        'Steam crashed several times in a row',
+        'DeckyReloaded is off until the next start. Steam restarts in 10 seconds.',
+      ],
+      pl: [
+        'Steam kilka razy z rzędu przestał działać',
+        'DeckyReloaded jest wyłączony do następnego uruchomienia. Steam uruchomi się ponownie za 10 sekund.',
+      ],
+    };
+    const [title, text] = texts[navigator.language.split('-')[0]] ?? texts.en;
+
     const fallbackHTML = `
       <style>${fallbackCSS}</style>
       ${fallbackIcon}
       <span class="fallbackText">
-        <b style="font-size: 24px; color: #fff">Steam crashed several times in a row</b>
+        <b style="font-size: 24px; color: #fff">${title}</b>
         <br>
-        DeckyReloaded is off until the next start. Steam restarts in 10 seconds.
+        ${text}
       </span>
     `;
 

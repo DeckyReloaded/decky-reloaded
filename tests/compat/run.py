@@ -331,6 +331,26 @@ async def main_async(args) -> dict:
     return result
 
 
+def without_decky_faults(expected: dict, result: dict) -> dict:
+    """The baseline without two faults of Decky that it shows as root, and only by chance, which DeckyReloaded does not
+    have: it loads an updated plugin twice (its file watcher takes the new owner of the files for a change), and its
+    plugins can miss the SIGTERM (SteamDeckHomebrew/decky-loader#975), so it kills them after 5 s before `_unload` ran."""
+    expected = json.loads(json.dumps(expected))
+    events = expected.get("install", {}).get("updated", {}).get("events")
+    if isinstance(events, list):
+        expected["install"]["updated"]["events"] = [
+            e for i, e in enumerate(events) if not (i and e == events[i - 1] and e["event"] == "loader/import_plugin")]
+    killed = expected.get("log", {}).get("killed_after_5s", 0)
+    if killed and result.get("log", {}).get("killed_after_5s") == 0:
+        missed = [name for name, events in expected.get("lifecycle", {}).items()
+                  if result.get("lifecycle", {}).get(name) == [*events, "unload"]]
+        if len(missed) == killed:
+            for name in missed:
+                expected["lifecycle"][name].append("unload")
+            expected["log"]["killed_after_5s"] = 0
+    return expected
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path)
@@ -348,7 +368,7 @@ def main() -> int:
     else:
         sys.stdout.write(text)
     if args.compare:
-        expected = json.loads(args.compare.read_text(encoding="utf-8"))
+        expected = without_decky_faults(json.loads(args.compare.read_text(encoding="utf-8")), result)
         diff = [k for k in sorted(set(expected) | set(result)) if expected.get(k) != result.get(k)]
         if diff:
             print("DIFFERENT: " + ", ".join(diff), file=sys.stderr)

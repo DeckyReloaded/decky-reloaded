@@ -163,6 +163,13 @@ Shelves, the one that had really hung the window then.
 ScreenSaver 1.1.2 writes its own times into Steam's settings when it is removed (dim after 5 minutes, sleep after 10), so the device went to
 sleep during the test; whoever runs the list has to set them again.
 
+Part A at the stage 2a checkpoint, 2026-12-12, DeckyReloaded `c0a6109` (update channels, plugin logs, what's new, going back one
+version, backup and restore): 1138 plugins, 1026 work, 50 need the network to install, 62 are broken at source. The same 13 differ as at the
+end of stage 1c. No regression. Part C on the same code: the 19 installed panels open on the stable client; the 31 official ones were not run
+again, as stage 2a does not change how panels load.
+Part B on the same code (run 48985286062), 401 plugins with real root: 361 work, 17 need the network to install, 23 are broken at source.
+Five differ, all known: AI Deck, Decky Easytier, SpoofDPI Armada, Legion Go 2 Controller and Ally Companion. No regression.
+
 ## What it does not prove
 
 - Plugin functions that need the network, a game, SteamOS services or hardware are only started, not exercised.

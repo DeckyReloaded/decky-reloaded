@@ -151,6 +151,16 @@ file's checksum from the signed `SHA256SUMS` only. Builds of pull requests canno
 core refuses them (tests still install them). A local `--file` install is the user's own choice and is not checked. Not
 covered: the installer script itself, fetched with `curl` from GitHub, and the key: a new key needs a new installer.
 
+### Update test
+
+`scripts/update-test.sh` (CI: `update-test.yml`, on a runner thrown away afterwards) installs an older version with its
+own installer and lets its own updater take a newer one from a stand-in for GitHub (`DRL_GITHUB_TEST_URL`), through the
+panel's routes: it must see the release, check its signature, replace itself, and the new version must answer and stay.
+Real releases are signed only with the maintainer's offline key, so the old version is built from its own commit with a
+test key in `dist/release-key.pem`; everything else is that version's code. Two cases: from `v1.0.0-rc.1` (from when it
+is released) to this commit, and from this commit as `1.0.0-rc.1` to the same commit as `1.0.0` (a stable release is the
+last beta with another number).
+
 ### Going back by itself
 
 The new version cannot be trusted to watch itself, so the old core does it from outside the service:

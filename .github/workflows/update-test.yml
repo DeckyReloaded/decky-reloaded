@@ -1,0 +1,86 @@
+name: Update test
+
+# A user's DeckyReloaded updates itself to this commit (scripts/update-test.sh, docs/design/installer.md, "Update test"):
+# from the first beta, v1.0.0-rc.1, once it exists, and from a beta of this commit to its stable release. The old
+# version is built from its own commit with a test key, since only the maintainer's offline key signs real releases.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - crates/**
+      - backend/**
+      - dist/**
+      - scripts/pack.sh
+      - scripts/update-test.sh
+      - .github/workflows/update-test.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Update ${{ matrix.case }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: from the first beta
+            old: v1.0.0-rc.1
+            old_version: 1.0.0-rc.1
+            new_version: 99.0.0
+          - case: from a beta to its release
+            old: HEAD
+            old_version: 1.0.0-rc.1
+            new_version: 1.0.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Is there an old version
+        id: old
+        env:
+          OLD: ${{ matrix.old }}
+        run: |
+          if git rev-parse -q --verify "$OLD^{commit}" >/dev/null; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$OLD is not released yet: nothing to update from"
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: steps.old.outputs.ok
+        with:
+          node-version: 26
+
+      - name: Build both versions
+        if: steps.old.outputs.ok
+        env:
+          OLD: ${{ matrix.old }}
+          OLD_VERSION: ${{ matrix.old_version }}
+          NEW_VERSION: ${{ matrix.new_version }}
+        run: |
+          npm i -g pnpm@10
+          rustup target add x86_64-unknown-linux-musl
+          openssl genpkey -algorithm ed25519 -out "$RUNNER_TEMP/test.key"
+          git worktree add "$RUNNER_TEMP/old-tree" "$OLD"
+          openssl pkey -in "$RUNNER_TEMP/test.key" -pubout -out "$RUNNER_TEMP/old-tree/dist/release-key.pem"
+          build() {  # tree, version, output folder
+            (cd "$1/frontend" && pnpm i --frozen-lockfile && pnpm run build)
+            (cd "$1" && cargo build --locked --release -p drl-core --target x86_64-unknown-linux-musl \
+              && scripts/pack.sh x86_64 target/x86_64-unknown-linux-musl/release/drl-core "$2" "$3")
+            cp "$1/dist/decky-reloaded.sh" "$3/"
+          }
+          build "$RUNNER_TEMP/old-tree" "$OLD_VERSION" "$RUNNER_TEMP/old"
+          build "$PWD" "$NEW_VERSION" "$RUNNER_TEMP/new"
+
+      - name: Update
+        if: steps.old.outputs.ok
+        env:
+          NEW_VERSION: ${{ matrix.new_version }}
+        run: scripts/update-test.sh "$RUNNER_TEMP/old" "$RUNNER_TEMP/new" "$NEW_VERSION" "$RUNNER_TEMP/test.key"

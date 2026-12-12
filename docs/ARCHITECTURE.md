@@ -91,7 +91,7 @@ Next steps: the table in [design/plugin-host.md](design/plugin-host.md).
 
 | What | Where | Run |
 |---|---|---|
-| Contract with plugins (6 minimal plugins against a Decky `main@374ac9b` baseline; user mode only, root mode has no baseline yet) | `tests/compat/` | `scripts/dev/compat.sh`, CI |
+| Contract with plugins (7 minimal plugins against a Decky `main@374ac9b` baseline; in CI also as root, against Decky run as root on the same disposable machine; `compat-native` is a `main.py` that relays to a program, like beallio's native backends) | `tests/compat/` | `scripts/dev/compat.sh`, CI |
 | Real plugins on Decky and on DeckyReloaded, sandboxed ([design/full-compat-test.md](design/full-compat-test.md)) | `tests/compat/full.py` | `scripts/dev/full-compat.sh`, before a stage checkpoint |
 | Python host and installer unit tests | `tests/backend/`, `tests/installer/` | `scripts/dev/test-backend.sh`, CI |
 | Core unit and integration tests | `crates/*/src`, `crates/drl-core/tests/` | `scripts/dev/check-rust.sh`, CI |

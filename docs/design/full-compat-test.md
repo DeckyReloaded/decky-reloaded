@@ -31,7 +31,9 @@ somebody's server. Checked on WSL: `unshare` gives all of this without root.
 **Panel (C).** Panels need a running Steam with an account, so they cannot run in CI. Running every panel on the
 Legion would run over a thousand unreviewed programs in the owner's Steam account; the sample leaves out plugins that
 have the root flag, write to the system or the hardware, or need a login. The sample must include old-style (IIFE,
-API 0) and new-style (ESM) panels, and plugins that use loader internals.
+API 0) and new-style (ESM) panels, and plugins that use loader internals. Before the panels, `panels.py` checks API 3 of
+`@decky/api` 1.2: a `tabsHook` patch changes the Performance tab of the Quick Access menu and is gone after `removePatch`
+(first run 2026-12-12 on stable Steam: it works; Decky 3.3.1 has no API 3 there).
 
 ## One plugin, one run (A, B)
 

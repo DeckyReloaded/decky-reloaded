@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The contract test against the Decky baseline (user mode; root mode has no baseline yet). Refuses a core binary older
-# than the Rust sources.
+# The contract test against the Decky baseline in user mode (CI also runs root mode, against Decky run as root on the
+# same machine). Refuses a core binary older than the Rust sources.
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 cd "$REPO"

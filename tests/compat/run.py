@@ -37,11 +37,11 @@ import network  # noqa: E402
 import steam  # noqa: E402
 
 REPO = HERE.parents[1]
-V1, V0, ROOT, IIFE, PASSIVE, NOVER = (
+V1, V0, ROOT, IIFE, PASSIVE, NOVER, NATIVE = (
     "DRL Compat V1", "DRL Compat V0", "DRL Compat Root", "DRL Compat IIFE", "DRL Compat Passive",
-    "DRL Compat NoVersion",
+    "DRL Compat NoVersion", "DRL Compat Native",
 )
-EXPECTED = [V1, V0, ROOT, IIFE, PASSIVE]
+EXPECTED = [V1, V0, ROOT, IIFE, PASSIVE, NATIVE]
 
 
 class Client:
@@ -184,6 +184,10 @@ async def exercise(base: str, token: str, home: Path, programs: Path, window: st
         r["v1_private"] = await m(V1, "_main")
         r["v1_legacy_call"] = await call("loader/call_legacy_plugin_method", V1, "add", {"a": 2, "b": 3})
         r["v1_emit"] = await m(V1, "emit_test", "hello")
+        # a main.py that relays to a program, as with beallio's native backends (plugins/compat-native)
+        r["native_add"] = await m(NATIVE, "add", 2, 3)
+        r["native_emit"] = await m(NATIVE, "emit", "hello")
+        r["native_missing"] = await m(NATIVE, "nope")
         r["v0_probe"] = await call("loader/call_legacy_plugin_method", V0, "probe", {})
         r["v0_add"] = await call("loader/call_legacy_plugin_method", V0, "add", {"a": 2, "b": 3})
         r["v0_fail"] = await call("loader/call_legacy_plugin_method", V0, "fail", {})

@@ -7,6 +7,8 @@ On the device, with a Python that has aiohttp, as the user who runs Steam:
     python3 panels.py OUT list.json ZIPS   # install each [name, version, sha256] from ZIPS, open it, uninstall it with its data
 
 One result per plugin goes to OUT/result.jsonl, with a picture of the panel next to it. It presses nothing in a panel.
+Before the plugins, API 3 of @decky/api 1.2: a patch through `tabsHook` must change the Performance tab of the Quick Access
+menu, and be gone after `removePatch`.
 """
 
 import asyncio
@@ -33,6 +35,37 @@ INSTALL = """(async (file, name, version, hash) => {
   for (let i = 0; i < 60 && !DeckyPluginLoader.plugins.some((p) => p.name === name); i++) await new Promise((r) => setTimeout(r, 250));
   return DeckyPluginLoader.plugins.some((p) => p.name === name);
 })"""
+
+
+# What a plugin built with @decky/api 1.2 gets: API 3, with tabsHook. `on` adds or removes a patch of the Performance tab.
+TABS_HOOK = """(async (on) => {
+  const api = (window.__drlTabsHookCheck ??= window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit
+    .connect(3, 'DRL Tabs Hook Check'));
+  api.patch ??= (tab) => ({ ...tab, panel: SP_REACT.createElement('div', { id: 'drl-tabs-hook' }, 'patched') });
+  if (on) api.tabsHook.addPatch(DFL.QuickAccessTab.Perf, api.patch);
+  else api.tabsHook.removePatch(DFL.QuickAccessTab.Perf, api.patch);
+  DFL.Navigation.OpenQuickAccessMenu(DFL.QuickAccessTab.Perf);
+  await new Promise((r) => setTimeout(r, 1500));
+  return api._version;
+})"""
+
+
+async def tabs_hook(session) -> dict:
+    main, menu = await Page(session, "SharedJSContext").open(), await Page(session, "QuickAccess").open()
+    marked = "!!document.getElementById('drl-tabs-hook')"
+    try:
+        version = await main.js(f"{TABS_HOOK}(true)")
+        patched = await menu.js(marked)
+        await main.js("DFL.Navigation.CloseSideMenus()")
+        await main.js(f"{TABS_HOOK}(false)")
+        removed = not await menu.js(marked)
+    finally:
+        await main.js("DFL.Navigation.CloseSideMenus(); delete window.__drlTabsHookCheck")
+        await main.ws.close()
+        await menu.ws.close()
+    ok = version == 3 and patched and removed
+    return {"name": "tabsHook (API 3)", "api_version": version, "patched": patched, "removed": removed,
+            "errors": [], **({} if ok else {"test_error": "the Performance tab was not patched and put back"})}
 
 
 class Page:
@@ -155,6 +188,9 @@ async def run():
             items, zips = [[n] for n in await page.js("DeckyPluginLoader.plugins.map((p) => p.name)")], None
             await page.ws.close()
         with (OUT / "result.jsonl").open("a", encoding="utf-8") as out:
+            result = await tabs_hook(session)
+            print(json.dumps(result), file=out, flush=True)
+            print(result["name"], result.get("test_error", "ok"), flush=True)
             for item in items:
                 try:
                     result = await one(session, item, zips)

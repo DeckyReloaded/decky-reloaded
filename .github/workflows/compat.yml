@@ -34,6 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ matrix.mode == 'root' && '0' || '1' }}  # root takes unchanged Decky from the history
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
@@ -56,17 +57,23 @@ jobs:
           MODE: ${{ matrix.mode }}
         run: |
           py="$RUNNER_TEMP/venv/bin/python"
-          baseline="tests/compat/baseline/decky-374ac9b-$MODE.json"
           args=(--out "$RUNNER_TEMP/result-$MODE.json" --core target/x86_64-unknown-linux-musl/release/drl-core)
-          # shortcut: no root baseline until one is recorded on Linux as root; until then root only records.
-          [ -f "$baseline" ] && args+=(--compare "$baseline")
           if [ "$MODE" = root ]; then
-            sudo -E "$py" -I tests/compat/run.py "${args[@]}"
+            # The root baseline is recorded here, on a machine that is thrown away: unchanged Decky as root, then the core.
+            decky="$RUNNER_TEMP/decky"
+            mkdir "$decky"
+            git archive 374ac9bbe242945d5a2bbe83deb23e16437dbf4e backend | tar -x -C "$decky"
+            mkdir -p "$decky/backend/decky_loader/static"
+            sudo -E "$py" -I tests/compat/run.py --out "$RUNNER_TEMP/decky-374ac9b-root.json" -- "$py" "$decky/backend/main.py"
+            sudo -E "$py" -I tests/compat/run.py "${args[@]}" --compare "$RUNNER_TEMP/decky-374ac9b-root.json"
           else
-            "$py" -I tests/compat/run.py "${args[@]}"
+            "$py" -I tests/compat/run.py "${args[@]}" --compare tests/compat/baseline/decky-374ac9b-user.json
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: contract-result-${{ matrix.mode }}
-          path: ${{ runner.temp }}/result-${{ matrix.mode }}.json
+          path: |
+            ${{ runner.temp }}/result-${{ matrix.mode }}.json
+            ${{ runner.temp }}/decky-374ac9b-root.json
+          if-no-files-found: ignore

@@ -15,6 +15,19 @@
     },
     {
       "args": [
+        {
+          "args": [
+            "hello",
+            "from the backend"
+          ],
+          "event": "native_event",
+          "plugin": "DRL Compat Native"
+        }
+      ],
+      "event": "loader/plugin_event"
+    },
+    {
+      "args": [
         "DRL Compat V1",
         "1.2.3",
         1,
@@ -756,6 +769,7 @@
     },
     "left": [
       "compat-iife",
+      "compat-native",
       "compat-noversion",
       "compat-passive",
       "compat-root",
@@ -1413,6 +1427,10 @@
       "main",
       "unload"
     ],
+    "compat-native": [
+      "main",
+      "unload"
+    ],
     "compat-other": [
       "migration",
       "main",
@@ -1471,6 +1489,7 @@
     ],
     "pluginOrder": [
       "DRL Compat IIFE",
+      "DRL Compat Native",
       "DRL Compat Passive",
       "DRL Compat Root",
       "DRL Compat V0"
@@ -1484,6 +1503,19 @@
     "killed_after_5s": 0
   },
   "mode": "user",
+  "native_add": {
+    "result": 5
+  },
+  "native_emit": {
+    "result": true
+  },
+  "native_missing": {
+    "error": {
+      "error": null,
+      "message": "no method nope",
+      "name": "Exception"
+    }
+  },
   "network": {
     "fetch": {
       "bad_token": {
@@ -2125,6 +2157,36 @@
       }
     },
     "http_request": {
+      "cookies": {
+        "result": {
+          "body": {
+            "body": "",
+            "headers": {
+              "accept": [
+                "*/*"
+              ],
+              "accept-encoding": [
+                "gzip, deflate"
+              ],
+              "cookie": [
+                "a=1; b=x"
+              ],
+              "host": [
+                "<server>"
+              ],
+              "user-agent": "<default>"
+            },
+            "method": "GET",
+            "target": "/echo"
+          },
+          "headers": {
+            "Access-Control-Allow-Origin": "*",
+            "Content-Type": "application/json; charset=utf-8",
+            "X-MiXed-Case": "kept"
+          },
+          "status": 200
+        }
+      },
       "deflate": {
         "result": {
           "body": "za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144",
@@ -2312,6 +2374,63 @@
           "status": 200
         }
       },
+      "params_text": {
+        "result": {
+          "body": {
+            "body": "",
+            "headers": {
+              "accept": [
+                "*/*"
+              ],
+              "accept-encoding": [
+                "gzip, deflate"
+              ],
+              "host": [
+                "<server>"
+              ],
+              "user-agent": "<default>"
+            },
+            "method": "GET",
+            "target": "/echo?a=1&b=2"
+          },
+          "headers": {
+            "Access-Control-Allow-Origin": "*",
+            "Content-Type": "application/json; charset=utf-8",
+            "X-MiXed-Case": "kept"
+          },
+          "status": 200
+        }
+      },
+      "password": {
+        "result": {
+          "body": {
+            "body": "",
+            "headers": {
+              "accept": [
+                "*/*"
+              ],
+              "accept-encoding": [
+                "gzip, deflate"
+              ],
+              "authorization": [
+                "Basic bWU6cEBzcw=="
+              ],
+              "host": [
+                "<server>"
+              ],
+              "user-agent": "<default>"
+            },
+            "method": "GET",
+            "target": "/echo"
+          },
+          "headers": {
+            "Access-Control-Allow-Origin": "*",
+            "Content-Type": "application/json; charset=utf-8",
+            "X-MiXed-Case": "kept"
+          },
+          "status": 200
+        }
+      },
       "post": {
         "result": {
           "body": {
@@ -2435,6 +2554,16 @@
           "status": 418
         }
       },
+      "stay": {
+        "result": {
+          "body": "",
+          "headers": {
+            "Location": "/echo",
+            "Set-Cookie": "hop=1; Path=/"
+          },
+          "status": 302
+        }
+      },
       "stream": {
         "result": {
           "body": "part 0;part 1;part 2;",
@@ -2470,106 +2599,6 @@
             "X-MiXed-Case": "kept"
           },
           "status": 200
-        }
-      },
-      "unknown_option": {
-        "error": "TypeError"
-      },
-      "cookies": {
-        "result": {
-          "body": {
-            "body": "",
-            "headers": {
-              "accept": [
-                "*/*"
-              ],
-              "accept-encoding": [
-                "gzip, deflate"
-              ],
-              "cookie": [
-                "a=1; b=x"
-              ],
-              "host": [
-                "<server>"
-              ],
-              "user-agent": "<default>"
-            },
-            "method": "GET",
-            "target": "/echo"
-          },
-          "headers": {
-            "Access-Control-Allow-Origin": "*",
-            "Content-Type": "application/json; charset=utf-8",
-            "X-MiXed-Case": "kept"
-          },
-          "status": 200
-        }
-      },
-      "params_text": {
-        "result": {
-          "body": {
-            "body": "",
-            "headers": {
-              "accept": [
-                "*/*"
-              ],
-              "accept-encoding": [
-                "gzip, deflate"
-              ],
-              "host": [
-                "<server>"
-              ],
-              "user-agent": "<default>"
-            },
-            "method": "GET",
-            "target": "/echo?a=1&b=2"
-          },
-          "headers": {
-            "Access-Control-Allow-Origin": "*",
-            "Content-Type": "application/json; charset=utf-8",
-            "X-MiXed-Case": "kept"
-          },
-          "status": 200
-        }
-      },
-      "password": {
-        "result": {
-          "body": {
-            "body": "",
-            "headers": {
-              "accept": [
-                "*/*"
-              ],
-              "accept-encoding": [
-                "gzip, deflate"
-              ],
-              "authorization": [
-                "Basic bWU6cEBzcw=="
-              ],
-              "host": [
-                "<server>"
-              ],
-              "user-agent": "<default>"
-            },
-            "method": "GET",
-            "target": "/echo"
-          },
-          "headers": {
-            "Access-Control-Allow-Origin": "*",
-            "Content-Type": "application/json; charset=utf-8",
-            "X-MiXed-Case": "kept"
-          },
-          "status": 200
-        }
-      },
-      "stay": {
-        "result": {
-          "body": "",
-          "headers": {
-            "Location": "/echo",
-            "Set-Cookie": "hop=1; Path=/"
-          },
-          "status": 302
         }
       },
       "timeout_part": {
@@ -2628,6 +2657,9 @@
       },
       "two_redirects": {
         "error": "TooManyRedirects"
+      },
+      "unknown_option": {
+        "error": "TypeError"
       }
     }
   },
@@ -2643,6 +2675,7 @@
   },
   "plugin_folders": [
     "compat-iife",
+    "compat-native",
     "compat-noversion",
     "compat-passive",
     "compat-root",
@@ -2655,6 +2688,12 @@
       "load_type": 0,
       "name": "DRL Compat IIFE",
       "version": "0.1.0"
+    },
+    {
+      "disabled": false,
+      "load_type": 1,
+      "name": "DRL Compat Native",
+      "version": "1.0.0"
     },
     {
       "disabled": false,
@@ -2683,6 +2722,7 @@
   ],
   "plugins_after_uninstall": [
     "DRL Compat IIFE",
+    "DRL Compat Native",
     "DRL Compat Passive",
     "DRL Compat Root",
     "DRL Compat V0"
@@ -3429,11 +3469,13 @@
   "tree": [
     "data",
     "data/compat-iife",
+    "data/compat-native",
     "data/compat-passive",
     "data/compat-root",
     "data/compat-v0",
     "logs",
     "logs/compat-iife",
+    "logs/compat-native",
     "logs/compat-other",
     "logs/compat-passive",
     "logs/compat-root",
@@ -3442,6 +3484,7 @@
     "logs/compat-zip",
     "settings",
     "settings/compat-iife",
+    "settings/compat-native",
     "settings/compat-other",
     "settings/compat-passive",
     "settings/compat-root",

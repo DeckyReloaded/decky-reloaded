@@ -138,6 +138,9 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🐛 Fixed
 
+- An install agreed to after the question had closed (the loader started again in between) says so, instead of a notification
+  with no reason.
+- After "Save report" with a controller, the field with the saved file is selected; nothing was.
 - Decky Loader's store as a source loads: it refused the list to DeckyReloaded's version number.
 - An install that fails after the user's yes says why in the panel's language, not in English.
 - A plugin whose backend stopped no longer says to reload it while it restarts by itself.

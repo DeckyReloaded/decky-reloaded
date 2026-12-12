@@ -57,6 +57,7 @@ async def tabs_hook(session) -> dict:
         version = await main.js(f"{TABS_HOOK}(true)")
         patched = await menu.js(marked)
         await main.js("DFL.Navigation.CloseSideMenus()")
+        await asyncio.sleep(4)  # beta Steam draws the tab again only when the menu opens after it has fully closed
         await main.js(f"{TABS_HOOK}(false)")
         removed = not await menu.js(marked)
     finally:

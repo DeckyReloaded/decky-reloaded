@@ -380,6 +380,7 @@
         },
         "plugin_error_uninstall": "Ładowanie {{name}} spowodowało wyjątek, jak pokazano powyżej. Zwykle oznacza to, że plugin wymaga aktualizacji do nowej wersji SteamUI. Sprawdź, czy aktualizacja jest obecna lub rozważ usunięcie go w ustawieniach DeckyReloaded, w sekcji Pluginy.",
         "install_problem": {
+            "gone": "Pytanie o instalację nie jest już otwarte. Zacznij instalację od nowa.",
             "expired": "{{name}}: pytanie czekało za długo. Zacznij instalację od nowa.",
             "download": "{{name}}: pobieranie się nie udało. Sprawdź połączenie i spróbuj ponownie.",
             "checksum": "{{name}}: pobrany plik nie jest tym, który został opublikowany.",

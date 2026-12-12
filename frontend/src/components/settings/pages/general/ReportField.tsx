@@ -1,5 +1,5 @@
 import { DialogButton, Field } from '@decky/ui';
-import { FC, useState } from 'react';
+import { FC, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { now } from '../../../DeckyErrorBoundary';
@@ -12,6 +12,12 @@ const ReportField: FC = () => {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [path, setPath] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+
+  // the button goes away with the saved file, so a pad would be left on nothing: the field takes its place
+  useEffect(() => {
+    if (path) box.current?.querySelector<HTMLElement>('[tabindex]')?.focus();
+  }, [path]);
 
   const save = async () => {
     setBusy(true);
@@ -34,21 +40,23 @@ const ReportField: FC = () => {
   };
 
   return (
-    <Field
-      label={t('SettingsGeneralIndex.report.label')}
-      description={
-        path
-          ? t('SettingsGeneralIndex.report.saved', { path })
-          : t(failed ? 'SettingsGeneralIndex.report.failed' : 'SettingsGeneralIndex.report.desc')
-      }
-      focusable={!!path}
-    >
-      {!path && (
-        <DialogButton disabled={busy} onClick={save}>
-          {t('SettingsGeneralIndex.report.save')}
-        </DialogButton>
-      )}
-    </Field>
+    <div ref={box}>
+      <Field
+        label={t('SettingsGeneralIndex.report.label')}
+        description={
+          path
+            ? t('SettingsGeneralIndex.report.saved', { path })
+            : t(failed ? 'SettingsGeneralIndex.report.failed' : 'SettingsGeneralIndex.report.desc')
+        }
+        focusable={!!path}
+      >
+        {!path && (
+          <DialogButton disabled={busy} onClick={save}>
+            {t('SettingsGeneralIndex.report.save')}
+          </DialogButton>
+        )}
+      </Field>
+    </div>
   );
 };
 

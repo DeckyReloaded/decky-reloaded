@@ -495,7 +495,10 @@ class PluginLoader extends Logger {
       this.error('Install failed', e);
       this.toaster.toast({
         title: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="plugin_install_error" />,
-        body: installProblems(e instanceof Error ? e.message : '' + e, (key, args) => i18n.t(key, args)),
+        // an unknown question (answered already, or the core started again since) comes back without a message
+        body:
+          installProblems(e instanceof Error ? e.message : '' + e, (key, args) => i18n.t(key, args)) ||
+          i18n.t('PluginLoader.install_problem.gone'),
         icon: <FaExclamationCircle />,
       });
     }

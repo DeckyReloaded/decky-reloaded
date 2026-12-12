@@ -356,6 +356,7 @@
         },
         "plugin_error_uninstall": "Loading {{name}} caused an exception as shown above. This usually means that the plugin requires an update for the new version of SteamUI. Check if an update is present or evaluate its removal in the DeckyReloaded settings, in the Plugins section.",
         "install_problem": {
+            "gone": "The install question is no longer open. Start the install again.",
             "expired": "{{name}}: the question was open too long. Start the install again.",
             "download": "{{name}}: the download failed. Check the connection and try again.",
             "checksum": "{{name}}: the downloaded file is not the one that was published.",

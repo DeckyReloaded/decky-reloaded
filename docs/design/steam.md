@@ -27,7 +27,10 @@ Status: done (`files.rs`, `steam.rs`, `ws.rs`).
   endless loop: the core restarts it, and it counts as a crash that began when the window stopped answering. Time asleep does not
   count. In Decky Steam stays frozen, again after every start.
 - One connection to the panel's tab stays open, for its events and for `resolve_scope`. Everything else opens its own.
-- `resolve_scope` fails while that connection is missing, as in Decky.
+- `resolve_scope` fails while that connection is missing, as in Decky. Different from Decky: it asks only for own properties
+  and lets go of the objects it was given (`Runtime.releaseObjectGroup`), which in Decky stay in Steam until the tab reloads,
+  a few for every module the panel looks into (62 on the beta of 2026-12; no difference in time or memory could be
+  measured). The contract test leaves these two out of the comparison.
 - Different from Decky: `execute_in_tab` in a tab that does not exist answers `success: false` with the reason. Decky
   tries to send the exception itself, so there the call never ends. The name of other errors is `SteamError`.
 

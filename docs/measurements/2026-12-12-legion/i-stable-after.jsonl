@@ -1,0 +1,3 @@
+{"label": "new stable", "unit": "decky-reloaded", "run": 1, "machine": "x86_64", "zip_mib": 50, "install_ms": 107, "peak_before_mib": 11.4, "peak_after_mib": 11.4, "peak_rise_mib": 0.0}
+{"label": "new stable", "unit": "decky-reloaded", "run": 2, "machine": "x86_64", "zip_mib": 50, "install_ms": 105, "peak_before_mib": 11.2, "peak_after_mib": 11.2, "peak_rise_mib": 0.0}
+{"label": "new stable", "unit": "decky-reloaded", "run": 3, "machine": "x86_64", "zip_mib": 50, "install_ms": 109, "peak_before_mib": 10.8, "peak_after_mib": 10.8, "peak_rise_mib": 0.0}

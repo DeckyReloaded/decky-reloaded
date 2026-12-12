@@ -3,14 +3,14 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::io::{self, Cursor};
+use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use drl_settings::Settings;
-use graviola::hashing::{Hash, Sha256};
+use graviola::hashing::{Hash, HashContext, Sha256};
 use hyper::Method;
 use serde_json::{Value, json};
 
@@ -510,14 +510,13 @@ impl Installer {
         agent: &str,
         request: &Request,
     ) -> Result<(Value, Stage), Refusal> {
-        let zip = match request.artifact.strip_prefix("file://") {
-            Some(path) => read_file(path).await,
-            None => download(client, &request.artifact, agent).await,
-        };
-        let zip = zip.map_err(|e| Refusal("download", e))?;
-        let sum = check_hash(&zip, &request.hash).map_err(|e| Refusal("checksum", e))?;
         let plugins = self.manager.plugins_dir();
         let number = self.stages.fetch_add(1, Ordering::Relaxed);
+        let disk = |e: io::Error| Refusal("disk", format!("cannot save the file: {e}"));
+        let stage = Stage::new(&plugins, number).map_err(disk)?;
+        let sum = fetch_zip(client, agent, &request.artifact, &stage.zip()).await;
+        let sum = sum.map_err(|e| Refusal("download", e))?;
+        let sum = check_sum(sum, &request.hash).map_err(|e| Refusal("checksum", e))?;
         let (name, version) = (request.name.clone(), request.version.clone());
         let checksum = if request.hash.is_empty() {
             "missing"
@@ -527,11 +526,10 @@ impl Installer {
         let me = self.clone();
         let looked = tokio::task::spawn_blocking(move || {
             let disk = |e: io::Error| Refusal("disk", format!("cannot save the file: {e}"));
-            let stage = Stage::new(&plugins, number).map_err(disk)?;
-            fs::write(stage.zip(), &zip).map_err(disk)?;
             let look = stage.0.join("look");
             fs::create_dir(&look).map_err(disk)?;
-            let mut found = inspect(&zip, &look, &name, &version)?;
+            let zip = fs::File::open(stage.zip()).map_err(disk)?;
+            let mut found = inspect(io::BufReader::new(zip), &look, &name, &version)?;
             let _ = fs::remove_dir_all(&look);
             let installed = found["name"]
                 .as_str()
@@ -571,33 +569,31 @@ impl Installer {
             .event("loader/plugin_download_start", json!([name]));
         self.progress(5, "start");
         let too_old = || Err((EXPIRED, "the question is too old, start again".into()));
+        // the file the window looked into, kept in its stage
         let checked = match &waiting.checked {
             Checked::Ready(_, since) if since.elapsed() > PATIENCE => return too_old(),
-            Checked::Ready(stage, _) => Some(
-                read_file(&stage.zip().to_string_lossy())
-                    .await
-                    .map_err(at(DOWNLOAD))?,
-            ),
+            Checked::Ready(stage, _) => Some(stage.zip()),
             Checked::Expired => return too_old(),
             Checked::No | Checked::Refused(_) => None,
         };
-        let zip = match request.artifact.strip_prefix("file://") {
+        let number = self.stages.fetch_add(1, Ordering::Relaxed);
+        let stage =
+            Stage::new(&plugins, number).map_err(|e| (UNPACK, format!("cannot unpack it: {e}")))?;
+        let (zip, sum) = match request.artifact.strip_prefix("file://") {
             Some(path) => {
                 eprintln!("core: installing {name} {} from a file", request.version);
                 self.progress(10, "open_zip");
-                match checked {
-                    Some(zip) => zip,
-                    None => read_file(path).await.map_err(at(DOWNLOAD))?,
-                }
+                (checked.unwrap_or_else(|| PathBuf::from(path)), None)
             }
             None => {
                 eprintln!("core: installing {name} {} from its URL", request.version);
                 self.progress(10, "download_zip");
                 let zip = match checked {
-                    Some(zip) => zip,
-                    None => download(client, &request.artifact, agent)
-                        .await
-                        .map_err(at(DOWNLOAD))?,
+                    Some(zip) => (zip, None),
+                    None => {
+                        let sum = fetch_zip(client, agent, &request.artifact, &stage.zip()).await;
+                        (stage.zip(), Some(sum.map_err(at(DOWNLOAD))?))
+                    }
                 };
                 self.progress(70, "increment_count");
                 let update = installed::find(&plugins, name).is_some();
@@ -606,14 +602,22 @@ impl Installer {
             }
         };
         self.progress(75, "parse_zip");
-        let sum = check_hash(&zip, &request.hash).map_err(at(CHECKSUM))?;
+        let sum = match sum {
+            Some(sum) => sum,
+            None => {
+                let read = tokio::task::spawn_blocking({
+                    let zip = zip.clone();
+                    move || copy_summed(&zip, None)
+                });
+                let read = read.await.map_err(|e| (DOWNLOAD, e.to_string()))?;
+                read.map_err(|e| (DOWNLOAD, format!("cannot read {}: {e}", zip.display())))?
+            }
+        };
+        let sum = check_sum(sum, &request.hash).map_err(at(CHECKSUM))?;
 
-        let number = self.stages.fetch_add(1, Ordering::Relaxed);
-        let stage =
-            Stage::new(&plugins, number).map_err(|e| (UNPACK, format!("cannot unpack it: {e}")))?;
         let unpacked = tokio::task::spawn_blocking({
             let new = stage.new_dir();
-            move || unpack(&zip, &new)
+            move || unpack_from(io::BufReader::new(fs::File::open(&zip)?), &new)
         });
         let unpacked = unpacked.await.map_err(|e| (UNPACK, e.to_string()))?;
         unpacked.map_err(|e| (UNPACK, e.to_string()))?;
@@ -1006,13 +1010,47 @@ fn counter(request: &Request, update: bool) -> Option<String> {
         .then(|| format!("{DECKY_STORE}/{name}/versions/{version}/increment?isUpdate={update}"))
 }
 
-async fn read_file(path: &str) -> Result<Vec<u8>, String> {
-    let read = tokio::task::spawn_blocking({
-        let path = path.to_owned();
-        move || fs::read(path)
-    });
-    let read = read.await.map_err(|e| e.to_string())?;
-    read.map_err(|e| format!("cannot read {path}: {e}"))
+/// The plugin's ZIP in `to`, and its SHA-256: downloaded, or copied from a file on the device, a piece at a time.
+async fn fetch_zip(
+    client: &Client,
+    agent: &str,
+    artifact: &str,
+    to: &Path,
+) -> Result<String, String> {
+    if let Some(path) = artifact.strip_prefix("file://") {
+        let (from, to) = (PathBuf::from(path), to.to_owned());
+        let copied = tokio::task::spawn_blocking(move || copy_summed(&from, Some(&to)));
+        let copied = copied.await.map_err(|e| e.to_string())?;
+        return copied.map_err(|e| format!("cannot read {path}: {e}"));
+    }
+    let call = Call::new(Method::GET, artifact, agent).ok_or("its address is not supported")?;
+    match call.save(client, to).await {
+        Ok((status, sum)) if status == 200 => Ok(sum),
+        Ok((status, _)) => Err(format!("the download failed: {status}")),
+        Err(e) => Err(format!("the download failed: {}", e.message)),
+    }
+}
+
+/// The SHA-256 of the file `from`, read a piece at a time; with `to`, copied there on the way.
+fn copy_summed(from: &Path, to: Option<&Path>) -> io::Result<String> {
+    use std::io::{Read, Write};
+    let mut file = fs::File::open(from)?;
+    let mut out = to.map(fs::File::create).transpose()?;
+    let (mut sum, mut piece) = (Sha256::new(), vec![0; 64 * 1024]);
+    loop {
+        let read = file.read(&mut piece)?;
+        if read == 0 {
+            return Ok(hex(sum.finish().as_ref()));
+        }
+        sum.update(&piece[..read]);
+        if let Some(out) = &mut out {
+            out.write_all(&piece[..read])?;
+        }
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 async fn download(client: &Client, url: &str, agent: &str) -> Result<Vec<u8>, String> {
@@ -1026,11 +1064,11 @@ async fn download(client: &Client, url: &str, agent: &str) -> Result<Vec<u8>, St
 
 /// The SHA-256 of `data`, which must be `expected` unless that is empty.
 pub(crate) fn check_hash(data: &[u8], expected: &str) -> Result<String, String> {
-    let sum: String = Sha256::hash(data)
-        .as_ref()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    check_sum(hex(Sha256::hash(data).as_ref()), expected)
+}
+
+/// `sum`, which must be `expected` unless that is empty.
+fn check_sum(sum: String, expected: &str) -> Result<String, String> {
     if expected.is_empty() || expected.eq_ignore_ascii_case(&sum) {
         return Ok(sum);
     }
@@ -1141,10 +1179,15 @@ pub(crate) fn binaries(plugin: &Path) -> Result<Vec<Binary>, String> {
     Ok(found)
 }
 
+#[cfg(test)]
+pub(crate) fn unpack(zip: &[u8], dir: &Path) -> io::Result<()> {
+    unpack_from(io::Cursor::new(zip), dir)
+}
+
 /// Unpacks every entry the way Python's `ZipFile.extractall` does: a link becomes a small text file, a backslash is
 /// part of the name, and `..` and absolute paths cannot lead out of `dir`.
-pub(crate) fn unpack(zip: &[u8], dir: &Path) -> io::Result<()> {
-    let mut archive = zip::ZipArchive::new(Cursor::new(zip))
+fn unpack_from(zip: impl io::Read + io::Seek, dir: &Path) -> io::Result<()> {
+    let mut archive = zip::ZipArchive::new(zip)
         .map_err(|e| io::Error::other(format!("this is not a ZIP file, or it is damaged ({e})")))?;
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i)?;
@@ -1303,7 +1346,7 @@ mod tests {
     }
 
     fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
-        let mut zip = zip::ZipWriter::new(Cursor::new(vec![]));
+        let mut zip = zip::ZipWriter::new(io::Cursor::new(vec![]));
         let options = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated);
         for (name, text) in files {
@@ -1422,6 +1465,19 @@ mod tests {
         assert!(check_hash(b"abc", "").is_ok());
         assert!(check_hash(b"abd", sum).is_err());
         assert!(check_hash(b"abc", "False").is_err());
+    }
+
+    #[test]
+    fn a_file_is_summed_and_copied_a_piece_at_a_time() {
+        let dir = temp_dir("summed");
+        let data: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect(); // over three pieces
+        fs::write(dir.join("a"), &data).unwrap();
+        let sum = copy_summed(&dir.join("a"), Some(&dir.join("b"))).unwrap();
+        assert_eq!(fs::read(dir.join("b")).unwrap(), data);
+        assert_eq!(check_hash(&data, &sum), Ok(sum.clone()));
+        assert_eq!(copy_summed(&dir.join("a"), None).unwrap(), sum);
+        assert!(copy_summed(&dir.join("missing"), None).is_err());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

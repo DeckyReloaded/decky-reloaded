@@ -1,0 +1,4 @@
+{"run": 1, "stop_s": 0.58, "ready_s": 0.42, "plugins_s": 0.43, "panel_s": 3.21, "processes": 27, "pss_mib": 322.7, "rss_mib": 901.4, "cgroup_mib": 311.2, "cpu_idle_pct": 0.97}
+{"run": 2, "stop_s": 0.97, "ready_s": 0.42, "plugins_s": 0.43, "panel_s": 3.43, "processes": 27, "pss_mib": 318.9, "rss_mib": 901.3, "cgroup_mib": 307.1, "cpu_idle_pct": 0.95}
+{"run": 3, "stop_s": 0.58, "ready_s": 0.42, "plugins_s": 0.43, "panel_s": 3.22, "processes": 27, "pss_mib": 321.2, "rss_mib": 902.5, "cgroup_mib": 309.6, "cpu_idle_pct": 0.92}
+{"label": "new stable", "unit": "decky-reloaded", "plugins": 19, "runs": 3, "machine": "x86_64", "stop_s": 0.58, "ready_s": 0.42, "plugins_s": 0.43, "panel_s": 3.22, "processes": 27, "pss_mib": 321.2, "rss_mib": 901.4, "cgroup_mib": 309.6, "cpu_idle_pct": 0.95}

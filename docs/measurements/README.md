@@ -17,12 +17,21 @@ installed and running (`plugin_loader` for Decky Loader, `decky-reloaded` for De
 | `pss_mib` | sum of PSS of those processes (shared pages counted once): the main memory figure |
 | `rss_mib`, `cgroup_mib` | RSS sum and the cgroup's `memory.current` (includes page cache), for reference |
 | `cpu_idle_pct` | the cgroup's CPU time over the next 60 s, in % of one core, with the device idle in Game Mode |
+| `panel_s` | from `systemctl start` until Steam's page, which the loader reloads, lists every enabled plugin: the Quick Access menu is ready |
+| `steam_heap_mib` | the JavaScript heap of Steam's page after the settling time (`performance.memory`) |
 
 Three runs per case; the tables show medians and the JSON files every run. "No plugins" disables every plugin in
 `loader.json` for the measurement (the list is put back afterwards); "with plugins" uses the same plugin set on both
 loaders.
 
-Startup to a working Quick Access menu also depends on Steam and is not measured here.
+`panel_s` starts with the loader, not with Steam: a start of the device also waits for Steam.
+
+## Installing
+
+`--install MB` builds a test plugin of MB megabytes that do not compress, serves it from the device and installs it
+as the panel does: the install window looks into the file first, then the user agrees (`drl/confirm_install`). It
+reads `VmHWM`, the core's peak memory, before and after, and removes the plugin.
+[scripts/measure-core.sh](../../scripts/measure-core.sh) gives the core process alone: its PSS and its threads.
 
 ## Plugin calls
 

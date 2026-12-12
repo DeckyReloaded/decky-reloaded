@@ -601,14 +601,26 @@ async fn evaluate_once(tab: &Tab, code: &str, wait: bool) -> Result<Value, Strin
 }
 
 /// Gives the panel the inner scope of one of Steam's modules, which only a debugger can see (CONTRACT.md §5.3).
+/// Unlike Decky, it asks only for own properties and lets go of Steam's objects afterwards: they stayed until the tab
+/// reloaded, one set for each module the panel looks into (62 on the beta of 2026-12).
 async fn resolve_scope(session: &Session, key: i64) -> Result<(), String> {
-    let properties = |id: &Value| session.ask("Runtime.getProperties", json!({"objectId": id}));
+    let group = format!("drl-scope-{key}");
+    let found = resolve_scope_in(session, key, &group).await;
+    session.send("Runtime.releaseObjectGroup", json!({"objectGroup": group}));
+    found
+}
+
+async fn resolve_scope_in(session: &Session, key: i64, group: &str) -> Result<(), String> {
+    let properties = |id: &Value| {
+        let asked = json!({"objectId": id, "ownProperties": true, "objectGroup": group});
+        session.ask("Runtime.getProperties", asked)
+    };
     let module = format!("window._deckyModuleResolverInternals.scopedObjects.get({key})");
     let module = session
         .ask(
             "Runtime.evaluate",
             json!({"expression": module, "userGesture": true, "generatePreview": false, "returnByValue": false,
-                "awaitPromise": false}),
+                "awaitPromise": false, "objectGroup": group}),
         )
         .await?;
     let module = &module["result"]["objectId"];

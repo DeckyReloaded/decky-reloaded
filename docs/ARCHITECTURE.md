@@ -14,6 +14,8 @@ systemd (decky-reloaded.service, root)
       └─ one process per plugin   (setuid to the user unless the plugin has the root flag)
 ```
 
+- The core runs on two Tokio worker threads, not one per CPU (16 on a Legion Go 2): plugin calls are as fast, see
+  [measurements/](measurements/README.md).
 - The host is packed with its own CPython: [design/python-host.md](design/python-host.md), also where everything is installed.
 - The core starts the host in its own process group and stops the whole group when the host hangs on stop
   or crashes, so plugins never run twice (`crates/drl-core/src/main.rs`).

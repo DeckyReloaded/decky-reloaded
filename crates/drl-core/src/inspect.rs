@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::{self, Cursor, Read};
+use std::io::{self, Read};
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -20,7 +20,7 @@ const HEAD: u64 = 20;
 /// What the install window says about the plugin in `zip`. `look` is an empty folder for the few files that takes; `name`
 /// and `version` are what was asked for.
 pub(crate) fn inspect(
-    zip: &[u8],
+    zip: impl io::Read + io::Seek,
     look: &Path,
     name: &str,
     version: &str,
@@ -191,13 +191,16 @@ fn facts(dir: &Path, plugin: Plugin, programs: BTreeSet<&str>) -> Result<Value, 
 
 /// The files `plugin_folder` and `installed::read` ask about, put where `unpack` would put them: the JSON files with their
 /// content, the others empty. Returns the architectures of programs, each with the folder at the top it is in.
-fn skeleton(zip: &[u8], look: &Path) -> Result<BTreeSet<(String, &'static str)>, Refusal> {
+fn skeleton(
+    zip: impl io::Read + io::Seek,
+    look: &Path,
+) -> Result<BTreeSet<(String, &'static str)>, Refusal> {
     let not_zip = |e| {
         let text = format!("this is not a ZIP file, or it is damaged ({e})");
         Refusal("not_zip", text)
     };
     let broken = |e: String| Refusal("broken", format!("the ZIP file is damaged: {e}"));
-    let mut archive = zip::ZipArchive::new(Cursor::new(zip)).map_err(not_zip)?;
+    let mut archive = zip::ZipArchive::new(zip).map_err(not_zip)?;
     let mut programs = BTreeSet::new();
     for i in 0..archive.len() {
         let entry = archive.by_index(i).map_err(|e| broken(e.to_string()))?;
@@ -295,6 +298,7 @@ fn host(url: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Cursor;
 
     #[test]
     fn deletes_only_in_a_folder_of_its_own_under_the_users_settings_and_caches() {
@@ -387,7 +391,7 @@ mod tests {
             std::env::temp_dir().join(format!("drl-inspect-{}-{number}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let result = inspect(zip, &dir, name, version).map_err(|e| e.0);
+        let result = inspect(Cursor::new(zip), &dir, name, version).map_err(|e| e.0);
         let _ = fs::remove_dir_all(&dir);
         result
     }

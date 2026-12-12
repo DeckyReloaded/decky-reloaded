@@ -88,6 +88,9 @@ const LIST_CACHE_MS = 5 * 60 * 1000;
 const LIST_TIMEOUT_MS = 30 * 1000;
 const listCache = new Map<string, { time: number; list: Promise<SourcePlugin[]> }>();
 
+// Asked once: a new loader version starts with a reloaded page.
+let loaderVersion: Promise<string> | undefined;
+
 async function fetchSource(source: SourceEntry, query: string, force: boolean) {
   // Static lists (*.json) are fetched as is; anything else is treated like the Decky store API.
   const deckyApi = !new URL(source.url).pathname.endsWith('.json') && !repoOfSource(source.url);
@@ -104,7 +107,11 @@ async function fetchSource(source: SourceEntry, query: string, force: boolean) {
       return [repoSourcePlugin(await plugin.json(), repo, source.url)];
     }
     const headers: Record<string, string> = {};
-    if (deckyApi) headers['X-Decky-Version'] = (await window.DeckyPluginLoader.updateVersion()).current;
+    if (deckyApi) {
+      loaderVersion ??= window.DeckyPluginLoader.updateVersion().then((v) => v.current);
+      loaderVersion.catch(() => (loaderVersion = undefined));
+      headers['X-Decky-Version'] = await loaderVersion;
+    }
     // a server that takes the question and never answers must not hold up the other lists
     const response = await fetch(url, { method: 'GET', headers, signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
     if (!response.ok) throw new StoreRequestError(response.status);

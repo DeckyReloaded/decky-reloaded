@@ -17,7 +17,8 @@ fn fail(msg: &str) -> ExitCode {
     ExitCode::from(2)
 }
 
-#[tokio::main]
+// Two workers are plenty for one panel and its plugins; one per CPU (16 on a Legion Go 2) only costs memory.
+#[tokio::main(worker_threads = 2)]
 async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some((first, args)) = args.split_first()

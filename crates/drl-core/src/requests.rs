@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use bytes::Bytes;
+use graviola::hashing::{Hash, HashContext, Sha256};
 use http_body_util::BodyExt;
 use hyper::body::Incoming;
 use hyper::header::{self, HeaderMap, HeaderName, HeaderValue};
@@ -224,6 +225,64 @@ impl Call {
             let body = reply.body.collect().await;
             let body = body.map_err(|e| Failure::new("ClientPayloadError", e))?;
             Ok((reply.status, unpacked(&reply.headers, body.to_bytes())?))
+        };
+        tokio::time::timeout(total, reply)
+            .await
+            .unwrap_or_else(|_| Err(Failure::new("TimeoutError", "it took too long")))
+    }
+
+    /// The body (unpacked) into the file `to`, with its SHA-256 in hex counted on the way, so that a plugin's ZIP is never
+    /// in memory whole. Another status than 200 leaves `to` alone.
+    pub async fn save(
+        self,
+        client: &Client,
+        to: &std::path::Path,
+    ) -> Result<(StatusCode, String), Failure> {
+        use std::io::Write;
+        let total = self.total;
+        let reply = async {
+            let net::Reply {
+                status,
+                headers,
+                mut body,
+                ..
+            } = client
+                .send(
+                    self.method,
+                    self.url,
+                    self.headers,
+                    self.body,
+                    self.max_redirects,
+                )
+                .await?;
+            if status != StatusCode::OK {
+                return Ok((status, String::new()));
+            }
+            let disk = |e: std::io::Error| Failure::new("OSError", e);
+            let mut file = std::fs::File::create(to).map_err(disk)?;
+            let mut sum = Sha256::new();
+            let packing = text_header(&headers, header::CONTENT_ENCODING).unwrap_or_default();
+            if packing.is_empty() || packing.eq_ignore_ascii_case("identity") {
+                while let Some(frame) = body.frame().await {
+                    let frame = frame.map_err(|e| Failure::new("ClientPayloadError", e))?;
+                    if let Ok(data) = frame.into_data() {
+                        sum.update(&data);
+                        file.write_all(&data).map_err(disk)?;
+                    }
+                }
+            } else {
+                // a packed file is rare: unpacked whole, as `bytes` does
+                let body = body.collect().await;
+                let body = body.map_err(|e| Failure::new("ClientPayloadError", e))?;
+                let data = unpacked(&headers, body.to_bytes())?;
+                sum.update(&data);
+                file.write_all(&data).map_err(disk)?;
+            }
+            let sum = sum.finish();
+            Ok((
+                status,
+                sum.as_ref().iter().map(|b| format!("{b:02x}")).collect(),
+            ))
         };
         tokio::time::timeout(total, reply)
             .await

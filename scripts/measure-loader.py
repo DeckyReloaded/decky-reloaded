@@ -12,6 +12,12 @@ plugin in ~/homebrew/settings/loader.json for the measurement and puts the list 
 leaves out one more plugin (to compare the same plugin set on two loaders). One JSON line per run, then a summary
 with medians, go to stdout. Standard library only.
 
+The panel is measured too: from `systemctl start` until Steam's reloaded page lists every enabled plugin (panel), and
+the JavaScript heap of Steam's page after the settling time.
+
+--install MB measures the loader's peak memory (VmHWM of its main process) while it installs a test plugin of MB
+megabytes, served from this device, and removes the plugin afterwards.
+
 --calls N measures plugin calls instead: it adds a small test plugin, restarts the loader, and times N calls one
 after another from Steam's own page (the panel's connection), through Chrome's debugging port. The plugin is removed
 and the loader restarted at the end.
@@ -19,6 +25,8 @@ and the loader restarted at the end.
 
 import argparse
 import base64
+import hashlib
+import http.server
 import json
 import os
 import shutil
@@ -27,8 +35,10 @@ import statistics
 import struct
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 HOME = Path(os.environ.get("MEASURE_HOME", "/home/deck"))
@@ -122,19 +132,25 @@ def run_once(unit: str, expected: int, settle: int, window: int) -> dict:
     stop_s = round(time.monotonic() - t, 2)
     time.sleep(3)
 
+    mark_page()
     since = time.time() - 1
-    t = time.monotonic()
+    t, started = time.monotonic(), time.time()
     subprocess.run(["systemctl", "start", unit], check=True)
     ready_s = wait(ready, t)
     plugins_s = wait(lambda: loaded_count(unit, since) >= expected, t) if expected else ready_s
+    panel_s = panel_time(expected, started, t)
 
     time.sleep(settle)
     cg = cgroup(unit)
     mem = memory(cg)
+    try:  # Steam's page: what the panel and the plugins keep there, with what DevTools keeps for the loader
+        heap = round(evaluate("window.gc?.(); performance.memory.usedJSHeapSize", 10) / 2**20, 1)
+    except (OSError, RuntimeError, StopIteration, KeyError, TypeError, ValueError):
+        heap = None
     u0, w0 = cpu_usec(cg), time.monotonic()
     time.sleep(window)
     cpu = (cpu_usec(cg) - u0) / ((time.monotonic() - w0) * 1e6) * 100
-    return {"stop_s": stop_s, "ready_s": ready_s, "plugins_s": plugins_s, **mem, "cpu_idle_pct": round(cpu, 2)}
+    return {"stop_s": stop_s, "ready_s": ready_s, "plugins_s": plugins_s, "panel_s": panel_s, "steam_heap_mib": heap, **mem, "cpu_idle_pct": round(cpu, 2)}
 
 
 CALL_PLUGIN = "DRL Call Latency"
@@ -221,6 +237,40 @@ def evaluate(js: str, timeout: int = 300):
                 return result["result"].get("value")
 
 
+def mark_page() -> None:
+    """Marks Steam's page, so that the loader's start is seen by the page reloading."""
+    try:
+        evaluate("window.__drlMeasure = 1", 5)
+    except (OSError, RuntimeError, StopIteration, KeyError, TypeError, ValueError):
+        pass  # no page: nothing old to tell apart
+
+
+# Waits in the page for up to 2 s; null on the old (marked) page, 0 when not ready yet, else the time it was ready.
+PANEL_JS = """new Promise((resolve) => {
+  const until = Date.now() + 2000;
+  const check = () => {
+    if (window.__drlMeasure) return resolve(null);
+    if (window.DeckyPluginLoader && window.DeckyPluginLoader.plugins.length >= %d) return resolve(Date.now());
+    if (Date.now() > until) return resolve(0);
+    setTimeout(check, 10);
+  };
+  check();
+})"""
+
+
+def panel_time(expected: int, started: float, t: float) -> float | None:
+    """Seconds from `started` until the reloaded page lists `expected` plugins."""
+    while time.monotonic() - t < TIMEOUT:
+        try:
+            ready_ms = evaluate(PANEL_JS % expected, 10)
+        except (OSError, RuntimeError, StopIteration, KeyError, TypeError, ValueError):
+            ready_ms = None  # the page is reloading
+        if ready_ms:
+            return round(ready_ms / 1000 - started, 2)
+        time.sleep(0.05)
+    return None
+
+
 def panel_ready() -> bool:
     try:
         return bool(evaluate(f"!!window.DeckyPluginLoader?.plugins?.some((p) => p.name === {json.dumps(CALL_PLUGIN)})", 5))
@@ -250,6 +300,78 @@ def measure_calls(unit: str, label: str, n: int, runs: int, settle: int) -> None
         subprocess.run(["systemctl", "restart", unit], check=True)
 
 
+INSTALL_PLUGIN = "DRL Install Size"
+
+INSTALL_JS = """(async () => {
+  const id = new Promise((resolve) => {
+    const take = (...args) => {
+      DeckyBackend.removeEventListener('loader/add_plugin_install_prompt', take);
+      resolve(args[2]);
+    };
+    DeckyBackend.addEventListener('loader/add_plugin_install_prompt', take);
+  });
+  await DeckyBackend.call('utilities/install_plugin', %(url)s, %(name)s, '1.0.0', %(hash)s, 0);
+  const request = await id;
+  await new Promise((r) => setTimeout(r, 5000)); // the install window looks into the file first, as when a user reads it
+  const start = Date.now();
+  await DeckyBackend.call('drl/confirm_install', request, []);
+  return Date.now() - start;
+})()"""
+
+
+def peak_mib(unit: str) -> float:
+    pid = sh("systemctl", "show", "-p", "MainPID", "--value", unit).strip()
+    for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+        if line.startswith("VmHWM:"):
+            return round(int(line.split()[1]) / 1024, 1)
+    raise ValueError("no VmHWM")
+
+
+def measure_install(unit: str, label: str, mb: int, runs: int, settle: int) -> None:
+    work = Path("/tmp/drl-measure-install")
+    folder = PLUGINS / "drl-install-size"
+    if work.exists() or folder.exists():
+        sys.exit(f"{work} or {folder} already exists: left by an earlier run? Remove it first")
+    expected = len([n for n in plugin_names() if n not in read_settings().get("disabled_plugins", [])])
+    server = None
+    try:
+        work.mkdir()
+        zip_path = work / "plugin.zip"
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_STORED) as z:
+            z.writestr("drl-install-size/plugin.json", json.dumps(
+                {"name": INSTALL_PLUGIN, "author": "DeckyReloaded", "flags": [], "api_version": 1}))
+            z.writestr("drl-install-size/main.py", "class Plugin:\n    pass\n")
+            z.writestr("drl-install-size/data.bin", os.urandom(mb * 1024 * 1024))  # does not compress
+        digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+
+        handler = lambda *a: http.server.SimpleHTTPRequestHandler(*a, directory=str(work))  # noqa: E731
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_address[1]}/plugin.zip"
+
+        for i in range(runs):
+            mark_page()
+            t, started = time.monotonic(), time.time()
+            subprocess.run(["systemctl", "restart", unit], check=True)
+            panel_time(expected, started, t)
+            time.sleep(settle)
+            before = peak_mib(unit)
+            install_ms = evaluate(INSTALL_JS % {"url": json.dumps(url), "name": json.dumps(INSTALL_PLUGIN),
+                                                "hash": json.dumps(digest)})
+            after = peak_mib(unit)
+            evaluate(f"DeckyBackend.call('utilities/uninstall_plugin', {json.dumps(INSTALL_PLUGIN)})")
+            print(json.dumps({"label": label, "unit": unit, "run": i + 1, "machine": os.uname().machine, "zip_mib": mb,
+                              "install_ms": install_ms, "peak_before_mib": before, "peak_after_mib": after,
+                              "peak_rise_mib": round(after - before, 1)}), flush=True)
+    finally:
+        if server:
+            server.shutdown()
+        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(folder, ignore_errors=True)
+        for leftover in ("settings", "data", "logs"):
+            shutil.rmtree(HOME / "homebrew" / leftover / folder.name, ignore_errors=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--unit", required=True, help="plugin_loader or decky-reloaded")
@@ -260,6 +382,7 @@ def main() -> int:
     ap.add_argument("--no-plugins", action="store_true")
     ap.add_argument("--disable", action="append", default=[], help="plugin name to leave out")
     ap.add_argument("--calls", type=int, default=0, metavar="N", help="measure the latency of N plugin calls instead")
+    ap.add_argument("--install", type=int, default=0, metavar="MB", help="measure peak memory installing MB instead")
     args = ap.parse_args()
     if os.geteuid() != 0:
         sys.exit("run as root")
@@ -267,6 +390,9 @@ def main() -> int:
         sys.exit(f"{args.unit} is not running")
     if args.calls:
         measure_calls(args.unit, args.label, args.calls, args.runs, args.settle)
+        return 0
+    if args.install:
+        measure_install(args.unit, args.label, args.install, args.runs, args.settle)
         return 0
 
     original = read_settings().get("disabled_plugins", [])
@@ -294,7 +420,7 @@ def main() -> int:
         values = [r[key] for r in results if r[key] is not None]
         return statistics.median(values) if values else None
 
-    keys = ["stop_s", "ready_s", "plugins_s", "processes", "pss_mib", "rss_mib", "cgroup_mib", "cpu_idle_pct"]
+    keys = ["stop_s", "ready_s", "plugins_s", "panel_s", "steam_heap_mib", "processes", "pss_mib", "rss_mib", "cgroup_mib", "cpu_idle_pct"]
     print(json.dumps({"label": args.label, "unit": args.unit, "plugins": expected, "runs": len(results),
                       "machine": os.uname().machine, **{k: median(k) for k in keys}}))
     return 0

@@ -48,7 +48,9 @@ with spaces, and lists more headers as readable on its own error page.
 Events, progress numbers and the order of steps are Decky's (CONTRACT.md §1.5). What differs is when the old version
 goes away:
 
-1. Download or read the ZIP, check its SHA-256.
+1. Download the ZIP straight into `plugins/.drl-install-<n>/plugin.zip`, or copy the file there, counting its SHA-256 on
+   the way, and check it. The ZIP is never in memory whole; unpacking reads it from there too. A file the install window
+   looked into is taken from the window's own stage.
 2. Unpack into `plugins/.drl-install-<n>/new` and find the plugin by name. The folder has no `plugin.json` of its own,
    so neither the file watcher nor a start takes it for a plugin.
 3. Download `remote_binary` files into it, check their SHA-256 (progress 78, so the panel says what takes long), then set
@@ -67,7 +69,7 @@ without the plugin. A failure here leaves the old version installed and running.
 `confirm_plugin_install` fails with `InstallError` and `<name>: <reason>` (one line per plugin that failed; the others
 are installed), and the panel shows it in a notification. A wrong ZIP is told apart: not a ZIP or damaged, no plugin
 in it, packed without a folder or one folder too deep, more than one plugin, the source code instead of the release.
-The reasons are in English. They come after the user's yes: checking the file before the question is for stage 1c.
+The panel's own window gets each reason as a step code and says it in the user's language; Decky's route keeps the English text.
 
 **The store's install counter** only hears of plugins found in Decky's store (`source` is its address; owner's decision,
 2026-12-10). Decky reports every install from a URL, to the store chosen in the settings. Sent without

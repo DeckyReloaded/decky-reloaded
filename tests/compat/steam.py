@@ -48,7 +48,8 @@ class FakeSteam:
             if method == "Page.enable":
                 self.main = ws
             result = self.answer(id, method, params)
-            if params.get("expression") != "'still there?'":  # DeckyReloaded looks for a window that hangs
+            # DeckyReloaded looks for a window that hangs, and lets go of the objects of a module scope (CONTRACT.md §5.3)
+            if params.get("expression") != "'still there?'" and method != "Runtime.releaseObjectGroup":
                 self.asked.append([id, method, self.tidy(params)])
             if method == "Page.close":
                 del self.tabs[id]
@@ -86,6 +87,8 @@ class FakeSteam:
 
     @staticmethod
     def tidy(params: dict[str, Any]) -> dict[str, Any]:
+        # what DeckyReloaded adds to Decky's questions for a module scope: only own properties, in a group it lets go
+        params = {k: v for k, v in params.items() if k not in ("objectGroup", "ownProperties")}
         code = params.get("expression") or params.get("functionDeclaration")
         if code is None:
             return params

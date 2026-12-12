@@ -89,6 +89,8 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🔧 Changed
 
+- Installing a plugin no longer holds its whole ZIP in memory: a 50 MB plugin used to raise the loader's memory by 52 MB. The
+  loader also runs on fewer threads (5 instead of 18 on a Legion Go 2), with plugin calls as fast as before.
 - Updates of DeckyReloaded are signed: the loader and the installer only take a release signed with the maintainer's key,
   kept offline, and check every file against it. Builds of pull requests can no longer be installed.
 - Updates and the installer take the highest version in the channel, not the last published one, so a fix for an older

@@ -82,7 +82,8 @@ async function setupEsmModules(ws: import('./wsrouter').WSRouter): Promise<Modul
   console.time('[Decky:Boot] Waiting for SteamApp init stage 1 to finish...');
 
   while (!isSteamAppInitialized()) {
-    await new Promise((r) => setTimeout(r, 0)); // Can't use DFL sleep here.
+    // about once a frame: a zero timeout spins while Steam is still loading. Can't use DFL sleep here.
+    await new Promise((r) => setTimeout(r, 16));
   }
 
   console.timeEnd('[Decky:Boot] Waiting for SteamApp init stage 1 to finish...');

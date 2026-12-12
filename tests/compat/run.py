@@ -331,24 +331,22 @@ async def main_async(args) -> dict:
     return result
 
 
-def without_decky_faults(expected: dict, result: dict) -> dict:
-    """The baseline without two faults of Decky that it shows as root, and only by chance, which DeckyReloaded does not
-    have: it loads an updated plugin twice (its file watcher takes the new owner of the files for a change), and its
-    plugins can miss the SIGTERM (SteamDeckHomebrew/decky-loader#975), so it kills them after 5 s before `_unload` ran."""
-    expected = json.loads(json.dumps(expected))
+def without_decky_faults(expected: dict, result: dict) -> tuple[dict, dict]:
+    """Both results without two faults Decky shows as root, by chance, which DeckyReloaded does not have: it loads an
+    updated plugin twice (its file watcher takes the new owner of the files for a change), and its plugins can miss the
+    SIGTERM (SteamDeckHomebrew/decky-loader#975), so it kills them after 5 s, before `_unload` and `_uninstall` ran. Then
+    the lifecycles are compared without those two, and DeckyReloaded must have killed none; user mode checks them whole."""
+    expected, result = json.loads(json.dumps(expected)), json.loads(json.dumps(result))
     events = expected.get("install", {}).get("updated", {}).get("events")
     if isinstance(events, list):
         expected["install"]["updated"]["events"] = [
             e for i, e in enumerate(events) if not (i and e == events[i - 1] and e["event"] == "loader/import_plugin")]
-    killed = expected.get("log", {}).get("killed_after_5s", 0)
-    if killed and result.get("log", {}).get("killed_after_5s") == 0:
-        missed = [name for name, events in expected.get("lifecycle", {}).items()
-                  if result.get("lifecycle", {}).get(name) == [*events, "unload"]]
-        if len(missed) == killed:
-            for name in missed:
-                expected["lifecycle"][name].append("unload")
-            expected["log"]["killed_after_5s"] = 0
-    return expected
+    if expected.get("log", {}).get("killed_after_5s") and result.get("log", {}).get("killed_after_5s") == 0:
+        expected["log"]["killed_after_5s"] = 0
+        for side in (expected, result):
+            for name, steps in side.get("lifecycle", {}).items():
+                side["lifecycle"][name] = [step for step in steps if step not in ("unload", "uninstall")]
+    return expected, result
 
 
 def main() -> int:
@@ -368,8 +366,8 @@ def main() -> int:
     else:
         sys.stdout.write(text)
     if args.compare:
-        expected = without_decky_faults(json.loads(args.compare.read_text(encoding="utf-8")), result)
-        diff = [k for k in sorted(set(expected) | set(result)) if expected.get(k) != result.get(k)]
+        expected, compared = without_decky_faults(json.loads(args.compare.read_text(encoding="utf-8")), result)
+        diff = [k for k in sorted(set(expected) | set(compared)) if expected.get(k) != compared.get(k)]
         if diff:
             print("DIFFERENT: " + ", ".join(diff), file=sys.stderr)
             return 1

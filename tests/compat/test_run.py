@@ -15,21 +15,19 @@ def result(events, lifecycle, killed):
 
 class DeckyFaults(unittest.TestCase):
     def test_what_decky_does_as_root_by_chance_is_left_out(self):
-        decky = result([LOAD, LOAD, DONE], {"a": ["main"], "b": ["main", "unload"]}, 1)
-        drl = result([LOAD, DONE], {"a": ["main", "unload"], "b": ["main", "unload"]}, 0)
-        self.assertEqual(without_decky_faults(decky, drl), drl)
+        decky = result([LOAD, LOAD, DONE], {"a": ["main"], "b": ["main", "main", "unload", "uninstall"]}, 2)
+        drl = result([LOAD, DONE], {"a": ["main", "unload"], "b": ["main", "unload", "uninstall", "main", "unload"]}, 0)
+        expected, compared = without_decky_faults(decky, drl)
+        self.assertEqual(expected, compared)
         self.assertEqual(decky["lifecycle"]["a"], ["main"], "the baseline itself is not changed")
 
     def test_the_same_faults_in_deckyreloaded_still_differ(self):
         decky = result([LOAD, DONE], {"a": ["main", "unload"]}, 0)
-        self.assertEqual(without_decky_faults(decky, decky), decky)
+        self.assertEqual(without_decky_faults(decky, decky), (decky, decky))
         missed = result([LOAD, DONE], {"a": ["main"]}, 1)
-        self.assertNotEqual(without_decky_faults(decky, missed), missed)
-        # Decky killed one plugin, but DeckyReloaded's other plugin also lacks `_unload`
-        decky = result([LOAD], {"a": ["main"], "b": ["main", "unload"]}, 1)
-        drl = result([LOAD], {"a": ["main", "unload"], "b": ["main"]}, 0)
-        self.assertNotEqual(without_decky_faults(decky, drl), drl)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        self.assertNotEqual(*without_decky_faults(decky, missed))
+        # Decky killed a plugin, and DeckyReloaded killed two
+        decky = result([LOAD], {"a": ["main"]}, 1)
+        self.assertNotEqual(*without_decky_faults(decky, result([LOAD], {"a": ["main"]}, 2)))
+        # Decky killed a plugin, but DeckyReloaded started another one twice
+        self.assertNotEqual(*without_decky_faults(decky, result([LOAD], {"a": ["main", "main", "unload"]}, 0)))

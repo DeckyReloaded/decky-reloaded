@@ -1,4 +1,24 @@
 {
+    "Backup": {
+        "by_hand": "Nie wiadomo skąd, zainstaluj samodzielnie: {{names}}.",
+        "confirm_desc": "Ustawienia DeckyReloaded i {{count}} pluginów z kopii zastąpią obecne, a DeckyReloaded uruchomi się ponownie. Dane pluginów zostają bez zmian.",
+        "confirm_title": "Przywrócić kopię z {{made}}?",
+        "failed": "Nie udało się: {{reason}}",
+        "header": "Kopia",
+        "list_title": "Przywróć kopię",
+        "made": "Zapisano: {{path}}",
+        "make_button": "Zrób kopię",
+        "make_desc": "Ustawienia DeckyReloaded, pluginy wraz ze źródłami i ich ustawienia w jednym pliku w ~/drl-backups. Ustawienia pluginów mogą zawierać hasła: nie udostępniaj pliku.",
+        "make_label": "Zrób kopię",
+        "none": "W ~/drl-backups nie ma jeszcze kopii.",
+        "other_file": "Inny plik…",
+        "restore_button": "Przywróć…",
+        "restore_desc": "Z ~/drl-backups albo z innego pliku, np. z karty SD.",
+        "restore_label": "Przywróć",
+        "restore_now": "Przywróć i uruchom ponownie",
+        "restored": "Kopia przywrócona",
+        "will_install": "Potem zostaną zainstalowane: {{names}}."
+    },
     "BranchSelect": {
         "update_channel": {
             "label": "Kanał aktualizacji",

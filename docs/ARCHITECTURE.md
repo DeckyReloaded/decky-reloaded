@@ -52,6 +52,7 @@ pages may not: other origins cannot read the answers, and a request whose `Host`
 | `drl/memory`, `drl/disk`: what the loader takes with all plugins, and each plugin's memory (new API) | `memory.rs`, `routes.rs` | [design/panel.md](design/panel.md) |
 | `drl/github*`: the optional connection to GitHub and the releases of plugins for the store and their notes (new API) | `github.rs` | [design/github.md](design/github.md), [design/whats-new.md](design/whats-new.md) |
 | `drl/save_report`, `drl/save_full_report`: the crash screen's report and the one with logs from the settings, as files (new API) | `report.rs` | [design/crash-screen.md](design/crash-screen.md), [design/report.md](design/report.md) |
+| `drl/backup`, `drl/backups`, `drl/read_backup`, `drl/restore`: a backup in one file, restored at the next start before the plugins (new API) | `backup.rs` | [design/backup.md](design/backup.md) |
 | `updater/*`, the check every 6 hours, going back when a new version does not start, `drl/failed_update` (new API) | `updater.rs` | the whole program is replaced at once: [design/installer.md](design/installer.md) |
 | Steam's window (CDP): loading the panel, `execute_in_tab`, CSS, tab ids, module scopes, React DevTools | `steam.rs` | [design/steam.md](design/steam.md) |
 | Files of the panel and of plugins: `/frontend`, `/static`, `/locales`, `/plugins/*` | `files.rs` | a request cannot leave the folder it names, unlike in Decky; links can, but not to files only root may read: [design/steam.md](design/steam.md) |

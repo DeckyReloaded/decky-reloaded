@@ -6,6 +6,8 @@ All notable changes to DeckyReloaded, newest first.
 
 ### ✨ Added
 
+- Backup and restore in General: DeckyReloaded's settings, the plugins with where they came from, and their settings in one
+  file in `~/drl-backups`. Restoring restarts DeckyReloaded and then installs the plugins that are missing.
 - Back to the previous version of a plugin: after an update the old version and its settings are kept, and the plugin's
   menu (and its crash screen) can put them back. The version gone back from is not offered again; a newer one is.
 - Restart DeckyReloaded on the Developer page, with a second press to confirm.

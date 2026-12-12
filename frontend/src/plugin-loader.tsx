@@ -17,6 +17,7 @@ import i18n from 'i18next';
 import { FC, lazy } from 'react';
 import { FaBan, FaDownload, FaExclamationCircle, FaExclamationTriangle, FaPlug } from 'react-icons/fa';
 
+import { installRestored } from './backup';
 import DeckyIcon from './components/DeckyIcon';
 import { DeckyState, DeckyStateContextProvider, UserInfo, useDeckyState } from './components/DeckyState';
 import { File, FileSelectionType } from './components/modals/filepicker';
@@ -206,6 +207,7 @@ class PluginLoader extends Logger {
         this.notifySupportStatus();
         this.notifyFailedUpdate();
         this.notifyBlocked();
+        this.installRestored();
       }) // TODO safeguard this
       .then(() => sleep(30000)) // Internet might not immediately be up
       .then(() => this.checkPluginUpdates());
@@ -277,6 +279,17 @@ class PluginLoader extends Logger {
   }
 
   private loadingPlugin = DeckyBackend.callable<[name: string | null], void>('drl/loading_plugin');
+
+  // the start after restoring a backup: the plugins it had that are missing here (docs/design/backup.md)
+  private async installRestored() {
+    await this.routerHook.waitForUnlock();
+    await installRestored((names) =>
+      this.toaster.toast({
+        title: i18n.t('Backup.restored'),
+        body: i18n.t('Backup.by_hand', { names: names.join(', ') }),
+      }),
+    ).catch((e) => this.error('Could not install the plugins of the backup', e));
+  }
 
   // Steam's window closed again soon after the last time. The core hears which plugin is loading, so it can say which one
   // was when that happens once more.

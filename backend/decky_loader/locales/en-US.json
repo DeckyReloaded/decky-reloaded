@@ -1,4 +1,24 @@
 {
+    "Backup": {
+        "by_hand": "Not known where from, install them yourself: {{names}}.",
+        "confirm_desc": "DeckyReloaded's settings and those of the {{count}} plugins in it replace the ones here, and DeckyReloaded restarts. Plugin data stays as it is.",
+        "confirm_title": "Restore the backup from {{made}}?",
+        "failed": "That did not work: {{reason}}",
+        "header": "Backup",
+        "list_title": "Restore a backup",
+        "made": "Saved: {{path}}",
+        "make_button": "Back up",
+        "make_desc": "DeckyReloaded's settings, the plugins and where they came from, and their settings, into one file in ~/drl-backups. Plugin settings can hold passwords: keep the file to yourself.",
+        "make_label": "Back up",
+        "none": "There are no backups in ~/drl-backups yet.",
+        "other_file": "Another file…",
+        "restore_button": "Restore…",
+        "restore_desc": "From ~/drl-backups or another file, for example on an SD card.",
+        "restore_label": "Restore",
+        "restore_now": "Restore and restart",
+        "restored": "Backup restored",
+        "will_install": "Then installed: {{names}}."
+    },
     "BranchSelect": {
         "update_channel": {
             "label": "Update Channel",

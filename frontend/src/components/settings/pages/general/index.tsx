@@ -2,6 +2,7 @@ import { DialogBody, DialogControlsSection, DialogControlsSectionHeader, Field, 
 import { useTranslation } from 'react-i18next';
 
 import { useDeckyState } from '../../../DeckyState';
+import BackupSettings from './BackupSettings';
 import BranchSelect from './BranchSelect';
 import NotificationSettings from './NotificationSettings';
 import ReportField from './ReportField';
@@ -35,6 +36,10 @@ export default function GeneralSettings({
       <DialogControlsSection>
         <DialogControlsSectionHeader>{t('Usage.header')}</DialogControlsSectionHeader>
         <UsageSettings />
+      </DialogControlsSection>
+      <DialogControlsSection>
+        <DialogControlsSectionHeader>{t('Backup.header')}</DialogControlsSectionHeader>
+        <BackupSettings />
       </DialogControlsSection>
       <DialogControlsSection>
         <DialogControlsSectionHeader>{t('SettingsGeneralIndex.other.header')}</DialogControlsSectionHeader>

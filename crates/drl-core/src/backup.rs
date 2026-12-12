@@ -1,0 +1,508 @@
+//! A backup in one file: the loader's settings, the plugins with where they came from, and their `settings` folders
+//! (docs/design/backup.md). Restoring waits for the next start, before any plugin runs, so none writes its settings over
+//! the restored ones while it stops.
+
+use std::fs::{self, File};
+use std::io::{self, Read};
+use std::path::{Component, Path, PathBuf};
+
+use regex_lite::Regex;
+use serde_json::{Map, Value, json};
+
+use crate::blocklist::{ORIGINS, object};
+use crate::installed;
+use crate::manager::Manager;
+use crate::report::open_below;
+
+const FORMAT: i64 = 1;
+const FOLDER: &str = "drl-backups";
+/// Waits in the loader's home for the next start.
+const PENDING: &str = ".drl-restore.json";
+/// What the panel installs after the start that restored a backup.
+pub(crate) const MISSING: &str = "drl_restore_missing";
+/// Of this device or of this moment: not taken to another.
+const NOT_KEPT: [&str; 4] = [
+    "user_info.user_name",
+    "user_info.user_home",
+    "drl_blocked_plugins",
+    MISSING,
+];
+/// All settings folders together; they are small, and a backup is read whole.
+const MOST: u64 = 50 * 1024 * 1024;
+const LARGEST_FILE: u64 = 2 * MOST;
+
+fn wrong(what: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, what.to_owned())
+}
+
+fn time_form() -> Regex {
+    Regex::new(r"^\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d$").expect("a valid pattern")
+}
+
+/// `~/drl-backups`: beside the loader's home, so it stays when the homebrew folders are swapped.
+pub(crate) fn folder(home: &Path) -> PathBuf {
+    home.parent().unwrap_or(home).join(FOLDER)
+}
+
+/// A name in a backup that is one plain part of a path.
+fn plain(name: &str) -> bool {
+    let mut parts = Path::new(name).components();
+    matches!(
+        (parts.next(), parts.next()),
+        (Some(Component::Normal(_)), None)
+    ) && !name.contains(['/', '\\', '\0'])
+}
+
+// ---- making one ----
+
+/// Writes `drl-backup-<time>.json` into the backups folder; `time` as the panel has it.
+pub(crate) fn make(manager: &Manager, time: &str) -> io::Result<Value> {
+    if !time_form().is_match(time) {
+        return Err(wrong("not a time"));
+    }
+    let home = manager.home();
+    let mut settings = manager
+        .settings(|s| s.all().clone())
+        .ok_or_else(|| io::Error::other("the loader's settings cannot be read"))?;
+    for key in NOT_KEPT {
+        settings.shift_remove(key);
+    }
+    let origins = object_of(&settings, ORIGINS);
+    let mut plugins = vec![];
+    let mut files = Map::new();
+    let mut left = MOST;
+    for plugin in installed::scan(&manager.plugins_dir()) {
+        let dir = home.join("settings").join(&plugin.folder);
+        match read_tree(&dir, &mut left) {
+            Ok(tree) if !tree.is_empty() => {
+                files.insert(plugin.folder.clone(), tree.into());
+            }
+            Ok(_) => {}
+            Err(e) => eprintln!(
+                "core: the settings of {} are not in the backup: {e}",
+                plugin.name
+            ),
+        }
+        let origin = origins.get(&plugin.name).cloned().unwrap_or_default();
+        plugins.push(json!({"name": plugin.name, "folder": plugin.folder, "version": plugin.version, "origin": origin}));
+    }
+    let count = plugins.len();
+    let backup = json!({
+        "drl_backup": FORMAT, "made": time, "settings": settings, "plugins": plugins, "files": files,
+    });
+    let name = format!("drl-backup-{time}.json");
+    let data = serde_json::to_vec_pretty(&backup)?;
+    write_new(
+        home.parent().unwrap_or(&home),
+        &[FOLDER],
+        &name,
+        &data,
+        0o600,
+    )?;
+    Ok(json!({"file": folder(&home).join(name).to_string_lossy(), "plugins": count}))
+}
+
+fn object_of(settings: &Map<String, Value>, key: &str) -> Map<String, Value> {
+    match settings.get(key) {
+        Some(Value::Object(found)) => found.clone(),
+        _ => Map::new(),
+    }
+}
+
+/// The files of a plugin's settings folder, which is the user's: no link is followed and each file must still be below
+/// `dir` once open. Text as it is, anything else in hex.
+fn read_tree(dir: &Path, left: &mut u64) -> io::Result<Map<String, Value>> {
+    let mut tree = Map::new();
+    if !fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir()) {
+        return Ok(tree);
+    }
+    let mut folders = vec![dir.to_owned()];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(&folder)? {
+            let entry = entry?;
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                folders.push(entry.path());
+            } else if kind.is_file() {
+                let mut data = vec![];
+                let file = open_below(dir, &entry.path())?;
+                let found = file.metadata()?;
+                let size = found.len();
+                *left = left
+                    .checked_sub(size)
+                    .ok_or_else(|| wrong("the settings are too large"))?;
+                file.take(size).read_to_end(&mut data)?;
+                let path = entry.path();
+                let relative = path.strip_prefix(dir).map_err(io::Error::other)?;
+                let parts: Option<Vec<&str>> = relative
+                    .components()
+                    .map(|c| c.as_os_str().to_str())
+                    .collect();
+                let Some(parts) = parts else { continue }; // a name that is not text
+                #[allow(unused_mut)] // the mode only on Linux
+                let mut content = match String::from_utf8(data) {
+                    Ok(text) => json!({"text": text}),
+                    Err(e) => json!({"hex": hex(e.as_bytes())}),
+                };
+                // some plugins keep a token where only the user may read it
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    content["mode"] = (found.permissions().mode() & 0o777).into();
+                }
+                tree.insert(parts.join("/"), content);
+            }
+        }
+    }
+    Ok(tree)
+}
+
+fn hex(data: &[u8]) -> String {
+    data.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn unhex(text: &str) -> Option<Vec<u8>> {
+    if !text.len().is_multiple_of(2) {
+        return None;
+    }
+    let pairs = text.as_bytes().chunks(2);
+    pairs
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok())
+        .collect()
+}
+
+// ---- reading one ----
+
+/// The backups in the backups folder, newest first: their file names.
+pub(crate) fn list(home: &Path) -> Value {
+    let form = Regex::new(r"^drl-backup-\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.json$")
+        .expect("a valid pattern");
+    let names = fs::read_dir(folder(home)).into_iter().flatten().flatten();
+    let mut names: Vec<String> = names
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| form.is_match(name))
+        .collect();
+    names.sort_unstable_by(|a, b| b.cmp(a));
+    names.into()
+}
+
+/// A backup, checked: a name from `list` or the path of a file the user picked.
+pub(crate) fn read(home: &Path, path: &str) -> io::Result<Value> {
+    let path = match plain(path) {
+        true => folder(home).join(path),
+        false => PathBuf::from(path),
+    };
+    let file = File::open(&path)?;
+    let found = file.metadata()?;
+    if !found.is_file() || found.len() > LARGEST_FILE {
+        return Err(wrong("not a backup"));
+    }
+    let backup: Value =
+        serde_json::from_reader(io::BufReader::new(file)).map_err(|_| wrong("not a backup"))?;
+    check(&backup)?;
+    Ok(backup)
+}
+
+fn check(backup: &Value) -> io::Result<()> {
+    let fits = backup["drl_backup"] == FORMAT
+        && backup["made"].is_string()
+        && backup["settings"].is_object()
+        && backup["plugins"]
+            .as_array()
+            .is_some_and(|plugins| plugins.iter().all(|p| p["name"].is_string()))
+        && backup["files"].as_object().is_some_and(|files| {
+            files.iter().all(|(folder, tree)| {
+                plain(folder)
+                    && !folder.starts_with('.')
+                    && tree.as_object().is_some_and(|tree| {
+                        tree.iter().all(|(path, content)| {
+                            path.split('/').all(plain)
+                                && (content["text"].is_string()
+                                    || content["hex"]
+                                        .as_str()
+                                        .is_some_and(|hex| unhex(hex).is_some()))
+                        })
+                    })
+            })
+        });
+    match fits {
+        true => Ok(()),
+        false => Err(wrong("not a backup of DeckyReloaded")),
+    }
+}
+
+/// What the panel shows before restoring: when it was made and its plugins, each with whether it is here now.
+pub(crate) fn summary(manager: &Manager, backup: &Value) -> Value {
+    let here: Vec<String> = installed::scan(&manager.plugins_dir())
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
+    let plugins: Vec<Value> = (backup["plugins"].as_array().into_iter().flatten())
+        .map(|plugin| {
+            let installed = here.iter().any(|name| plugin["name"] == name.as_str());
+            json!({
+                "name": plugin["name"], "version": plugin["version"], "installed": installed,
+                "can_install": plugin["origin"]["artifact"].is_string(),
+            })
+        })
+        .collect();
+    json!({"made": backup["made"], "plugins": plugins})
+}
+
+/// Keeps the backup for the next start; the panel then restarts the loader.
+pub(crate) fn restore(manager: &Manager, path: &str) -> io::Result<()> {
+    let home = manager.home();
+    let backup = read(&home, path)?;
+    let _ = fs::remove_file(home.join(PENDING));
+    write_new(&home, &[], PENDING, &serde_json::to_vec(&backup)?, 0o600)
+}
+
+// ---- at the start ----
+
+/// Puts in place a backup that waits, before the plugins start. Nothing in it is more than the user could do: the
+/// settings folders and the loader's settings are the user's.
+pub(crate) fn apply_pending(manager: &Manager) {
+    let home = manager.home();
+    let path = home.join(PENDING);
+    if !fs::symlink_metadata(&path).is_ok_and(|m| m.is_file()) {
+        return;
+    }
+    let backup = fs::read(&path)
+        .ok()
+        .and_then(|data| serde_json::from_slice::<Value>(&data).ok());
+    // once, even when it fails half-way: a start must not fail again for the same reason
+    if let Err(e) = fs::remove_file(&path) {
+        return eprintln!(
+            "core: a backup waits, but cannot be removed, so it is not restored: {e}"
+        );
+    }
+    let Some(backup) = backup.filter(|backup| check(backup).is_ok()) else {
+        return eprintln!("core: the backup that waited is broken");
+    };
+    for (folder, tree) in backup["files"].as_object().into_iter().flatten() {
+        if let Err(e) = put_tree(&home.join("settings"), folder, tree) {
+            eprintln!("core: the settings in {folder} are not restored: {e}");
+        }
+    }
+    let here: Vec<String> = installed::scan(&manager.plugins_dir())
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
+    let missing: Vec<Value> = (backup["plugins"].as_array().into_iter().flatten())
+        .filter(|plugin| !here.iter().any(|name| plugin["name"] == name.as_str()))
+        .map(|plugin| {
+            let origin = &plugin["origin"];
+            json!({
+                "name": plugin["name"], "version": plugin["version"], "artifact": origin["artifact"],
+                "sha256": origin["sha256"], "source": origin["source"],
+            })
+        })
+        .collect();
+    let written = manager.settings(|s| -> io::Result<()> {
+        let now = object(s, ORIGINS);
+        let mut origins = object_of(
+            backup["settings"].as_object().unwrap_or(&Map::new()),
+            ORIGINS,
+        );
+        for (key, value) in backup["settings"].as_object().into_iter().flatten() {
+            if !NOT_KEPT.contains(&key.as_str()) {
+                s.set(key, value.clone())?;
+            }
+        }
+        // the origins of the plugins here stay as they are: the files are these, not those of the backup
+        for (name, origin) in now {
+            if here.contains(&name) {
+                origins.insert(name, origin);
+            }
+        }
+        s.set(ORIGINS, origins.into())?;
+        let missing = if missing.is_empty() {
+            Value::Null
+        } else {
+            missing.clone().into()
+        };
+        s.set(MISSING, missing)
+    });
+    match written {
+        Some(Ok(())) => eprintln!(
+            "core: restored the backup from {}",
+            backup["made"].as_str().unwrap_or("?")
+        ),
+        Some(Err(e)) => eprintln!("core: the loader's settings are not restored: {e}"),
+        None => {}
+    }
+}
+
+/// Replaces `<settings>/<folder>` with the files of `tree`, all made new: nothing that is there now is followed.
+fn put_tree(settings: &Path, folder: &str, tree: &Value) -> io::Result<()> {
+    let old = format!(".drl-old-{folder}");
+    let _ = remove(&settings.join(&old));
+    match fs::rename(settings.join(folder), settings.join(&old)) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+        _ => {}
+    }
+    for (path, content) in tree.as_object().into_iter().flatten() {
+        let data = match &content["text"] {
+            Value::String(text) => text.clone().into_bytes(),
+            _ => content["hex"].as_str().and_then(unhex).unwrap_or_default(),
+        };
+        let mut parts: Vec<&str> = std::iter::once(folder).chain(path.split('/')).collect();
+        let name = parts.pop().unwrap_or_default();
+        let mode = content["mode"]
+            .as_u64()
+            .map_or(0o600, |mode| mode as u32 & 0o777);
+        write_new(settings, &parts, name, &data, mode)?;
+    }
+    remove(&settings.join(old))
+}
+
+fn remove(path: &Path) -> io::Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(found) if found.is_dir() => fs::remove_dir_all(path),
+        Ok(_) => fs::remove_file(path),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+/// Makes a new file `name` in `<base>/<within…>`, for the user, with the folders of `within` that are missing. Each
+/// folder is opened from the one above without following a link, and the file must not exist yet: a link the user puts
+/// in the way, even while this runs, cannot lead a write of root's somewhere else.
+#[cfg(unix)]
+fn write_new(base: &Path, within: &[&str], name: &str, data: &[u8], mode: u32) -> io::Result<()> {
+    use std::io::Write;
+    use std::os::fd::OwnedFd;
+
+    use nix::fcntl::{OFlag, open, openat};
+    use nix::sys::stat::{Mode, fchmod, mkdirat};
+
+    let user = crate::owners::is_root()
+        .then(crate::host_user::ids)
+        .flatten();
+    let give = |fd: &OwnedFd| -> io::Result<()> {
+        if let Some((uid, gid)) = user {
+            nix::unistd::fchown(fd, Some(uid.into()), Some(gid.into()))?;
+        }
+        Ok(())
+    };
+    let folder = OFlag::O_DIRECTORY | OFlag::O_NOFOLLOW | OFlag::O_RDONLY | OFlag::O_CLOEXEC;
+    let mut fd: OwnedFd = open(base, folder, Mode::empty())?;
+    for part in within {
+        let made = match mkdirat(&fd, *part, Mode::from_bits_truncate(0o700)) {
+            Ok(()) => true,
+            Err(nix::errno::Errno::EEXIST) => false,
+            Err(e) => return Err(e.into()),
+        };
+        let next = openat(&fd, *part, folder, Mode::empty())?;
+        if made {
+            give(&next)?;
+            fchmod(&next, Mode::from_bits_truncate(0o755))?;
+        }
+        fd = next;
+    }
+    let file =
+        OFlag::O_WRONLY | OFlag::O_CREAT | OFlag::O_EXCL | OFlag::O_NOFOLLOW | OFlag::O_CLOEXEC;
+    let created = openat(&fd, name, file, Mode::from_bits_truncate(mode))?;
+    give(&created)?;
+    File::from(created).write_all(data)
+}
+
+#[cfg(not(unix))]
+fn write_new(base: &Path, within: &[&str], name: &str, data: &[u8], _mode: u32) -> io::Result<()> {
+    use std::io::Write;
+    let dir: PathBuf = std::iter::once(base.as_os_str())
+        .chain(within.iter().map(|p| p.as_ref()))
+        .collect();
+    fs::create_dir_all(&dir)?;
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(dir.join(name))?;
+    file.write_all(data)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plain_names_and_hex() {
+        assert!(plain("a.json") && plain("Launch Options"));
+        for name in ["", ".", "..", "a/b", "/a", "a\\b", "a\0"] {
+            assert!(!plain(name), "{name:?}");
+        }
+        assert_eq!(unhex(&hex(&[0, 1, 254, 255])).unwrap(), [0, 1, 254, 255]);
+        assert_eq!(unhex("zz"), None);
+    }
+
+    #[test]
+    fn a_backup_with_a_way_out_is_refused() {
+        let good = json!({"drl_backup": 1, "made": "x", "settings": {}, "plugins": [{"name": "A"}],
+            "files": {"a": {"s.json": {"text": "{}"}, "deep/b.bin": {"hex": "00ff"}}}});
+        assert!(check(&good).is_ok());
+        for (folder, path) in [
+            ("..", "s"),
+            (".drl-old-a", "s"),
+            ("a", "../s"),
+            ("a", "/s"),
+            ("a", "b//s"),
+            ("a/b", "s"),
+        ] {
+            let mut bad = good.clone();
+            bad["files"] = json!({folder: {path: {"text": ""}}});
+            assert!(check(&bad).is_err(), "{folder} {path}");
+        }
+        let mut bad = good.clone();
+        bad["files"]["a"]["s.json"] = json!({"hex": "0"});
+        assert!(check(&bad).is_err());
+    }
+
+    #[test]
+    fn settings_are_read_and_put_back_whole() {
+        let dir = std::env::temp_dir().join(format!("drl-backup-tree-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let settings = dir.join("settings");
+        fs::create_dir_all(settings.join("a/deep")).unwrap();
+        fs::write(settings.join("a/s.json"), "{}").unwrap();
+        fs::write(settings.join("a/deep/b.bin"), [0u8, 255]).unwrap();
+        #[allow(unused_mut)] // the modes only on Linux
+        let mut expected = json!({"s.json": {"text": "{}"}, "deep/b.bin": {"hex": "00ff"}});
+        #[cfg(unix)]
+        for (path, mode) in [("s.json", 0o600), ("deep/b.bin", 0o644)] {
+            use std::os::unix::fs::PermissionsExt;
+            let file = settings.join("a").join(path);
+            fs::set_permissions(file, fs::Permissions::from_mode(mode)).unwrap();
+            expected[path]["mode"] = mode.into();
+        }
+        let mut left = MOST;
+        let tree = Value::from(read_tree(&settings.join("a"), &mut left).unwrap());
+        assert_eq!(tree, expected);
+        fs::write(settings.join("a/new.json"), "after").unwrap();
+        put_tree(&settings, "a", &tree).unwrap();
+        assert!(!settings.join("a/new.json").exists());
+        assert_eq!(fs::read(settings.join("a/deep/b.bin")).unwrap(), [0, 255]);
+        let tree = Value::from(read_tree(&settings.join("a"), &mut left).unwrap());
+        assert_eq!(tree, expected, "the same files and modes again");
+        let count = fs::read_dir(&settings).unwrap().count();
+        assert_eq!(count, 1, "the old folder is gone");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_the_way_is_not_followed() {
+        let dir = std::env::temp_dir().join(format!("drl-backup-link-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("elsewhere")).unwrap();
+        std::os::unix::fs::symlink(dir.join("elsewhere"), dir.join("folder")).unwrap();
+        assert!(write_new(&dir.join("folder"), &[], "x", b"x", 0o600).is_err());
+        assert!(write_new(&dir, &["folder"], "x", b"x", 0o600).is_err());
+        assert!(write_new(&dir, &["folder", "deeper"], "x", b"x", 0o600).is_err());
+        std::os::unix::fs::symlink(dir.join("elsewhere/target"), dir.join("file")).unwrap();
+        assert!(write_new(&dir, &[], "file", b"x", 0o600).is_err());
+        write_new(&dir, &["new", "deeper"], "x", b"x", 0o600).unwrap();
+        assert_eq!(fs::read(dir.join("new/deeper/x")).unwrap(), b"x");
+        assert_eq!(fs::read_dir(dir.join("elsewhere")).unwrap().count(), 0);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+}

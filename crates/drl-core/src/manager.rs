@@ -576,6 +576,7 @@ impl Manager {
             tokio::spawn(task.run());
         }
         installer::clean_up(&plugins);
+        crate::backup::apply_pending(&self); // before any plugin runs: docs/design/backup.md
         let found = installed::scan(&plugins);
         let names = found.iter().map(|p| p.name.clone());
         self.safe_mode

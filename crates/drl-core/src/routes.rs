@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::pin::Pin;
 
+use crate::backup;
 use crate::blocklist::Blocklist;
 use crate::installer::{DATA, Installer, size_of};
 use crate::manager::{Manager, settings_result};
@@ -135,6 +136,30 @@ impl Routes {
                     let saved = report::save(&logs, kind, &time, &text, &plugins);
                     let path = saved.map_err(RouteError::io)?;
                     Ok(path.to_string_lossy().into())
+                }));
+            }
+            // a backup in one file: docs/design/backup.md
+            ("drl/backup", [Value::String(time)]) => {
+                let (manager, time) = (self.manager.clone(), time.clone());
+                return Some(blocking(move || {
+                    backup::make(&manager, &time).map_err(RouteError::io)
+                }));
+            }
+            ("drl/backups", []) => {
+                let home = self.manager.home();
+                return Some(blocking(move || Ok(backup::list(&home))));
+            }
+            ("drl/read_backup" | "drl/restore", [Value::String(path)]) => {
+                let (manager, path, restore) =
+                    (self.manager.clone(), path.clone(), route == "drl/restore");
+                return Some(blocking(move || match restore {
+                    true => backup::restore(&manager, &path)
+                        .map(|()| Value::Null)
+                        .map_err(RouteError::io),
+                    false => {
+                        let found = backup::read(&manager.home(), &path).map_err(RouteError::io)?;
+                        Ok(backup::summary(&manager, &found))
+                    }
                 }));
             }
             ("utilities/filepicker_ls", args) => {

@@ -5,7 +5,7 @@ Loader the same check simply finds nothing, so one plugin works on both loaders 
 
 | Where | On DeckyReloaded | On Decky Loader |
 |---|---|---|
-| Backend (Python) | `DRL_VERSION`, e.g. `0.1.0`; `DRL_FEATURES`, e.g. `permissions,updates` | not set |
+| Backend (Python) | `DRL_VERSION`, e.g. `0.1.0`; `DRL_FEATURES`, e.g. `permissions,updates,resources` | not set |
 | Panel (TypeScript) | `window.DeckyReloaded`: `{ version: "0.1.0", features: ["permissions", "updates"] }`, read-only | `undefined` |
 
 ```python
@@ -31,6 +31,7 @@ const hasUpdates = drl?.features.includes('updates') ?? false;
 |---|---|
 | `permissions` | `decky_reloaded.permissions` in `plugin.json`: what the plugin uses, shown before it is installed |
 | `updates` | `decky_reloaded.updates` in `plugin.json`: its own source of updates ([plugin-updates.md](plugin-updates.md)) |
+| `resources`, `min_version`, `cleanup` | the fields of the same name in `decky_reloaded` ([install-window.md](install-window.md)) |
 
 ## Where it comes from
 

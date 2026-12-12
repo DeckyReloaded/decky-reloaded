@@ -313,6 +313,10 @@ export interface PluginInfo {
   permissions: string[] | null; // null: the author did not say
   updates: string | null; // the address it names for its updates
   blocked?: BlockReason; // only of an installed one: it is on the list of harmful plugins
+  resources?: string[] | null; // what on the device it changes, such as "tdp"
+  shared?: Record<string, string[]>; // the other installed plugins that change the same
+  needs?: { min: string; current: string } | null; // set when this DeckyReloaded is older than it wants
+  cleanup?: string[]; // its files outside ~/homebrew, deleted with its data
 }
 
 export interface CheckedPlugin extends PluginInfo {

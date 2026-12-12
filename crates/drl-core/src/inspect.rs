@@ -72,6 +72,12 @@ pub(crate) struct Declared {
     arch: Option<Vec<String>>,
     /// Where to look for its updates (docs/design/plugin-updates.md).
     pub(crate) updates: Option<String>,
+    /// The oldest DeckyReloaded it is made for; an older one only warns.
+    pub(crate) min_version: Option<String>,
+    /// What on the device it changes, such as `tdp` or `fan`: two plugins with the same one get a warning.
+    pub(crate) resources: Option<Vec<String>>,
+    /// Its files outside `~/homebrew`, as `~/…`, deleted with its data; only the ones `cleanup_path` takes.
+    pub(crate) cleanup: Vec<String>,
 }
 
 pub(crate) fn declared(dir: &Path) -> Result<Declared, String> {
@@ -88,10 +94,42 @@ pub(crate) fn declared(dir: &Path) -> Result<Declared, String> {
         }
         address
     });
+    let cleanup = texts("cleanup").unwrap_or_default().into_iter().filter(|path| {
+        let taken = cleanup_path(path);
+        if !taken {
+            let name = &manifest["name"];
+            eprintln!("core: {name} wants {path} deleted with it, which is not in a folder this loader deletes in");
+        }
+        taken
+    });
     Ok(Declared {
         permissions: texts("permissions"),
         arch: texts("arch"),
         updates,
+        min_version: declared
+            .get("min_version")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        resources: texts("resources"),
+        cleanup: cleanup.collect(),
+    })
+}
+
+/// Folders of the user's home a plugin's own files may be deleted in, as root does it (docs/design/install-window.md).
+const CLEANUP_IN: [&str; 4] = [".config", ".cache", ".local/share", ".local/state"];
+
+/// `~/` and one of `CLEANUP_IN`, then at least one more name; no `.`, `..`, patterns or empty parts.
+pub(crate) fn cleanup_path(path: &str) -> bool {
+    let Some(rest) = path.strip_prefix("~/") else {
+        return false;
+    };
+    let fine = |part: &str| {
+        !["", ".", ".."].contains(&part) && !part.contains(['*', '?', '[', '\\', '\0'])
+    };
+    CLEANUP_IN.iter().any(|base| {
+        rest.strip_prefix(base)
+            .and_then(|r| r.strip_prefix('/'))
+            .is_some_and(|r| r.split('/').all(fine))
     })
 }
 
@@ -136,6 +174,9 @@ fn facts(dir: &Path, plugin: Plugin, programs: BTreeSet<&str>) -> Result<Value, 
         "device": device,
         "permissions": declared.permissions,
         "updates": declared.updates,
+        "min_version": declared.min_version,
+        "resources": declared.resources,
+        "cleanup": declared.cleanup,
     }))
 }
 
@@ -247,6 +288,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn deletes_only_in_a_folder_of_its_own_under_the_users_settings_and_caches() {
+        for taken in [
+            "~/.config/a",
+            "~/.cache/a/b",
+            "~/.local/share/a",
+            "~/.local/state/a.json",
+        ] {
+            assert!(cleanup_path(taken), "{taken}");
+        }
+        for refused in [
+            "~/.config",
+            "~/.config/",
+            "~/.local",
+            "~/.local/share/",
+            "~/.ssh/x",
+            "~/a",
+            "/etc/a",
+            "~/.config/../x",
+            "~/.config/a/../../x",
+            "~/.config/./a",
+            "~/.config//a",
+            "~/.config/*",
+            "~/.config/a?",
+            "~/.config/a\\b",
+            ".config/a",
+            "~/.config2/a",
+            "~/.local/shared/a",
+        ] {
+            assert!(!cleanup_path(refused), "{refused}");
+        }
+    }
+
+    #[test]
     fn update_sources_are_repositories_or_lists() {
         for same in [
             "https://github.com/a/b",
@@ -337,6 +411,7 @@ mod tests {
         let expected = json!({
             "name": "A", "version": "1.0", "author": "me", "root": true, "backend": true,
             "arch": ["aarch64", "x86_64"], "fits": true, "permissions": ["network", "later"], "updates": null,
+            "min_version": null, "resources": null, "cleanup": [],
             "downloads": {"count": 2, "hosts": ["github.com"]}, "device": std::env::consts::ARCH,
         });
         assert_eq!(look(&zip, "A", "1.0"), Ok(expected.clone()));

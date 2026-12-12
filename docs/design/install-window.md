@@ -74,7 +74,10 @@ A code (`not_zip`, `not_plugin`, `packed_wrong`, `source_code`, `several_plugins
 ```json
 "decky_reloaded": {
   "permissions": ["hardware", "network", "games"],
-  "arch": ["x86_64"]
+  "arch": ["x86_64"],
+  "resources": ["tdp", "fan"],
+  "min_version": "0.2.0",
+  "cleanup": ["~/.config/my-plugin"]
 }
 ```
 
@@ -89,6 +92,12 @@ A code (`not_zip`, `not_plugin`, `packed_wrong`, `source_code`, `several_plugins
 - Without it the plugin works as always and the window has one grey line about it.
 - An unknown permission is shown as it is written, so an old loader does not hide a new one.
 - In stage 1 this is information. Enforcing it, for plugins without root that declare it, comes after the public release.
+- `resources`: what on the device it changes (`tdp`, `fan`, `brightness`, `rgb`, `launch_options`; others are shown as written).
+  The window says `Changes: TDP, fan` and warns `TDP is also changed by <plugins>` for each one another installed plugin names
+  (`shared`). Only a warning; holding a resource comes with the DevAPI.
+- `min_version`: the oldest DeckyReloaded it is made for. An older one gets a warning (`needs`), never a refusal.
+- `cleanup`: its files outside `~/homebrew`, deleted with its data ([uninstall-and-broken.md](uninstall-and-broken.md)).
+- Every field is optional: a plugin without them works as on Decky ([detection.md](detection.md)).
 
 ## The window
 

@@ -11,6 +11,7 @@ import {
   FaPlusCircle,
   FaQuestionCircle,
   FaShieldAlt,
+  FaSlidersH,
   FaStore,
 } from 'react-icons/fa';
 
@@ -67,6 +68,13 @@ const PluginFacts: FC<PluginFactsProps> = ({ info, outside }) => {
     // An unknown one is shown as it is written, so an old loader does not hide a new permission
     t(`PluginFacts.permission.${permission}`, { defaultValue: permission });
   const uses = permissions?.map(permissionName);
+  const resourceName = (resource: string) =>
+    // t('PluginFacts.resource.tdp')
+    // t('PluginFacts.resource.fan')
+    // t('PluginFacts.resource.brightness')
+    // t('PluginFacts.resource.rgb')
+    // t('PluginFacts.resource.launch_options')
+    t(`PluginFacts.resource.${resource}`, { defaultValue: resource });
   // Only of an update: in "Information" there is nothing to compare with
   const more = installed && artifact ? wantsMore({ ...info, artifact, source: source ?? null, installed }) : null;
   const updates = updatesElsewhere(info.updates, artifact, source);
@@ -92,6 +100,21 @@ const PluginFacts: FC<PluginFactsProps> = ({ info, outside }) => {
             : more?.undeclared
               ? t('PluginFacts.undeclared')
               : t('PluginFacts.uses_unknown')}
+        </FactLine>
+      )}
+      {!!info.resources?.length && (
+        <FactLine icon={<FaSlidersH />}>
+          {t('PluginFacts.changes', { list: info.resources.map(resourceName).join(', ') })}
+        </FactLine>
+      )}
+      {Object.entries(info.shared ?? {}).map(([resource, names]) => (
+        <FactLine key={resource} icon={<FaExclamationTriangle />} color={WARNING}>
+          {t('PluginFacts.shared', { resource: resourceName(resource), names: names.join(', ') })}
+        </FactLine>
+      ))}
+      {info.needs && (
+        <FactLine icon={<FaExclamationTriangle />} color={WARNING}>
+          {t('PluginFacts.needs', info.needs)}
         </FactLine>
       )}
       {!!more?.permissions.length && (

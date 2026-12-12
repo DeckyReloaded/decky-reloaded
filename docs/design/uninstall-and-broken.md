@@ -26,8 +26,13 @@ The uninstall window has a switch, off by default:
 - The size comes from the core when the window opens: `drl/plugin_data(name)` adds up the three folders, without following links. "Uninstall"
   does not wait for it; the switch appears with it, and without the switch the data is kept.
 - A plugin with nothing in these folders has no switch.
-- What stays in any case is said only with the switch on: `Files the plugin saved elsewhere stay.` The loader does not know them.
-  MoonDeck, for example, keeps its settings in a folder of its own.
+- What stays in any case is said only with the switch on: `Files the plugin saved elsewhere stay.` The loader knows only those the
+  plugin names in `decky_reloaded.cleanup` of its `plugin.json`: they count in the size, the switch says `It also deletes ~/.config/x.`,
+  and they go with the data. MoonDeck, for example, keeps its settings in a folder of its own.
+- Such a file is only taken in `~/.config`, `~/.cache`, `~/.local/share` or `~/.local/state`, at least one folder below, written as
+  `~/…` without `.`, `..`, patterns or empty parts; anything else is left out with a line in the log. Game files and `/etc` are the
+  plugin's own `_uninstall`. The core deletes them with the user's rights (`setpriv … rm -rf --one-file-system`), so a link on the way
+  cannot make root delete what the user could not.
 - Order in the core, as built: stop the plugin with `_unload` and `_uninstall`, end its programs, remove its folder, then the three
   folders. A link is removed, never what it points to.
 - When something cannot be deleted, the user hears of it: with the second argument the route answers with an error, and the panel shows a
@@ -73,7 +78,6 @@ a short text with "Try again" (draws the panel from the start) and "Turn the plu
 ## Not in this part
 
 - Finding and deleting the data of plugins that were uninstalled earlier. There is none on the Legion.
-- A field with which a plugin names its files elsewhere: the DevAPI of stage 2.
 - How much the loader takes altogether: part 5.
 
 ## Tests

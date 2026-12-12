@@ -212,6 +212,7 @@
         "arch": "Zbudowany dla {{arch}}, a to urządzenie ma {{device}}. Raczej nie zadziała.",
         "blocked": "Ten plugin jest zablokowany, bo jest szkodliwy.",
         "cancel": "Anuluj",
+        "changes": "Zmienia: {{list}}",
         "checking": "Sprawdzanie pliku…",
         "close": "Zamknij",
         "downloads_few": "Pobierze jeszcze {{count}} pliki z {{hosts}}",
@@ -235,6 +236,7 @@
         "more_title_many": "{{count}} pluginów chce więcej niż dotąd",
         "more_title_one": "{{name}} chce więcej niż dotąd",
         "more_title_other": "{{count}} pluginu chce więcej niż dotąd",
+        "needs": "Zrobiony dla DeckyReloaded {{min}} lub nowszego, a to {{current}}. Część może nie działać.",
         "new_permissions": "Nowe: {{list}}",
         "outside": "Spoza źródeł. Nikt nie sprawdził tego pliku.",
         "permission": {
@@ -250,6 +252,13 @@
         "refused": "Nie można zainstalować",
         "replaces": "Zastąpi {{name}} {{version}}",
         "replaces_from": "Zastąpi {{name}} {{version}} ({{place}})",
+        "resource": {
+            "brightness": "jasność",
+            "fan": "wentylator",
+            "launch_options": "opcje uruchamiania",
+            "rgb": "podświetlenie",
+            "tdp": "TDP"
+        },
         "root": "Pełny dostęp do systemu (root)",
         "root_desc_few": "Mogą zmienić lub usunąć wszystko na tym urządzeniu. Zainstaluj je tylko, jeśli ufasz autorom.",
         "root_desc_many": "Mogą zmienić lub usunąć wszystko na tym urządzeniu. Zainstaluj je tylko, jeśli ufasz autorom.",
@@ -259,6 +268,7 @@
         "root_title_many": "{{count}} pluginów dostanie pełny dostęp",
         "root_title_one": "{{name}} dostanie pełny dostęp",
         "root_title_other": "{{count}} pluginu dostanie pełny dostęp",
+        "shared": "{{resource}} zmienia też {{names}}. Mogą sobie przeszkadzać.",
         "skip_few": "Pomiń te pluginy",
         "skip_many": "Pomiń te pluginy",
         "skip_one": "Pomiń ten plugin",
@@ -401,6 +411,7 @@
     },
     "PluginUninstall": {
         "elsewhere": "Pliki, które plugin zapisał gdzie indziej, zostaną.",
+        "elsewhere_named": "Usunie też {{list}}. Inne pliki, które plugin zapisał gdzie indziej, zostaną.",
         "incomplete": "{{name}}: nie wszystko usunięto",
         "kept": "Wyłączone: zostaną na wypadek ponownej instalacji.",
         "remove_data": "Usuń też ustawienia, dane i logi ({{size}})"

@@ -205,6 +205,7 @@ impl Installer {
                     let found = found.map(|mut found| {
                         let entry = me.blocklist.find_installed(&name, &found["author"]);
                         found["blocked"] = entry.map_or(Value::Null, |entry| entry.reason);
+                        me.compare(&mut found);
                         found
                     });
                     Ok(found.unwrap_or_else(|e| {
@@ -217,11 +218,16 @@ impl Installer {
             ("drl/plugin_data", [Value::String(name)]) => {
                 let name = name.clone();
                 blocking(move || {
-                    let folder = installed::find(&me.manager.plugins_dir(), &name);
+                    let plugins = me.manager.plugins_dir();
+                    let folder = installed::find(&plugins, &name);
                     let home = me.manager.home();
                     let sizes = folder
                         .iter()
                         .flat_map(|folder| DATA.map(|kind| size_of(&home.join(kind).join(folder))));
+                    let elsewhere = folder
+                        .iter()
+                        .flat_map(|folder| me.cleanup(&plugins.join(folder)));
+                    let sizes = sizes.chain(elsewhere.map(|path| size_of(&path)));
                     Ok(json!(sizes.flatten().reduce(|a, b| a + b)))
                 })
             }
@@ -385,6 +391,56 @@ impl Installer {
         })
     }
 
+    /// What a plugin says against this loader and the other installed plugins: `needs` when this DeckyReloaded is older than
+    /// its `min_version`, `shared` with the other plugins that change the same thing (docs/design/install-window.md).
+    fn compare(&self, found: &mut Value) {
+        let current = self.manager.identity().map(|identity| identity.version);
+        found["needs"] = match (found["min_version"].as_str(), current) {
+            (Some(min), Some(current)) if crate::updater::is_older(&current, min) => {
+                json!({"min": min.trim_start_matches('v'), "current": current.trim_start_matches('v')})
+            }
+            _ => Value::Null,
+        };
+        let wanted: Vec<String> =
+            serde_json::from_value(found["resources"].clone()).unwrap_or_default();
+        let mut shared = serde_json::Map::new();
+        if !wanted.is_empty() {
+            let plugins = self.manager.plugins_dir();
+            for folder in installed::folders(&plugins) {
+                let Ok(other) = installed::read(&plugins, &folder) else {
+                    continue;
+                };
+                if found["name"] == other.name.as_str() {
+                    continue; // the version it replaces
+                }
+                let theirs = declared(&plugins.join(&folder))
+                    .ok()
+                    .and_then(|d| d.resources);
+                for resource in theirs
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|r| wanted.contains(r))
+                {
+                    if let Value::Array(names) = shared.entry(resource).or_insert_with(|| json!([]))
+                    {
+                        names.push(other.name.clone().into());
+                    }
+                }
+            }
+        }
+        found["shared"] = shared.into();
+    }
+
+    /// The files outside `~/homebrew` the plugin in `dir` wants deleted with its data, in the user's home.
+    fn cleanup(&self, dir: &Path) -> Vec<PathBuf> {
+        let home = self.manager.home(); // ~/homebrew, so its parent is the user's home
+        let Some(home) = home.parent() else {
+            return vec![];
+        };
+        let paths = declared(dir).map(|d| d.cleanup).unwrap_or_default();
+        paths.iter().map(|path| home.join(&path[2..])).collect()
+    }
+
     /// Where the loader may look for updates of the plugin in `dir`, besides the lists: what it declared when the user agreed
     /// to install it. One without an origin was there before this loader, so what it declares counts.
     fn agreed_updates(&self, name: &str, dir: &Path) -> Option<String> {
@@ -450,6 +506,7 @@ impl Installer {
                     "updates": me.agreed_updates(&plugin.name, &dir),
                 })
             });
+            me.compare(&mut found);
             found["checksum"] = checksum.into();
             found["sha256"] = sum.into();
             Ok((found, stage))
@@ -766,6 +823,7 @@ impl Installer {
         let stage = Stage::new(&plugins, number).map_err(|e| e.to_string())?;
         self.stop(name).await;
         self.manager.let_go(name);
+        let elsewhere = self.cleanup(&plugins.join(&folder));
         // out of the way in one step; `stage` then deletes it
         if let Err(e) = fs::rename(plugins.join(&folder), stage.new_dir().join(&folder)) {
             self.manager.load_again(&folder).await; // still installed, so the panel must show it
@@ -806,10 +864,40 @@ impl Installer {
                 left.push(format!("cannot remove {}: {e}", dir.display()));
             }
         }
+        if remove_data {
+            for path in elsewhere {
+                if let Err(e) = remove_as_user(&path).await {
+                    left.push(format!("cannot remove {}: {e}", path.display()));
+                }
+            }
+        }
         match left.is_empty() {
             true => Ok(()),
             false => Err(left.join("; ")),
         }
+    }
+}
+
+/// Deletes a plugin's file in the user's home with the user's rights, so a link in the way cannot make root delete
+/// anything the user could not.
+async fn remove_as_user(path: &Path) -> Result<(), String> {
+    let mut command = tokio::process::Command::new("rm");
+    #[cfg(unix)]
+    if nix::unistd::geteuid().is_root() {
+        let (uid, gid) = crate::host_user::ids().ok_or("the user is not known")?;
+        command = tokio::process::Command::new("setpriv");
+        command.args([
+            format!("--reuid={uid}"),
+            format!("--regid={gid}"),
+            "--init-groups".into(),
+        ]);
+        command.args(["--", "rm"]);
+    }
+    command.args(["-rf", "--one-file-system", "--"]).arg(path);
+    let output = command.output().await.map_err(|e| e.to_string())?;
+    match output.status.success() {
+        true => Ok(()),
+        false => Err(String::from_utf8_lossy(&output.stderr).trim().to_owned()),
     }
 }
 

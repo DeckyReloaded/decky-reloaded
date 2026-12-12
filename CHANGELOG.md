@@ -8,6 +8,9 @@ All notable changes to DeckyReloaded, newest first.
 
 - Plugins can tell they run on DeckyReloaded, with its version and features: `DRL_VERSION` and `DRL_FEATURES` in the
   backend, `window.DeckyReloaded` in the panel. On Decky Loader neither is there, so one plugin works on both.
+- More a plugin can say in `decky_reloaded` of its `plugin.json`, all optional: what it changes on the device (the install window
+  warns when another plugin changes the same), the oldest DeckyReloaded it needs (an older one gets a warning), and its files outside
+  `~/homebrew`, which uninstalling deletes with its data.
 - Backup and restore in General: DeckyReloaded's settings, the plugins with where they came from, and their settings in one
   file in `~/drl-backups`. Restoring restarts DeckyReloaded and then installs the plugins that are missing.
 - Back to the previous version of a plugin: after an update the old version and its settings are kept, and the plugin's

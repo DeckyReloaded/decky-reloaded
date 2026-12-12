@@ -53,7 +53,13 @@ pub(crate) type Body = BoxBody<Bytes, hyper::Error>;
 
 /// What a plugin can ask DeckyReloaded for: `DRL_FEATURES` for its backend, `drl/about` for the panel
 /// (docs/design/detection.md). A name is only ever added.
-pub const FEATURES: &[&str] = &["permissions", "updates"];
+pub const FEATURES: &[&str] = &[
+    "permissions",
+    "updates",
+    "resources",
+    "min_version",
+    "cleanup",
+];
 
 /// Hop-by-hop headers belong to one connection and are not passed on (RFC 9110 §7.6.1).
 const HOP_BY_HOP: [HeaderName; 6] = [

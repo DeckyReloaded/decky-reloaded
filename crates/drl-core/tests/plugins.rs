@@ -89,7 +89,7 @@ impl Core {
         };
         let agent = "DeckyReloaded/v1 (x)";
         let panel = core.dir.join("panel");
-        core.report(json!({"type": "hello", "protocol": 4, "token": "x", "user_agent": agent, "files": panel}))
+        core.report(json!({"type": "hello", "protocol": 4, "token": "x", "user_agent": agent, "files": panel, "version": "v0.1.0"}))
             .await;
         core
     }
@@ -1406,4 +1406,65 @@ async fn goes_back_to_the_kept_version_with_its_settings() {
     page.route(15, "drl/go_back", json!(["Kept"])).await;
     assert!(page.until_answer(15).await.1["error"].is_object());
     assert_eq!(core.folders(), ["kept"]);
+}
+
+#[tokio::test]
+async fn a_plugin_says_what_it_changes_and_what_to_delete_with_it() {
+    let core = Core::with_plugins("declared", &["Tidy", "Other"]).await;
+    let mut page = core.frontend().await;
+    let declare = |name: &str, more: &str| {
+        let text = format!(
+            r#"{{"name": "{name}", "author": "x", "flags": [], "decky_reloaded": {{{more}}}}}"#
+        );
+        let file = core
+            .dir
+            .join("plugins")
+            .join(name.to_lowercase())
+            .join("plugin.json");
+        std::fs::write(file, text).unwrap();
+    };
+    let mine = format!("drl-test-{}", std::process::id());
+    let wants = format!(r#""cleanup": ["~/.config/{mine}", "~/.ssh", "~/.config/../x", "/etc/x"]"#);
+    declare(
+        "Tidy",
+        &format!(r#""resources": ["tdp", "fan"], "min_version": "0.2.0", {wants}"#),
+    );
+    declare("Other", r#""resources": ["tdp"], "min_version": "0.1.0""#);
+    let home = core.dir.parent().unwrap().to_path_buf(); // the loader's folder is ~/homebrew
+    let elsewhere = home.join(".config").join(&mine);
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::write(elsewhere.join("a"), "123").unwrap();
+
+    page.route(1, "drl/plugin_info", json!(["Tidy"])).await;
+    let found = page.until_answer(1).await.1["result"].clone();
+    assert_eq!(
+        found["cleanup"],
+        json!([format!("~/.config/{mine}")]),
+        "{found}"
+    );
+    assert_eq!(found["resources"], json!(["tdp", "fan"]));
+    assert_eq!(found["shared"], json!({"tdp": ["Other"]}));
+    assert_eq!(found["needs"], json!({"min": "0.2.0", "current": "0.1.0"}));
+    page.route(2, "drl/plugin_info", json!(["Other"])).await;
+    let found = page.until_answer(2).await.1["result"].clone();
+    assert_eq!(found["needs"], Value::Null, "this version is enough");
+    assert_eq!(found["shared"], json!({"tdp": ["Tidy"]}));
+    page.route(3, "drl/plugin_data", json!(["Tidy"])).await;
+    assert_eq!(
+        page.until_answer(3).await.1["result"],
+        3,
+        "its file elsewhere counts"
+    );
+
+    #[cfg(unix)]
+    {
+        let host = agree(core, 1);
+        page.route(4, "utilities/uninstall_plugin", json!(["Tidy", true]))
+            .await;
+        assert_eq!(page.until_answer(4).await.1["result"], Value::Null);
+        host.await.unwrap();
+        assert!(!elsewhere.exists());
+        assert!(home.join(".config").exists(), "only what it named");
+    }
+    let _ = std::fs::remove_dir_all(&elsewhere);
 }

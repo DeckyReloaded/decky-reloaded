@@ -492,7 +492,7 @@ fn enough_room(place: &Place, name: &str, size: u64) -> Result<(), String> {
 
 /// `v0.2.0-pre1` and `0.1.0`: numbers first, a prerelease before its release. Anything else (`dev`, a pull request's build)
 /// is never older.
-fn is_older(tag: &str, version: &str) -> bool {
+pub(crate) fn is_older(tag: &str, version: &str) -> bool {
     fn key(version: &str) -> Option<(u64, u64, u64, u64)> {
         let version = version.strip_prefix('v').unwrap_or(version);
         let (base, pre) = match version.split_once("-pre") {

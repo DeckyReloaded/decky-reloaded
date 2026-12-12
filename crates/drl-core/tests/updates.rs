@@ -300,7 +300,7 @@ async fn installs_a_new_version_and_keeps_the_old_one() {
     let about = me.call("drl/about", json!([])).await.1["result"].clone();
     assert_eq!(
         about,
-        json!({"version": "1", "features": ["permissions", "updates"]})
+        json!({"version": "1", "features": drl_core::FEATURES})
     );
 
     let (events, answer) = me.call("updater/do_update", json!([])).await;

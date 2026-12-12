@@ -200,6 +200,7 @@
         "arch": "Made for {{arch}}, this device is {{device}}. It will probably not work.",
         "blocked": "This plugin is blocked because it is harmful.",
         "cancel": "Cancel",
+        "changes": "Changes: {{list}}",
         "checking": "Checking the file…",
         "close": "Close",
         "downloads_one": "Downloads {{count}} more file from {{hosts}}",
@@ -219,6 +220,7 @@
         "information": "Information",
         "more_title_one": "{{name}} wants more than before",
         "more_title_other": "{{count}} plugins want more than before",
+        "needs": "Made for DeckyReloaded {{min}} or newer, this is {{current}}. Some of it may not work.",
         "new_permissions": "New: {{list}}",
         "outside": "Not from a source. Nobody has checked this file.",
         "permission": {
@@ -234,11 +236,19 @@
         "refused": "Cannot be installed",
         "replaces": "Takes the place of {{name}} {{version}}",
         "replaces_from": "Takes the place of {{name}} {{version}} ({{place}})",
+        "resource": {
+            "brightness": "brightness",
+            "fan": "fan",
+            "launch_options": "launch options",
+            "rgb": "lighting",
+            "tdp": "TDP"
+        },
         "root": "Full access to the system (root)",
         "root_desc_one": "It can change or delete anything on this device. Only install it if you trust the author.",
         "root_desc_other": "They can change or delete anything on this device. Only install them if you trust the authors.",
         "root_title_one": "{{name}} gets full access",
         "root_title_other": "{{count}} plugins get full access",
+        "shared": "{{resource}} is also changed by {{names}}. They can get in each other's way.",
         "skip_one": "Skip this plugin",
         "skip_other": "Skip these plugins",
         "undeclared": "The author no longer says what the plugin uses",
@@ -375,6 +385,7 @@
     },
     "PluginUninstall": {
         "elsewhere": "Files the plugin saved elsewhere stay.",
+        "elsewhere_named": "It also deletes {{list}}. Other files it saved elsewhere stay.",
         "incomplete": "{{name}} was not uninstalled completely",
         "kept": "Off: they are kept for when you install it again.",
         "remove_data": "Also delete its settings, data and logs ({{size}})"

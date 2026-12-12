@@ -268,6 +268,8 @@ impl Frontend {
 struct Plugin {
     lines: Lines<BufReader<OwnedReadHalf>>,
     write: OwnedWriteHalf,
+    /// For the connections the core opens apart from the first, such as the loader's events.
+    listener: UnixListener,
 }
 
 impl Plugin {
@@ -283,7 +285,32 @@ impl Plugin {
             lines.next_line().await.unwrap().unwrap(),
             r#"{"events": true}"#
         );
-        Self { lines, write }
+        Self {
+            lines,
+            write,
+            listener,
+        }
+    }
+
+    /// The one line the core sends on a connection of its own, answered with `answer` after `after`.
+    async fn apart(&mut self, answer: &str, after: Duration) -> Value {
+        let (s, _) = timeout(Duration::from_secs(5), self.listener.accept())
+            .await
+            .unwrap()
+            .unwrap();
+        let (read, mut write) = s.into_split();
+        let line = BufReader::new(read)
+            .lines()
+            .next_line()
+            .await
+            .unwrap()
+            .unwrap();
+        let answer = format!("{answer}\n");
+        tokio::spawn(async move {
+            tokio::time::sleep(after).await;
+            let _ = write.write_all(answer.as_bytes()).await;
+        });
+        serde_json::from_str(&line).unwrap()
     }
 
     async fn line(&mut self) -> String {
@@ -1467,4 +1494,35 @@ async fn a_plugin_says_what_it_changes_and_what_to_delete_with_it() {
         assert!(home.join(".config").exists(), "only what it named");
     }
     let _ = std::fs::remove_dir_all(&elsewhere);
+}
+
+#[tokio::test]
+async fn games_reach_every_plugin_and_nobody_waits_for_them() {
+    let mut core = Core::start("games").await;
+    let mut front = core.frontend().await;
+    let (mut a, mut b) = (core.plugin("A", 1).await, core.plugin("B", 2).await);
+    front.route(1, "drl/game", json!([730, true])).await;
+    assert_eq!(
+        front.message().await,
+        json!({"type": 1, "id": 1, "result": null})
+    );
+    let slow = Duration::from_secs(60); // a plugin that takes its time holds up nothing
+    let told = [a.apart("{}", slow).await, b.apart("{}", slow).await];
+    for got in told {
+        assert_eq!(got, json!({"drl_event": "game_start", "args": [730]}));
+    }
+    front.route(2, "drl/game", json!([730, false])).await;
+    assert_eq!(
+        front.message().await,
+        json!({"type": 1, "id": 2, "result": null})
+    );
+    assert_eq!(
+        a.apart("{}", Duration::ZERO).await["drl_event"],
+        "game_stop"
+    );
+    front.route(3, "drl/game", json!(["730", true])).await;
+    assert!(
+        front.message().await["error"].is_object(),
+        "an app id is a number"
+    );
 }

@@ -187,6 +187,31 @@ impl Processes {
         let _ = tokio::time::timeout(Duration::from_secs(1), tell).await;
     }
 
+    /// Gives every running plugin one of the loader's events (`_drl_<event>` in its backend, docs/design/events.md) and
+    /// waits until all have handled it, or `wait`. A plugin without the method answers at once.
+    #[cfg(unix)]
+    pub async fn tell_all(&self, event: &str, args: serde_json::Value, wait: Duration) {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let sockets: Vec<_> = lock(&self.running)
+            .values()
+            .map(|p| p.socket.clone())
+            .collect();
+        let line = serde_json::json!({"drl_event": event, "args": args}).to_string() + "\n";
+        let mut all = tokio::task::JoinSet::new();
+        for socket in sockets {
+            let line = line.clone();
+            all.spawn(async move {
+                let mut plugin = tokio::net::UnixStream::connect(socket).await?;
+                plugin.write_all(line.as_bytes()).await?;
+                BufReader::new(plugin).read_line(&mut String::new()).await
+            });
+        }
+        // the ones still busy go on; only waiting for them ends
+        let _ =
+            tokio::time::timeout(wait, async { while all.join_next().await.is_some() {} }).await;
+        all.detach_all();
+    }
+
     fn stop(&self, plugin: Running) {
         plugin.connection.abort();
         fail_all(&self.frontend, &plugin.pending, &plugin.label, true);

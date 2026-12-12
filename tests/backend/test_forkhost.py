@@ -49,6 +49,11 @@ class Plugin:
         time.sleep(60)
     async def crash(self):
         os._exit(7)
+    async def _drl_game_start(self, appid):
+        with open(decky.DECKY_PLUGIN_RUNTIME_DIR + "/game", "w") as f:
+            print(appid, file=f)
+    async def _drl_suspend(self):
+        raise RuntimeError("a plugin's own mistake")
     async def _unload(self):
         import subprocess
         with open(decky.DECKY_PLUGIN_RUNTIME_DIR + "/unloaded", "w") as f:
@@ -101,7 +106,7 @@ class ForkHost(unittest.TestCase):
         self.assertEqual((started["type"], started["name"], started["label"]), ("plugin_started", name, f"{name} (v1.0)"))
         return started
 
-    def call(self, started, method):
+    def call(self, started, method, message=None):
         with socket.socket(socket.AF_UNIX) as s:
             s.settimeout(30)
             for _ in range(200):
@@ -110,12 +115,24 @@ class ForkHost(unittest.TestCase):
                     break
                 except OSError:
                     time.sleep(0.05)
-            s.sendall(json.dumps({"method": method, "args": [], "id": "1"}).encode() + b"\n")
+            s.sendall(json.dumps(message or {"method": method, "args": [], "id": "1"}).encode() + b"\n")
+            if message:
+                with s.makefile("r", encoding="utf-8") as lines:
+                    return json.loads(lines.readline())
             if method in ("hang", "crash"):
                 time.sleep(0.3)
                 return None
             with s.makefile("r", encoding="utf-8") as lines:
                 return json.loads(lines.readline())["res"]
+
+    def test_the_loaders_own_events_reach_the_methods_a_plugin_has(self):
+        a = self.start("A")
+        event = lambda name, *args: self.call(a, None, {"drl_event": name, "args": list(args)})
+        self.assertEqual(event("game_start", 730), {})
+        self.assertEqual((self.home / "data" / "A" / "game").read_text(), "730\n")
+        self.assertEqual(event("suspend"), {}, "an error in the plugin still answers")
+        self.assertEqual(event("resume"), {}, "no such method")
+        self.assertEqual(self.call(a, "child"), 0, "and the plugin goes on")
 
     def test_plugins_run_apart_and_end_when_asked(self):
         a, b = self.start("A"), self.start("B")

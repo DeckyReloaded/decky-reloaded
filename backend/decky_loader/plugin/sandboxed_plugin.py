@@ -196,6 +196,16 @@ class SandboxedPlugin:
             self.uninstalling = data.get("uninstall")
             return "{}" if data.get("confirm") else None
 
+        if "drl_event" in data:  # DeckyReloaded's own events, which Decky never sends (docs/design/events.md)
+            method = getattr(self.Plugin, "_drl_" + data["drl_event"], None)
+            if method is not None:
+                try:
+                    args = data.get("args", [])
+                    await (method(*args) if self.api_version > 0 else method(self.Plugin, *args))
+                except:
+                    self.log.error(f"{self.get_display_name()} failed to handle {data['drl_event']}!\n{format_exc()}")
+            return "{}"
+
         d: SocketResponseDict = {"type": SocketMessageType.RESPONSE, "res": None, "success": True, "id": data["id"]}
         try:
             if data.get("legacy"):

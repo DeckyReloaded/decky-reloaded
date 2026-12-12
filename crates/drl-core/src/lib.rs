@@ -26,6 +26,8 @@ mod report;
 pub mod requests;
 pub mod routes;
 pub mod safe_mode;
+#[cfg(unix)]
+pub mod sleep;
 pub mod steam;
 pub mod supervisor;
 mod system;
@@ -59,6 +61,7 @@ pub const FEATURES: &[&str] = &[
     "resources",
     "min_version",
     "cleanup",
+    "events",
 ];
 
 /// Hop-by-hop headers belong to one connection and are not passed on (RFC 9110 §7.6.1).

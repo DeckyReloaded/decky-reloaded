@@ -32,6 +32,7 @@ const hasUpdates = drl?.features.includes('updates') ?? false;
 | `permissions` | `decky_reloaded.permissions` in `plugin.json`: what the plugin uses, shown before it is installed |
 | `updates` | `decky_reloaded.updates` in `plugin.json`: its own source of updates ([plugin-updates.md](plugin-updates.md)) |
 | `resources`, `min_version`, `cleanup` | the fields of the same name in `decky_reloaded` ([install-window.md](install-window.md)) |
+| `events` | game start and end, sleep and wake-up ([events.md](events.md)) |
 
 ## Where it comes from
 

@@ -8,6 +8,9 @@ All notable changes to DeckyReloaded, newest first.
 
 - Plugins can tell they run on DeckyReloaded, with its version and features: `DRL_VERSION` and `DRL_FEATURES` in the
   backend, `window.DeckyReloaded` in the panel. On Decky Loader neither is there, so one plugin works on both.
+- Events for plugins: a game starts or ends, the device goes to sleep or wakes up. A plugin writes `_drl_game_start`,
+  `_drl_suspend` and the like in its backend, or listens to `drl/game_start` and the like in its panel; sleep waits up to
+  3 s for the plugins. Decky Loader never calls them.
 - More a plugin can say in `decky_reloaded` of its `plugin.json`, all optional: what it changes on the device (the install window
   warns when another plugin changes the same), the oldest DeckyReloaded it needs (an older one gets a warning), and its files outside
   `~/homebrew`, which uninstalling deletes with its data.

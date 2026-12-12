@@ -206,6 +206,7 @@ impl Installer {
                         let entry = me.blocklist.find_installed(&name, &found["author"]);
                         found["blocked"] = entry.map_or(Value::Null, |entry| entry.reason);
                         me.compare(&mut found);
+                        found["in_decky"] = me.in_decky(&name).into();
                         found
                     });
                     Ok(found.unwrap_or_else(|e| {
@@ -226,7 +227,7 @@ impl Installer {
                         .flat_map(|folder| DATA.map(|kind| size_of(&home.join(kind).join(folder))));
                     let elsewhere = folder
                         .iter()
-                        .flat_map(|folder| me.cleanup(&plugins.join(folder)));
+                        .flat_map(|folder| me.cleanup(&name, &plugins.join(folder)));
                     let sizes = sizes.chain(elsewhere.map(|path| size_of(&path)));
                     Ok(json!(sizes.flatten().reduce(|a, b| a + b)))
                 })
@@ -431,12 +432,23 @@ impl Installer {
         found["shared"] = shared.into();
     }
 
-    /// The files outside `~/homebrew` the plugin in `dir` wants deleted with its data, in the user's home.
-    fn cleanup(&self, dir: &Path) -> Vec<PathBuf> {
+    /// Whether the plugin called `name` also waits in Decky Loader's parked folder (`~/homebrew-decky`, dist/decky-reloaded.sh).
+    fn in_decky(&self, name: &str) -> bool {
+        let home = self.manager.home();
+        let parked = home.with_file_name("homebrew-decky").join("plugins");
+        parked.is_dir() && installed::find(&parked, name).is_some()
+    }
+
+    /// The files outside `~/homebrew` the plugin in `dir` wants deleted with its data, in the user's home. None while the same
+    /// plugin waits in Decky: those files are outside the swapped folders, so Decky's copy uses them too.
+    fn cleanup(&self, name: &str, dir: &Path) -> Vec<PathBuf> {
         let home = self.manager.home(); // ~/homebrew, so its parent is the user's home
         let Some(home) = home.parent() else {
             return vec![];
         };
+        if self.in_decky(name) {
+            return vec![];
+        }
         let paths = declared(dir).map(|d| d.cleanup).unwrap_or_default();
         paths.iter().map(|path| home.join(&path[2..])).collect()
     }
@@ -823,7 +835,7 @@ impl Installer {
         let stage = Stage::new(&plugins, number).map_err(|e| e.to_string())?;
         self.stop(name).await;
         self.manager.let_go(name);
-        let elsewhere = self.cleanup(&plugins.join(&folder));
+        let elsewhere = self.cleanup(name, &plugins.join(&folder));
         // out of the way in one step; `stage` then deletes it
         if let Err(e) = fs::rename(plugins.join(&folder), stage.new_dir().join(&folder)) {
             self.manager.load_again(&folder).await; // still installed, so the panel must show it

@@ -508,7 +508,6 @@ export function repoPlugin(name: string, repo: string, source: string): SourcePl
 export interface More {
   root: boolean;
   permissions: string[];
-  undeclared: boolean; // it declared permissions before and does not any more
   updates?: string; // another address for its updates
 }
 
@@ -538,10 +537,9 @@ export function wantsMore(
   const more: More = {
     root: plugin.root && !installed?.root,
     permissions: before ? (permissions ?? []).filter((p) => !before.includes(p)) : [],
-    undeclared: !!before && !permissions,
     updates: installed && elsewhere !== installed.updates ? elsewhere : undefined,
   };
-  return more.root || more.permissions.length > 0 || more.undeclared || more.updates ? more : null;
+  return more.root || more.permissions.length > 0 || more.updates ? more : null;
 }
 
 // A release can have a higher number than the plugin in it; without this it would be offered again and again.

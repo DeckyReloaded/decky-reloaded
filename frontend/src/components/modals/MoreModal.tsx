@@ -1,7 +1,7 @@
 import { DialogBodyText, DialogButton, DialogHeader, Focusable, ModalRoot, showModal } from '@decky/ui';
 import { FC } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaExchangeAlt, FaPlusCircle, FaQuestionCircle, FaShieldAlt } from 'react-icons/fa';
+import { FaExchangeAlt, FaPlusCircle, FaShieldAlt } from 'react-icons/fa';
 
 import { More, sourceLabel } from '../../sources/sources';
 import { FactLine } from './PluginFacts';
@@ -42,11 +42,6 @@ const MoreLines: FC<{ more: More }> = ({ more }) => {
           }
         </FactLine>
       ))}
-      {more.undeclared && (
-        <FactLine icon={<FaQuestionCircle />} color={WARNING}>
-          {t('PluginFacts.undeclared')}
-        </FactLine>
-      )}
       {more.updates && (
         <FactLine icon={<FaExchangeAlt />} color={WARNING}>
           {t('PluginFacts.updates_from', { place: sourceLabel(more.updates) })}
@@ -65,8 +60,7 @@ const MoreModal: FC<MoreModalProps> = ({ plugins, others, onAnswer, closeModal }
   };
   const [{ name, more }] = plugins;
   const count = plugins.length;
-  const onlyRoot = ({ more }: PluginWantsMore) =>
-    more.root && !more.permissions.length && !more.undeclared && !more.updates;
+  const onlyRoot = ({ more }: PluginWantsMore) => more.root && !more.permissions.length && !more.updates;
   const root = count === 1 ? more.root : plugins.every(onlyRoot);
   return (
     <ModalRoot onCancel={() => answer('cancel')} closeModal={() => answer('cancel')}>

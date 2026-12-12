@@ -31,6 +31,8 @@ const PluginUninstallModal: FC<PluginUninstallModalProps> = ({
   const [removeData, setRemoveData] = useState<boolean>(false);
   // Its files outside ~/homebrew it wants deleted with its data
   const [cleanup, setCleanup] = useState<string[]>([]);
+  // The same plugin waits in Decky Loader, which uses those files too: they stay
+  const [inDecky, setInDecky] = useState<boolean>(false);
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -38,7 +40,10 @@ const PluginUninstallModal: FC<PluginUninstallModalProps> = ({
       .then(setSize)
       .catch((e) => console.error(`Could not look for the data of ${name}`, e));
     DeckyBackend.call<[string], PluginInfo | null>('drl/plugin_info', name)
-      .then((info) => setCleanup(info?.cleanup ?? []))
+      .then((info) => {
+        setCleanup(info?.cleanup ?? []);
+        setInDecky(!!info?.in_decky);
+      })
       .catch((e) => console.error(`Could not look into ${name}`, e));
   }, [name]);
 
@@ -83,7 +88,9 @@ const PluginUninstallModal: FC<PluginUninstallModalProps> = ({
               !removeData
                 ? t('PluginUninstall.kept')
                 : cleanup.length
-                  ? t('PluginUninstall.elsewhere_named', { list: cleanup.join(', ') })
+                  ? t(inDecky ? 'PluginUninstall.elsewhere_decky' : 'PluginUninstall.elsewhere_named', {
+                      list: cleanup.join(', '),
+                    })
                   : t('PluginUninstall.elsewhere')
             }
             checked={removeData}

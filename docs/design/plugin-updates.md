@@ -18,12 +18,13 @@ The core compares the new file with the installed plugin. "More" is:
 |---|---|---|
 | no root | root | yes, as today |
 | declares `network` | declares `network`, `hardware` | yes, `hardware` |
-| declares something | declares nothing any more | yes: nobody knows what it uses now |
+| declares something | declares nothing any more | no: a plain line says so (owner, 2026-12-12) |
 | declares nothing | declares something | no: the author only started to say it |
 | an update source | another one (below) | yes |
 
 - `installed` in the answer of `drl/check_install` also gets `permissions` and `updates`. The panel compares.
-- The install window marks what is new with a yellow line: `New: hardware`, `The author no longer says what it uses`.
+- The install window marks what is new with a yellow line: `New: hardware`. A plugin that no longer declares anything gets the plain line
+  `The author no longer says what it uses`, with no question.
 - After "Update", the question that root has today asks about all of it: one window, the focus on "Cancel".
 - "Update all": one window names the plugins that want more. Its "Skip" leaves only those out; the others are updated. For this the core
   gets `drl/confirm_install(request_id, skip)`, next to Decky's route, which stays as it is.
@@ -80,7 +81,7 @@ Whoever controls that address can offer the next version, so the user hears of i
 | Where | What |
 |---|---|
 | Install window, new | `Updates also from: github.com/owner/name` |
-| Install window, update | yellow: `New: hardware`, `The author no longer says what it uses`, `Updates will come from another place: github.com/x/y (before: github.com/a/b)` |
+| Install window, update | plain: `The author no longer says what it uses`; yellow: `New: hardware`, `Updates will come from another place: github.com/x/y (before: github.com/a/b)` |
 | The question after "Update" | `<name> wants more than before`, with the list; with root as today `<name> gets full access`, and the rest below it |
 | The same for several | `2 plugins want more than before`, each with its list; `Update`, `Skip these` |
 | Plugin list | nothing new: `Updates: github.com/owner/name` already exists for an update source |
@@ -100,7 +101,7 @@ Whoever controls that address can offer the next version, so the user hears of i
 
 - Choosing the update source by hand.
 - Prereleases and channels of a plugin: stage 2.
-- Silencing a plugin's built-in update check: the DevAPI of stage 2.
+- Silencing a plugin's built-in update check: the plugin's own code, which can tell from `DRL_FEATURES` that the loader checks ([detection.md](detection.md)).
 - Using `package.json` as a guess (above).
 
 ## Tests
@@ -115,5 +116,6 @@ Whoever controls that address can offer the next version, so the user hears of i
 
 1. An update that wants more has the separate question, as root has; the yellow line alone is easily overlooked.
 2. "Skip" leaves out only the plugins that want more; the others are updated.
-3. A plugin that declared permissions and no longer does also asks.
+3. A plugin that declared permissions and no longer does also asks. *Changed 2026-12-12: while permissions are only information, it is a
+   plain line without a question; otherwise an author who once declares must keep declaring.*
 4. The own source counts from the start, without turning it on; the install window shows it.

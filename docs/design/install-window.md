@@ -94,7 +94,8 @@ A code (`not_zip`, `not_plugin`, `packed_wrong`, `source_code`, `several_plugins
 - In stage 1 this is information. Enforcing it, for plugins without root that declare it, comes after the public release.
 - `resources`: what on the device it changes (`tdp`, `fan`, `brightness`, `rgb`, `launch_options`; others are shown as written).
   The window says `Changes: TDP, fan` and warns `TDP is also changed by <plugins>` for each one another installed plugin names
-  (`shared`). Only a warning; holding a resource comes with the DevAPI.
+  (`shared`). Only a warning, never a refusal; DeckyReloaded's own list of known hardware plugins will name them for plugins that do not declare it.
+  A plugin that names any also has the permission `hardware`, so it need not say that twice.
 - `min_version`: the oldest DeckyReloaded it is made for. An older one gets a warning (`needs`), never a refusal.
 - `cleanup`: its files outside `~/homebrew`, deleted with its data ([uninstall-and-broken.md](uninstall-and-broken.md)).
 - Every field is optional: a plugin without them works as on Decky ([detection.md](detection.md)).

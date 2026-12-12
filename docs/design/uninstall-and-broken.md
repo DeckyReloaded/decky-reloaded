@@ -33,6 +33,9 @@ The uninstall window has a switch, off by default:
   `~/…` without `.`, `..`, patterns or empty parts; anything else is left out with a line in the log. Game files and `/etc` are the
   plugin's own `_uninstall`. The core deletes them with the user's rights (`setpriv … rm -rf --one-file-system`), so a link on the way
   cannot make root delete what the user could not.
+- They are outside the folders that switch between the loaders, so Decky Loader's copy of the same plugin, parked in `~/homebrew-decky`,
+  uses them too. While such a copy is there, they are neither counted nor deleted, and the switch says `~/.config/x stays: Decky Loader
+  has this plugin too and uses it.` (`in_decky` in `drl/plugin_info`).
 - Order in the core, as built: stop the plugin with `_unload` and `_uninstall`, end its programs, remove its folder, then the three
   folders. A link is removed, never what it points to.
 - When something cannot be deleted, the user hears of it: with the second argument the route answers with an error, and the panel shows a

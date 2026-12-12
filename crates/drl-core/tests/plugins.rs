@@ -1482,6 +1482,20 @@ async fn a_plugin_says_what_it_changes_and_what_to_delete_with_it() {
         3,
         "its file elsewhere counts"
     );
+    assert_eq!(found["in_decky"], false);
+
+    // the same plugin waiting in Decky Loader's parked folder uses those files too: they stay
+    let parked = home
+        .join("homebrew-decky")
+        .join("plugins")
+        .join(format!("tidy-{}", std::process::id()));
+    std::fs::create_dir_all(&parked).unwrap();
+    std::fs::write(parked.join("plugin.json"), r#"{"name": "Tidy"}"#).unwrap();
+    page.route(5, "drl/plugin_info", json!(["Tidy"])).await;
+    assert_eq!(page.until_answer(5).await.1["result"]["in_decky"], true);
+    page.route(6, "drl/plugin_data", json!(["Tidy"])).await;
+    assert_eq!(page.until_answer(6).await.1["result"], Value::Null);
+    std::fs::remove_dir_all(&parked).unwrap();
 
     #[cfg(unix)]
     {

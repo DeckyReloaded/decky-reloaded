@@ -411,6 +411,7 @@
     },
     "PluginUninstall": {
         "elsewhere": "Pliki, które plugin zapisał gdzie indziej, zostaną.",
+        "elsewhere_decky": "{{list}} zostanie: Decky Loader też ma ten plugin i z tego korzysta.",
         "elsewhere_named": "Usunie też {{list}}. Inne pliki, które plugin zapisał gdzie indziej, zostaną.",
         "incomplete": "{{name}}: nie wszystko usunięto",
         "kept": "Wyłączone: zostaną na wypadek ponownej instalacji.",

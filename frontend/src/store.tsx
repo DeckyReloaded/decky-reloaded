@@ -317,6 +317,7 @@ export interface PluginInfo {
   shared?: Record<string, string[]>; // the other installed plugins that change the same
   needs?: { min: string; current: string } | null; // set when this DeckyReloaded is older than it wants
   cleanup?: string[]; // its files outside ~/homebrew, deleted with its data
+  in_decky?: boolean; // the same plugin waits in Decky Loader's folder, so `cleanup` is not deleted
 }
 
 export interface CheckedPlugin extends PluginInfo {

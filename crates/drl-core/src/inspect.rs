@@ -102,15 +102,24 @@ pub(crate) fn declared(dir: &Path) -> Result<Declared, String> {
         }
         taken
     });
+    let resources = texts("resources");
+    let mut permissions = texts("permissions");
+    // what changes TDP or the fan uses the hardware, so the author need not say it twice (plan §2.7)
+    if resources.as_ref().is_some_and(|r| !r.is_empty()) {
+        let list = permissions.get_or_insert_with(Vec::new);
+        if !list.iter().any(|p| p == "hardware") {
+            list.push("hardware".into());
+        }
+    }
     Ok(Declared {
-        permissions: texts("permissions"),
+        permissions,
         arch: texts("arch"),
         updates,
         min_version: declared
             .get("min_version")
             .and_then(Value::as_str)
             .map(str::to_owned),
-        resources: texts("resources"),
+        resources,
         cleanup: cleanup.collect(),
     })
 }
@@ -438,6 +447,26 @@ mod tests {
         );
         assert!(inspect_installed(&dir, "B").is_err());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn changing_something_means_the_hardware() {
+        let with = |more: &str| {
+            let manifest = format!(
+                r#"{{"name": "A", "author": "me", "flags": [], "decky_reloaded": {{{more}}}}}"#
+            );
+            look(&zip_of(&[("a/plugin.json", manifest.as_bytes())]), "A", "").unwrap()["permissions"].clone()
+        };
+        assert_eq!(with(r#""resources": ["tdp"]"#), json!(["hardware"]));
+        assert_eq!(
+            with(r#""resources": ["fan"], "permissions": ["network"]"#),
+            json!(["network", "hardware"])
+        );
+        assert_eq!(
+            with(r#""resources": ["fan"], "permissions": ["hardware"]"#),
+            json!(["hardware"])
+        );
+        assert_eq!(with(r#""resources": []"#), Value::Null);
     }
 
     #[test]

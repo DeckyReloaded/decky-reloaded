@@ -13,7 +13,9 @@ All notable changes to DeckyReloaded, newest first.
   3 s for the plugins. Decky Loader never calls them.
 - More a plugin can say in `decky_reloaded` of its `plugin.json`, all optional: what it changes on the device (the install window
   warns when another plugin changes the same), the oldest DeckyReloaded it needs (an older one gets a warning), and its files outside
-  `~/homebrew`, which uninstalling deletes with its data.
+  `~/homebrew`, which uninstalling deletes with its data, unless Decky Loader's parked folder has the same plugin, which uses them too.
+  A plugin that names what it changes also counts as using the hardware. An update that no longer declares its permissions is only
+  mentioned in its window, without a question.
 - Backup and restore in General: DeckyReloaded's settings, the plugins with where they came from, and their settings in one
   file in `~/drl-backups`. Restoring restarts DeckyReloaded and then installs the plugins that are missing.
 - Back to the previous version of a plugin: after an update the old version and its settings are kept, and the plugin's

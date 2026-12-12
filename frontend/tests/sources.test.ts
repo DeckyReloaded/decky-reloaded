@@ -696,11 +696,13 @@ test('what an update wants more than the installed version', () => {
   });
   const more = (now: ReturnType<typeof wants>, before: ReturnType<typeof wants> | null) =>
     wantsMore({ ...now, artifact, source: null, installed: before });
-  const none = { root: false, permissions: [], undeclared: false, updates: undefined };
+  const none = { root: false, permissions: [], updates: undefined };
   assert.equal(more(wants(['network']), wants(['network', 'hardware'])), null);
   assert.equal(more(wants(['network']), wants(null)), null);
   assert.deepEqual(more(wants(['network', 'hardware']), wants(['network'])), { ...none, permissions: ['hardware'] });
-  assert.deepEqual(more(wants(null), wants([])), { ...none, undeclared: true });
+  // no longer declaring is shown, but asks nothing (owner, 2026-12-12)
+  assert.equal(more(wants(null), wants([])), null);
+  assert.equal(more(wants(null), wants(['network'])), null);
   assert.deepEqual(more(wants(null, null, true), wants(null)), { ...none, root: true });
   assert.equal(more(wants(null, null, true), wants(null, null, true)), null);
   // the repository it comes from is no other address

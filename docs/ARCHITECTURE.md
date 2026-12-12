@@ -66,6 +66,14 @@ pages may not: other origins cannot read the answers, and a request whose `Host`
 The plugin lists, and which of them a plugin is updated from, are in the panel (`frontend/src/sources/`):
 [design/sources.md](design/sources.md).
 
+`window.DFL` is `@decky/ui` 5.x on Steam made of ES modules (beta) and 4.16 on webpack Steam (stable), chosen at start
+(`frontend/src/index.ts`). On stable it also has the 5.x finders of module variables (`findVar`, `findScope`,
+`findScopeDetailsByVar`, `findModuleScopeByVar`, `createScopeMapping`, `createVarMapping`), which find nothing there
+(`dfl-stable.ts`): a plugin built with 5.x that calls one without a check still loads. Checked on 2026-12-12 in the 1222
+plugins of Decky's store and DeckyHub: 10 use these names, none takes their presence for beta Steam, and all that check fall
+back to the webpack way when they find nothing. The 5.x class names (`tabsClasses`, `toastClasses`) are beta's and are not
+added.
+
 Next steps: the table in [design/plugin-host.md](design/plugin-host.md).
 
 ## What is in Python

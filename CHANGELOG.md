@@ -8,6 +8,7 @@ All notable changes to DeckyReloaded, newest first.
 
 - "Turn all off" and "Turn all on" in the settings' plugin list, to look for the plugin behind a problem.
 - A GitHub repository can be added as a source of its own: one plugin, by the repository's owner, from its releases.
+- Plugins built for Steam beta that look for Steam's internals with `findVar` also load on stable Steam (TabMaster from DeckyHub).
 - `decky-reloaded.sh report` saves a problem report like the panel's when the panel or the loader does not start; the
   installer's menu has it too. `install --version TAG` installs a chosen release, also an older one.
 - Going back to Decky Loader lists the plugins it does not have, or has in an older version.

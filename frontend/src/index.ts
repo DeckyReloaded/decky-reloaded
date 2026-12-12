@@ -113,7 +113,12 @@ async function setupEsmModules(ws: import('./wsrouter').WSRouter): Promise<Modul
   }
   console.debug('[Decky:Boot] Setting up @decky/ui...');
   // The bare '@decky/ui' specifier is mapped to window.DFL, so the full packages are imported by path.
-  window.DFL = esm ? await import('@decky/ui-esm/dist/index') : await import('@decky/ui/dist/index');
+  window.DFL = esm
+    ? await import('@decky/ui-esm/dist/index')
+    : (await import('./dfl-stable')).withScopeFinders(
+        await import('@decky/ui/dist/index'),
+        await import('@decky/ui-esm/dist/module-system'),
+      );
   console.debug('[Decky:Boot] Starting Decky!');
   await import('./start');
 })();

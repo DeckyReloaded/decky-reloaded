@@ -3,9 +3,10 @@
 Status: stage 2d. Done: the loader's side (reading, checking, running, events, restart; Python plugins back to Decky's
 API), the `drl-plugin` library with its `main.py` shim (`crates/drl-plugin`), the example (`examples/rust-plugin`), the
 build script, the contract test on both loaders, runs on the Legion (x86_64) and the Odin (aarch64): install, calls,
-events, restart, `root`, an arm64-only plugin, update and going back with settings, uninstall, a refusal for another CPU
-(measurements: `2026-12-13-legion-2d.md`, `2026-12-13-odin-2d.md`). Not yet: a template repository, the store's Docker
-build. For authors: [plugins/rust.md](../plugins/rust.md).
+events, restart, `root`, an arm64-only plugin, update and going back with settings, uninstall, the refusals for another CPU and for a newer protocol, suspend and resume
+(both reach the binary and the panel; suspend waits 0.4 s for the plugin on the Odin) (measurements: `2026-12-13-legion-2d.md`, `2026-12-13-odin-2d.md`). The template repository
+(`DeckyReloaded/rust-plugin-template`) builds from scratch and its plugin works on the Legion. Not yet: the store's
+Docker build, the template's plugin on Decky Loader and on an `aarch64` device. For authors: [plugins/rust.md](../plugins/rust.md).
 
 ## The split
 

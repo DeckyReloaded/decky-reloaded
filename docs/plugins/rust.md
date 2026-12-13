@@ -137,45 +137,17 @@ linker = "rust-lld"
 linker = "rust-lld"
 ```
 
-### Decky's store (not tried yet)
+### A new plugin: the template
 
-The store builds plugins itself: its CLI runs `backend/Dockerfile` with the plugin's repository at `/plugin` and puts
-what lands in `/backend/out` into `bin/`. Its build runs on x86_64, but this one builds both processors there:
+[rust-plugin-template](https://github.com/DeckyReloaded/rust-plugin-template) is a whole plugin to start from: the
+backend in `backend/`, the panel from Decky's plugin template, `main.py`, and `scripts/build.sh`, which tests, builds
+both processors and packs the ZIP. It keeps `main.py` equal to the shim of the `drl-plugin` version it uses.
 
-```dockerfile
-# backend/Dockerfile
-FROM rust:1-slim
-RUN rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
-ENTRYPOINT ["/backend/entrypoint.sh"]
-```
+### Decky's store and GitHub Actions (not tried yet)
 
-```sh
-#!/bin/sh
-# backend/entrypoint.sh
-set -e
-mkdir -p /backend/out
-cd /plugin
-for cpu in x86_64 aarch64; do
-    cargo build --release --target "$cpu-unknown-linux-musl" --bin backend --target-dir /tmp/target
-    cp "/tmp/target/$cpu-unknown-linux-musl/release/backend" "/backend/out/backend-$cpu"
-done
-```
-
-### GitHub Actions (not tried yet)
-
-```yaml
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - run: rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
-      - run: cargo test
-      - run: bash build-rust-plugin.sh .
-      - uses: actions/upload-artifact@v7
-        with:
-          path: out/*.zip
-```
+The store builds plugins itself: its CLI runs `backend/Dockerfile` with `backend/` at `/backend` and puts what lands in
+`/backend/out` into `bin/`. Its build runs on x86_64, but the template's `backend/entrypoint.sh` builds both processors
+there. The template also has a GitHub Actions workflow that runs `scripts/build.sh` and uploads the ZIP.
 
 ## What it does not do
 

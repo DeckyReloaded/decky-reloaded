@@ -67,6 +67,10 @@ pub(crate) fn make(manager: &Manager, time: &str) -> io::Result<Value> {
     for key in NOT_KEPT {
         settings.shift_remove(key);
     }
+    // kept apart from loader.json, but in a backup where they always were
+    if let Some(Some(origins)) = manager.trusted(|t| t.get(ORIGINS).cloned()) {
+        settings.insert(ORIGINS.into(), origins);
+    }
     let origins = object_of(&settings, ORIGINS);
     let mut plugins = vec![];
     let mut files = Map::new();
@@ -252,9 +256,18 @@ pub(crate) fn summary(manager: &Manager, backup: &Value) -> Value {
 /// Keeps the backup for the next start; the panel then restarts the loader.
 pub(crate) fn restore(manager: &Manager, path: &str) -> io::Result<()> {
     let home = manager.home();
-    let backup = read(&home, path)?;
-    let _ = fs::remove_file(home.join(PENDING));
-    write_new(&home, &[], PENDING, &serde_json::to_vec(&backup)?, 0o600)
+    let backup = serde_json::to_vec(&read(&home, path)?)?;
+    let dir = manager.pending_dir();
+    let _ = fs::remove_file(dir.join(PENDING));
+    if dir == home {
+        return write_new(&home, &[], PENDING, &backup, 0o600);
+    }
+    // the trusted folder is root's: only the user may not read it
+    let mut file = fs::OpenOptions::new();
+    file.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut file, 0o600);
+    io::Write::write_all(&mut file.open(dir.join(PENDING))?, &backup)
 }
 
 // ---- at the start ----
@@ -263,7 +276,7 @@ pub(crate) fn restore(manager: &Manager, path: &str) -> io::Result<()> {
 /// settings folders and the loader's settings are the user's.
 pub(crate) fn apply_pending(manager: &Manager) {
     let home = manager.home();
-    let path = home.join(PENDING);
+    let path = manager.pending_dir().join(PENDING);
     if !fs::symlink_metadata(&path).is_ok_and(|m| m.is_file()) {
         return;
     }
@@ -298,24 +311,23 @@ pub(crate) fn apply_pending(manager: &Manager) {
             })
         })
         .collect();
+    let mut origins = object_of(
+        backup["settings"].as_object().unwrap_or(&Map::new()),
+        ORIGINS,
+    );
+    // the origins of the plugins here stay as they are: the files are these, not those of the backup
+    let now = manager.trusted(|t| object(t, ORIGINS)).unwrap_or_default();
+    for (name, origin) in now {
+        if here.contains(&name) {
+            origins.insert(name, origin);
+        }
+    }
     let written = manager.settings(|s| -> io::Result<()> {
-        let now = object(s, ORIGINS);
-        let mut origins = object_of(
-            backup["settings"].as_object().unwrap_or(&Map::new()),
-            ORIGINS,
-        );
         for (key, value) in backup["settings"].as_object().into_iter().flatten() {
-            if !NOT_KEPT.contains(&key.as_str()) {
+            if !NOT_KEPT.contains(&key.as_str()) && key != ORIGINS {
                 s.set(key, value.clone())?;
             }
         }
-        // the origins of the plugins here stay as they are: the files are these, not those of the backup
-        for (name, origin) in now {
-            if here.contains(&name) {
-                origins.insert(name, origin);
-            }
-        }
-        s.set(ORIGINS, origins.into())?;
         let missing = if missing.is_empty() {
             Value::Null
         } else {
@@ -323,6 +335,11 @@ pub(crate) fn apply_pending(manager: &Manager) {
         };
         s.set(MISSING, missing)
     });
+    let kept = manager.trusted(|t| t.set(ORIGINS, origins.into()));
+    let written = match (written, kept) {
+        (Some(Ok(())), Some(kept)) => Some(kept),
+        (written, _) => written,
+    };
     match written {
         Some(Ok(())) => eprintln!(
             "core: restored the backup from {}",
@@ -384,7 +401,13 @@ fn remove(path: &Path) -> io::Result<()> {
 /// folder is opened from the one above without following a link, and the file must not exist yet: a link the user puts
 /// in the way, even while this runs, cannot lead a write of root's somewhere else.
 #[cfg(unix)]
-fn write_new(base: &Path, within: &[&str], name: &str, data: &[u8], mode: u32) -> io::Result<()> {
+pub(crate) fn write_new(
+    base: &Path,
+    within: &[&str],
+    name: &str,
+    data: &[u8],
+    mode: u32,
+) -> io::Result<()> {
     use std::io::Write;
     use std::os::fd::OwnedFd;
 
@@ -423,7 +446,13 @@ fn write_new(base: &Path, within: &[&str], name: &str, data: &[u8], mode: u32) -
 }
 
 #[cfg(not(unix))]
-fn write_new(base: &Path, within: &[&str], name: &str, data: &[u8], _mode: u32) -> io::Result<()> {
+pub(crate) fn write_new(
+    base: &Path,
+    within: &[&str],
+    name: &str,
+    data: &[u8],
+    _mode: u32,
+) -> io::Result<()> {
     use std::io::Write;
     let dir: PathBuf = std::iter::once(base.as_os_str())
         .chain(within.iter().map(|p| p.as_ref()))

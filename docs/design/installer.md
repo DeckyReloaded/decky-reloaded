@@ -100,7 +100,10 @@ uninstall window: [uninstall-and-broken.md](uninstall-and-broken.md). Files a pl
 
 ### Where a plugin came from
 
-`loader.json`, key `drl_plugin_origins`: `{name: {"artifact", "source", "version", "time"}}`, written after an install.
+Key `drl_plugin_origins`: `{name: {"artifact", "source", "version", "time", "sha256", "updates"}}`, written after an
+install. It decides where updates may come from, so it is kept where only root can change it: `trusted.json` in
+`/var/lib/decky-reloaded` (moved there once from `loader.json`; a loader run by hand without that folder keeps it in
+`loader.json`). `utilities/settings/get` reads it from there, `utilities/settings/set` refuses it.
 `source` is the list the panel found the plugin in, a new optional sixth argument of `install_plugin` and a field of
 the requests in `install_plugins`; null for a ZIP or URL. The panel reads it to
 keep a plugin with one source of updates: [sources.md](sources.md). Plugins installed earlier have no entry.

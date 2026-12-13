@@ -5,13 +5,14 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use drl_settings::Settings;
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::blocklist::ORIGINS;
 use crate::host_user;
 use crate::installed::{self, Plugin};
 use crate::installer;
@@ -121,6 +122,8 @@ pub struct Manager {
     state: Arc<Mutex<State>>,
     /// Held while loader.json is read and written.
     settings: Arc<Mutex<()>>,
+    /// Where what decides about root is kept, out of the user's reach: `/var/lib/decky-reloaded` once installed.
+    trusted: Arc<OnceLock<PathBuf>>,
     pub states: PluginStates,
     pub processes: Processes,
     pub safe_mode: SafeMode,
@@ -132,6 +135,7 @@ impl Manager {
             root,
             state: Arc::default(),
             settings: Arc::default(),
+            trusted: Arc::default(),
             states: PluginStates::default(),
             processes: Processes::default(),
             safe_mode: SafeMode::default(),
@@ -149,6 +153,45 @@ impl Manager {
                 None
             }
         }
+    }
+
+    /// Keeps the plugins' origins (where updates may come from) and a waiting backup in `dir`, which only root can
+    /// change; origins found in loader.json move there once.
+    pub fn keep_trusted_in(&self, dir: PathBuf) {
+        if self.trusted.set(dir).is_err() {
+            return;
+        }
+        let Some(Some(origins)) = self.settings(|s| s.get(ORIGINS).cloned()) else {
+            return;
+        };
+        let moved = self.trusted(|t| match t.get(ORIGINS) {
+            Some(_) => Ok(()),
+            None => t.set(ORIGINS, origins),
+        });
+        if let Some(Ok(())) = moved {
+            let _ = self.settings(|s| s.remove(ORIGINS));
+        }
+    }
+
+    /// Runs `f` on the loader's trusted settings, read fresh; without a trusted folder (tests, a loader run by hand)
+    /// they are in loader.json.
+    pub(crate) fn trusted<R>(&self, f: impl FnOnce(&mut Settings) -> R) -> Option<R> {
+        let Some(dir) = self.trusted.get() else {
+            return self.settings(f);
+        };
+        let _held = lock(&self.settings);
+        match Settings::open(dir, "trusted") {
+            Ok(mut settings) => Some(f(&mut settings)),
+            Err(e) => {
+                eprintln!("core: cannot open the trusted settings: {e}");
+                None
+            }
+        }
+    }
+
+    /// The folder of a backup waiting for the next start.
+    pub(crate) fn pending_dir(&self) -> PathBuf {
+        self.trusted.get().cloned().unwrap_or_else(|| self.home())
     }
 
     pub(crate) fn identity(&self) -> Option<Identity> {
@@ -830,4 +873,50 @@ pub(crate) fn settings_result<T>(result: Option<std::io::Result<T>>) -> Result<T
     result
         .unwrap_or_else(|| Err(std::io::Error::other("cannot open loader settings")))
         .map_err(RouteError::io)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn origins_move_out_of_the_users_settings_once() {
+        let root = std::env::temp_dir().join(format!("drl-trusted-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let trusted = root.join("var");
+        std::fs::create_dir_all(&trusted).unwrap();
+        let manager = Manager::new(root.clone());
+        let origins = json!({"P": {"updates": "https://example.com/p.json"}});
+        manager
+            .settings(|s| s.set(ORIGINS, origins.clone()))
+            .unwrap()
+            .unwrap();
+        // before: one file for all
+        assert_eq!(
+            manager.trusted(|t| t.get(ORIGINS).cloned()).unwrap(),
+            Some(origins.clone())
+        );
+
+        manager.keep_trusted_in(trusted.clone());
+        assert_eq!(manager.settings(|s| s.get(ORIGINS).cloned()).unwrap(), None);
+        assert_eq!(
+            manager.trusted(|t| t.get(ORIGINS).cloned()).unwrap(),
+            Some(origins.clone())
+        );
+        assert!(trusted.join("trusted.json").is_file());
+        assert_eq!(manager.pending_dir(), trusted);
+
+        // what the user writes into loader.json later is not taken
+        let theirs = json!({"P": {"updates": "https://evil.example/p.json"}});
+        manager
+            .settings(|s| s.set(ORIGINS, theirs))
+            .unwrap()
+            .unwrap();
+        Manager::new(root.clone()).keep_trusted_in(trusted.clone());
+        assert_eq!(
+            manager.trusted(|t| t.get(ORIGINS).cloned()).unwrap(),
+            Some(origins)
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

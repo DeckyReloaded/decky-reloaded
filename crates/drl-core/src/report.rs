@@ -54,10 +54,7 @@ pub(crate) fn save(
     }
     let prefix = kind.prefix();
     let path = logs.join(format!("{prefix}-{time}.txt"));
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)?;
+    let mut file = vec![];
     writeln!(file, "{text}\n\nSystem: {}\n\nPlugins:", system())?;
     for plugin in plugins.as_array().into_iter().flatten() {
         let text = |key: &str| plugin[key].as_str().unwrap_or("?").to_owned();
@@ -76,6 +73,13 @@ pub(crate) fn save(
         );
         file.write_all(hidden(&logs_text).as_bytes())?;
     }
+    // opened folder by folder without following a link, so a link put there meanwhile cannot lead the write elsewhere
+    let (home, name) = (
+        logs.parent().unwrap_or(logs),
+        path.file_name().unwrap_or_default(),
+    );
+    let within: &[&str] = &[&logs.file_name().unwrap_or_default().to_string_lossy()];
+    crate::backup::write_new(home, within, &name.to_string_lossy(), &file, 0o644)?;
 
     let names = fs::read_dir(logs)?.flatten().map(|entry| entry.file_name());
     let mut reports: Vec<String> = names

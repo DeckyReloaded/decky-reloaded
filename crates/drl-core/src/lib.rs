@@ -19,6 +19,7 @@ pub mod manager;
 mod memory;
 pub mod net;
 mod owners;
+mod peer;
 pub mod plugins;
 mod previous;
 mod refusals;
@@ -81,9 +82,10 @@ const IDLE: Duration = Duration::from_secs(75);
 /// Serves connections from `listener` until the task is dropped.
 pub async fn serve(listener: TcpListener, routes: routes::Routes) -> Infallible {
     let routes = Arc::new(routes);
+    let port = listener.local_addr().map_or(0, |a| a.port());
     loop {
-        let stream = match listener.accept().await {
-            Ok((stream, _)) => stream,
+        let (stream, peer) = match listener.accept().await {
+            Ok(accepted) => accepted,
             Err(e) => {
                 // e.g. too many open files, when a program leaves its connections open: no reason to stop the plugins
                 eprintln!("core: cannot accept a connection: {e}");
@@ -96,7 +98,8 @@ pub async fn serve(listener: TcpListener, routes: routes::Routes) -> Infallible 
         let _ = stream.set_nodelay(true);
         let routes = routes.clone();
         tokio::spawn(async move {
-            let service = service_fn(move |req| answer(routes.clone(), req));
+            let trusted = peer::may_have_token(peer, port);
+            let service = service_fn(move |req| answer(routes.clone(), req, trusted));
             // a timeout: nothing was asked on the connection for a while
             if let Err(e) = http1::Builder::new()
                 .timer(TokioTimer::new())
@@ -116,9 +119,15 @@ pub async fn serve(listener: TcpListener, routes: routes::Routes) -> Infallible 
 async fn answer(
     routes: Arc<routes::Routes>,
     req: Request<Incoming>,
+    trusted: bool,
 ) -> Result<Response<Body>, Infallible> {
     if !is_local(req.headers().get(header::HOST)) {
         return Ok(plain(StatusCode::FORBIDDEN, "Forbidden"));
+    }
+    if !trusted {
+        // the plugins' files, as anyone may have them in Decky; nothing that takes or gives the token
+        let files = files::answer(&routes, &req).await;
+        return Ok(files.unwrap_or_else(|| plain(StatusCode::FORBIDDEN, "Forbidden")));
     }
     if req.uri().path() == "/ws" && req.headers().contains_key(header::UPGRADE) {
         if !routes.may_connect(req.uri().query()) {

@@ -217,6 +217,9 @@ fn skeleton(
     };
     let broken = |e: String| Refusal("broken", format!("the ZIP file is damaged: {e}"));
     let mut archive = zip::ZipArchive::new(zip).map_err(not_zip)?;
+    if archive.len() > crate::installer::MOST_ENTRIES {
+        return Err(broken("it has too many files".into()));
+    }
     let mut programs = BTreeSet::new();
     for i in 0..archive.len() {
         let entry = archive.by_index(i).map_err(|e| broken(e.to_string()))?;

@@ -86,6 +86,12 @@ impl Settings {
         self.commit()
     }
 
+    /// Removes one key and writes the file.
+    pub fn remove(&mut self, key: &str) -> io::Result<()> {
+        self.values.shift_remove(key);
+        self.commit()
+    }
+
     /// Writes the file through a temporary file, so a crash never leaves it half written.
     pub fn commit(&mut self) -> io::Result<()> {
         if self.broken && self.path.exists() {

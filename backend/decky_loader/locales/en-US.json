@@ -423,7 +423,7 @@
     },
     "RemoteDebugging": {
         "remote_cef": {
-            "desc": "Allow unauthenticated access to the CEF debugger to anyone in your network",
+            "desc": "Allow unauthenticated access to the CEF debugger to anyone in your network. Anyone there can then take over this device: turn it on only on a network you trust, and off when done.",
             "label": "Allow Remote CEF Debugging"
         }
     },
@@ -442,7 +442,7 @@
             "restarting": "Restarting…"
         },
         "react_devtools": {
-            "desc": "Enables connection to a computer running React DevTools. Changing this setting will reload Steam. Set the IP address before enabling.",
+            "desc": "Enables connection to a computer running React DevTools. Changing this setting will reload Steam. Set the IP address before enabling. The connection is not encrypted: anyone on the network can take over this device while it is on.",
             "ip_label": "IP",
             "label": "Enable React DevTools"
         },

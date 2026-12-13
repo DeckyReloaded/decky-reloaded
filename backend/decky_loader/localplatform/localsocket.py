@@ -1,4 +1,4 @@
-import asyncio, time
+import asyncio, secrets
 from typing import Any, Callable, Coroutine
 
 BUFFER_LIMIT = 2 ** 20  # 1 MiB
@@ -11,7 +11,8 @@ class UnixSocket:
         It's return value gets used, if not None, to write data to the socket.
         Method should be async
         '''
-        self.socket_addr = f"/tmp/plugin_socket_{time.time()}"
+        # unguessable: another user could otherwise take the name first and get the plugin's calls
+        self.socket_addr = f"/tmp/plugin_socket_{secrets.token_hex(16)}"
         self.on_new_message = None
         self.socket = None
         self.reader = None

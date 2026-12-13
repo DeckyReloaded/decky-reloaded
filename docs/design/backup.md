@@ -27,7 +27,8 @@ the format number, and every folder and file name in `files` must be one plain p
 folder starting with `.`); hex must be whole bytes. The panel then shows its time and plugins, which of them are
 missing here, and which of those it cannot install because their origin is not known.
 
-Agreeing writes the backup to `~/homebrew/.drl-restore.json` and restarts DeckyReloaded. At the next start, before any
+Agreeing writes the backup to `.drl-restore.json` in `/var/lib/decky-reloaded` (root's, 0600: the user cannot put one
+there that is restored without asking) and restarts DeckyReloaded. At the next start, before any
 plugin runs (a running plugin could save its settings over the restored ones while it stops):
 
 1. The file is read and removed, so a backup that breaks something is tried once.
@@ -43,5 +44,6 @@ Once the panel is up, it clears `drl_restore_missing` and opens one install wind
 "Update all" does; the others are listed in a notification to install by hand. Their settings are already in place, so
 they start with them.
 
-A backup holds nothing the user could not do in the panel: the settings folders and `loader.json` are theirs, and every
-install still goes through the install window.
+A backup holds nothing the user could not do in the panel: the settings folders and `loader.json` are theirs, the
+origins come back only for plugins that are not installed (and those go through the install window), and every install
+still goes through the install window.

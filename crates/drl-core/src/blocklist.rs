@@ -220,7 +220,7 @@ impl Blocklist {
         if lock(&self.entries).is_empty() {
             return None;
         }
-        let origin = self.manager.settings(|s| object(s, ORIGINS).remove(name));
+        let origin = self.manager.trusted(|s| object(s, ORIGINS).remove(name));
         let origin = origin.flatten().unwrap_or_default();
         self.find(&Known {
             name,

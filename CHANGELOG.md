@@ -87,6 +87,12 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🔧 Changed
 
+- Only this device's root, DeckyReloaded itself and the Steam user get DeckyReloaded's token; other users, system
+  services and the network get none, also with `SERVER_HOST` changed.
+- A plugin downloaded over plain `http://` from another device needs its SHA-256, or it is not installed.
+- A plugin's update that wants root needs the install window: the plugin cannot confirm it for itself.
+- Remote CEF debugging and React DevTools say that anyone on the network can take over the device while they are on.
+- Plugins' ZIP files unpack to at most 100,000 files and 4 GiB.
 - Default plugin sources are DeckyHub and Decky Extended; Decky Loader's store is on the list, turned off. DeckyReloaded keeps no
   plugin list of its own any more, and drops it from the sources of those who had it.
 - Installing a plugin no longer holds its whole ZIP in memory: a 50 MB plugin used to raise the loader's memory by 52 MB. The
@@ -136,6 +142,10 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🐛 Fixed
 
+- Security: a link the user put in `~/homebrew/data`, `settings` or `logs` could make DeckyReloaded create a folder anywhere
+  and hand it to the user; where updates of a plugin may come from, and a backup waiting to be restored, could be changed
+  by any program of the user's; plugins' sockets had guessable names; plugins without root kept root's groups. See
+  `docs/security.md`.
 - Plugins read `DECKY_VERSION` as `v3.3.1`, the Decky Loader whose plugins DeckyReloaded runs. They read DeckyReloaded's own
   1.x before, which looked like a very old Decky to plugins that check it.
 - A plugin's backend starts in `~/homebrew/services`, as on Decky Loader, so files it names without a folder land where they did.

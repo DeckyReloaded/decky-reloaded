@@ -62,17 +62,28 @@ impl Request {
             Some(value) => value.as_str().map(str::to_owned),
         };
         let artifact = text(artifact, "")?;
-        if !artifact.starts_with("file://") && Url::parse(&artifact).is_none() {
-            return None;
+        let hash = match hash {
+            Some(Value::Null | Value::Bool(false)) => String::new(),
+            hash => text(hash, "")?,
+        };
+        if !artifact.starts_with("file://") {
+            let url = Url::parse(&artifact)?;
+            // anyone on the way could change a plugin sent in the clear; on this device itself no one can
+            let here = url.host == "localhost"
+                || (url
+                    .host
+                    .trim_matches(['[', ']'])
+                    .parse::<std::net::IpAddr>())
+                .is_ok_and(|ip| ip.is_loopback());
+            if !url.tls && !here && hash.is_empty() {
+                return None;
+            }
         }
         Some(Self {
             artifact,
             name: text(name, "No name")?,
             version: text(version, "dev")?,
-            hash: match hash {
-                Some(Value::Null | Value::Bool(false)) => String::new(),
-                hash => text(hash, "")?,
-            },
+            hash,
             source: source.filter(|s| s.is_string()).cloned().into(),
         })
     }
@@ -483,7 +494,7 @@ impl Installer {
     /// Where the loader may look for updates of the plugin in `dir`, besides the lists: what it declared when the user agreed
     /// to install it. One without an origin was there before this loader, so what it declares counts.
     fn agreed_updates(&self, name: &str, dir: &Path) -> Option<String> {
-        let origin = self.manager.settings(|s| object(s, ORIGINS).remove(name));
+        let origin = self.manager.trusted(|s| object(s, ORIGINS).remove(name));
         match origin.flatten() {
             Some(origin) => origin["updates"].as_str().map(str::to_owned),
             None => declared(dir).ok()?.updates,
@@ -676,7 +687,15 @@ impl Installer {
             .and_then(|old| installed::read(&plugins, old).ok());
         let origin = self
             .manager
-            .settings(|s| object(s, ORIGINS).get(&plugin.name).cloned());
+            .trusted(|s| object(s, ORIGINS).get(&plugin.name).cloned());
+        // root only with the user's yes in the window, never because the plugin confirmed its own update
+        let rooted = |flags: &Value| owners::has_flag(flags, "root");
+        if !agreed && rooted(&plugin.flags) && before.as_ref().is_some_and(|b| !rooted(&b.flags)) {
+            return Err(format!(
+                "{} {} wants to run as root: install it from the loader's window",
+                plugin.name, plugin.version
+            ));
+        }
         let updates = match (agreed, &old) {
             (true, _) => declared(&stage.new_dir().join(&plugin.folder))?.updates,
             (false, Some(old)) => self.agreed_updates(&plugin.name, &plugins.join(old)),
@@ -719,7 +738,7 @@ impl Installer {
                 eprintln!("core: the old version of {} is not kept: {e}", plugin.name);
             }
         }
-        let written = self.manager.settings(|s| {
+        let written = self.manager.settings(|s| -> io::Result<()> {
             let mut skipped = object(s, SKIPPED);
             if skipped.shift_remove(&plugin.name).is_some() {
                 s.set(SKIPPED, skipped.into())?;
@@ -731,6 +750,12 @@ impl Installer {
                     s.set("pluginOrder", order.into())?;
                 }
             }
+            Ok(())
+        });
+        if let Some(Err(e)) = written {
+            eprintln!("core: cannot write the settings of {}: {e}", plugin.name);
+        }
+        let written = self.manager.trusted(|s| {
             let mut origins = object(s, ORIGINS);
             let time = SystemTime::now().duration_since(UNIX_EPOCH);
             let before = origins.get(&plugin.name);
@@ -860,12 +885,17 @@ impl Installer {
             eprintln!("core: the settings of {name} from before are not back: {e}");
         }
         let version = about["version"].as_str().unwrap_or_default().to_owned();
-        let written = self.manager.settings(|s| {
-            if about["origin"].is_object() {
+        if about["origin"].is_object() {
+            let written = self.manager.trusted(|s| {
                 let mut origins = object(s, ORIGINS);
                 origins.insert(name.to_owned(), about["origin"].clone());
-                s.set(ORIGINS, origins.into())?;
+                s.set(ORIGINS, origins.into())
+            });
+            if let Some(Err(e)) = written {
+                eprintln!("core: cannot write the origin of {name}: {e}");
             }
+        }
+        let written = self.manager.settings(|s| {
             let mut skipped = object(s, SKIPPED);
             skipped.insert(name.to_owned(), about["replaced_by"].clone());
             s.set(SKIPPED, skipped.into())
@@ -910,7 +940,7 @@ impl Installer {
                     s.set(key, list.into())?;
                 }
             }
-            for key in [ORIGINS, TURNED_OFF, SKIPPED] {
+            for key in [TURNED_OFF, SKIPPED] {
                 let mut plugins = object(s, key);
                 if plugins.shift_remove(name).is_some() {
                     s.set(key, plugins.into())?;
@@ -920,6 +950,16 @@ impl Installer {
         });
         if let Some(Err(e)) = written {
             eprintln!("core: cannot write the settings of {name}: {e}");
+        }
+        let forgotten = self.manager.trusted(|s| {
+            let mut origins = object(s, ORIGINS);
+            match origins.shift_remove(name) {
+                Some(_) => s.set(ORIGINS, origins.into()),
+                None => Ok(()),
+            }
+        });
+        if let Some(Err(e)) = forgotten {
+            eprintln!("core: cannot forget the origin of {name}: {e}");
         }
         previous::forget(&self.manager.home(), name);
         let home = self.manager.home();
@@ -1199,11 +1239,24 @@ pub(crate) fn unpack(zip: &[u8], dir: &Path) -> io::Result<()> {
     unpack_from(io::Cursor::new(zip), dir)
 }
 
+/// Most files and bytes one plugin's ZIP may unpack to: far above any real plugin, below filling the disk as root.
+pub(crate) const MOST_ENTRIES: usize = 100_000;
+const MOST_BYTES: u64 = 4 << 30;
+
 /// Unpacks every entry the way Python's `ZipFile.extractall` does: a link becomes a small text file, a backslash is
 /// part of the name, and `..` and absolute paths cannot lead out of `dir`.
 fn unpack_from(zip: impl io::Read + io::Seek, dir: &Path) -> io::Result<()> {
+    unpack_at_most(zip, dir, MOST_BYTES)
+}
+
+fn unpack_at_most(zip: impl io::Read + io::Seek, dir: &Path, most: u64) -> io::Result<()> {
+    use io::Read as _;
     let mut archive = zip::ZipArchive::new(zip)
         .map_err(|e| io::Error::other(format!("this is not a ZIP file, or it is damaged ({e})")))?;
+    if archive.len() > MOST_ENTRIES {
+        return Err(io::Error::other("the ZIP file has too many files"));
+    }
+    let mut left = most;
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i)?;
         let name = entry.name()?.into_owned();
@@ -1219,7 +1272,10 @@ fn unpack_from(zip: impl io::Read + io::Seek, dir: &Path) -> io::Result<()> {
             fs::create_dir_all(parent).map_err(context)?;
         }
         let mut file = fs::File::create(&path).map_err(context)?;
-        io::copy(&mut entry, &mut file).map_err(context)?;
+        let copied = io::copy(&mut (&mut entry).take(left + 1), &mut file).map_err(context)?;
+        left = left
+            .checked_sub(copied)
+            .ok_or_else(|| io::Error::other("the ZIP file unpacks to too much"))?;
     }
     Ok(())
 }
@@ -1387,6 +1443,34 @@ mod tests {
         }
         found.sort();
         found
+    }
+
+    #[test]
+    fn a_zip_unpacks_to_so_much_at_most() {
+        let mut zip = zip::ZipWriter::new(io::Cursor::new(vec![]));
+        zip.start_file("p/big", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(&[0; 100]).unwrap();
+        let zip = zip.finish().unwrap().into_inner();
+        let dir = std::env::temp_dir().join(format!("drl-most-{}", std::process::id()));
+        assert!(unpack_at_most(io::Cursor::new(&zip), &dir, 99).is_err());
+        assert!(unpack_at_most(io::Cursor::new(&zip), &dir, 100).is_ok());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_plugin_sent_in_the_clear_needs_its_sha256() {
+        let asked = |artifact: &str, hash: &str| {
+            let (a, h) = (json!(artifact), json!(hash));
+            Request::new([Some(&a), None, None, Some(&h), None]).is_some()
+        };
+        assert!(!asked("http://example.com/p.zip", ""));
+        assert!(asked("http://example.com/p.zip", "ab12"));
+        assert!(asked("https://example.com/p.zip", ""));
+        assert!(asked("http://127.0.0.1:8765/p.zip", ""));
+        assert!(asked("http://localhost/p.zip", ""));
+        assert!(asked("http://[::1]:8765/p.zip", ""));
+        assert!(asked("file:///home/deck/p.zip", ""));
     }
 
     fn request(name: &str, version: &str) -> Request {

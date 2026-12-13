@@ -100,29 +100,76 @@ pub(crate) fn has_flag(flags: &serde_json::Value, flag: &str) -> bool {
     }
 }
 
-/// Makes the folder, also where a link points to, and gives it to the user, with everything in it when `all`.
+/// Makes the folder, also where a link points to, and gives it to the user, with everything in it when `all`. Out of
+/// the loader's folder a missing one is made with the user's rights, so a link cannot make root put a folder where the
+/// user could not.
 fn folder_of_user(home: &Path, path: &Path, all: bool) -> io::Result<()> {
     let real = fs::canonicalize(path)
         .or_else(|_| fs::read_link(path).map(|to| path.parent().unwrap_or(path).join(to)))
         .unwrap_or_else(|_| path.to_owned());
     let context = |e| io::Error::other(format!("{}: {e}", path.display()));
-    let new = !real.exists();
+    #[cfg(unix)]
+    if is_root() && !real.exists() && !in_loader_folder(home, &real) {
+        if let Err(e) = make_as_user(&real) {
+            eprintln!("core: cannot make {} as the user: {e}", real.display());
+        }
+        return Ok(());
+    }
     fs::create_dir_all(&real).map_err(context)?;
     #[cfg(unix)]
     if is_root()
-        && let Err(e) = give_folder(home, &real, new, all)
+        && let Err(e) = give_folder(home, &real, all)
     {
         eprintln!("core: cannot set the owners in {}: {e}", real.display());
     }
     #[cfg(not(unix))]
-    let _ = (home, new, all);
+    let _ = (home, all);
     Ok(())
 }
 
-/// The user can put a link to any folder in place of one in `data`, so a folder of root's is only given away when it is
-/// in the loader's own folder and not a plugin's, or `new`: made for this.
+/// In `home` and not in its `plugins`, where the path really leads; for a missing path, where its first existing
+/// folder does.
 #[cfg(unix)]
-fn give_folder(home: &Path, real: &Path, new: bool, all: bool) -> io::Result<()> {
+fn in_loader_folder(home: &Path, path: &Path) -> bool {
+    let Ok(home) = fs::canonicalize(home) else {
+        return false;
+    };
+    let place = path
+        .ancestors()
+        .find_map(|up| Some(fs::canonicalize(up).ok()?.join(path.strip_prefix(up).ok()?)));
+    place.is_some_and(|place| ours(&home, &place))
+}
+
+#[cfg(unix)]
+fn ours(home: &Path, place: &Path) -> bool {
+    place.starts_with(home) && !place.starts_with(home.join("plugins"))
+}
+
+#[cfg(unix)]
+fn make_as_user(path: &Path) -> io::Result<()> {
+    let (uid, gid) =
+        crate::host_user::ids().ok_or_else(|| io::Error::other("the Steam user is unknown"))?;
+    let output = std::process::Command::new("setpriv")
+        .args([
+            format!("--reuid={uid}"),
+            format!("--regid={gid}"),
+            "--init-groups".into(),
+        ])
+        .args(["--", "mkdir", "-p", "--"])
+        .arg(path)
+        .output()?;
+    match output.status.success() {
+        true => Ok(()),
+        false => Err(io::Error::other(
+            String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        )),
+    }
+}
+
+/// The user can put a link to any folder in place of one in `data`, so a folder is only given away when it is the
+/// user's already or in the loader's own folder and not a plugin's.
+#[cfg(unix)]
+fn give_folder(home: &Path, real: &Path, all: bool) -> io::Result<()> {
     use nix::dir::Dir;
     use nix::fcntl::OFlag;
     use nix::sys::stat::{Mode, fstat};
@@ -131,13 +178,13 @@ fn give_folder(home: &Path, real: &Path, new: bool, all: bool) -> io::Result<()>
     let (uid, gid) = user()?;
     let flags = OFlag::O_DIRECTORY | OFlag::O_CLOEXEC;
     let mut folder = Dir::open(real, flags, Mode::empty())?;
-    if fstat(&folder)?.st_uid == 0 {
+    if Some(fstat(&folder)?.st_uid) != uid {
         // where it really is: the path may lead elsewhere by now
         let place = fs::read_link(format!("/proc/self/fd/{}", folder.as_raw_fd()))?;
-        let home = fs::canonicalize(home)?;
-        let ours = place.starts_with(&home) && !place.starts_with(home.join("plugins"));
-        if !ours && !(new && place == real) {
-            return Err(io::Error::other("it belongs to root, left as it is"));
+        if !ours(&fs::canonicalize(home)?, &place) {
+            return Err(io::Error::other(
+                "it belongs to someone else, left as it is",
+            ));
         }
     }
     std::os::unix::fs::fchown(&folder, uid, gid)?;
@@ -271,6 +318,12 @@ mod tests {
         fs::rename(home.join("logs-rooted"), home.join("logs/rooted")).unwrap();
         fs::create_dir_all(home.join("settings")).unwrap();
         symlink(plugins.join("rooted"), home.join("settings/plain")).unwrap();
+        // a link to a missing folder where only root may make one, and one to someone else's folder
+        symlink(elsewhere.join("made"), home.join("settings/rooted")).unwrap();
+        let other = home.with_extension("other");
+        fs::create_dir_all(&other).unwrap();
+        chown(&other, Some(65534), Some(65534)).unwrap();
+        symlink(&other, home.join("logs/plain")).unwrap();
 
         plugins_folder(&plugins).unwrap();
         prepare(&plugins, "plain", &home).unwrap();
@@ -285,20 +338,17 @@ mod tests {
             assert_eq!(state(&plugin.join("link")).0, owner);
         }
         assert_eq!(state(&outside), (0, 0o600));
-        for path in [
-            "data",
-            "settings",
-            "logs/plain",
-            "settings/rooted",
-            "data/plain/deep/file",
-        ] {
+        for path in ["data", "settings", "data/plain/deep/file"] {
             assert_eq!(state(&home.join(path)).0, user, "{path}");
         }
         assert_eq!(state(&home.join("data/plain/deep/link")).0, user);
         assert_eq!(state(&home.join("card")).0, user);
         assert_eq!(state(&elsewhere).0, 0);
         assert_eq!(state(&elsewhere.join("file")), (0, 0o600));
+        assert!(!elsewhere.join("made").exists());
+        assert_eq!(state(&other).0, 65534);
         let _ = fs::remove_dir_all(&home);
         let _ = fs::remove_dir_all(&elsewhere);
+        let _ = fs::remove_dir_all(&other);
     }
 }

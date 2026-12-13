@@ -30,7 +30,7 @@ pub const MAX_REDIRECTS: usize = 10;
 /// An address, normalized like aiohttp's `yarl` does it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Url {
-    tls: bool,
+    pub(crate) tls: bool,
     pub host: String,
     port: u16,
     /// Path and query.

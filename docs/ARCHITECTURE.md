@@ -27,7 +27,9 @@ systemd (decky-reloaded.service, root)
   loader over `ws://127.0.0.1:1337/ws` (protocol in CONTRACT.md §3.2).
 - `drl-core` starts the host it was packed with; `drl-core -- python3.14 backend/drl_host.py` starts another one (tests).
 
-**Who may ask the loader.** Every program on the device may: `/auth/token` gives the token to all, as in Decky, and plugins count on it. Web
+**Who may ask the loader.** Programs of root, of the loader's own user and of the Steam user may: `/auth/token` gives them the
+token, as Decky gives it to all, and plugins count on it. Other users, system services and the network get only the plugins'
+files (`peer.rs`: the owner of the connecting socket in `/proc/net/tcp`; [security.md](security.md)). Web
 pages may not: other origins cannot read the answers, and a request whose `Host` is neither an address nor `localhost` is refused
 (`is_local` in `lib.rs`), so a page cannot get around that with a name of its own (DNS rebinding).
 

@@ -249,6 +249,7 @@ impl Routes {
         if let Some(place) = &place {
             let safe_mode = &self.manager.safe_mode;
             safe_mode.allow(place.dir.clone(), place.on_trial());
+            self.manager.keep_trusted_in(place.dir.clone());
         }
         self.updater = Updater::new(self.manager.clone(), place);
         self
@@ -306,7 +307,18 @@ impl Routes {
 
             ("utilities/settings/get", [Value::String(key), default]) => {
                 let found = |s: &mut Settings| Ok(s.get(key).unwrap_or(default).clone());
-                Some(settings_result(self.manager.settings(found)))
+                match key == crate::blocklist::ORIGINS {
+                    true => Some(settings_result(self.manager.trusted(found))),
+                    false => Some(settings_result(self.manager.settings(found))),
+                }
+            }
+            // where updates may come from: only the core writes it, when the user agrees in its window
+            ("utilities/settings/set", [Value::String(key), _])
+                if key == crate::blocklist::ORIGINS =>
+            {
+                Some(Err(RouteError::io(std::io::Error::other(
+                    "the core keeps this one",
+                ))))
             }
             ("utilities/settings/set", [Value::String(key), value]) => {
                 let written = self.manager.settings(|s| s.set(key, value.clone()));

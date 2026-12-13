@@ -224,8 +224,8 @@ fn respond(wanted: &Wanted, method: &Method, headers: &HeaderMap) -> Option<Resp
     Some(response)
 }
 
-/// A link may lead out of the folder, but not to what only root may read: `data` is the user's, and these files are
-/// sent to everyone on this device.
+/// A link may lead out of the folder, but only to what everyone may read or the Steam user's own files: `data` is the
+/// user's, and these files are sent to everyone on this device.
 fn open(folder: &Path, path: &Path) -> std::io::Result<File> {
     let file = File::open(path)?;
     #[cfg(target_os = "linux")]
@@ -233,7 +233,8 @@ fn open(folder: &Path, path: &Path) -> std::io::Result<File> {
         use std::os::fd::AsRawFd;
         use std::os::unix::fs::MetadataExt;
         let meta = file.metadata()?;
-        if meta.uid() == 0 && meta.mode() & 0o004 == 0 {
+        let users = crate::host_user::ids().is_some_and(|(uid, _)| uid == meta.uid());
+        if meta.mode() & 0o004 == 0 && !users {
             let real = fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd()))?;
             if !real.starts_with(fs::canonicalize(folder)?) {
                 return Err(ErrorKind::PermissionDenied.into());

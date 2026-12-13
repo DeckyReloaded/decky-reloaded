@@ -1500,6 +1500,19 @@ async fn a_python_plugin_names_its_own_update_source_and_nothing_else() {
 }
 
 #[tokio::test]
+async fn a_plugin_cannot_make_its_own_update_root() {
+    let core = Core::with_plugins("no-silent-root", &["Kept"]).await;
+    let mut page = core.frontend().await;
+    let rooted = r#", "flags": ["root"]"#;
+    let zip = zip_with(&core.dir, "Kept", "kept", "2.0", rooted);
+    let (_, answer) = page.install(10, json!([zip, "Kept", "2.0", "", 2])).await;
+    let message = answer["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("wants to run as root"), "{answer}");
+    let plugin = std::fs::read_to_string(core.dir.join("plugins/kept/plugin.json")).unwrap();
+    assert!(!plugin.contains("root"), "{plugin}");
+}
+
+#[tokio::test]
 async fn goes_back_to_the_kept_version_with_its_settings() {
     let core = Core::with_plugins("go-back", &["Kept"]).await;
     let mut page = core.frontend().await;

@@ -1,4 +1,5 @@
 import sys
+import os
 from os import path, environ, execv
 from importlib.util import module_from_spec, spec_from_file_location
 from json import dumps, loads
@@ -54,6 +55,8 @@ class SandboxedPlugin:
 
     def _become_plugin(self) -> None:
         """The plugin's user and the environment Decky gives plugins."""
+        if ON_LINUX and os.getuid() == 0 and "root" not in self.flags:
+            os.setgroups([])  # none of root's groups for a plugin that runs as the user
         setgid(UserType.EFFECTIVE_USER if "root" in self.flags else UserType.HOST_USER)
         setuid(UserType.EFFECTIVE_USER if "root" in self.flags else UserType.HOST_USER)
         # export a bunch of environment variables to help plugin developers

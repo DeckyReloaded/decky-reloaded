@@ -20,6 +20,8 @@ All notable changes to DeckyReloaded, newest first.
   DeckyReloaded they need, and their files outside `~/homebrew`, which uninstalling deletes with their data. Python plugins
   get exactly Decky Loader's API. A plugin with no program for the device's processor, or one that needs a newer
   DeckyReloaded, is refused in the install window.
+- For authors of such plugins: the `drl-plugin` library (MIT or Apache-2.0) with the `main.py` that runs the backend on Decky
+  Loader, an example plugin, `scripts/build-rust-plugin.sh` (both processors, no C compiler) and a guide in `docs/plugins/rust.md`.
 - Backup and restore in General: DeckyReloaded's settings, the plugins with where they came from, and their settings in one
   file in `~/drl-backups`. Restoring restarts DeckyReloaded and then installs the plugins that are missing.
 - Back to the previous version of a plugin: after an update the old version and its settings are kept, and the plugin's

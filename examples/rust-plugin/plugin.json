@@ -1,0 +1,10 @@
+{
+  "name": "DRL Example Rust",
+  "author": "DeckyReloaded",
+  "flags": [],
+  "api_version": 1,
+  "decky_reloaded": {
+    "backend": { "x86_64": "bin/backend-x86_64", "aarch64": "bin/backend-aarch64" },
+    "protocol": 1
+  }
+}

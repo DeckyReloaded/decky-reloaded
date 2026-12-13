@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "examples/rust-plugin", "tests/compat/rust-backend"]
 
 [workspace.package]
 edition = "2024"

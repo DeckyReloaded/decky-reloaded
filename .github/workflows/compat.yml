@@ -51,7 +51,7 @@ jobs:
       - name: Build the Rust core
         run: |
           rustup target add x86_64-unknown-linux-musl
-          cargo build --locked --release -p drl-core --target x86_64-unknown-linux-musl
+          cargo build --locked --release -p drl-core -p compat-rust-backend --target x86_64-unknown-linux-musl
       - name: Run against the baseline
         env:
           MODE: ${{ matrix.mode }}

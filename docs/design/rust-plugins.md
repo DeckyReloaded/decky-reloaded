@@ -1,7 +1,9 @@
 # Plugins with a backend in Rust
 
-Status: design accepted 2026-12-13, stage 2d. Done: the loader's side (reading, checking, running, events, restart; Python
-plugins back to Decky's API). Not yet: the `drl-plugin` library, the `main.py` shim, the template, tests on devices.
+Status: stage 2d. Done: the loader's side (reading, checking, running, events, restart; Python plugins back to Decky's
+API), the `drl-plugin` library with its `main.py` shim (`crates/drl-plugin`), the example (`examples/rust-plugin`), the
+build script, the contract test on both loaders, a run on the Legion. Not yet: the Odin (aarch64), a template repository,
+the store's Docker build. For authors: [plugins/rust.md](../plugins/rust.md).
 
 ## The split
 
@@ -60,15 +62,18 @@ Decky ignores the `decky_reloaded` block and imports `main.py`. The shim:
 - starts the binary for `platform.machine()` with the environment Decky gave it (Decky sets `DECKY_*` in the plugin's process,
   so the child inherits them, `root` included);
 - relays calls (`Plugin.__getattr__` for every name not starting with `_`) and events (`decky.emit`);
-- on `_unload`: SIGTERM, waits up to 4 s; on `_uninstall`: asks the binary to run its uninstall step;
+- on `_unload` and `_uninstall`: sends `{"lifecycle": "unload"}` or `"uninstall"` and waits for the step, up to 4 s (Decky
+  kills after 5). The program ends when the shim's process does: its connection closes;
+- starts the program again when it exits with 75 (`restart()`), as DeckyReloaded does; any other exit is logged and later
+  calls fail;
 - patches Decky's socket reader to wait at EOF instead of spinning (SteamDeckHomebrew/decky-loader#975, open), else
   `_unload` and `_uninstall` never run before Decky's SIGKILL;
-- **(to check in step 4)** whether Decky ever writes a new version over the folder of a running plugin (a local ZIP whose name
-  differs from the plugin's, decky-loader#993); Linux refuses to overwrite a running executable, so then the shim runs a copy
-  of the binary from `DECKY_PLUGIN_RUNTIME_DIR`.
+- runs the packed program itself. Not checked yet: whether Decky ever writes a new version over the folder of a running
+  plugin (a local ZIP whose name differs from the plugin's, decky-loader#993); Linux refuses to overwrite a running
+  executable, so then the shim would run a copy from `DECKY_PLUGIN_RUNTIME_DIR`.
 
-Proven already: `tests/compat/plugins/compat-native` is such a shim and passes the contract test on unmodified Decky
-`374ac9b` in CI, as user and as root. Cost on Decky: one Python plugin process more (a simple one took 28 to 29 MiB PSS on
+Proven: `tests/compat/plugins/compat-rust` (a backend built with this library, and this shim) gives the same answers,
+events and steps on unmodified Decky `374ac9b` and on DeckyReloaded in the contract test. Cost on Decky: one Python plugin process more (a simple one took 28 to 29 MiB PSS on
 Decky 3.3.1, Legion, 2026-12-09) next to the binary, so on Decky a Rust plugin costs about what a Python one does. On
 DeckyReloaded the shim costs nothing.
 
@@ -86,6 +91,7 @@ One JSON object per line on the Unix socket the binary serves. The base is Decky
 | out | `{"type": 2, "event", "args"}` | none: an event for the panel |
 | in | `{"uninstall": true}`, maybe with `"confirm": true` | `{}` with `confirm`; the next stop runs the uninstall step after the unload step |
 | in, DeckyReloaded only | `{"drl_event", "args"}` | `{}` once handled |
+| in, the shim only | `{"lifecycle": "unload" \| "uninstall", "id"}` | a reply to `id` once the step ran |
 
 - Legacy calls (`api_version` 0, named arguments) are refused: Rust plugins start at `api_version` 1.
 - `DRL_PLUGIN_PROTOCOL` is the version the loader speaks. Additions only; a binary ignores lines it does not know, the
@@ -105,9 +111,9 @@ The crate `drl-plugin`, from the measurement's prototype of the same name rewrit
 - settings saved without data loss (temporary file and rename), in the JSON `SettingsManager` writes, so a plugin
   rewritten from Python keeps its users' settings;
 - the extras in the next section, each with `available()`;
-- a tester that drives a backend without a device (the measurement's `smoke.py`, rewritten in Rust).
+- `Plugin::call`, which runs a method without a loader, for the plugin's own tests.
 
-It does not: talk to Steam, give a panel library, pick an async runtime other than Tokio's current-thread one, or offer
+It does not: talk to Steam, give a panel library, run on more than one thread (so handlers need not be `Send`), or offer
 anything for Python.
 
 ## Extras (all accepted 2026-12-13)
@@ -129,8 +135,10 @@ every plugin).
 
 ## Tools for authors
 
-- A template repository: crate + panel from Decky's template + `main.py` shim + CI that builds both CPUs.
-- One command builds `x86_64` and `aarch64` musl with `rust-lld`, no C compiler, and the ZIP in the store's layout.
+- `examples/rust-plugin`: what a plugin starts from. A template repository of its own (crate + panel from Decky's template +
+  shim + CI) comes when the repositories are public.
+- `scripts/build-rust-plugin.sh` builds `x86_64` and `aarch64` musl with `rust-lld`, no C compiler, and the ZIP in the
+  store's layout (about 1 MB a program).
 - Decky's store builds plugins itself (`decky-plugin-database` CI, Decky CLI 0.0.7 on an x86_64 runner): `backend/Dockerfile`
   runs and whatever it writes to `/backend/out` becomes `bin/` in the ZIP, mode 755. No `--platform`, no CPU field in the
   store. Since our build needs no C compiler, the template's Dockerfile builds both CPUs in that one run and the shim picks
@@ -140,8 +148,8 @@ every plugin).
 
 ## Tests
 
-- The contract test gets a real Rust plugin (built in CI) instead of `compat-native`'s Python stand-in: on DeckyReloaded
-  natively, on unmodified Decky through the shim, user and root.
+- The contract test has a real Rust plugin (`compat-rust`, built in CI): on DeckyReloaded natively, on unmodified Decky
+  through the shim, user and root. Done.
 - Core and installer tests: the `backend` field, ELF and CPU checks, the missing-binary message.
 - Legion (x86_64) and Odin (aarch64) with the example plugin: install, call, event, update, go back, uninstall.
 - Measured before and after on the Legion: start, the loader's PSS, calls.

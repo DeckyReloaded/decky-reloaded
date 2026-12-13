@@ -84,6 +84,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "compat-rust-backend"
+version = "0.1.0"
+dependencies = [
+ "drl-plugin",
+]
+
+[[package]]
 name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -173,6 +180,22 @@ dependencies = [
  "tokio-tungstenite",
  "webpki-roots",
  "zip",
+]
+
+[[package]]
+name = "drl-example-plugin"
+version = "0.1.0"
+dependencies = [
+ "drl-plugin",
+]
+
+[[package]]
+name = "drl-plugin"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

@@ -1,0 +1,13 @@
+[package]
+name = "compat-rust-backend"
+version = "0.1.0"
+description = "The backend of the contract test's plugin in Rust (plugins/compat-rust)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+drl-plugin = { path = "../../../crates/drl-plugin" }
+
+[lints]
+workspace = true

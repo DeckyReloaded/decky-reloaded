@@ -28,6 +28,19 @@
     },
     {
       "args": [
+        {
+          "args": [
+            "hello",
+            "from Rust"
+          ],
+          "event": "rust_event",
+          "plugin": "DRL Compat Rust"
+        }
+      ],
+      "event": "loader/plugin_event"
+    },
+    {
+      "args": [
         "DRL Compat V1",
         "1.2.3",
         1,
@@ -773,6 +786,7 @@
       "compat-noversion",
       "compat-passive",
       "compat-root",
+      "compat-rust",
       "compat-v0",
       "extra"
     ],
@@ -1445,6 +1459,10 @@
       "main",
       "unload"
     ],
+    "compat-rust": [
+      "main",
+      "unload"
+    ],
     "compat-v0": [
       "main",
       "unload"
@@ -1492,6 +1510,7 @@
       "DRL Compat Native",
       "DRL Compat Passive",
       "DRL Compat Root",
+      "DRL Compat Rust",
       "DRL Compat V0"
     ],
     "store": 2,
@@ -2679,6 +2698,7 @@
     "compat-noversion",
     "compat-passive",
     "compat-root",
+    "compat-rust",
     "compat-v0",
     "extra"
   ],
@@ -2709,6 +2729,12 @@
     },
     {
       "disabled": false,
+      "load_type": 1,
+      "name": "DRL Compat Rust",
+      "version": "1.0.0"
+    },
+    {
+      "disabled": false,
       "load_type": 0,
       "name": "DRL Compat V0",
       "version": null
@@ -2725,6 +2751,7 @@
     "DRL Compat Native",
     "DRL Compat Passive",
     "DRL Compat Root",
+    "DRL Compat Rust",
     "DRL Compat V0"
   ],
   "root_probe": {
@@ -2785,6 +2812,33 @@
         14
       ],
       "start_method": "forkserver"
+    }
+  },
+  "rust_add": {
+    "result": 5
+  },
+  "rust_emit": {
+    "result": true
+  },
+  "rust_fail": {
+    "error": {
+      "error": null,
+      "message": "failed on purpose",
+      "name": "Exception"
+    }
+  },
+  "rust_missing": {
+    "error": {
+      "error": null,
+      "message": "'Plugin' object has no attribute 'nope'",
+      "name": "Exception"
+    }
+  },
+  "rust_private": {
+    "error": {
+      "error": null,
+      "message": "Plugin DRL Compat Rust (v1.0.0) tried to call private method _main",
+      "name": "RuntimeError"
     }
   },
   "settings_default": {
@@ -3472,6 +3526,7 @@
     "data/compat-native",
     "data/compat-passive",
     "data/compat-root",
+    "data/compat-rust",
     "data/compat-v0",
     "logs",
     "logs/compat-iife",
@@ -3479,6 +3534,7 @@
     "logs/compat-other",
     "logs/compat-passive",
     "logs/compat-root",
+    "logs/compat-rust",
     "logs/compat-v0",
     "logs/compat-v1",
     "logs/compat-zip",
@@ -3489,6 +3545,7 @@
     "settings/compat-other",
     "settings/compat-passive",
     "settings/compat-root",
+    "settings/compat-rust",
     "settings/compat-v0",
     "settings/compat-v1",
     "settings/compat-zip",

@@ -15,6 +15,7 @@ import argparse
 import asyncio
 import json
 import os
+import platform
 import pwd
 import re
 import shutil
@@ -37,11 +38,13 @@ import network  # noqa: E402
 import steam  # noqa: E402
 
 REPO = HERE.parents[1]
-V1, V0, ROOT, IIFE, PASSIVE, NOVER, NATIVE = (
+V1, V0, ROOT, IIFE, PASSIVE, NOVER, NATIVE, RUST = (
     "DRL Compat V1", "DRL Compat V0", "DRL Compat Root", "DRL Compat IIFE", "DRL Compat Passive",
-    "DRL Compat NoVersion", "DRL Compat Native",
+    "DRL Compat NoVersion", "DRL Compat Native", "DRL Compat Rust",
 )
-EXPECTED = [V1, V0, ROOT, IIFE, PASSIVE, NATIVE]
+EXPECTED = [V1, V0, ROOT, IIFE, PASSIVE, NATIVE, RUST]
+# built before the test: cargo build --release -p compat-rust-backend --target <cpu>-unknown-linux-musl
+RUST_BACKEND = REPO / "target" / f"{platform.machine()}-unknown-linux-musl" / "release" / "compat-rust-backend"
 
 
 class Client:
@@ -95,6 +98,11 @@ def host_user() -> pwd.struct_passwd:
 def prepare(home: Path, user: pwd.struct_passwd) -> None:
     plugins = home / "plugins"
     shutil.copytree(HERE / "plugins", plugins)
+    # a plugin with a backend in Rust, packed as scripts/build-rust-plugin.sh packs it
+    rust = plugins / "compat-rust"
+    (rust / "bin").mkdir()
+    shutil.copy(RUST_BACKEND, rust / "bin" / f"backend-{platform.machine()}")
+    shutil.copy(REPO / "crates" / "drl-plugin" / "shim" / "main.py", rust)
     (home / "services").mkdir()  # an installed Decky Loader has it: its program lives there, and its service runs there
     for main in plugins.glob("*/main.py"):
         (main.parent / "py_modules").mkdir()
@@ -189,6 +197,12 @@ async def exercise(base: str, token: str, home: Path, programs: Path, window: st
         r["native_add"] = await m(NATIVE, "add", 2, 3)
         r["native_emit"] = await m(NATIVE, "emit", "hello")
         r["native_missing"] = await m(NATIVE, "nope")
+        # a backend in Rust: DeckyReloaded runs it, Decky Loader through drl-plugin's main.py
+        r["rust_add"] = await m(RUST, "add", 2, 3)
+        r["rust_emit"] = await m(RUST, "emit", "hello")
+        r["rust_fail"] = await m(RUST, "fail")
+        r["rust_missing"] = await m(RUST, "nope")
+        r["rust_private"] = await m(RUST, "_main")
         r["v0_probe"] = await call("loader/call_legacy_plugin_method", V0, "probe", {})
         r["v0_add"] = await call("loader/call_legacy_plugin_method", V0, "add", {"a": 2, "b": 3})
         r["v0_fail"] = await call("loader/call_legacy_plugin_method", V0, "fail", {})

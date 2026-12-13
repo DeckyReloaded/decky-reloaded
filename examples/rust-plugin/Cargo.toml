@@ -1,0 +1,17 @@
+[package]
+name = "drl-example-plugin"
+version = "0.1.0"
+description = "An example DeckyReloaded plugin with a backend in Rust, which also runs on Decky Loader"
+edition.workspace = true
+license = "MIT OR Apache-2.0"
+publish = false
+
+[[bin]]
+name = "backend"
+path = "src/main.rs"
+
+[dependencies]
+drl-plugin = { path = "../../crates/drl-plugin" }
+
+[lints]
+workspace = true

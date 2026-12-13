@@ -124,7 +124,7 @@ function PluginRow(props: PluginRowProps) {
 
   const showCtxMenu = (e: MouseEvent | GamepadEvent) => {
     showContextMenu(
-      <Menu label={t('PluginListIndex.plugin_actions')}>
+      <Menu label={name}>
         {onMove && <MenuItem onSelected={onMove}>{t('PluginListIndex.move')}</MenuItem>}
         <MenuItem onSelected={() => showModal(<PluginInfoModal name={name} panelError={panelError} />)}>
           {t('PluginFacts.information')}

@@ -1,6 +1,6 @@
 {
     "Backup": {
-        "by_hand": "Not known where from, install them yourself: {{names}}.",
+        "by_hand": "Source unknown, install these yourself: {{names}}.",
         "confirm_desc": "DeckyReloaded's settings and those of the {{count}} plugins in it replace the ones here, and DeckyReloaded restarts. Plugin data stays as it is.",
         "confirm_title": "Restore the backup from {{made}}?",
         "failed": "That did not work: {{reason}}",
@@ -21,7 +21,7 @@
     },
     "BranchSelect": {
         "update_channel": {
-            "label": "Update Channel",
+            "label": "Update channel",
             "prerelease": "Beta",
             "stable": "Stable",
             "testing": "Testing"
@@ -95,19 +95,19 @@
             "select": "Select this file"
         },
         "files": {
-            "all_files": "All Files",
-            "file_type": "File Type",
-            "show_hidden": "Show Hidden Files"
+            "all_files": "All files",
+            "file_type": "File type",
+            "show_hidden": "Show hidden files"
         },
         "filter": {
-            "created_asce": "Created (Oldest)",
-            "created_desc": "Created (Newest)",
-            "modified_asce": "Modified (Oldest)",
-            "modified_desc": "Modified (Newest)",
+            "created_asce": "Created (oldest)",
+            "created_desc": "Created (newest)",
+            "modified_asce": "Modified (oldest)",
+            "modified_desc": "Modified (newest)",
             "name_asce": "Z-A",
             "name_desc": "A-Z",
-            "size_asce": "Size (Smallest)",
-            "size_desc": "Size (Largest)"
+            "size_asce": "Size (smallest)",
+            "size_desc": "Size (largest)"
         },
         "folder": {
             "label": "Folder",
@@ -177,7 +177,7 @@
             "yes": "AI: yes"
         },
         "plugin_downgrade": "Downgrade",
-        "plugin_full_access": "This plugin has full access to your Steam Deck.",
+        "plugin_full_access": "This plugin has full access to your device.",
         "plugin_install": "Install",
         "plugin_installed": "Installed",
         "plugin_no_checksum": "No checksum",
@@ -188,7 +188,7 @@
         "plugin_release_rate_limited": "GitHub allows only a few checks per hour. Try again after {{time}}.",
         "plugin_source": "Source: {{source}}",
         "plugin_update": "Update",
-        "plugin_version_label": "Plugin Version"
+        "plugin_version_label": "Plugin version"
     },
     "PluginDetails": {
         "author": "Author",
@@ -307,7 +307,7 @@
         "disable": "Disable",
         "enable": "Enable",
         "freeze": "Freeze updates",
-        "hide": "Quick access: Hide",
+        "hide": "Quick access: hide",
         "move": "Move",
         "no_plugin": "No plugins installed!",
         "order": {
@@ -315,12 +315,12 @@
             "name": "Alphabetical",
             "own": "My own"
         },
-        "plugin_actions": "Plugin Actions",
+        "plugin_actions": "Plugin actions",
         "put_back": "Put back",
         "put_down": "Put down",
         "reinstall": "Reinstall",
         "reload": "Reload",
-        "show": "Quick access: Show",
+        "show": "Quick access: show",
         "unfreeze": "Allow updates",
         "uninstall": "Uninstall",
         "update_all_one": "Update 1 plugin",
@@ -338,7 +338,7 @@
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",
-        "decky_unsupported": "Unsupported Installation!",
+        "decky_unsupported": "Unsupported installation",
         "decky_unsupported_body": "No official support will be provided.",
         "decky_update_available": "Update to {{tag_name}} available!",
         "error": "Error",
@@ -359,7 +359,7 @@
         "plugin_enable": {
             "error": "Error enabling {{name}}"
         },
-        "plugin_error_uninstall": "Loading {{name}} caused an exception as shown above. This usually means that the plugin requires an update for the new version of SteamUI. Check if an update is present or evaluate its removal in the DeckyReloaded settings, in the Plugins section.",
+        "plugin_error_uninstall": "Loading {{name}} caused the error above. Usually the plugin needs an update for the new Steam. Check for an update, or uninstall it in DeckyReloaded settings → Plugins.",
         "install_problem": {
             "gone": "The install question is no longer open. Start the install again.",
             "expired": "{{name}}: the question was open too long. Start the install again.",
@@ -424,20 +424,20 @@
     "RemoteDebugging": {
         "remote_cef": {
             "desc": "Allow unauthenticated access to the CEF debugger to anyone in your network. Anyone there can then take over this device: turn it on only on a network you trust, and off when done.",
-            "label": "Allow Remote CEF Debugging"
+            "label": "Allow remote CEF debugging"
         }
     },
     "SettingsDeveloperIndex": {
         "cef_console": {
-            "button": "Open Console",
-            "desc": "Opens the CEF Console. Only useful for debugging purposes. Stuff here is potentially dangerous and should only be used if you are a plugin dev, or are directed here by one.",
-            "label": "CEF Console"
+            "button": "Open console",
+            "desc": "Opens the CEF console. Only useful for debugging. What you do there can break things: use it only if you develop plugins or a plugin developer asked you to.",
+            "label": "CEF console"
         },
         "header": "Other",
         "restart": {
             "button": "Restart",
             "confirm": "Press again",
-            "desc": "Stops and starts the loader with all plugins. Steam keeps running.",
+            "desc": "Stops and starts DeckyReloaded with all plugins. Steam keeps running.",
             "label": "Restart DeckyReloaded",
             "restarting": "Restarting…"
         },
@@ -449,18 +449,18 @@
         "third_party_plugins": {
             "button_install": "Install",
             "button_zip": "Browse",
-            "label_url": "Install Plugin from URL",
-            "label_zip": "Install Plugin from ZIP File"
+            "label_url": "Install plugin from URL",
+            "label_zip": "Install plugin from ZIP file"
         },
         "valve_internal": {
             "desc1": "Enables the Valve internal developer menu.",
             "desc2": "Do not touch anything in this menu unless you know what it does.",
-            "label": "Enable Valve Internal"
+            "label": "Enable Valve internal"
         }
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "DeckyReloaded Version",
+            "decky_version": "DeckyReloaded version",
             "header": "About"
         },
         "beta": {
@@ -520,7 +520,7 @@
                 "label": "Adding a plugin"
             },
             "safety": {
-                "desc": "Nobody checks the code of most plugins. Install those you trust. Before you agree, the install window shows who made the plugin, where the file is from and what it says it needs.",
+                "desc": "Nobody checks the code of most plugins. Install those you trust. Before you agree, the install window shows where the file is from and what the author says the plugin needs.",
                 "label": "Safety"
             },
             "sources": {
@@ -554,32 +554,32 @@
         },
         "store_sort": {
             "label": "Sort",
-            "label_def": "Last Updated (Newest)"
+            "label_def": "Last updated (newest)"
         },
         "store_tabs": {
             "about": "About",
             "alph_asce": "Alphabetical (Z to A)",
             "alph_desc": "Alphabetical (A to Z)",
-            "date_asce": "Oldest First",
-            "date_desc": "Newest First",
-            "downloads_asce": "Least Downloaded First",
-            "downloads_desc": "Most Downloaded First",
+            "date_asce": "Oldest first",
+            "date_desc": "Newest first",
+            "downloads_asce": "Least downloaded first",
+            "downloads_desc": "Most downloaded first",
             "title": "Browse"
         }
     },
     "TitleView": {
-        "decky_store_desc": "Open DeckyReloaded Store",
-        "settings_desc": "Open DeckyReloaded Settings"
+        "decky_store_desc": "Open DeckyReloaded store",
+        "settings_desc": "Open DeckyReloaded settings"
     },
     "Updater": {
-        "decky_updates": "DeckyReloaded Updates",
+        "decky_updates": "DeckyReloaded updates",
         "no_patch_notes_desc": "no patch notes for this version",
-        "patch_notes_desc": "Patch Notes",
+        "patch_notes_desc": "Patch notes",
         "updates": {
-            "check_button": "Check For Updates",
+            "check_button": "Check for updates",
             "checking": "Checking",
-            "go_back_button": "Go Back",
-            "install_button": "Install Update",
+            "go_back_button": "Go back",
+            "install_button": "Install update",
             "label": "Updates",
             "lat_version": "Up to date: running {{ver}}",
             "older": "The newest stable version, {{ver}}, is older than yours. You can go back to it.",
@@ -597,13 +597,13 @@
     },
     "Usage": {
         "disk": {
-            "desc": "The loader, the plugins, and their settings, data and logs.",
+            "desc": "DeckyReloaded, the plugins, and their settings, data and logs.",
             "label": "Disk"
         },
         "header": "Usage",
         "line": "Plugins: {{plugins}} · Memory: {{memory}}",
         "memory": {
-            "desc": "The loader with all plugins and the programs they started.",
+            "desc": "DeckyReloaded with all plugins and the programs they started.",
             "label": "Memory"
         },
         "quick_access": {
@@ -627,9 +627,9 @@
         "copied": "Log copied.",
         "copy": "Copy",
         "copy_failed": "The log could not be copied.",
-        "empty": "The plugin has not written anything to its log since the loader started.",
+        "empty": "The plugin has not written anything to its log since DeckyReloaded started.",
         "failed": "The log could not be read.",
-        "file": "~/homebrew/logs/{{file}}, the end. Tokens are hidden.",
+        "file": "The last lines of ~/homebrew/logs/{{file}}. Tokens are hidden.",
         "none": "This plugin has no log.",
         "reading": "Reading the log…",
         "title": "Log: {{name}}"

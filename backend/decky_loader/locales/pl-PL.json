@@ -1,6 +1,6 @@
 {
     "Backup": {
-        "by_hand": "Nie wiadomo skąd, zainstaluj samodzielnie: {{names}}.",
+        "by_hand": "Nieznane źródło, zainstaluj je samodzielnie: {{names}}.",
         "confirm_desc": "Ustawienia DeckyReloaded i {{count}} pluginów z kopii zastąpią obecne, a DeckyReloaded uruchomi się ponownie. Dane pluginów zostają bez zmian.",
         "confirm_title": "Przywrócić kopię z {{made}}?",
         "failed": "Nie udało się: {{reason}}",
@@ -189,7 +189,7 @@
             "yes": "AI: tak"
         },
         "plugin_downgrade": "Przywróć starszą",
-        "plugin_full_access": "Ten plugin ma pełny dostęp do twojego Steam Decka.",
+        "plugin_full_access": "Ten plugin ma pełny dostęp do urządzenia.",
         "plugin_install": "Zainstaluj",
         "plugin_installed": "Zainstalowany",
         "plugin_no_checksum": "Brak sumy kontrolnej",
@@ -329,7 +329,7 @@
         "disable": "Wyłącz",
         "enable": "Włącz",
         "freeze": "Zablokuj aktualizacje",
-        "hide": "Szybki dostęp: Ukryj",
+        "hide": "Szybki dostęp: ukryj",
         "move": "Przenieś",
         "no_plugin": "Brak zainstalowanych pluginów!",
         "order": {
@@ -340,9 +340,9 @@
         "plugin_actions": "Akcje pluginów",
         "put_back": "Cofnij",
         "put_down": "Odłóż",
-        "reinstall": "Reinstalacja",
+        "reinstall": "Reinstaluj",
         "reload": "Załaduj ponownie",
-        "show": "Szybki dostęp: Pokaż",
+        "show": "Szybki dostęp: pokaż",
         "unfreeze": "Odblokuj aktualizacje",
         "uninstall": "Odinstaluj",
         "update_all_few": "Zaktualizuj {{count}} pluginy",
@@ -356,8 +356,8 @@
         "hidden": "Ukryty w menu szybkiego dostępu",
         "panel_broken": "Nie działa: nie można załadować panelu",
         "panel_error": "Panel pokazał błąd",
-        "restarting": "Padł, uruchamiam ponownie…",
-        "restarting_in": "Padł, uruchamiam ponownie za {{seconds}} s",
+        "restarting": "Przestał działać, uruchamiam ponownie…",
+        "restarting_in": "Przestał działać, uruchamiam ponownie za {{seconds}} s",
         "stopped": "Zatrzymany po {{count}} awariach. Przeładuj w menu „…”"
     },
     "PluginLoader": {
@@ -367,7 +367,7 @@
         "decky_update_available": "Aktualizacja do {{tag_name}} jest dostępna!",
         "error": "Błąd",
         "plugin_auto_disabled": {
-            "desc": "Dwa razy z rzędu wywrócił interfejs Steama. Możesz go z powrotem włączyć w ustawieniach DeckyReloaded.",
+            "desc": "Dwa razy z rzędu zawiesił interfejs Steama. Możesz go z powrotem włączyć w ustawieniach DeckyReloaded.",
             "title": "Wyłączono {{name}}"
         },
         "plugin_blocked": {
@@ -383,7 +383,7 @@
         "plugin_enable": {
             "error": "Błąd przy włączaniu {{name}}"
         },
-        "plugin_error_uninstall": "Ładowanie {{name}} spowodowało wyjątek, jak pokazano powyżej. Zwykle oznacza to, że plugin wymaga aktualizacji do nowej wersji SteamUI. Sprawdź, czy aktualizacja jest obecna lub rozważ usunięcie go w ustawieniach DeckyReloaded, w sekcji Pluginy.",
+        "plugin_error_uninstall": "Ładowanie {{name}} spowodowało błąd widoczny powyżej. Zwykle plugin potrzebuje aktualizacji do nowego Steama. Sprawdź, czy jest aktualizacja, albo odinstaluj go w ustawieniach DeckyReloaded → Pluginy.",
         "install_problem": {
             "gone": "Pytanie o instalację nie jest już otwarte. Zacznij instalację od nowa.",
             "expired": "{{name}}: pytanie czekało za długo. Zacznij instalację od nowa.",
@@ -460,19 +460,19 @@
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "Otwórz konsolę",
-            "desc": "Otwiera konsolę CEF. Przydatne tylko do celów debugowania. Rzeczy tutaj są potencjalnie niebezpieczne i powinny być używane tylko wtedy, gdy jesteś twórcą wtyczek lub zostałeś tu przez kogoś skierowany.",
+            "desc": "Otwiera konsolę CEF. Przydaje się tylko przy debugowaniu. To, co tam zrobisz, może coś zepsuć: używaj jej tylko, jeśli tworzysz pluginy albo poprosił Cię o to autor pluginu.",
             "label": "Konsola CEF"
         },
         "header": "Inne",
         "restart": {
             "button": "Uruchom ponownie",
             "confirm": "Naciśnij ponownie",
-            "desc": "Zatrzymuje i uruchamia loader ze wszystkimi pluginami. Steam działa dalej.",
+            "desc": "Zatrzymuje i uruchamia DeckyReloaded ze wszystkimi pluginami. Steam działa dalej.",
             "label": "Uruchom ponownie DeckyReloaded",
             "restarting": "Uruchamianie…"
         },
         "react_devtools": {
-            "desc": "Umożliwia połączenie z komputerem z uruchomionym React DevTools. Zmiana tego ustawienia spowoduje ponowne załadowanie Steam. Ustaw adres IP przed włączeniem. Połączenie nie jest szyfrowane: dopóki jest włączone, każdy w sieci może przejąć to urządzenie.",
+            "desc": "Umożliwia połączenie z komputerem z uruchomionym React DevTools. Zmiana tego ustawienia przeładuje Steama. Ustaw adres IP przed włączeniem. Połączenie nie jest szyfrowane: dopóki jest włączone, każdy w sieci może przejąć to urządzenie.",
             "ip_label": "IP",
             "label": "Włącz React DevTools"
         },
@@ -552,7 +552,7 @@
                 "label": "Dodawanie pluginu"
             },
             "safety": {
-                "desc": "Kodu większości pluginów nikt nie sprawdza. Instaluj te, którym ufasz. Zanim się zgodzisz, okno instalacji pokazuje autora pluginu, skąd jest plik i czego według autora potrzebuje.",
+                "desc": "Kodu większości pluginów nikt nie sprawdza. Instaluj te, którym ufasz. Zanim się zgodzisz, okno instalacji pokazuje, skąd jest plik i czego według autora plugin potrzebuje.",
                 "label": "Bezpieczeństwo"
             },
             "sources": {
@@ -633,13 +633,13 @@
     },
     "Usage": {
         "disk": {
-            "desc": "Loader, pluginy oraz ich ustawienia, dane i logi.",
+            "desc": "DeckyReloaded, pluginy oraz ich ustawienia, dane i logi.",
             "label": "Dysk"
         },
         "header": "Zużycie",
         "line": "Pluginy: {{plugins}} · Pamięć: {{memory}}",
         "memory": {
-            "desc": "Loader ze wszystkimi pluginami i programami, które uruchomiły.",
+            "desc": "DeckyReloaded ze wszystkimi pluginami i programami, które uruchomiły.",
             "label": "Pamięć"
         },
         "quick_access": {
@@ -659,9 +659,9 @@
         "copied": "Skopiowano log.",
         "copy": "Kopiuj",
         "copy_failed": "Nie udało się skopiować logu.",
-        "empty": "Plugin nie zapisał nic w logu od startu loadera.",
+        "empty": "Plugin nie zapisał nic w logu od startu DeckyReloaded.",
         "failed": "Nie udało się odczytać logu.",
-        "file": "~/homebrew/logs/{{file}}, koniec pliku. Tokeny są ukryte.",
+        "file": "Ostatnie linie ~/homebrew/logs/{{file}}. Tokeny są ukryte.",
         "none": "Ten plugin nie ma logu.",
         "reading": "Czytanie logu…",
         "title": "Log: {{name}}"

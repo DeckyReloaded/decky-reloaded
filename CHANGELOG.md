@@ -87,6 +87,8 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🔧 Changed
 
+- Texts: sentence case everywhere in English ("Check for updates", "Plugin version"), "DeckyReloaded" instead of
+  "the loader", clearer wording in a few places; a plugin's menu is titled with its name.
 - Plugins' files live in `/home/.decky-reloaded/plugins`, which only root can change; `~/homebrew/plugins` leads there,
   and plugins see the same paths as before. The installer moves them, and moves them back when going back to Decky Loader.
 - Only this device's root, DeckyReloaded itself and the Steam user get DeckyReloaded's token; other users, system

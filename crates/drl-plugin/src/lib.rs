@@ -28,6 +28,7 @@
 //! - SIGTERM or SIGINT: the unload step, the uninstall step when asked, exit 0. Under the shim the program also ends when
 //!   the shim's connection closes.
 
+#![warn(missing_docs)]
 #![cfg_attr(not(unix), allow(dead_code))] // nothing serves the socket there
 
 use std::cell::RefCell;
@@ -58,9 +59,11 @@ type EventHandler = Rc<dyn Fn(Event) -> Boxed<()>>;
 pub enum Event {
     /// A game started: Steam's app id, 0 for a non-Steam game.
     GameStart(u64),
+    /// The game stopped: the same app id.
     GameStop(u64),
     /// The device goes to sleep; it waits for the plugins up to 3 s altogether.
     Suspend,
+    /// The device woke up.
     Resume,
 }
 
@@ -94,6 +97,7 @@ async fn once(step: &Step) {
 }
 
 impl Plugin {
+    /// A backend with no methods and no steps.
     pub fn new() -> Self {
         Self::default()
     }
@@ -449,6 +453,7 @@ impl Settings {
         }
     }
 
+    /// The value under `key`, if any.
     pub fn get(&self, key: &str) -> Option<&Value> {
         self.values.get(key)
     }
@@ -471,6 +476,7 @@ impl Settings {
         std::fs::rename(&new, &self.path)
     }
 
+    /// All values, in the file's order.
     pub fn values(&self) -> &Map<String, Value> {
         &self.values
     }
@@ -573,10 +579,13 @@ pub fn log(level: &str, message: &str) {
     eprintln!("[{level}] {message}");
 }
 
+/// Logs a line at INFO, with `format!` arguments.
 #[macro_export]
 macro_rules! info { ($($t:tt)*) => { $crate::log("INFO", &format!($($t)*)) } }
+/// Logs a line at WARNING, with `format!` arguments.
 #[macro_export]
 macro_rules! warn { ($($t:tt)*) => { $crate::log("WARNING", &format!($($t)*)) } }
+/// Logs a line at ERROR, with `format!` arguments.
 #[macro_export]
 macro_rules! error { ($($t:tt)*) => { $crate::log("ERROR", &format!($($t)*)) } }
 

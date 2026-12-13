@@ -449,7 +449,7 @@ Class `PluginLoader` (`frontend/src/plugin-loader.tsx:72-868`). Public members: 
 
 TypeScript-private but reachable at runtime, and **used by existing plugins** [undocumented]: `deckyState` (`DeckyState`: `publicState()` → `{plugins, disabledPlugins, installedPlugins, pluginOrder, sortPlugins, frozenPlugins, hiddenPlugins, activePlugin, updates: Map<name,{name,hash,artifact}>|null, hasLoaderUpdate, isLoaderUpdating, versionInfo, notificationSettings, userInfo}`, setters `setUpdates`, `setPlugins`, …; `frontend/src/components/ DeckyState.tsx:8-137`), plus `plugins`, `tabsHook`, `vrDashboardBarHook`, `pluginEventListeners`.
 
-Observed in the owner's 10 plugins (built bundles): `window.DeckyBackend.call` with `utilities/settings/get` (`store`, `store-url`), `utilities/settings/set`, `utilities/install_plugin("file://…", name, version, sha256, 2)`; `window.DeckyPluginLoader.deckyState.publicState()` and monkey-patching `deckyState.setUpdates`.
+Observed in my 10 plugins (built bundles): `window.DeckyBackend.call` with `utilities/settings/get` (`store`, `store-url`), `utilities/settings/set`, `utilities/install_plugin("file://…", name, version, sha256, 2)`; `window.DeckyPluginLoader.deckyState.publicState()` and monkey-patching `deckyState.setUpdates`.
 
 ### 4.5 `@decky/api` → loader mapping
 

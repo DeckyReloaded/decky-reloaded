@@ -63,6 +63,7 @@ export const ENGLISH = {
   details: 'Error details',
   failed: 'That did not work: {{reason}}',
   go_back: 'Back to {{version}}',
+  go_back_to: 'Go back to {{name}}',
   going_back: 'Going back to {{version}}…',
   hint: 'If the error comes back, report it at github.com/DeckyReloaded/decky-reloaded/issues.',
   loader: 'DeckyReloaded',

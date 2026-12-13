@@ -171,7 +171,7 @@ was started. The list keeps Decky's order: a plugin loaded again moves to the en
 Decky keeps reporting a plugin that was disabled while running as `disabled: false` until the loader restarts. When
 Steam's interface reloads before that, the plugin is back in the panel without a backend (seen on the Legion,
 2026-12-09). It also undid DeckyReloaded turning off a plugin that crashes Steam's interface. DeckyReloaded reports
-`disabled: true` at once (owner's decision, 2026-12-09). It differs from CONTRACT.md
+`disabled: true` at once (decided 2026-12-09). It differs from CONTRACT.md
 §2.10 on purpose.
 
 ### Risks
@@ -212,7 +212,7 @@ that group.
 
 Every 5 minutes the core adds up what each plugin and the programs in its process group hold (`memory.rs`). Over 1 GiB twice in
 a row: one notification per plugin process (event `drl/plugin_memory`, args `[name, bytes]`) and a line in the log. Nothing is
-stopped or restarted (owner's decision, 2026-12-10).
+stopped or restarted (decided 2026-12-10).
 
 - Counted: `RssAnon` and `VmSwap` from `/proc/<pid>/status`, so also what was swapped out, but no files or shared libraries.
   Cheap to read; memory the plugins share with the host counts for each, at most about 30 MiB.

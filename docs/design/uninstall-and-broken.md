@@ -92,7 +92,7 @@ a short text with "Try again" (draws the panel from the start) and "Turn the plu
 - On the Legion, with a harmless plugin: with and without the switch; a panel that throws while loading, one that throws when opened, and
   an update that repairs it.
 
-## Decided by the owner, 2026-12-11
+## Decided 2026-12-11
 
 1. The size of the data is next to the switch, which is off by default.
 2. `Does not work: its panel cannot be loaded`: only what is known for sure.

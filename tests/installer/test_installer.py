@@ -65,8 +65,11 @@ def packed(files: dict[str, bytes]) -> bytes:
     return out.getvalue()
 
 
-def program(core: bytes, python="python-1") -> bytes:
-    return packed({"drl-core": core, "python": f"{python}\n".encode(), DRL: (REPO / "dist" / DRL).read_bytes()})
+def program(core: bytes, python="python-1", version="0.1.0") -> bytes:
+    """A build as scripts/pack.sh makes it, packed as `version` (fake_github's tag is v0.1.0)."""
+    meta = f"backend/decky_loader-{version}.dist-info/METADATA"
+    return packed({"drl-core": core, "python": f"{python}\n".encode(), DRL: (REPO / "dist" / DRL).read_bytes(),
+                   meta: f"Metadata-Version: 2.1\nName: decky_loader\nVersion: {version}\n".encode()})
 
 
 def free_port() -> int:
@@ -272,23 +275,25 @@ esac
 
     @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
     def test_the_highest_version_wins_not_the_last_published(self):
-        good = {"decky-reloaded-x86_64.tar.gz": program(b"core"), "python-1-x86_64.tar.gz": self.python.read_bytes()}
-        # a fix for 1.0 published after the 1.1 betas
-        self.fake_github(good, tags=("v1.0.1", "v1.1.0-rc.2", "v1.1.0-rc.10", "v1.0.0", "nightly"))
         self.serve_token()
         for args, tag in [((), "v1.0.1"), (("--beta",), "v1.1.0-rc.10")]:
             with self.subTest(tag):
+                good = {"decky-reloaded-x86_64.tar.gz": program(b"core", version=tag[1:]),
+                        "python-1-x86_64.tar.gz": self.python.read_bytes()}
+                # a fix for 1.0 published after the 1.1 betas
+                self.fake_github(good, tags=("v1.0.1", "v1.1.0-rc.2", "v1.1.0-rc.10", "v1.0.0", "nightly"))
                 r = self.run_script("install", *args)
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertIn(f"Downloading DeckyReloaded {tag}\n", r.stdout + r.stderr)
 
     @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
     def test_a_chosen_version_also_an_older_one(self):
-        good = {"decky-reloaded-x86_64.tar.gz": program(b"core"), "python-1-x86_64.tar.gz": self.python.read_bytes()}
-        self.fake_github(good, tags=("v1.1.0", "v1.0.0-rc.2", "v1.0.0"))
         self.serve_token()
         for wanted, tag in [("1.0.0-rc.2", "v1.0.0-rc.2"), ("v1.0.0", "v1.0.0")]:
             with self.subTest(wanted):
+                good = {"decky-reloaded-x86_64.tar.gz": program(b"core", version=tag[1:]),
+                        "python-1-x86_64.tar.gz": self.python.read_bytes()}
+                self.fake_github(good, tags=("v1.1.0", "v1.0.0-rc.2", "v1.0.0"))
                 r = self.run_script("install", "--version", wanted)
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertIn(f"Downloading DeckyReloaded {tag}\n", r.stdout + r.stderr)
@@ -308,6 +313,32 @@ esac
                 self.assertIn(message, r.stderr)
                 self.assertEqual(self.unit_state(DECKY), (True, True))
                 self.assert_nothing_left()
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_a_release_holds_the_version_of_its_tag(self):
+        # the signed checksums name no version: an old signed build under a newer tag is refused
+        self.install_decky()
+        old = {"decky-reloaded-x86_64.tar.gz": program(b"core", version="1.0.0"),
+               "python-1-x86_64.tar.gz": self.python.read_bytes()}
+        self.fake_github(old, tags=("v1.0.1",))
+        r = self.run_script("install")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("release v1.0.1 holds version 1.0.0", r.stderr)
+        self.assertEqual(self.unit_state(DECKY), (True, True))
+        self.assert_nothing_left()
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_a_stable_candidate_tag_is_no_stable_release(self):
+        good = {"decky-reloaded-x86_64.tar.gz": program(b"core", version="1.0.0"),
+                "python-1-x86_64.tar.gz": self.python.read_bytes()}
+        self.fake_github(good, tags=("v1.0.0",))
+        releases = json.loads((self.tmp / "gh/releases.json").read_text())
+        releases.insert(0, {**releases[0], "tag_name": "v1.1.0-rc.1", "prerelease": False})  # published by mistake
+        (self.tmp / "gh/releases.json").write_text(json.dumps(releases))
+        self.serve_token()
+        r = self.run_script("install")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Downloading DeckyReloaded v1.0.0\n", r.stdout + r.stderr)
 
     def test_the_built_in_key_is_the_release_key(self):
         key = (REPO / "dist" / "release-key.pem").read_text().strip()
@@ -440,7 +471,7 @@ esac
         reports = list((homebrew / "logs").glob("report-*.txt"))
         self.assertEqual(len(reports), 1, r.stdout)
         text = reports[0].read_text()
-        self.assertIn("Installed: none, Python python-1\n", text)  # a test build has no version
+        self.assertIn("Installed: 0.1.0, Python python-1\n", text)
         self.assertIn("DeckyReloaded: running", text)
         self.assertIn("Some Plugin/new.log:\nnew start [hidden]\nsent [hidden]\n", text)
         self.assertNotIn(token, text)

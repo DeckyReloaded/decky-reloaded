@@ -1,5 +1,5 @@
 //! Signed releases (docs/design/installer.md, "Signed releases"). A release has `SHA256SUMS` (`<sha256>  <file>` lines)
-//! and `SHA256SUMS.sig`, an Ed25519 signature of that file made offline with the maintainer's key, never in CI. The
+//! and `SHA256SUMS.sig`, an Ed25519 signature of that file made offline with my key, never in CI. The
 //! public key is built in; an update is only taken when the signature is right and every file matches its line.
 
 use std::collections::HashMap;

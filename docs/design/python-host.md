@@ -92,6 +92,9 @@ ignores an empty one.
 
 Also as in Decky: `multiprocessing` in a plugin works (the host's main module does nothing when it is imported again),
 short names for `decky_loader` modules, `__name__` is `_`, the process title, SIGTERM, then `_unload`, and SIGKILL after 5 s.
+The working folder is `~/homebrew/services` (Decky's service runs there and plugins inherit it), or `~/homebrew` when that
+is missing. `DECKY_VERSION` is `v3.3.1`, the Decky Loader whose contract is kept, not DeckyReloaded's own version
+([detection.md](detection.md)).
 
 Different on purpose: `sys._MEIPASS` and `sys.frozen` do not exist, and the standard library is complete.
 
@@ -152,7 +155,7 @@ the core need the panel built first.
 file anywhere. The core never follows one there: it first takes the folder from the top, so the user cannot put a link in a
 file's place meanwhile, and gives it back from the bottom.
 
-**CPUs without AVX2 or ADX** are no longer supported (owner's decision, 2026-12-10). The core says so in the log
+**CPUs without AVX2 or ADX** are no longer supported (decided 2026-12-10). The core says so in the log
 and stops; the installer checks before it changes anything.
 
 **Systems without systemd**, Windows and macOS: their parts of Decky's backend go. DeckyReloaded never had an installer for

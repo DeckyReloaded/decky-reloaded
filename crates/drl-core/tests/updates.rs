@@ -25,6 +25,16 @@ use tokio_tungstenite::tungstenite::protocol::Role;
 const UNIT: &str = "[Service]\nExecStart=x\nEnvironment=UNPRIVILEGED_PATH=${HOMEBREW_FOLDER}\n";
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 
+/// Where scripts/pack.sh writes the version a build was made as, and what it writes.
+fn packed_as(tag: &str) -> (String, String) {
+    let version = tag.trim_start_matches('v');
+    let path = format!("backend/decky_loader-{version}.dist-info/METADATA");
+    (
+        path,
+        format!("Metadata-Version: 2.1\nName: decky_loader\nVersion: {version}\n"),
+    )
+}
+
 /// A packed folder, as scripts/pack.sh makes it.
 fn packed(files: &[(&str, &str)]) -> Vec<u8> {
     static NUMBER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -32,6 +42,7 @@ fn packed(files: &[(&str, &str)]) -> Vec<u8> {
     let dir = std::env::temp_dir().join(format!("drl-packed-{}-{number}", std::process::id()));
     std::fs::create_dir_all(dir.join("x")).unwrap();
     for (name, text) in files {
+        std::fs::create_dir_all(dir.join("x").join(name).parent().unwrap()).unwrap();
         std::fs::write(dir.join("x").join(name), text).unwrap();
         let mode = std::fs::Permissions::from_mode(0o755);
         std::fs::set_permissions(dir.join("x").join(name), mode).unwrap();
@@ -236,10 +247,12 @@ printf '%s\n' \"$@\" >> {}
             self.publish(&format!("/files/{name}"), data);
             asset
         };
+        let (meta, version) = packed_as(versions[0]);
         let app = [
             ("drl-core", core),
             ("python", python),
             ("decky-reloaded.service", UNIT),
+            (&meta, &version),
         ];
         let assets = json!([
             {"name": "decky-reloaded.sh"},
@@ -486,10 +499,12 @@ async fn a_failed_download_changes_nothing() {
 #[tokio::test]
 async fn a_version_without_its_python_changes_nothing() {
     let mut me = with_release("no-python", "core v2", "python-2").await;
+    let (meta, version) = packed_as("v2");
     let app = [
         ("drl-core", "core v2"),
         ("python", "python-3"),
         ("decky-reloaded.service", UNIT),
+        (&meta, &version),
     ];
     me.release(&["v2"], "core v2", "python-2");
     let name = format!("decky-reloaded-{CPU}.tar.gz");
@@ -509,6 +524,22 @@ async fn a_version_without_its_python_changes_nothing() {
     let message = answer["error"]["message"].as_str().unwrap();
     assert!(message.contains("python-3"), "{message}");
     assert_eq!(me.installed(), V1);
+}
+
+/// The signed checksums name no version: an old signed build offered under a newer tag is refused.
+#[tokio::test]
+async fn a_release_holds_the_version_of_its_tag() {
+    let mut me = Loader::start("old-build").await;
+    me.release(&["v2"], "core v2", "python-2");
+    let releases =
+        String::from_utf8(me.github.lock().unwrap()["/repos/o/r/releases"].clone()).unwrap();
+    me.publish("/repos/o/r/releases", releases.replace("\"v2\"", "\"v3\""));
+    me.call("updater/check_for_updates", json!([])).await;
+    let (_, answer) = me.call("updater/do_update", json!([])).await;
+    let message = answer["error"]["message"].as_str().unwrap();
+    assert!(message.contains("release v3 holds version 2"), "{message}");
+    assert_eq!(me.installed(), V1);
+    assert_eq!(me.left(), ONLY_V1);
 }
 
 #[tokio::test]

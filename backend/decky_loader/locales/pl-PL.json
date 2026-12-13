@@ -44,6 +44,7 @@
         "details": "Szczegóły błędu",
         "failed": "Nie udało się: {{reason}}",
         "go_back": "Wróć do {{version}}",
+        "go_back_to": "Wróć do {{name}}",
         "going_back": "Wracam do wersji {{version}}…",
         "hint": "Jeśli błąd wraca, zgłoś go na github.com/DeckyReloaded/decky-reloaded/issues.",
         "loader": "DeckyReloaded",
@@ -319,7 +320,9 @@
             "off": "Wyłącz wszystkie",
             "on": "Włącz wszystkie",
             "off_title": "Wyłączyć wszystkie pluginy ({{count}})?",
-            "off_desc": "Zostaną zainstalowane razem z ustawieniami. Włączysz je tutaj, wszystkie naraz albo po jednym."
+            "off_desc": "Zostaną zainstalowane razem z ustawieniami. Włączysz je tutaj, wszystkie naraz albo po jednym.",
+            "blocked": "Nadal wyłączone: {{names}}",
+            "blocked_desc": "Są na liście blokad. Możesz włączyć je pojedynczo, jeśli chcesz."
         },
         "disable": "Wyłącz",
         "enable": "Włącz",

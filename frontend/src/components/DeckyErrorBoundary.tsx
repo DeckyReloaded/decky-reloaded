@@ -98,6 +98,7 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
   const [version, setVersion] = useState<string>();
   const [channel, setChannel] = useState(0);
   const [update, setUpdate] = useState<string | null>(null); // '': there is none
+  const [older, setOlder] = useState(false); // the newest of the channel is older than this version: going back
   const [debugging, setDebugging] = useState<string | null>(null);
   const [report, setReport] = useState<string | null>(null);
   const [previous, setPrevious] = useState<string>(); // the version kept from before the last update
@@ -325,7 +326,7 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
                     setSetting('branch', next).catch((e) => setFailure(text('failed', { reason: String(e) })));
                   }),
                   update
-                    ? button('update', text('update_to', { name: update }), () =>
+                    ? button('update', text(older ? 'go_back_to' : 'update_to', { name: update }), () =>
                         run(text('updating', { percent: 0 }), async () => {
                           await doUpdate();
                           await sleep(30_000);
@@ -335,7 +336,8 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
                         run(text('checking'), async () => {
                           const info: VerInfo = await answered(checkForUpdates(), 60);
                           const newest = info?.remote?.tag_name;
-                          setUpdate(newest && newest !== info.current && !info.older ? newest : '');
+                          setOlder(!!info.older);
+                          setUpdate(newest && newest !== info.current ? newest : '');
                         }),
                       ),
                 )}

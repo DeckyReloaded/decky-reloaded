@@ -732,13 +732,18 @@ impl Manager {
     }
 
     fn exited(&self, name: &str, pid: Option<i64>, expected: bool, code: &Value) {
-        {
+        let late = {
             let mut state = lock(&self.state);
             let current = state.pids.get(name).copied();
             if pid.is_some() && current.is_some() && current != pid {
                 return; // an earlier process of a plugin that runs again
             }
             state.pids.remove(name);
+            // `end` may have asked between the message and now: under the same lock as the pid, nobody waits forever
+            pid.and_then(|pid| state.ending.remove(&pid))
+        };
+        if let Some(late) = late {
+            let _ = late.send(());
         }
         if expected {
             self.processes.stopped(name);

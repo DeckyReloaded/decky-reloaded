@@ -24,7 +24,7 @@ class Plugin:
 addEventListener('drl/resume', () => refresh());
 ```
 
-- **Sleep waits for the plugins**, up to 3 seconds altogether (owner's decision; logind allows 5). A plugin that takes
+- **Sleep waits for the plugins**, up to 3 seconds altogether (decided so; logind allows 5). A plugin that takes
   longer does not hold the device awake. The other events wait for nobody.
 - A method that raises is written to the plugin's log; the others still get the event.
 - Every running plugin gets every event, in no particular order between plugins.
@@ -40,6 +40,9 @@ addEventListener('drl/resume', () => refresh());
 Sleep comes from logind and not from Steam, so it does not depend on Steam's API (its resume notification moved in the
 2025 beta) and it reaches the backends also when the panel is not running. Only logind's own signal counts: the match
 names its sender.
+
+In the panel only plugins that are running get the events: a turned off or uninstalled plugin's listeners stay registered
+with `@decky/api`, so the panel checks that the plugin is loaded (`plugin-loader.tsx`, `tellPlugins`).
 
 The core reaches a plugin's backend on a connection of its own to the plugin's socket with one line,
 `{"drl_event": "<event>", "args": [...]}`, and the plugin answers `{}` once its method has returned, or at once without

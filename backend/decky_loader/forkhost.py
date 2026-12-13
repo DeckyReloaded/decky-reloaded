@@ -19,7 +19,7 @@ from typing import Any, NoReturn
 
 from setproctitle import setproctitle
 
-from .helpers import get_csrf_token, get_loader_version, get_system_pythonpaths, user_agent
+from .helpers import get_csrf_token, get_homebrew_path, get_loader_version, get_system_pythonpaths, user_agent
 from .localplatform.localsocket import LocalSocket
 from .plugin.sandboxed_plugin import SandboxedPlugin
 
@@ -60,6 +60,13 @@ class Host:
             for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGCHLD):
                 signal.signal(signum, signal.SIG_DFL)
             self.core.close()
+            # Decky's service runs in ~/homebrew/services, and plugins inherit it: relative paths stay where they were
+            for place in (os.path.join(get_homebrew_path(), "services"), get_homebrew_path()):
+                try:
+                    os.chdir(place)
+                    break
+                except OSError:
+                    pass
             plugin.initialize(plugin_socket)
             code = 0
         except SystemExit as e:

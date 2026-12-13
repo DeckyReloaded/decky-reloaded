@@ -74,7 +74,7 @@ class SandboxedPlugin:
             # export a bunch of environment variables to help plugin developers
             environ["HOME"] = get_home_path(UserType.EFFECTIVE_USER if "root" in self.flags else UserType.HOST_USER)
             environ["USER"] = "root" if "root" in self.flags else get_username()
-            environ["DECKY_VERSION"] = helpers.get_loader_version()
+            environ["DECKY_VERSION"] = helpers.DECKY_COMPAT_VERSION  # not DeckyReloaded's 1.x, which reads as an old Decky
             environ["DECKY_USER"] = get_username()
             environ["DECKY_USER_HOME"] = helpers.get_home_path()
             environ["DECKY_HOME"] = helpers.get_homebrew_path()

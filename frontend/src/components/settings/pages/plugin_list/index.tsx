@@ -320,7 +320,16 @@ function AllOnOrOff({
   const off = disabled.map((p) => p.name);
   const on = installed.map((p) => p.name).filter((name) => !off.includes(name));
   const enableAll = async () => {
+    const blocked: string[] = [];
     for (const name of off) {
+      // one the block list turned off is turned on only by itself, knowingly (docs/design/install-window.md)
+      const info = await DeckyBackend.call<[string], { blocked?: unknown } | null>('drl/plugin_info', name).catch(
+        () => null,
+      );
+      if (info?.blocked) {
+        blocked.push(name);
+        continue;
+      }
       await enablePlugin(name).catch((e) =>
         DeckyPluginLoader.toaster.toast({
           title: t('PluginLoader.plugin_enable.error', { name }),
@@ -328,6 +337,11 @@ function AllOnOrOff({
         }),
       );
     }
+    if (blocked.length)
+      DeckyPluginLoader.toaster.toast({
+        title: t('PluginListIndex.all.blocked', { names: blocked.join(', ') }),
+        body: t('PluginListIndex.all.blocked_desc'),
+      });
   };
   return (
     <Field label={t('PluginListIndex.all.label')}>

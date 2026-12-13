@@ -18,7 +18,7 @@ The core compares the new file with the installed plugin. "More" is:
 |---|---|---|
 | no root | root | yes, as today |
 | declares `network` | declares `network`, `hardware` | yes, `hardware` |
-| declares something | declares nothing any more | no: a plain line says so (owner, 2026-12-12) |
+| declares something | declares nothing any more | no: a plain line says so (decided 2026-12-12) |
 | declares nothing | declares something | no: the author only started to say it |
 | an update source | another one (below) | yes |
 
@@ -112,7 +112,7 @@ Whoever controls that address can offer the next version, so the user hears of i
 - The contract test stays identical.
 - On the Legion: a harmless plugin with a source of its own, an update that wants more, "Update all" with one skipped.
 
-## Decided by the owner, 2026-12-11
+## Decided 2026-12-11
 
 1. An update that wants more has the separate question, as root has; the yellow line alone is easily overlooked.
 2. "Skip" leaves out only the plugins that want more; the others are updated.

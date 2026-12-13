@@ -623,9 +623,10 @@ class PluginLoader extends Logger {
     });
   }
 
-  /** One of DeckyReloaded's own events, to the listeners of every plugin. */
+  /** One of DeckyReloaded's own events, to the listeners of every running plugin: one turned off or removed hears none. */
   private tellPlugins(event: string, args: any[]) {
-    for (const plugin of this.pluginEventListeners.keys()) this.pluginEventListener({ plugin, event, args });
+    for (const plugin of this.pluginEventListeners.keys())
+      if (this.plugins.some((p) => p.name === plugin)) this.pluginEventListener({ plugin, event, args });
   }
 
   // `version`: a disabled plugin was updated and stays disabled

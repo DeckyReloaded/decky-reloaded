@@ -59,7 +59,7 @@ lists. `shortcut:` two lists that each hold a different single plugin of one sha
 ## A plugin's own source
 
 Every installed plugin has one, for "Reinstall", for the store and for the question whether an update changes the origin. The order is
-the owner's (2026-12-10): the list it was installed from, then the source the plugin names ([plugin-updates.md](plugin-updates.md)), then the other lists in the user's
+as decided (2026-12-10): the list it was installed from, then the source the plugin names ([plugin-updates.md](plugin-updates.md)), then the other lists in the user's
 order. Updates themselves come from the list with the newest version, see below.
 
 1. The list it was installed from is enabled:
@@ -84,7 +84,7 @@ another author; a list that did not load ends the search.
 
 ### The newest version
 
-Owner's decision, 2026-12-11: an update comes from whichever list has the newest version. When several have the same one, it comes from
+Decided 2026-12-11: an update comes from whichever list has the newest version. When several have the same one, it comes from
 the plugin's own source, or else from the first that has it. `newestUpdate` in `sources.ts`.
 
 - Another list only counts when it has **surely the same author's** plugin: the same GitHub repository, or a file on Decky's CDN, which
@@ -123,7 +123,7 @@ empty string.
 
 "Reinstall" did nothing, without a word, when the source no longer had the installed version. Now a notification says so.
 
-Texts and looks are the owner's decision. The new look of these screens comes with parts 2 and 5; part 1 only adds lines to the
+Texts and looks are my decision. The new look of these screens comes with parts 2 and 5; part 1 only adds lines to the
 windows that exist.
 
 ## Where the code goes
@@ -147,7 +147,7 @@ user's yes stays the only gate until the permissions of part 2.
 
 ## A GitHub repository as a source
 
-Owner's decision, 2026-12-12: besides the address of a list, the user can add a GitHub repository
+Decided 2026-12-12: besides the address of a list, the user can add a GitHub repository
 (`https://github.com/owner/name`; a trailing `/`, `.git` or `/releases/…` is dropped). It is a list with one plugin: its
 name and `publish` (description, image, tags) come from `plugin.json` on the default branch, the author is the
 repository's owner whatever the file says, and the files are those of its releases, found as for DeckyHub (`repoSourcePlugin`,
@@ -182,7 +182,7 @@ In `frontend/tests/sources.test.ts`, with entries cut from the real lists:
 On the Legion: the plugin list with the real 19 plugins, one list made unreachable, an update of a harmless plugin,
 CSS Loader's window without confirming it.
 
-## Decided by the owner
+## Decided
 
 - 2026-12-11: updates come from the list with the newest version; of equal ones from the plugin's own source or the first that has it.
 - 2026-12-11, after the test on the device: the repository in the store when two entries have one name; the next list when a

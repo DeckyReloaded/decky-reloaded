@@ -1,8 +1,8 @@
 # The refreshed panel
 
-Part 5 of stage 1c. Status: design agreed (owner, 2026-12-11), all three pieces built. The crash screen is part 6, in the same style.
+Part 5 of stage 1c. Status: design agreed (decided 2026-12-11), all three pieces built. The crash screen is part 6, in the same style.
 
-A refresh, not a revolution (owner, 2026-12-09): the places and habits from Decky stay, and everything is built from Steam's own controls and
+A refresh, not a revolution (decided 2026-12-09): the places and habits from Decky stay, and everything is built from Steam's own controls and
 colors. Nothing a user can do today goes away.
 
 ## What is wrong today
@@ -49,7 +49,7 @@ Looked at on a Legion Go 2 with 19 plugins, 2026-12-11:
 
 - First line name and version, second line where updates come from and the memory, then warnings as today (parts 1 to 4).
 - The button is there only when there is something to do: an update, or one from somewhere else. "Reinstall" moves into the menu `...`.
-- `Order`: `My own` or `Alphabetical` (owner, 2026-12-10). The switch in General goes away; the setting stays the same one.
+- `Order`: `My own` or `Alphabetical` (decided 2026-12-10). The switch in General goes away; the setting stays the same one.
 - Moving: the menu gets `Move`. The row is then held: up and down move it, A puts it down, B takes it back. The hint says that at the bottom
   of the screen. Decky's button for the same (X on an Xbox layout) stays, with a translated
   text.
@@ -87,7 +87,7 @@ Looked at on a Legion Go 2 with 19 plugins, 2026-12-11:
 ## Not in this part
 
 - Stars, reviews and pictures fetched from GitHub.
-- CPU per plugin and disk space per plugin (owner, 2026-12-10: not wanted).
+- CPU per plugin and disk space per plugin (decided 2026-12-10: not wanted).
 
 ## Order of work
 
@@ -104,7 +104,7 @@ Each piece is shown on the Legion before its commit:
 - Every row can be reached with the D-pad, the last one too. Text in English and Polish.
 - The full compatibility test of the end of stage 1c covers the panels of plugins.
 
-## Decisions (owner, 2026-12-11)
+## Decisions (2026-12-11)
 
 1. "Reinstall" goes into the menu `...`.
 2. Sources and installing from a file get a page of their own.

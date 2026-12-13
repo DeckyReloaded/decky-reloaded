@@ -37,7 +37,7 @@ jobs:
       - name: Install TypeScript dependencies
         working-directory: frontend
         run: |
-          npm i -g pnpm@10
+          npm i -g pnpm@10.34.10
           pnpm i --frozen-lockfile
 
       - name: Run pyright (Python)

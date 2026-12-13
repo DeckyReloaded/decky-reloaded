@@ -81,7 +81,7 @@ const PluginFacts: FC<PluginFactsProps> = ({ info, outside }) => {
     t(`PluginFacts.resource.${resource}`, { defaultValue: resource });
   // Only of an update: in "Information" there is nothing to compare with
   const more = installed && artifact ? wantsMore({ ...info, artifact, source: source ?? null, installed }) : null;
-  // Information only while permissions are not enforced: no question, no warning colour (owner, 2026-12-12)
+  // Information only while permissions are not enforced: no question, no warning colour (decided 2026-12-12)
   const undeclared = !!installed?.permissions && !permissions;
   const updates = updatesElsewhere(info.updates, artifact, source);
   const oldPlace = installedFrom && (originPlace(installedFrom) ?? zip);

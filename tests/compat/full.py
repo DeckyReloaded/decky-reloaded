@@ -35,7 +35,7 @@ SETTLE = (5, 8, 12)
 # After Decky killed a plugin in the middle of `_unload`, these differ because DeckyReloaded let it finish.
 AFTER_KILL = {"errors", "failed", "plugin_log_errors", "files", "home_files", "after_stop", "uninstalled"}
 
-# Everything the loader needs is copied or bound under /media, then every place with the owner's data is covered by an
+# Everything the loader needs is copied or bound under /media, then every place with the user's data is covered by an
 # empty tmpfs. The inner user namespace maps the process back to the normal user, so it cannot undo the mounts.
 SANDBOX = r"""
 set -e

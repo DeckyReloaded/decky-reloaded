@@ -1,12 +1,12 @@
 # Connecting to GitHub
 
-Part 7 of stage 1c. Status: built, decisions at the end (owner, 2026-12-11). The connection is optional (owner, 2026-12-09).
+Part 7 of stage 1c. Status: built, decisions at the end (2026-12-11). The connection is optional (decided 2026-12-09).
 
 ## Why
 
 GitHub answers 60 questions an hour per address when nobody is signed in, and 5000 an hour per user when somebody is. The store asks one
 question for each plugin of DeckyHub whose newest version it needs. The 60 are shared by everything in the house: other consoles, other
-plugins that ask GitHub themselves, other programs. On the owner's Legion they run out just from restarting the loader a few times.
+plugins that ask GitHub themselves, other programs. On my Legion they run out just from restarting the loader a few times.
 
 It does not help plugins that ask GitHub on their own: they do not get the connection.
 
@@ -19,7 +19,7 @@ On the page "Sources", a section "GitHub":
   your approval…". The user opens the page on a phone or a computer, signs in there and types the code. The window closes by itself.
 - Connected: `Connected as X`, how many questions are left this hour, and `Disconnect`.
 
-The store has `Connect GitHub` too, in the line with search and sorting, all the time and not only when the limit is reached (owner,
+The store has `Connect GitHub` too, in the line with search and sorting, all the time and not only when the limit is reached (decided
 2026-12-11). It is gone once connected; `Disconnect` is on the page "Sources". The message about the limit points to it.
 
 The password is never typed on the console, and DeckyReloaded never sees it.
@@ -69,9 +69,9 @@ This one was registered before that day. Another one, registered later, would al
 
 - Against a server in the test that plays GitHub: approved, refused, expired, "slow down", 401 later, limit reached, a redirect to another
   host does not get the token, a wrong repository name.
-- On the Legion: the whole way with the owner's approval on a phone, disconnecting, the store with and without it.
+- On the Legion: the whole way with my approval on a phone, disconnecting, the store with and without it.
 
-## Decisions (owner, 2026-12-11)
+## Decisions (2026-12-11)
 
 1. The section on the page "Sources" and the window with the code. The button is always there, not only after the limit is reached.
 2. No field for a token of one's own: such a token often has wide permissions and has to be typed on the console.

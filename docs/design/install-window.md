@@ -121,8 +121,7 @@ One component for a new plugin, an update, a ZIP and several plugins. Lines appe
 `Cancel`, with the focus on `Cancel`. It opens when a plugin gets root **for the first time**: a new one, or an update that did not have
 it before. An update of a plugin that has root already does not ask. For several plugins it is one window with their names.
 
-**ZIP and URL** move from the developer settings to the general ones, below the plugin sources, without developer mode (owner's
-decision). The separate warning window goes away; its text is a line of the install window, and the five seconds of waiting, the
+**ZIP and URL** move from the developer settings to the general ones, below the plugin sources, without developer mode (decided so). The separate warning window goes away; its text is a line of the install window, and the five seconds of waiting, the
 first time, are on its "Install" button.
 
 **Installed plugins** have `Information` in their `…` menu: the same component without buttons. That is where plugins taken over from
@@ -161,11 +160,12 @@ For harmful plugins only. A broken plugin does not belong there.
 - **Already installed:** turned off once, with a notification that says why. The user can turn it on again in the settings; the loader
   remembers that (`drl_blocked_plugins` in `loader.json`) and leaves it alone. Another entry about the same plugin turns it off again.
   The panel asks `drl/blocked_plugins` for what the user has not been told yet, at its start and at the event `drl/plugins_blocked`.
-  `drl/plugin_info` has the reason in `blocked`.
+  `drl/plugin_info` has the reason in `blocked`. "Turn all on" skips those (a notification names them), and going back to a
+  kept version checks it against the list like any install.
 - To recognise installed plugins by their file, `drl_plugin_origins` also keeps the SHA-256 (`sha256`).
 - No telemetry: the loader reads a public file and sends nothing about the plugins it has.
 
-Who decides: the owner. Until the repository is public it answers 404, which counts as not reachable.
+Who decides: I do. Until the repository is public it answers 404, which counts as not reachable.
 
 ## Where the code goes
 
@@ -204,7 +204,7 @@ Who decides: the owner. Until the repository is public it answers 404, which cou
 3. ZIP and URL in the general settings.
 4. The block list.
 
-## Decided by the owner, 2026-12-11
+## Decided 2026-12-11
 
 1. The root window also opens when an update gets root for the first time.
 2. ZIP and URL: the warning is inside the install window, without a window of its own.

@@ -19,8 +19,9 @@ const drl = (window as any).DeckyReloaded as { version: string; features: readon
 const hasUpdates = drl?.features.includes('updates') ?? false;
 ```
 
-- The version has no leading `v` (unlike `DECKY_VERSION`, which DeckyReloaded keeps as Decky has it). A build from source
-  says `dev`.
+- The version has no leading `v`. A build from source says `dev`.
+- `DECKY_VERSION` is `v3.3.1`, the Decky Loader whose contract DeckyReloaded keeps, not DeckyReloaded's own version: a plugin
+  that needs Decky 3.x would read DeckyReloaded's 1.x as an old Decky and turn features off.
 - Ask for a feature, not for a version: a feature name is only ever added, never taken away or renamed.
 - `window.DeckyReloaded` is set before any plugin is loaded. Programs a plugin starts inherit both variables.
 - Everything in `decky_reloaded` of `plugin.json` is optional: a plugin without it works as it does on Decky.

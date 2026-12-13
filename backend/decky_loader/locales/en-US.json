@@ -44,6 +44,7 @@
         "details": "Error details",
         "failed": "That did not work: {{reason}}",
         "go_back": "Back to {{version}}",
+        "go_back_to": "Go back to {{name}}",
         "going_back": "Going back to {{version}}…",
         "hint": "If the error comes back, report it at github.com/DeckyReloaded/decky-reloaded/issues.",
         "loader": "DeckyReloaded",
@@ -297,7 +298,9 @@
             "off": "Turn all off",
             "on": "Turn all on",
             "off_title": "Turn off all plugins ({{count}})?",
-            "off_desc": "They stay installed with their settings. Turn them on again here, all at once or one by one."
+            "off_desc": "They stay installed with their settings. Turn them on again here, all at once or one by one.",
+            "blocked": "Still off: {{names}}",
+            "blocked_desc": "On the block list. Turn them on one by one, if you want to."
         },
         "disable": "Disable",
         "enable": "Enable",

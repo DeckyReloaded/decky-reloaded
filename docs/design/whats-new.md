@@ -1,6 +1,6 @@
 # What's new in a plugin
 
-Decky Loader's update window shows only the new version's number. DeckyReloaded shows what changed (owner's decision,
+Decky Loader's update window shows only the new version's number. DeckyReloaded shows what changed (decided
 2026-12-12):
 
 - in the update window of one plugin, under its facts: the beginning of the notes, and "Full notes" for all of them in a

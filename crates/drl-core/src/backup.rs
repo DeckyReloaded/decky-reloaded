@@ -341,17 +341,32 @@ fn put_tree(settings: &Path, folder: &str, tree: &Value) -> io::Result<()> {
         Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
         _ => {}
     }
-    for (path, content) in tree.as_object().into_iter().flatten() {
-        let data = match &content["text"] {
-            Value::String(text) => text.clone().into_bytes(),
-            _ => content["hex"].as_str().and_then(unhex).unwrap_or_default(),
-        };
-        let mut parts: Vec<&str> = std::iter::once(folder).chain(path.split('/')).collect();
-        let name = parts.pop().unwrap_or_default();
-        let mode = content["mode"]
-            .as_u64()
-            .map_or(0o600, |mode| mode as u32 & 0o777);
-        write_new(settings, &parts, name, &data, mode)?;
+    let written = tree
+        .as_object()
+        .into_iter()
+        .flatten()
+        .try_for_each(|(path, content)| {
+            let data = match &content["text"] {
+                Value::String(text) => text.clone().into_bytes(),
+                _ => content["hex"].as_str().and_then(unhex).unwrap_or_default(),
+            };
+            let mut parts: Vec<&str> = std::iter::once(folder).chain(path.split('/')).collect();
+            let name = parts.pop().unwrap_or_default();
+            let mode = content["mode"]
+                .as_u64()
+                .map_or(0o600, |mode| mode as u32 & 0o777);
+            write_new(settings, &parts, name, &data, mode)
+        });
+    if let Err(e) = written {
+        // half a restore is worse than none: the settings from before come back
+        let _ = remove(&settings.join(folder));
+        match fs::rename(settings.join(&old), settings.join(folder)) {
+            Err(back) if back.kind() != io::ErrorKind::NotFound => {
+                eprintln!("core: the settings of {folder} from before stay in {old}: {back}")
+            }
+            _ => {}
+        }
+        return Err(e);
     }
     remove(&settings.join(old))
 }
@@ -485,6 +500,25 @@ mod tests {
         assert_eq!(tree, expected, "the same files and modes again");
         let count = fs::read_dir(&settings).unwrap().count();
         assert_eq!(count, 1, "the old folder is gone");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_restore_that_fails_halfway_leaves_the_settings_from_before() {
+        let dir = std::env::temp_dir().join(format!("drl-backup-half-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("a")).unwrap();
+        fs::write(dir.join("a/keep.json"), "old").unwrap();
+        // "f" as a file and as a folder: the second write fails
+        let tree = json!({"f": {"text": "1"}, "f/x": {"text": "2"}});
+        assert!(put_tree(&dir, "a", &tree).is_err());
+        assert_eq!(fs::read_to_string(dir.join("a/keep.json")).unwrap(), "old");
+        assert!(!dir.join("a/f").exists());
+        assert_eq!(
+            fs::read_dir(&dir).unwrap().count(),
+            1,
+            "no half folder or old copy left"
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 

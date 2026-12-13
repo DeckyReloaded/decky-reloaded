@@ -22,14 +22,14 @@ Windows Defender quarantines. The list, addresses and SHA-256 are pinned in
 |---|---|---|---|
 | A. Backend, user mode | WSL, in a sandbox | all 1138 (root plugins run as the user) | install, load, calls, reload, disable, uninstall |
 | B. Backend, root mode | disposable GitHub Actions machine, started by hand | the 312 root plugins and the 118 official ones (401 together) | the same, with real root and the switch to the normal user |
-| C. Panel | Legion, in Steam | about 30 picked official plugins and the owner's own | the panel opens, no new errors |
+| C. Panel | Legion, in Steam | about 30 picked official plugins and my own | the panel opens, no new errors |
 
 **Sandbox (A, B).** These are other people's programs, so no network, no Windows drives, no home folder, no access to
 other processes, and a fresh `homebrew` folder per plugin. Without a network the results also do not depend on
 somebody's server. Checked on WSL: `unshare` gives all of this without root.
 
 **Panel (C).** Panels need a running Steam with an account, so they cannot run in CI. Running every panel on the
-Legion would run over a thousand unreviewed programs in the owner's Steam account; the sample leaves out plugins that
+Legion would run over a thousand unreviewed programs in my Steam account; the sample leaves out plugins that
 have the root flag, write to the system or the hardware, or need a login. The sample must include old-style (IIFE,
 API 0) and new-style (ESM) panels, and plugins that use loader internals. Before the panels, `panels.py` checks API 3 of
 `@decky/api` 1.2: a `tabsHook` patch changes the Performance tab of the Quick Access menu and is gone after `removePatch`

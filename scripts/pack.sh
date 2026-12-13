@@ -69,7 +69,7 @@ compile "$W/$NAME/lib/python3.14" /opt/decky-reloaded
 A=$W/app
 mkdir -p "$A/backend"
 install -m 755 "$CORE" "$A/drl-core"
-cp dist/decky-reloaded.service "$A/"
+cp dist/decky-reloaded.service LICENSE NOTICE dist/THIRD-PARTY.txt "$A/"
 cp backend/drl_host.py "$A/backend/"
 tar -c -C backend --exclude=__pycache__ --exclude='*.map' decky_loader | tar -x -C "$A/backend"
 mkdir "$A/backend/decky_loader-$VERSION.dist-info"

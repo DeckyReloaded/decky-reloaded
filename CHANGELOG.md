@@ -93,7 +93,7 @@ All notable changes to DeckyReloaded, newest first.
   plugin list of its own any more, and drops it from the sources of those who had it.
 - Installing a plugin no longer holds its whole ZIP in memory: a 50 MB plugin used to raise the loader's memory by 52 MB. The
   loader also runs on fewer threads (5 instead of 18 on a Legion Go 2), with plugin calls as fast as before.
-- Updates of DeckyReloaded are signed: the loader and the installer only take a release signed with the maintainer's key,
+- Updates of DeckyReloaded are signed: the loader and the installer only take a release signed with my key,
   kept offline, and check every file against it. Builds of pull requests can no longer be installed.
 - Updates and the installer take the highest version in the channel, not the last published one, so a fix for an older
   version never takes Beta users back. Betas are numbered `1.0.0-rc.1`, `1.0.0-rc.2` and so on.
@@ -138,6 +138,22 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🐛 Fixed
 
+- Plugins read `DECKY_VERSION` as `v3.3.1`, the Decky Loader whose plugins DeckyReloaded runs. They read DeckyReloaded's own
+  1.x before, which looked like a very old Decky to plugins that check it; DeckyReloaded's version is in `DRL_VERSION`.
+- A plugin's backend starts in `~/homebrew/services`, as on Decky Loader, so files it names without a folder land where they did.
+- An update of DeckyReloaded is refused when the release holds another version than its number says. The signature alone
+  would let an older signed release pass as a newer one.
+- "Turn all on" and going back to a plugin's previous version leave plugins on the block list off. Turn one on by itself
+  to use it anyway.
+- A turned off or uninstalled plugin no longer gets DeckyReloaded's events (game started, sleep and so on) in the panel.
+- A restore that fails halfway through a plugin's settings puts that plugin's settings from before back.
+- The screen after Steam crashed several times in a row offers to go back to the stable version on the beta, instead of
+  saying the version is the newest.
+- The installer: an interrupted switch from Decky Loader brings Decky Loader back; `~/homebrew` as a mount point is
+  refused before anything stops; the stable channel skips a beta published as a full release; installing an older version
+  than the one in place says so and asks first; a GitHub token is no longer visible to other programs.
+- The installation command in the README works without an admin password: the installer asks for one or offers the temporary one.
+- A release holds `LICENSE`, `NOTICE` and the licenses of everything built into it.
 - The install and update windows name a plugin's own repository once as its source, write a release's version as the plugin list
   does ("1.1.0", not "v1.1.0"), and start the warning about something another plugin also changes with a capital letter.
 - "What's new" shows a release's text without its Markdown marks, and the message that there is no text once, not twice.

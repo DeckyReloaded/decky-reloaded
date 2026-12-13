@@ -31,7 +31,7 @@ class Plugin:
     async def probe(self):
         return {"name": __name__, "executable": os.path.basename(sys.executable), "argv": sys.argv[1:],
                 "library_path": [os.environ["LD_LIBRARY_PATH"], os.environ["LD_LIBRARY_PATH_ORIG"]],
-                "channel": os.environ.get("DRL_HOST_SOCKET"), "plugin": decky.DECKY_PLUGIN_NAME, "drl": os.environ.get("DRL_VERSION"),
+                "channel": os.environ.get("DRL_HOST_SOCKET"), "plugin": decky.DECKY_PLUGIN_NAME, "drl": os.environ.get("DRL_VERSION"), "decky": os.environ.get("DECKY_VERSION"), "cwd": os.getcwd(),
                 "handlers": signal.getsignal(signal.SIGCHLD) == signal.SIG_DFL,
                 "program": os.system("true"), "own_host_module": importlib.util.find_spec("host") is None, "settings": SettingsManager.__name__}
     async def child(self):
@@ -138,6 +138,8 @@ class ForkHost(unittest.TestCase):
         a, b = self.start("A"), self.start("B")
         probe = self.call(a, "probe")
         self.assertRegex(probe.pop("drl"), r"^(dev|unknown|\d+\.\d+\.\d+.*)$")  # no "v", unlike DECKY_VERSION
+        self.assertEqual(probe.pop("decky"), "v3.3.1", "the Decky whose contract is kept, not DeckyReloaded's version")
+        self.assertEqual(probe.pop("cwd"), str(self.home), "Decky's working folder, ~/homebrew (services when it is there)")
         self.assertEqual(probe, {
             "name": "_", "executable": os.path.basename(sys.executable), "argv": [], "library_path": ["", ""], "channel": None,
             "plugin": "A", "handlers": True, "program": 0, "own_host_module": True, "settings": "SettingsManager"})

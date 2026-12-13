@@ -816,12 +816,27 @@ impl Installer {
                 eprintln!("core: cannot keep the old version of {name} again: {e}");
             }
         };
-        match installed::read(&stage.new_dir(), &folder) {
-            Ok(plugin) if plugin.name == name => {}
+        let plugin = match installed::read(&stage.new_dir(), &folder) {
+            Ok(plugin) if plugin.name == name => plugin,
             _ => {
                 back();
                 return Err("the kept version is broken".into());
             }
+        };
+        // going back is an install of the kept files: the block list counts as for any other
+        let origin = &about["origin"];
+        let entry = self.blocklist.find(&Known {
+            name,
+            author: &plugin.author,
+            artifact: origin["artifact"].as_str().unwrap_or_default(),
+            sha256: origin["sha256"].as_str().unwrap_or_default(),
+        });
+        if let Some(entry) = entry {
+            back();
+            return Err(format!(
+                "the kept version is on the block list: {}",
+                entry.text()
+            ));
         }
         let now = installed::find(&plugins, name);
         if now.is_some() {

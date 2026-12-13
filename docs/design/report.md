@@ -27,7 +27,7 @@ and the same tokens are hidden. Steam's version and the hardware's details only 
 
 ## One plugin's log
 
-A plugin's menu → Information → Log (owner's decision, 2026-12-11) shows the end of the plugin's newest `.log` in
+A plugin's menu → Information → Log (decided 2026-12-11) shows the end of the plugin's newest `.log` in
 `~/homebrew/logs/<its folder>` (this start's file, or its own file when it keeps one): the same 300 lines / 32 KiB, with
 the same tokens hidden. `drl/plugin_log(name)` answers `{file, text}`, or null when the plugin has no folder or no log.
 It is in Steam's scroll panel; up and down on the d-pad or the left stick scroll it, and at its ends the focus moves to

@@ -36,6 +36,7 @@ plugin runs (a running plugin could save its settings over the restored ones whi
    the user as owner and the modes from the backup (0600 when none is given).
 3. The loader's settings from the backup replace those here, key by key. Origin records of plugins installed here stay
    as they are: the files here are those, not the ones in the backup.
+   A folder that cannot be written whole gets the old one back: half a plugin's settings is worse than none.
 4. The plugins in the backup that are not installed go into `drl_restore_missing`.
 
 Once the panel is up, it clears `drl_restore_missing` and opens one install window for those with a known origin, as

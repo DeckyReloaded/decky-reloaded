@@ -34,13 +34,18 @@ jobs:
       id: ready_tag
       env:
         VERSION: ${{ github.event.inputs.version }}
+        RELEASE: ${{ github.event.inputs.release }}
       run: |
         [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "bad version: $VERSION"; exit 1; }
+        # a release candidate is a prerelease, and a release is never a candidate: the channels go by both
+        [[ "$RELEASE" != release || "$VERSION" != *-rc.* ]] || { echo "$VERSION is a candidate: release it as prerelease"; exit 1; }
+        [[ "$RELEASE" != prerelease || "$VERSION" == *-rc.* ]] || { echo "$VERSION is no candidate: release it as release"; exit 1; }
         echo "tag_name=v$VERSION" >> "$GITHUB_OUTPUT"
 
     - name: Push tag 📤
       uses: rickstaa/action-create-tag@a1c7777fcb2fee4f19b0f283ba888afa11678b72 # v1.7.2
-      if: ${{ steps.ready_tag.outputs.tag_name && !env.ACT }}
+      # only for a release: a trial build (none) leaves no tag behind
+      if: ${{ steps.ready_tag.outputs.tag_name && github.event.inputs.release != 'none' && !env.ACT }}
       with:
         tag: ${{ steps.ready_tag.outputs.tag_name }}
         message: Pre-release ${{ steps.ready_tag.outputs.tag_name }}
@@ -49,6 +54,8 @@ jobs:
     name: Build the tagged version
     uses: ./.github/workflows/build.yml
     needs: [create_tag]
+    with:
+      version: ${{ github.event.inputs.version }}
 
   release:
     name: Release tagged artifacts
@@ -74,8 +81,8 @@ jobs:
           ver="${TAG#v}"; ver="${ver%%-rc*}"
           {
             if [[ "$ver" == 0.* ]]; then
-              echo "> **Early alpha.** Tested only on the maintainer's own device. Going back to Decky Loader is one command:"
-              echo "> \`curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/decky-reloaded.sh | sudo bash -s -- uninstall\`"
+              echo "> **Early alpha.** Tested only on my own device. Going back to Decky Loader is one command:"
+              echo "> \`curl -fsSLO https://github.com/${{ github.repository }}/releases/download/$TAG/decky-reloaded.sh && bash decky-reloaded.sh uninstall\`"
               echo
             fi
             awk -v v="$ver" '$0 == "## [" v "]" || index($0, "## [" v "] ") == 1 {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md
@@ -87,10 +94,14 @@ jobs:
         if: github.event.inputs.release != 'none'
         run: |
           cp dist/decky-reloaded.sh dist/decky-reloaded-installer.desktop files/
+          # a beta's launcher takes the installer of its own release: "latest" is only ever a stable one
+          if [ "${{ github.event.inputs.release }}" = prerelease ]; then
+            sed -i "s#/releases/latest/download/#/releases/download/${{ needs.create_tag.outputs.tag_name }}/#" files/decky-reloaded-installer.desktop
+          fi
           (cd files && sha256sum -- * > ../SHA256SUMS) && mv SHA256SUMS files/
           cat files/SHA256SUMS
 
-      # A draft: the maintainer signs SHA256SUMS offline and publishes it with scripts/sign-release.sh. The key is never
+      # A draft: I sign SHA256SUMS offline and publish it with scripts/sign-release.sh. The key is never
       # here, and without the signature neither the loader nor the installer takes the release.
       - name: Draft release 📦
         if: github.event.inputs.release != 'none'

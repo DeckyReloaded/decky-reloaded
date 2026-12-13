@@ -649,6 +649,17 @@ async fn put_in_place(place: &Arc<Place>, build: Build) -> Result<(), String> {
     let [_, new] = place.slots();
     let result = async {
         unpack(place, place.file(new), &build.app).await?;
+        // The signed checksums do not name a version: an old signed build under a new tag would be taken for it
+        if !build.version.starts_with("PR-") {
+            let packed = packed_version(&place.file(new));
+            if packed.as_deref() != Some(build.version.trim_start_matches('v')) {
+                return Err(format!(
+                    "the release {} holds version {}",
+                    build.version,
+                    packed.as_deref().unwrap_or("unknown")
+                ));
+            }
+        }
         let python = fs::read_to_string(place.file(new).join(PYTHON));
         let python = python.map_err(|e| format!("the new version names no Python: {e}"))?;
         let python = place.pythons.join(python.trim());
@@ -680,6 +691,21 @@ async fn put_in_place(place: &Arc<Place>, build: Build) -> Result<(), String> {
         let _ = fs::remove_dir_all(place.file(new));
     }
     result
+}
+
+/// The version an unpacked build was made as (scripts/pack.sh writes it into `backend/decky_loader-<version>.dist-info`).
+fn packed_version(app: &Path) -> Option<String> {
+    let backend = fs::read_dir(app.join("backend")).ok()?;
+    let info = backend.flatten().find(|entry| {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        name.starts_with("decky_loader-") && name.ends_with(".dist-info")
+    })?;
+    let metadata = fs::read_to_string(info.path().join("METADATA")).ok()?;
+    metadata
+        .lines()
+        .find_map(|line| line.strip_prefix("Version: "))
+        .map(|version| version.trim().to_owned())
 }
 
 /// The one folder in a packed file, as `dir`.
@@ -923,7 +949,22 @@ pub(crate) fn channel(manager: &Manager, version: &str) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_older, version_key};
+    use super::{is_older, packed_version, version_key};
+
+    #[test]
+    fn the_version_a_build_was_packed_as() {
+        let app = std::env::temp_dir().join(format!("drl-packed-version-{}", std::process::id()));
+        let info = app.join("backend/decky_loader-1.0.0-rc.1.dist-info");
+        std::fs::create_dir_all(&info).unwrap();
+        assert_eq!(packed_version(&app), None);
+        std::fs::write(
+            info.join("METADATA"),
+            "Metadata-Version: 2.1\nName: decky_loader\nVersion: 1.0.0-rc.1\n",
+        )
+        .unwrap();
+        assert_eq!(packed_version(&app).as_deref(), Some("1.0.0-rc.1"));
+        std::fs::remove_dir_all(&app).unwrap();
+    }
 
     #[test]
     fn a_stable_version_before_the_installed_beta_is_older() {

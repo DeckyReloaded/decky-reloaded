@@ -52,7 +52,7 @@ TEMP_PASS='Decky!'
 
 become_root() {
     [ -n "$SYSROOT" ] || [ "$(id -u)" -eq 0 ] && return 0
-    [ -f "$0" ] || die "run it with sudo: curl -fsSL <url> | sudo bash -s -- $*"
+    [ -f "$0" ] || die "download it first: curl -fsSLO <url> && bash decky-reloaded.sh $*"
     local me
     me="$(id -un)"
     if [ "$(passwd -S "$me" 2>/dev/null | cut -d' ' -f2)" != NP ]; then
@@ -95,6 +95,9 @@ resolve_user() {
 check_switch_to_drl() {
     [ -f "$MARKER" ] && return 0
     [ -e "$PARK_DECKY" ] && die "$PARK_DECKY already exists. Move it away and run this again; nothing was changed."
+    if [ -d "$HOMEBREW" ] && mountpoint -q "$HOMEBREW" 2>/dev/null; then
+        die "~/homebrew is a mount point and cannot be moved aside for Decky Loader. Mount it inside instead (e.g. ~/homebrew/plugins); nothing was changed."
+    fi
     [ -e "$PARK_DRL" ] || [ ! -d "$HOMEBREW" ] && return 0
     local need free
     need=$(( $(du -skcH "$HOMEBREW" "$HOMEBREW"/{plugins,settings,data,logs} 2>/dev/null | tail -1 | cut -f1) + 102400 ))
@@ -119,8 +122,8 @@ switch_to_drl() {
     [ -f "$MARKER" ] && return 0
     if [ -d "$PARK_DRL" ]; then
         say "Restoring DeckyReloaded's plugins and settings"
-        [ -d "$HOMEBREW" ] && mv "$HOMEBREW" "$PARK_DECKY"
-        mv "$PARK_DRL" "$HOMEBREW"
+        if [ -d "$HOMEBREW" ]; then mv "$HOMEBREW" "$PARK_DECKY" || return 1; fi
+        mv "$PARK_DRL" "$HOMEBREW" || return 1
     elif [ -d "$HOMEBREW" ]; then
         say "Copying ~/homebrew for DeckyReloaded; Decky Loader keeps the original"
         rm -rf "$HOMEBREW.drl-copy"
@@ -128,10 +131,10 @@ switch_to_drl() {
             rm -rf "$HOMEBREW.drl-copy"
             return 1
         fi
-        mv "$HOMEBREW" "$PARK_DECKY"
-        mv "$HOMEBREW.drl-copy" "$HOMEBREW"
+        mv "$HOMEBREW" "$PARK_DECKY" || { rm -rf "$HOMEBREW.drl-copy"; return 1; }
+        mv "$HOMEBREW.drl-copy" "$HOMEBREW" || return 1
     else
-        as_user mkdir -p "$HOMEBREW"
+        as_user mkdir -p "$HOMEBREW" || return 1
     fi
     as_user touch "$MARKER"
 }
@@ -213,6 +216,11 @@ prepare_new() {
     local python
     unpack "$DRL_DIR/program.tar.gz" "$DRL_DIR/$NEW"
     python="$(cat "$DRL_DIR/$NEW/python")" || fail_new "this is no build of DeckyReloaded."
+    if [ "$1" = release ]; then  # the signed checksums name no version: an old signed build under a new tag is refused here
+        local packed
+        packed="$(sed -n 's/^Version: //p' "$DRL_DIR/$NEW"/backend/decky_loader-*.dist-info/METADATA 2>/dev/null | head -1)" || true
+        [ "$packed" = "${TAG#v}" ] || fail_new "release $TAG holds version ${packed:-unknown}, nothing was changed."
+    fi
     [ ! -d "$PYTHONS/$python" ] || return 0
     if [ "$1" = release ]; then
         fetch_asset "$python-$CPU.tar.gz" "$DRL_DIR/python.tar.gz"
@@ -229,21 +237,22 @@ prepare_new() {
 # Sets RELEASE (JSON) and TAG to release $2 (`--version`), or else to the highest stable version (or highest of any
 # kind with --beta), not the last published.
 find_release() {
-    local prerelease="$1" wanted="${2:-}" json auth=()
+    local prerelease="$1" wanted="${2:-}" json
     command -v jq >/dev/null || die "jq is required."
-    [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
-    json="$(curl -fsSL --max-time 30 "${auth[@]}" "https://api.github.com/repos/$REPO/releases?per_page=100")" \
+    # the token goes to curl on stdin, not among its arguments, which every process can read
+    json="$(printf '%s\n' "${GITHUB_TOKEN:+Authorization: Bearer $GITHUB_TOKEN}" \
+        | curl -fsSL --max-time 30 -H @- "https://api.github.com/repos/$REPO/releases?per_page=100")" \
         || die "could not reach GitHub."
     if [ -n "$wanted" ]; then
         RELEASE="$(jq -c --arg t "v${wanted#v}" '[.[] | select(.draft | not) | select(.tag_name == $t)][0] // empty' <<<"$json")"
         [ -n "$RELEASE" ] || die "release v${wanted#v} not found in $REPO."
     else
         RELEASE="$(jq -c --argjson pre "$prerelease" \
-            '[.[] | select(.draft | not) | select($pre or (.prerelease | not))
+            '[.[] | select(.draft | not) | select($pre or ((.prerelease | not) and (.tag_name | test("-(pre|rc)") | not)))
               | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-(pre|rc\\.?)[0-9]+)?$"))]
               | max_by(.tag_name | ltrimstr("v") | capture("^(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)(-(pre|rc\\.?)(?<p>[0-9]+))?")
                        | [.a, .b, .c, (.p // "1e18")] | map(tonumber)) // empty' <<<"$json")"
-        [ -n "$RELEASE" ] || die "no release found in $REPO."
+        [ -n "$RELEASE" ] || die "no release found in $REPO.$([ "$prerelease" = true ] || echo " There may be only betas yet: use the beta option (install --beta).")"
     fi
     TAG="$(jq -r .tag_name <<<"$RELEASE")"
     check_signature
@@ -267,6 +276,13 @@ check_signature() {
     fi
     SUMS="$(cat "$files/SHA256SUMS")"
     rm -rf "$files"
+}
+
+# Is DeckyReloaded's version $1 newer than $2? Tags as find_release reads them; anything else (dev, local) is never newer.
+is_newer_release() {
+    jq -en --arg a "$1" --arg b "$2" 'def k: ltrimstr("v")
+        | capture("^(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)(-(pre|rc\\.?)(?<p>[0-9]+))?$")
+        | [.a, .b, .c, (.p // "1e18")] | map(tonumber); ($a | k) > ($b | k)' >/dev/null 2>&1
 }
 
 check_sha() {  # file, expected sha256 (empty: no check)
@@ -353,6 +369,16 @@ cmd_install() {
     else
         find_release "$prerelease" "$version"
         tag="$TAG"
+        local installed
+        installed="$(sed -n 's/^Version: //p' "$DRL_DIR"/app/backend/decky_loader-*.dist-info/METADATA 2>/dev/null | head -1)" || true
+        if [ -z "$version" ] && [ -n "$installed" ] && is_newer_release "$installed" "$tag"; then
+            say "DeckyReloaded $installed is installed, newer than $tag: this goes back to $tag."
+            if [ -t 0 ]; then
+                local answer
+                read -rp "Go back to $tag? [y/N] " answer
+                case "$answer" in [yY]*) ;; *) say "Nothing was changed."; exit 0 ;; esac
+            fi
+        fi
         say "Downloading DeckyReloaded $tag"
         fetch_asset "decky-reloaded-$CPU.tar.gz" "$DRL_DIR/program.tar.gz"
         prepare_new release
@@ -365,6 +391,8 @@ cmd_install() {
             >"$DRL_DIR/decky-was-enabled"
     fi
 
+    # Ctrl+C or a closed window while ~/homebrew is copied: Decky Loader comes back as it was
+    trap 'rm -rf "$HOMEBREW.drl-copy"; drop_new; start_decky_if_it_was_on; exit 130' INT TERM HUP
     if ! has_decky_name; then
         say "Stopping Decky Loader"
         "$SYSTEMCTL" stop "$DECKY_UNIT" >/dev/null 2>&1 || true  # still enabled: it is back if the device turns off now
@@ -376,6 +404,7 @@ cmd_install() {
         start_decky_if_it_was_on
         die "could not copy ~/homebrew; Decky Loader is back as it was."
     fi
+    trap - INT TERM HUP
 
     local updating=false
     if [ -n "$OLD" ] && [ -f "$UNIT_DIR/$UNIT" ]; then

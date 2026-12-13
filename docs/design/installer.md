@@ -27,7 +27,7 @@ aiohttp with `certifi` today.
   combined with GPL-2.0. `graviola` is Apache-2.0, ISC or MIT-0 at choice. It also needs no C compiler, so the static
   builds for x86_64 and arm64 stay as they are. The roots add the licence CDLA-Permissive-2.0 to `deny.toml`.
 - Its cost: a young library, and it needs `aes ssse3 avx avx2 adx bmi2 pclmulqdq` on x86_64 (Intel from 2014-2015, every
-  AMD Zen) and `aes sha2 pmull neon` on arm64. Older CPUs are not supported (owner's decision,
+  AMD Zen) and `aes sha2 pmull neon` on arm64. Older CPUs are not supported (decided
   2026-12-10): the core says so and stops, the installer refuses them before changing anything.
 - Tried 2026-12-10: GitHub (API, raw, release files), both plugin stores and their CDN, nightly.link, Steam,
   HowLongToBeat and SteamGridDB answer; expired, self-signed and wrong-host certificates are refused.
@@ -71,7 +71,7 @@ are installed), and the panel shows it in a notification. A wrong ZIP is told ap
 in it, packed without a folder or one folder too deep, more than one plugin, the source code instead of the release.
 The panel's own window gets each reason as a step code and says it in the user's language; Decky's route keeps the English text.
 
-**The store's install counter** only hears of plugins found in Decky's store (`source` is its address; owner's decision,
+**The store's install counter** only hears of plugins found in Decky's store (`source` is its address; decided
 2026-12-10). Decky reports every install from a URL, to the store chosen in the settings. Sent without
 `X-Decky-Version`: the store answers 426 to DeckyReloaded's 0.x.
 
@@ -82,8 +82,8 @@ made harmless.
 
 ### Settings of a plugin
 
-- **Update:** the plugin keeps its place in `pluginOrder` and stays hidden, frozen or disabled if it was (owner's
-  decision, 2026-12-10; Decky loses all four). A disabled plugin is updated and not started.
+- **Update:** the plugin keeps its place in `pluginOrder` and stays hidden, frozen or disabled if it was (decided
+  2026-12-10; Decky loses all four). A disabled plugin is updated and not started.
 - **Uninstall:** all four are removed, as in Decky.
 
 ### Uninstalling
@@ -124,7 +124,7 @@ In `updater.rs`. Routes, answers and events stay those of `updater.py`. What is 
 | `updater.py` | In the core |
 |---|---|
 | The core is replaced before the loader is downloaded and checked: a lost connection in between leaves a new core with an old loader | everything is downloaded, checked and unpacked first, then put in use by changing one link |
-| The old files are gone | they stay until the new version works. A version that does not start is replaced by the old one, and a notification says so (owner's decision, 2026-12-10; below) |
+| The old files are gone | they stay until the new version works. A version that does not start is replaced by the old one, and a notification says so (decided 2026-12-10; below) |
 | The unit comes from the branch (`main`), so it can be newer than the release | it is in the release |
 | A testing build replaces only `PluginLoader`, the core stays old | everything comes from the same build, or nothing is replaced |
 | A failed update is not in the log | logged, and answered with an error as now |
@@ -132,7 +132,7 @@ In `updater.rs`. Routes, answers and events stay those of `updater.py`. What is 
 Unchanged: the check every 6 hours (first after 30 s, off with `updateAutoCheck`), the SELinux label, `KEEP_SYSTEMD_SERVICE`,
 mode 755, the restart without waiting for it.
 
-Channels (owner's decision, 2026-12-11): the setting `branch` is 0 Stable or 1 Beta (Decky's Prerelease: releases marked as
+Channels (decided 2026-12-11): the setting `branch` is 0 Stable or 1 Beta (Decky's Prerelease: releases marked as
 such or with `-rc` or `-pre` in the tag). Versions are `1.0.0` and `1.0.0-rc.N` (the release workflow takes no other
 form); the loader reports the tag as its version. In a channel the core and the installer take the highest version, not
 the last published, so a fix for an older version released after a newer beta never takes beta users back. Decky's 2, testing builds of pull requests, is not offered before the public start: the
@@ -143,7 +143,7 @@ settings offer to go back to it, and the banner, the notification and the crash 
 ### Signed releases
 
 A release has `SHA256SUMS` (every file of the release, as `sha256sum` writes it) and `SHA256SUMS.sig`, a raw Ed25519
-signature of that file. The private key is the maintainer's, kept offline and never in CI; its public half is
+signature of that file. The private key is mine, kept offline and never in CI; its public half is
 `dist/release-key.pem`, built into the core (`signature.rs`) and written into `decky-reloaded.sh` (a test checks they
 are the same). The Release workflow only makes a draft with `SHA256SUMS`; `scripts/sign-release.sh` checks that it lists
 exactly the release's files with GitHub's checksums, signs it, uploads the signature and publishes the release.
@@ -153,12 +153,20 @@ file's checksum from the signed `SHA256SUMS` only. Builds of pull requests canno
 core refuses them (tests still install them). A local `--file` install is the user's own choice and is not checked. Not
 covered: the installer script itself, fetched with `curl` from GitHub, and the key: a new key needs a new installer.
 
+`SHA256SUMS` names no version, so an old signed build could be offered under a newer tag. Both check after unpacking that
+the version the build was packed as (`backend/decky_loader-<version>.dist-info/METADATA`, written by `scripts/pack.sh`)
+is the release's tag, and refuse it otherwise. The core skips this only for builds of pull requests (`PR-<n>`).
+
+A release holds `LICENSE`, `NOTICE` and `THIRD-PARTY.txt` (every crate and panel package built in, with its license
+text; `scripts/third-party.py` writes it, `check-rust.sh` fails when it is out of date). The Python archive keeps CPython's
+and its packages' own license files.
+
 ### Update test
 
 `scripts/update-test.sh` (CI: `update-test.yml`, on a runner thrown away afterwards) installs an older version with its
 own installer and lets its own updater take a newer one from a stand-in for GitHub (`DRL_GITHUB_TEST_URL`), through the
 panel's routes: it must see the release, check its signature, replace itself, and the new version must answer and stay.
-Real releases are signed only with the maintainer's offline key, so the old version is built from its own commit with a
+Real releases are signed only with my offline key, so the old version is built from its own commit with a
 test key in `dist/release-key.pem`; everything else is that version's code. Two cases: from `v1.0.0-rc.1` (from when it
 is released) to this commit, and from this commit as `1.0.0-rc.1` to the same commit as `1.0.0` (a stable release is the
 last beta with another number).
@@ -166,6 +174,15 @@ last beta with another number).
 ### The installer script
 
 Besides `install`, `uninstall` and `status`, `dist/decky-reloaded.sh` has (tests: `tests/installer`):
+
+- It is downloaded and then run (`bash decky-reloaded.sh install`), not piped into `sudo bash`: it asks for sudo itself,
+  which is what lets it offer the temporary password, and it needs its own file for that.
+- The stable channel takes no release whose tag is a candidate (`-rc.N`, `-preN`), even one not marked as a prerelease;
+  the Release workflow refuses both mix-ups. Without `--version`, when the newest of the channel is older than the
+  installed version (a beta, then stable), it says it goes back and asks first.
+- `~/homebrew` as a mount point is refused before anything stops: it cannot be moved aside for Decky Loader. Ctrl+C or a
+  closed window while `~/homebrew` is copied brings Decky Loader back as it was.
+- A `GITHUB_TOKEN` goes to `curl` on stdin, not among its arguments.
 
 - `install --version TAG`: that release, also an older one to go back to by hand; its signature is checked as for the
   newest. The channel setting is not changed.
@@ -200,8 +217,8 @@ Decky Loader only when that one does not start either.
 - `system.rs`: remote debugging on and off, `restart_webhelper`, `close_cef_socket`, with the same programs as Decky
   (`systemctl`, `killall`, `lsof`, `gdb`). Only with systemd.
 - `utilities/start_ssh` and `stop_ssh` start and stop `sshd` until the next boot. In Decky both start
-  remote debugging instead (CONTRACT.md, Q12), so the crash screen's button promised SSH and did not turn it on (owner's
-  decision, 2026-12-10). The contract test leaves these two out.
+  remote debugging instead (CONTRACT.md, Q12), so the crash screen's button promised SSH and did not turn it on (decided
+  2026-12-10). The contract test leaves these two out.
 - `legacy.rs`: the old utilities with named arguments, over WebSocket and `POST /methods/<name>`.
 
 The contract test has all of it; stand-ins for the system's programs record what the loader asks of them.

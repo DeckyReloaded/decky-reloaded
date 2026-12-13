@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # All Rust checks from Git Bash on Windows: format, clippy (Windows and Linux), tests on Windows, Linux tests in WSL
-# (built for musl here), cargo deny. Ends with "ALL OK" or the list of what failed.
+# (built for musl here), cargo deny, the third-party licenses of a release. Ends with "ALL OK" or the list of what failed.
 set -uo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO"
@@ -32,5 +32,6 @@ echo "$owners" | grep -q "ok. 2 passed" || { echo "$owners"; failed+=("owners (L
 rm -f "$list"
 
 cargo deny check 2>&1 | tail -1 | grep -q "advisories ok, bans ok, licenses ok, sources ok" || failed+=("cargo deny")
+python scripts/third-party.py --check >/dev/null || failed+=("dist/THIRD-PARTY.txt (run: python scripts/third-party.py)")
 
 if [ ${#failed[@]} = 0 ]; then echo "ALL OK"; else printf 'FAIL: %s\n' "${failed[@]}"; exit 1; fi

@@ -18,13 +18,17 @@ A plugin loader for the Steam Deck and other SteamOS / Gamescope handhelds. It r
 
 ## Installation
 
-In Desktop Mode, download and open `decky-reloaded-installer.desktop` from the latest release, or run:
+In Desktop Mode, open a terminal (Konsole on SteamOS) and run:
 
 ```sh
-curl -fsSL https://github.com/DeckyReloaded/decky-reloaded/releases/latest/download/decky-reloaded.sh | sudo bash -s -- install
+curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/latest/download/decky-reloaded.sh && bash decky-reloaded.sh install
 ```
 
 If you have no admin password yet, the installer offers to set a temporary one and removes it when it is done.
+`install --beta` installs the newest beta instead.
+
+On KDE Plasma (SteamOS, Bazzite's desktop) you can instead download `decky-reloaded-installer.desktop` from the latest
+release and open it. GNOME's Files does not run downloaded launchers: on GNOME use the command above.
 
 Switching from Decky Loader keeps Decky's `~/homebrew` folder untouched as `~/homebrew-decky` and gives
 DeckyReloaded a copy, so your plugins and settings come along.
@@ -32,7 +36,7 @@ DeckyReloaded a copy, so your plugins and settings come along.
 ### Going back to Decky Loader
 
 ```sh
-curl -fsSL https://github.com/DeckyReloaded/decky-reloaded/releases/latest/download/decky-reloaded.sh | sudo bash -s -- uninstall
+curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/latest/download/decky-reloaded.sh && bash decky-reloaded.sh uninstall
 ```
 
 Decky Loader comes back exactly as it was before. DeckyReloaded's plugins and settings stay in

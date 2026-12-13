@@ -10,7 +10,7 @@ use tokio::process::{Child, Command};
 
 use crate::manager::Manager;
 
-/// How long sleep waits for the plugins' `_drl_suspend` (owner's decision; logind allows 5 s).
+/// How long sleep waits for the plugins' `_drl_suspend` (decided so; logind allows 5 s).
 const SUSPEND_WAIT: Duration = Duration::from_secs(3);
 /// How long a plugin may take with `_drl_resume` before nobody waits for it any more.
 const RESUME_WAIT: Duration = Duration::from_secs(30);

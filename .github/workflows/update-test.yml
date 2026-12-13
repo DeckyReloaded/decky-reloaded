@@ -2,7 +2,7 @@ name: Update test
 
 # A user's DeckyReloaded updates itself to this commit (scripts/update-test.sh, docs/design/installer.md, "Update test"):
 # from the first beta, v1.0.0-rc.1, once it exists, and from a beta of this commit to its stable release. The old
-# version is built from its own commit with a test key, since only the maintainer's offline key signs real releases.
+# version is built from its own commit with a test key, since only my offline key signs real releases.
 
 on:
   push:
@@ -65,7 +65,7 @@ jobs:
           OLD_VERSION: ${{ matrix.old_version }}
           NEW_VERSION: ${{ matrix.new_version }}
         run: |
-          npm i -g pnpm@10
+          npm i -g pnpm@10.34.10
           rustup target add x86_64-unknown-linux-musl
           openssl genpkey -algorithm ed25519 -out "$RUNNER_TEMP/test.key"
           git worktree add "$RUNNER_TEMP/old-tree" "$OLD"

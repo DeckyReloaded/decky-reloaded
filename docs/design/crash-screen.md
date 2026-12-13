@@ -1,8 +1,8 @@
 # The crash screen
 
-Part 6 of stage 1c. Status: built, decisions at the end (owner, 2026-12-11).
+Part 6 of stage 1c. Status: built, decisions at the end (2026-12-11).
 
-Shown in place of the part of Steam that failed. The owner's wish (2026-12-11): a full screen with the details and every action Decky's has,
+Shown in place of the part of Steam that failed. My wish (2026-12-11): a full screen with the details and every action Decky's has,
 only modern; next to the short text in the Quick Access menu (`PanelCrashed.tsx`), not instead of it.
 
 ## When it is seen
@@ -37,7 +37,7 @@ From the top:
    | Restart DeckyReloaded | |
    | Turn off X, Uninstall X (its data stays) | uninstalling |
    | Turn off all plugins | yes |
-   | Check for updates, with the channel (a press goes to the next one) | |
+   | Check for updates, with the channel (a press goes to the next one); when the channel's newest is older (Beta to Stable), "Go back to …" | |
    | Turn off DeckyReloaded until the next start | yes |
    | Remote debugging and SSH until the next start | yes |
 
@@ -78,7 +78,7 @@ back with the reason. A call the loader does not answer within 20 s counts as fa
   turning off a plugin with Steam's restart, the loader's restart, a failed update check, the report, 290 px of width.
   Not pressed to the end: uninstalling, all plugins off, loader off, SSH, an update.
 
-## Decisions (owner, 2026-12-11)
+## Decisions (2026-12-11)
 
 1. One main action, the rest behind `More options`.
 2. `Save report` writes a file.

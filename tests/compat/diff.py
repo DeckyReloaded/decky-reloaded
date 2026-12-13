@@ -10,7 +10,8 @@ Linux only, Python 3.14, as a normal user. A case (paths are relative to the cas
      "mounts": {"/sys/class/net": "fixture/net", "/dev/port": "fixture/port"},   copies bound over these paths
      "programs": {"nmcli": {"stdout": "…", "code": 0}},   stand-ins on PATH; each logs its arguments
      "env": {"LANG": "C"},
-     "ignore": ["\\\\d+\\\\.\\\\d+ s"],             parts of any text left out of the comparison
+     "ignore": ["\\\\d+\\\\.\\\\d+ s"],             parts of any text (and of file names) left out of the comparison
+     "ignore_keys": ["checked_at"],          values of these keys, at any depth, left out (a time, a counter)
      "steps": [{"call": "add", "args": [1, 2]}, {"parallel": [{"call": "a"}, {"call": "b"}]},
                {"lifecycle": "unload"}, {"lifecycle": "uninstall"}, {"sleep": 0.2}]}
 
@@ -140,11 +141,11 @@ def run_side(case: dict, base: Path, side: str, target: Path, timeout: float) ->
     return result
 
 
-def scrub(value, patterns: list[re.Pattern]):
+def scrub(value, patterns: list[re.Pattern], keys: frozenset = frozenset()):
     if isinstance(value, dict):
-        return {k: scrub(v, patterns) for k, v in value.items()}
+        return {k: "<ignored>" if k in keys else scrub(v, patterns, keys) for k, v in value.items()}
     if isinstance(value, list):
-        return [scrub(v, patterns) for v in value]
+        return [scrub(v, patterns, keys) for v in value]
     if isinstance(value, str):
         for p in patterns:
             value = p.sub("<ignored>", value)
@@ -153,7 +154,8 @@ def scrub(value, patterns: list[re.Pattern]):
 
 def compare(case: dict, python: dict, rust: dict) -> list[dict]:
     patterns = [re.compile(p) for p in case.get("ignore", [])]
-    py, rs = scrub(python, patterns), scrub(rust, patterns)
+    keys = frozenset(case.get("ignore_keys", []))
+    py, rs = scrub(python, patterns, keys), scrub(rust, patterns, keys)
     diffs = []
     for i, (a, b) in enumerate(zip(py["answers"], rs["answers"])):
         if a != b:
@@ -161,6 +163,8 @@ def compare(case: dict, python: dict, rust: dict) -> list[dict]:
     for key in ("events", "programs"):
         if py[key] != rs[key]:
             diffs.append({"where": key, "python": py[key], "rust": rs[key]})
+    for side in (py, rs):  # a file named after the time or a random token (a .corrupt-* copy)
+        side["files"] = {scrub(path, patterns): entry for path, entry in side["files"].items()}
     for path in sorted(set(py["files"]) | set(rs["files"])):
         a, b = py["files"].get(path), rs["files"].get(path)
         if a != b:

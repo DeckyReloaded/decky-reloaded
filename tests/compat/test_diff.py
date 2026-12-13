@@ -42,6 +42,15 @@ class Compare(unittest.TestCase):
         a, b = side(answers=[{"ok": True, "res": "took 12 ms"}]), side(answers=[{"ok": True, "res": "took 9 ms"}])
         self.assertEqual(compare(self.CASE, a, b), [])
 
+    def test_ignored_keys(self):
+        a, b = side(answers=[{"ok": True, "res": {"at": 1.5, "v": 1}}]), side(answers=[{"ok": True, "res": {"at": 2, "v": 1}}])
+        self.assertEqual(len(compare(self.CASE, a, b)), 1)
+        self.assertEqual(compare({**self.CASE, "ignore_keys": ["at"]}, a, b), [])
+
+    def test_ignored_parts_of_file_names(self):
+        a, b = side(files={"x.12 ms": {"sha256": "0"}}), side(files={"x.9 ms": {"sha256": "0"}})
+        self.assertEqual(compare(self.CASE, a, b), [])
+
 
 @unittest.skipUnless(sys.platform == "linux", "Linux only")
 class Run(unittest.TestCase):

@@ -2,7 +2,7 @@
     "BranchSelect": {
         "update_channel": {
             "label": "Canal de mise à jour",
-            "prerelease": "Préliminaire",
+            "prerelease": "Bêta",
             "stable": "Stable",
             "testing": "Test"
         }
@@ -29,19 +29,19 @@
             "select": "Sélectionner ce fichier"
         },
         "files": {
-            "all_files": "Tout les fichiers",
+            "all_files": "Tous les fichiers",
             "file_type": "Type de fichier",
             "show_hidden": "Afficher les fichiers cachés"
         },
         "filter": {
-            "created_asce": "Création (Plus vieux)",
-            "created_desc": "Création (Plus récent)",
-            "modified_asce": "Modifié (Plus vieux)",
-            "modified_desc": "Modifié (Plus récent)",
+            "created_asce": "Création (plus ancien)",
+            "created_desc": "Création (plus récent)",
+            "modified_asce": "Modification (plus ancien)",
+            "modified_desc": "Modification (plus récent)",
             "name_asce": "Z-A",
             "name_desc": "A-Z",
-            "size_asce": "Taille (Plus petit)",
-            "size_desc": "Taille (Plus grand)"
+            "size_asce": "Taille (plus petit)",
+            "size_desc": "Taille (plus grand)"
         },
         "folder": {
             "label": "Dossier",
@@ -85,69 +85,106 @@
     },
     "PluginCard": {
         "plugin_downgrade": "Rétrograder",
-        "plugin_full_access": "Ce plugin a un accès complet à votre Steam Deck.",
+        "plugin_full_access": "Ce plugin a un accès complet à votre appareil.",
         "plugin_install": "Installer",
         "plugin_no_desc": "Aucune description fournie.",
         "plugin_overwrite": "Écraser",
         "plugin_reinstall": "Réinstaller",
         "plugin_update": "Mettre à jour",
-        "plugin_version_label": "Version du plugin"
+        "plugin_version_label": "Version du plugin",
+        "details": "Détails",
+        "plugin_ai": {
+            "no": "IA : non",
+            "partly": "IA : en partie",
+            "yes": "IA : oui"
+        },
+        "plugin_installed": "Installé",
+        "plugin_no_checksum": "Sans somme de contrôle",
+        "plugin_release_failed": "Aucune version à installer n'a été trouvée. Réessayez plus tard.",
+        "plugin_release_rate_limited": "GitHub n'autorise que quelques vérifications par heure. Réessayez après {{time}}.",
+        "plugin_source": "Source : {{source}}"
     },
     "PluginInstallModal": {
         "downgrade": {
             "button_idle": "Rétrograder",
             "button_processing": "Rétrogradation",
-            "desc": "Êtes-vous sûr de vouloir rétrograder {{artifact}} vers la version {{version}} ?",
+            "desc": "Rétrograder {{artifact}} vers {{version}} ?",
             "title": "Rétrograder {{artifact}}"
         },
         "install": {
             "button_idle": "Installer",
             "button_processing": "Installation en cours",
-            "desc": "Êtes-vous sûr de vouloir installer {{artifact}} {{version}} ?",
+            "desc": "Installer {{artifact}} {{version}} ?",
             "title": "Installer {{artifact}}"
         },
         "overwrite": {
             "button_idle": "Écraser",
             "button_processing": "Écrasement",
-            "desc": "Êtes-vous sûr de vouloir remplacer {{artifact}} par la version {{version}} ?",
+            "desc": "Remplacer {{artifact}} par {{version}} ?",
             "title": "Écraser {{artifact}}"
         },
         "reinstall": {
             "button_idle": "Réinstaller",
             "button_processing": "Réinstallation en cours",
-            "desc": "Êtes-vous sûr de vouloir réinstaller {{artifact}} {{version}} ?",
+            "desc": "Réinstaller {{artifact}} {{version}} ?",
             "title": "Réinstaller {{artifact}}"
         },
         "update": {
             "button_idle": "Mettre à jour",
             "button_processing": "Mise à jour en cours",
-            "desc": "Êtes-vous sûr de vouloir mettre à jour {{artifact}} vers la version {{version}} ?",
+            "desc": "Mettre à jour {{artifact}} vers {{version}} ?",
             "title": "Mettre à jour {{artifact}}"
-        }
+        },
+        "disabled": "Le plugin reste désactivé après l'installation"
     },
     "PluginListIndex": {
         "freeze": "Geler les mises à jour",
-        "hide": "Accès rapide : Cacher",
+        "hide": "Accès rapide : masquer",
         "no_plugin": "Aucun plugin installé !",
-        "plugin_actions": "Plugin Actions",
+        "plugin_actions": "Actions du plugin",
         "reinstall": "Réinstaller",
         "reload": "Recharger",
-        "show": "Accès Rapide : Afficher",
+        "show": "Accès rapide : afficher",
         "unfreeze": "Autoriser les mises à jour",
         "uninstall": "Désinstaller",
         "update_all_many": "Mettre à jour {{count}} plugins",
         "update_all_one": "Mettre à jour 1 plugin",
         "update_all_other": "Mettre à jour {{count}} plugins",
-        "update_to": "Mettre à jour vers {{name}}"
+        "update_to": "Mettre à jour vers {{name}}",
+        "all": {
+            "label": "Tous les plugins",
+            "off": "Tout désactiver",
+            "on": "Tout activer",
+            "off_title": "Désactiver tous les plugins ({{count}}) ?",
+            "off_desc": "Ils restent installés avec leurs réglages. Réactivez-les ici, tous à la fois ou un par un.",
+            "blocked": "Toujours désactivés : {{names}}",
+            "blocked_desc": "Sur la liste de blocage. Activez-les un par un, si vous le souhaitez."
+        },
+        "disable": "Désactiver",
+        "enable": "Activer",
+        "move": "Déplacer",
+        "order": {
+            "label": "Ordre",
+            "name": "Alphabétique",
+            "own": "Le mien"
+        },
+        "put_back": "Remettre",
+        "put_down": "Poser"
     },
     "PluginListLabel": {
-        "hidden": "Caché du menu d'accès rapide"
+        "hidden": "Caché du menu d'accès rapide",
+        "disabled": "Plugin désactivé",
+        "panel_broken": "Ne fonctionne pas : son panneau ne peut pas être chargé",
+        "panel_error": "Son panneau a affiché une erreur",
+        "restarting": "Plantage, redémarrage…",
+        "restarting_in": "Plantage, redémarrage dans {{seconds}} s",
+        "stopped": "Arrêté après {{count}} plantages. Rechargez-le depuis le menu …"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",
         "decky_update_available": "Mise à jour vers {{tag_name}} disponible !",
         "error": "Erreur",
-        "plugin_error_uninstall": "Le chargement de {{name}} a provoqué une exception comme indiqué ci-dessus. Cela signifie généralement que le plugin nécessite une mise à jour pour la nouvelle version de SteamUI. Vérifiez si une mise à jour est présente ou évaluez sa suppression dans les paramètres de DeckyReloaded, dans la section Plugins.",
+        "plugin_error_uninstall": "Le chargement de {{name}} a causé l'erreur ci-dessus. Le plugin a généralement besoin d'une mise à jour pour la nouvelle version de Steam. Cherchez une mise à jour, ou désinstallez-le dans les paramètres de DeckyReloaded → Plugins.",
         "plugin_load_error": {
             "toast": "Erreur lors du chargement de {{name}}"
         },
@@ -158,41 +195,90 @@
         },
         "plugin_update_many": "Mises à jour disponible pour {{count}} plugins !",
         "plugin_update_one": "Mise à jour disponible pour 1 plugin !",
-        "plugin_update_other": "Mises à jour disponible pour {{count}} plugins !"
+        "plugin_update_other": "Mises à jour disponible pour {{count}} plugins !",
+        "decky_unsupported": "Installation non prise en charge",
+        "decky_unsupported_body": "Aucune assistance officielle ne sera fournie.",
+        "plugin_auto_disabled": {
+            "desc": "Il a fait planter l'interface de Steam deux fois de suite. Vous pouvez le réactiver dans les paramètres de DeckyReloaded.",
+            "title": "{{name}} a été désactivé"
+        },
+        "plugin_blocked": {
+            "desc": "Il figure sur la liste des plugins dangereux.",
+            "title": "Désactivé : {{name}}"
+        },
+        "plugin_disable": {
+            "button": "Désactiver",
+            "desc": "Voulez-vous vraiment désactiver {{name}} ?",
+            "error": "Erreur lors de la désactivation de {{name}}",
+            "title": "Désactiver {{name}}"
+        },
+        "plugin_enable": {
+            "error": "Erreur lors de l'activation de {{name}}"
+        },
+        "install_problem": {
+            "gone": "La question d'installation n'est plus ouverte. Relancez l'installation.",
+            "expired": "{{name}} : la question est restée ouverte trop longtemps. Relancez l'installation.",
+            "download": "{{name}} : le téléchargement a échoué. Vérifiez la connexion et réessayez.",
+            "checksum": "{{name}} : le fichier téléchargé n'est pas celui qui a été publié.",
+            "unpack": "{{name}} : les fichiers du plugin sont endommagés.",
+            "blocked": "{{name}} figure sur la liste des plugins dangereux : {{detail}}",
+            "remote_binary": "{{name}} : un fichier nécessaire au plugin n'a pas pu être téléchargé.",
+            "other": "{{name}} : {{detail}}"
+        },
+        "plugin_install_error": "L'installation a échoué",
+        "plugin_memory": {
+            "title": "{{name}} utilise beaucoup de mémoire",
+            "desc": "{{size}} Go actuellement. Si c'est plus que nécessaire, rechargez le plugin dans les paramètres."
+        },
+        "update_error": "La mise à jour a échoué",
+        "update_undone": {
+            "title": "Mise à jour vers {{version}} annulée",
+            "desc": "La nouvelle version n'a pas démarré, DeckyReloaded est donc revenu à la précédente."
+        }
     },
     "PluginView": {
         "hidden_many": "{{count}} plugins sont masqués de cette liste",
         "hidden_one": "1 plugin est masqué dans cette liste",
-        "hidden_other": "{{count}} plugins sont masqués de cette liste"
+        "hidden_other": "{{count}} plugins sont masqués de cette liste",
+        "disabled_one": "{{count}} plugin est désactivé",
+        "disabled_many": "{{count}} plugins sont désactivés",
+        "disabled_other": "{{count}} plugins sont désactivés"
     },
     "RemoteDebugging": {
         "remote_cef": {
-            "desc": "Autoriser l'accès non authentifié au débogueur CEF à toute personne de votre réseau",
+            "desc": "Autorise l'accès sans authentification au débogueur CEF à toute personne de votre réseau. Elle peut alors prendre le contrôle de cet appareil : activez-le uniquement sur un réseau de confiance, et désactivez-le ensuite.",
             "label": "Autoriser le débogage CEF à distance"
         }
     },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "Ouvrir la console",
-            "desc": "Ouvre la console CEF. Utile uniquement à des fins de débogage. Les éléments présentés ici sont potentiellement dangereux et ne doivent être utilisés que si vous êtes un développeur de plugins ou si vous êtes dirigé ici par un de ces développeurs.",
+            "desc": "Ouvre la console CEF. Utile uniquement pour le débogage. Ce que vous y faites peut tout casser : ne l'utilisez que si vous développez des plugins ou si un développeur de plugins vous le demande.",
             "label": "Console CEF"
         },
         "header": "Autre",
         "react_devtools": {
-            "desc": "Permet la connexion à un ordinateur exécutant React DevTools. Changer ce paramètre rechargera Steam. Définissez l'adresse IP avant l'activation.",
+            "desc": "Permet la connexion à un ordinateur exécutant React DevTools. Changer ce paramètre rechargera Steam. Définissez l'adresse IP avant l'activation. La connexion n'est pas chiffrée : tout le monde sur le réseau peut prendre le contrôle de cet appareil tant qu'elle est active.",
             "ip_label": "IP",
             "label": "Activer React DevTools"
         },
         "third_party_plugins": {
             "button_install": "Installer",
             "button_zip": "Parcourir",
-            "label_url": "Installer le plugin à partir d'un URL",
-            "label_zip": "Installer le plugin à partir d'un fichier ZIP"
+            "label_url": "Installer un plugin depuis une URL",
+            "label_zip": "Installer un plugin depuis un fichier ZIP"
         },
         "valve_internal": {
             "desc1": "Active le menu développeur interne de Valve.",
             "desc2": "Ne touchez à rien dans ce menu à moins que vous ne sachiez ce que ça fait.",
             "label": "Activer Valve Internal"
+        },
+        "restart": {
+            "button": "Redémarrer",
+            "confirm": "Appuyez encore",
+            "desc": "Arrête et relance DeckyReloaded avec tous les plugins. Steam reste ouvert.",
+            "label": "Redémarrer DeckyReloaded",
+            "restarting": "Redémarrage…"
         }
     },
     "SettingsGeneralIndex": {
@@ -216,12 +302,20 @@
         },
         "updates": {
             "header": "Mises à jour"
+        },
+        "report": {
+            "desc": "Versions, plugins et journaux dans un seul fichier. Rien n'est envoyé. Relisez-le avant de le transmettre.",
+            "failed": "Le rapport n'a pas pu être enregistré. Réessayez.",
+            "label": "Rapport de problème",
+            "save": "Enregistrer le rapport",
+            "saved": "Enregistré : {{path}}"
         }
     },
     "SettingsIndex": {
         "developer_title": "Développeur",
         "general_title": "Général",
-        "plugins_title": "Plugins"
+        "plugins_title": "Plugins",
+        "sources_title": "Sources"
     },
     "Store": {
         "download_progress_info": {
@@ -239,18 +333,43 @@
         },
         "store_sort": {
             "label": "Trier",
-            "label_def": "Mises à jour (Plus récentes)"
+            "label_def": "Dernière mise à jour (plus récent)"
         },
         "store_tabs": {
             "about": "À propos",
             "alph_asce": "Alphabétique (Z à A)",
             "alph_desc": "Alphabétique (A à Z)",
             "date_asce": "Plus ancien en premier",
-            "date_desc": "Le plus récent d'abord",
-            "downloads_asce": "Le moins téléchargé en premier",
-            "downloads_desc": "Les plus téléchargés en premier",
+            "date_desc": "Plus récent en premier",
+            "downloads_asce": "Moins téléchargé en premier",
+            "downloads_desc": "Plus téléchargé en premier",
             "title": "Explorer"
-        }
+        },
+        "about": {
+            "adding": {
+                "desc": "DeckyReloaded n'a pas de liste de plugins à lui : les auteurs ajoutent leurs plugins à DeckyHub ou Decky Extended. Un plugin peut aussi être installé depuis un dépôt GitHub ou un fichier, et indiquer d'où viennent ses mises à jour.",
+                "label": "Ajouter un plugin"
+            },
+            "safety": {
+                "desc": "Personne ne vérifie le code de la plupart des plugins. N'installez que ceux en qui vous avez confiance. Avant d'accepter, la fenêtre d'installation indique d'où vient le fichier et ce dont le plugin a besoin selon son auteur.",
+                "label": "Sécurité"
+            },
+            "sources": {
+                "desc": "Le magasin affiche les plugins de chaque liste activée dans les paramètres, sous « Sources ». Un plugin présent dans plusieurs listes n'apparaît qu'une fois.",
+                "label": "D'où viennent les plugins"
+            }
+        },
+        "category": {
+            "all": "Toutes",
+            "label": "Catégorie",
+            "other": "Autre"
+        },
+        "errors": {
+            "load_failed": "Impossible de charger le magasin de plugins. Veuillez réessayer.",
+            "source_failed": "Impossible de charger {{source}}."
+        },
+        "nothing_found": "Aucun plugin ne correspond. Essayez un autre mot ou une autre catégorie.",
+        "retry": "Réessayer"
     },
     "TitleView": {
         "decky_store_desc": "Ouvrir le magasin DeckyReloaded",
@@ -261,13 +380,292 @@
         "no_patch_notes_desc": "pas de notes de mise à jour pour cette version",
         "patch_notes_desc": "Notes de mise à jour",
         "updates": {
-            "check_button": "Vérifier les mises à jour",
+            "check_button": "Rechercher des mises à jour",
             "checking": "Recherche",
             "install_button": "Installer la mise à jour",
             "label": "Mises à jour",
             "lat_version": "À jour: version {{ver}}",
             "reloading": "Rechargement",
-            "updating": "Mise à jour en cours"
+            "updating": "Mise à jour en cours",
+            "go_back_button": "Revenir en arrière",
+            "older": "La dernière version stable, {{ver}}, est plus ancienne que la vôtre. Vous pouvez y revenir."
+        },
+        "auto_check": {
+            "label": "Rechercher les mises à jour automatiquement",
+            "desc": "Cherche une nouvelle version de DeckyReloaded toutes les 6 heures."
+        },
+        "hide_banner": {
+            "label": "Masquer la bannière de mise à jour",
+            "desc": "Ne pas afficher la bannière au-dessus de la liste des plugins quand une mise à jour est disponible."
         }
+    },
+    "Backup": {
+        "by_hand": "Source inconnue, installez-les vous-même : {{names}}.",
+        "confirm_desc": "Les réglages de DeckyReloaded et ceux des {{count}} plugins de la sauvegarde remplacent ceux d'ici, puis DeckyReloaded redémarre. Les données des plugins restent telles quelles.",
+        "confirm_title": "Restaurer la sauvegarde du {{made}} ?",
+        "failed": "Échec : {{reason}}",
+        "header": "Sauvegarde",
+        "list_title": "Restaurer une sauvegarde",
+        "made": "Enregistré : {{path}}",
+        "make_button": "Sauvegarder",
+        "make_desc": "Les réglages de DeckyReloaded, les plugins avec leur origine et leurs réglages, dans un seul fichier de ~/drl-backups. Les réglages des plugins peuvent contenir des mots de passe : gardez ce fichier pour vous.",
+        "make_label": "Sauvegarder",
+        "none": "Il n'y a pas encore de sauvegarde dans ~/drl-backups.",
+        "other_file": "Un autre fichier…",
+        "restore_button": "Restaurer…",
+        "restore_desc": "Depuis ~/drl-backups ou un autre fichier, par exemple sur une carte SD.",
+        "restore_label": "Restaurer",
+        "restore_now": "Restaurer et redémarrer",
+        "restored": "Sauvegarde restaurée",
+        "will_install": "Seront ensuite installés : {{names}}."
+    },
+    "CrashScreen": {
+        "all_plugins": "Tous les plugins",
+        "cause_loader": "La cause est probablement DeckyReloaded lui-même.",
+        "cause_plugin": "Probablement à cause du plugin {{name}}.",
+        "cause_plugin_off": "Le plugin {{name}} est déjà désactivé, mais l'erreur est toujours là.",
+        "cause_steam": "La cause est probablement Steam lui-même, pas un plugin.",
+        "channel": "Canal : {{name}}",
+        "check": "Vérifier",
+        "checking": "Recherche de mises à jour…",
+        "confirm": "Appuyez encore",
+        "debug": "Débogage à distance et SSH",
+        "debug_desc": "Pour les développeurs, jusqu'au prochain démarrage.",
+        "debug_on": "Activé. Débogueur : http://{{ip}}:8081, SSH : deck@{{ip}}",
+        "debug_on_no_ip": "Activé.",
+        "details": "Détails de l'erreur",
+        "failed": "Échec : {{reason}}",
+        "go_back": "Revenir à {{version}}",
+        "go_back_to": "Revenir à {{name}}",
+        "going_back": "Retour à {{version}}…",
+        "hint": "Si l'erreur revient, signalez-la sur github.com/DeckyReloaded/decky-reloaded/issues.",
+        "loader": "DeckyReloaded",
+        "more": "Plus d'options",
+        "no_answer": "DeckyReloaded ne répond pas.",
+        "plugin": "Plugin {{name}}",
+        "plugin_desc": "La désinstallation conserve ses données.",
+        "restart": "Redémarrer",
+        "restart_steam": "Redémarrer Steam",
+        "restarting_loader": "Redémarrage de DeckyReloaded…",
+        "restarting_steam": "Redémarrage de Steam…",
+        "retry": "Réessayer",
+        "save": "Enregistrer le rapport",
+        "saved": "Enregistré : {{path}}",
+        "title": "L'interface de Steam ne fonctionne plus",
+        "turn_off": "Désactiver",
+        "turn_off_name": "Désactiver {{name}}",
+        "turn_on": "Activer",
+        "turning_off": "Désactivation de {{name}}…",
+        "uninstall": "Désinstaller",
+        "uninstalling": "Désinstallation de {{name}}…",
+        "until_next_start": "DeckyReloaded jusqu'au prochain démarrage",
+        "up_to_date": "Vous avez la version la plus récente.",
+        "update_to": "Mettre à jour vers {{name}}",
+        "updates": "Mises à jour",
+        "updating": "Mise à jour… {{percent}} %",
+        "working": "Un instant…"
+    },
+    "Github": {
+        "again": "Nouveau code",
+        "cancel": "Annuler",
+        "connect": "Se connecter",
+        "connect_title": "Se connecter à GitHub",
+        "connected": "Connecté",
+        "connected_as": "Connecté en tant que {{login}}",
+        "connected_desc": "GitHub répond à 5 000 requêtes sur les plugins par heure.",
+        "denied": "Vous n'avez pas autorisé la connexion sur GitHub.",
+        "desc": "GitHub ne répond qu'à 60 requêtes sur les plugins par heure, pour tous les appareils de votre foyer. Une fois connecté, c'est 5 000. DeckyReloaded ne peut lire que ce qui est public.",
+        "disconnect": "Se déconnecter",
+        "expired": "Le code n'est plus valide.",
+        "failed": "Connexion à GitHub impossible. Réessayez plus tard.",
+        "limit_hint": "Connectez-vous à GitHub pour vérifier plus souvent.",
+        "not_cancelled": "DeckyReloaded a oublié la connexion, mais GitHub n'a pas pu être prévenu. Vous pouvez la supprimer sur github.com/settings/applications.",
+        "not_connected": "Non connecté",
+        "questions_left": "Il reste {{left}} requêtes sur {{limit}} jusqu'à {{time}}.",
+        "step_code": "2. Connectez-vous et saisissez le code :",
+        "step_open": "1. Ouvrez {{address}} sur votre téléphone",
+        "waiting": "En attente… Le code est valable {{minutes}} min."
+    },
+    "PanelCrashed": {
+        "desc": "Le plugin fonctionne peut-être encore en arrière-plan. L'erreur elle-même se trouve dans les paramètres : Plugins, puis Informations dans le menu du plugin.",
+        "disable": "Désactiver le plugin",
+        "retry": "Réessayer"
+    },
+    "PluginDetails": {
+        "author": "Auteur",
+        "installed": "Version installée",
+        "repo": "Dépôt",
+        "source": "Source",
+        "tags": "Étiquettes"
+    },
+    "PluginFacts": {
+        "arch": "Conçu pour {{arch}}, cet appareil est {{device}}. Il ne fonctionnera probablement pas.",
+        "blocked": "Ce plugin est bloqué car il est dangereux.",
+        "cancel": "Annuler",
+        "changes": "Changements : {{list}}",
+        "checking": "Vérification du fichier…",
+        "close": "Fermer",
+        "downloads_one": "Télécharge {{count}} fichier de plus depuis {{hosts}}",
+        "downloads_many": "Télécharge {{count}} fichiers de plus depuis {{hosts}}",
+        "downloads_other": "Télécharge {{count}} fichiers de plus depuis {{hosts}}",
+        "error": {
+            "broken": "Le plugin est endommagé.",
+            "checksum": "Le fichier n'est pas celui annoncé par la source (somme de contrôle incorrecte).",
+            "disk": "Le fichier n'a pas pu être enregistré. Vérifiez l'espace libre.",
+            "download": "Le fichier n'a pas pu être téléchargé ou lu.",
+            "newer_loader": "Le plugin nécessite une version plus récente de DeckyReloaded.",
+            "no_backend": "Le plugin n'a pas de version pour le processeur de cet appareil.",
+            "not_plugin": "Ce fichier ne contient aucun plugin.",
+            "not_zip": "Ce n'est pas un fichier ZIP, ou il est endommagé.",
+            "other_plugin": "Le fichier contient un autre plugin que celui demandé.",
+            "packed_wrong": "Le plugin est mal empaqueté. Seul son auteur peut le corriger.",
+            "several_plugins": "Ce fichier contient plus d'un plugin.",
+            "source_code": "C'est du code source, pas un plugin terminé. Téléchargez le fichier depuis la version publiée par l'auteur."
+        },
+        "information": "Informations",
+        "more_title_one": "{{name}} demande plus qu'avant",
+        "more_title_many": "{{count}} plugins demandent plus qu'avant",
+        "more_title_other": "{{count}} plugins demandent plus qu'avant",
+        "needs": "Conçu pour DeckyReloaded {{min}} ou plus récent, ici c'est {{current}}. Certaines parties peuvent ne pas fonctionner.",
+        "new_permissions": "Nouveau : {{list}}",
+        "outside": "Ne vient d'aucune source. Personne n'a vérifié ce fichier.",
+        "permission": {
+            "games": "jeux",
+            "hardware": "matériel",
+            "network": "réseau"
+        },
+        "permission_desc": {
+            "games": "Jeux : peut modifier leurs fichiers et leurs options de lancement",
+            "hardware": "Matériel : peut modifier les réglages de l'appareil, comme l'alimentation et le ventilateur",
+            "network": "Réseau : peut communiquer avec Internet"
+        },
+        "refused": "Installation impossible",
+        "replaces": "Remplace {{name}} {{version}}",
+        "replaces_from": "Remplace {{name}} {{version}} ({{place}})",
+        "resource": {
+            "brightness": "luminosité",
+            "fan": "ventilateur",
+            "launch_options": "options de lancement",
+            "rgb": "éclairage",
+            "tdp": "TDP"
+        },
+        "root": "Accès complet au système (root)",
+        "root_desc_one": "Il peut modifier ou supprimer n'importe quoi sur cet appareil. Ne l'installez que si vous faites confiance à son auteur.",
+        "root_desc_many": "Ils peuvent modifier ou supprimer n'importe quoi sur cet appareil. Ne les installez que si vous faites confiance à leurs auteurs.",
+        "root_desc_other": "Ils peuvent modifier ou supprimer n'importe quoi sur cet appareil. Ne les installez que si vous faites confiance à leurs auteurs.",
+        "root_title_one": "{{name}} obtient un accès complet",
+        "root_title_many": "{{count}} plugins obtiennent un accès complet",
+        "root_title_other": "{{count}} plugins obtiennent un accès complet",
+        "shared": "{{resource}} est aussi modifié(e) par {{names}}. Ils peuvent se gêner mutuellement.",
+        "skip_one": "Ignorer ce plugin",
+        "skip_many": "Ignorer ces plugins",
+        "skip_other": "Ignorer ces plugins",
+        "undeclared": "L'auteur n'indique plus ce que le plugin utilise",
+        "updates_also": "Mises à jour aussi depuis : {{place}}",
+        "updates_change": "Les mises à jour viendront d'ailleurs : {{place}} (avant : {{before}})",
+        "updates_from": "Mises à jour depuis : {{place}}",
+        "uses": "Utilise : {{list}}",
+        "uses_unknown": "L'auteur n'a pas indiqué ce que le plugin utilise"
+    },
+    "PluginSource": {
+        "author_changes": "L'auteur change",
+        "installed_from": "Installé : {{place}}",
+        "new_from": "Nouvelle version : {{place}}",
+        "other_author": "Version {{version}} d'un autre auteur : {{author}}",
+        "other_source": "Version {{version}} de la source {{source}}",
+        "show": "Afficher",
+        "source_changes": "La source change",
+        "unavailable": "{{source}} ne répond pas, les mises à jour n'ont pas été vérifiées",
+        "unavailable_short": "{{source}} ne répond pas",
+        "updates_from": "mises à jour : {{source}}",
+        "version_gone": "La source n'a plus la version {{version}}",
+        "zip": "Fichier ZIP"
+    },
+    "PluginUninstall": {
+        "elsewhere": "Les fichiers que le plugin a enregistrés ailleurs sont conservés.",
+        "elsewhere_decky": "{{list}} est conservé : Decky Loader a aussi ce plugin et l'utilise.",
+        "elsewhere_named": "Supprime aussi {{list}}. Les autres fichiers enregistrés ailleurs sont conservés.",
+        "incomplete": "{{name}} n'a pas été complètement désinstallé",
+        "incomplete_left": "Restent : {{list}}",
+        "incomplete_unknown": "Certains fichiers n'ont pas pu être supprimés. Les détails sont dans le journal.",
+        "kept": "Désactivé : ils sont conservés pour une nouvelle installation.",
+        "remove_data": "Supprimer aussi ses réglages, données et journaux ({{size}})"
+    },
+    "SafeMode": {
+        "title": "Mode sans échec",
+        "steam": "Steam s'est fermé ou figé 3 fois de suite, vos plugins sont donc désactivés.",
+        "loader": "DeckyReloaded n'a pas réussi à démarrer 3 fois de suite, vos plugins sont donc désactivés.",
+        "plugin": "En cours de chargement à ce moment-là : {{name}}.",
+        "no_plugin": "Pour trouver le fautif, activez-les un par un dans les paramètres.",
+        "all_but": "Tout activer sauf {{name}}",
+        "all": "Tout activer"
+    },
+    "SourcesSettings": {
+        "add_button": "Ajouter",
+        "add_label": "Ajouter une source (adresse d'une liste ou d'un dépôt GitHub)",
+        "header": "Sources des plugins",
+        "install_header": "Installer depuis un fichier ou une adresse",
+        "legacy": "de l'ancien réglage de magasin personnalisé",
+        "no_answer": "Ne répond pas",
+        "plugins_one": "{{count}} plugin",
+        "plugins_many": "{{count}} plugins",
+        "plugins_other": "{{count}} plugins"
+    },
+    "Usage": {
+        "disk": {
+            "desc": "DeckyReloaded, les plugins, leurs réglages, données et journaux.",
+            "label": "Disque"
+        },
+        "header": "Utilisation",
+        "line": "Plugins : {{plugins}} · Mémoire : {{memory}}",
+        "memory": {
+            "desc": "DeckyReloaded avec tous les plugins et les programmes qu'ils ont lancés.",
+            "label": "Mémoire"
+        },
+        "quick_access": {
+            "desc": "Le nombre de plugins et leur mémoire, au-dessus de la liste des plugins.",
+            "label": "Afficher dans le menu d'accès rapide"
+        }
+    },
+    "WarnThirdParty": {
+        "button_idle": "Ajouter",
+        "button_processing": "Veuillez patienter {{timer}} secondes",
+        "desc_repo": "Personne chez DeckyReloaded ne vérifie ses plugins. Ils pourraient voler votre compte Steam ou endommager l'appareil. Ne l'ajoutez que si vous faites confiance à son auteur.",
+        "title_repo": "Ajouter la source {{name}} ?"
+    },
+    "UpdateBanner": {
+        "title": "Mise à jour de DeckyReloaded disponible",
+        "desc": "La version {{ver}} est prête. Ouvrez les paramètres pour l'installer."
+    },
+    "PluginLog": {
+        "button": "Journal",
+        "close": "Fermer",
+        "copied": "Journal copié.",
+        "copy": "Copier",
+        "copy_failed": "Le journal n'a pas pu être copié.",
+        "empty": "Le plugin n'a rien écrit dans son journal depuis le démarrage de DeckyReloaded.",
+        "failed": "Le journal n'a pas pu être lu.",
+        "file": "Les dernières lignes de ~/homebrew/logs/{{file}}. Les jetons sont masqués.",
+        "none": "Ce plugin n'a pas de journal.",
+        "reading": "Lecture du journal…",
+        "title": "Journal : {{name}}"
+    },
+    "WhatsNew": {
+        "all": "Notes complètes",
+        "failed": "Les nouveautés n'ont pas pu être lues depuis GitHub.",
+        "header": "Nouveautés",
+        "missing": "L'auteur n'a pas publié de notes pour cette version sur GitHub.",
+        "no_text": "(aucune note)",
+        "none": "La source de ce plugin ne fournit pas de notes sur les changements.",
+        "reading": "Lecture des nouveautés…",
+        "title": "Nouveautés : {{name}}"
+    },
+    "GoBack": {
+        "button": "Revenir en arrière",
+        "desc": "Le plugin revient à {{version}} avec ses réglages d'avant la mise à jour ; ce qu'il a enregistré dans ses données reste tel quel. La version {{current}} ne sera plus proposée, une plus récente le sera.",
+        "done": "Retour à {{version}}.",
+        "failed": "Retour impossible : {{reason}}",
+        "menu": "Revenir à {{version}}",
+        "title": "{{name}} : revenir à {{version}} ?"
     }
 }

@@ -1,8 +1,8 @@
 {
     "BranchSelect": {
         "update_channel": {
-            "label": "Candalul de Actualizare",
-            "prerelease": "Pre-lansare",
+            "label": "Canal de actualizare",
+            "prerelease": "Beta",
             "stable": "Stabil",
             "testing": "Testare"
         }
@@ -29,19 +29,19 @@
             "select": "Selectați acest fișier"
         },
         "files": {
-            "all_files": "Toate Fișierele",
-            "file_type": "Tip de Fișier",
-            "show_hidden": "Afișați Fișierele Ascunse"
+            "all_files": "Toate fișierele",
+            "file_type": "Tip de fișier",
+            "show_hidden": "Afișați fișierele ascunse"
         },
         "filter": {
-            "created_asce": "Create (Cele mai vechi)",
-            "created_desc": "Create (Cele mai noi)",
-            "modified_asce": "Modificate (Cele mai vechi)",
-            "modified_desc": "Modificate (Cele mai noi)",
+            "created_asce": "Creare (cele mai vechi)",
+            "created_desc": "Creare (cele mai noi)",
+            "modified_asce": "Modificare (cele mai vechi)",
+            "modified_desc": "Modificare (cele mai noi)",
             "name_asce": "Z-A",
             "name_desc": "A-Z",
-            "size_asce": "Dimensiune (Cea mai mică)",
-            "size_desc": "Dimensiune (Cea mai mare)"
+            "size_asce": "Dimensiune (cea mai mică)",
+            "size_desc": "Dimensiune (cea mai mare)"
         },
         "folder": {
             "label": "Fișier",
@@ -85,45 +85,57 @@
     },
     "PluginCard": {
         "plugin_downgrade": "Retrogradare",
-        "plugin_full_access": "Acest plugin are acces complet la Steam Deck-ul tău.",
+        "plugin_full_access": "Acest plugin are acces complet la dispozitivul dumneavoastră.",
         "plugin_install": "Instalați",
         "plugin_no_desc": "Nici-o descriere pusă.",
         "plugin_overwrite": "Suprascriere",
         "plugin_reinstall": "Reinstalați",
         "plugin_update": "Actualizare",
-        "plugin_version_label": "Versiunea Plugin"
+        "plugin_version_label": "Versiunea pluginului",
+        "details": "Detalii",
+        "plugin_ai": {
+            "no": "AI: nu",
+            "partly": "AI: parțial",
+            "yes": "AI: da"
+        },
+        "plugin_installed": "Instalat",
+        "plugin_no_checksum": "Fără sumă de control",
+        "plugin_release_failed": "Nu s-a găsit nicio versiune de instalat. Încercați mai târziu.",
+        "plugin_release_rate_limited": "GitHub permite doar câteva verificări pe oră. Încercați din nou după {{time}}.",
+        "plugin_source": "Sursă: {{source}}"
     },
     "PluginInstallModal": {
         "downgrade": {
             "button_idle": "Retrogradare",
             "button_processing": "Retrogradare",
-            "desc": "Sunteți sigur că vreți să retrogradați {{artifact}} la versiunea {{version}}?",
+            "desc": "Retrogradați {{artifact}} la {{version}}?",
             "title": "Retrogradare {{artifact}}"
         },
         "install": {
             "button_idle": "Instalați",
             "button_processing": "Instalare",
-            "desc": "Sigur vreți să instalați {{artifact}} {{version}}?",
+            "desc": "Instalați {{artifact}} {{version}}?",
             "title": "Instalați {{artifact}}"
         },
         "overwrite": {
             "button_idle": "Suprascriere",
             "button_processing": "Suprascriere",
-            "desc": "Sigur vreți să suprascrii {{artifact}} cu versiunea {{version}}?",
+            "desc": "Suprascrieți {{artifact}} cu {{version}}?",
             "title": "Suprascrie {{artifact}}"
         },
         "reinstall": {
             "button_idle": "Reinstalare",
             "button_processing": "Reinstalare",
-            "desc": "Sigur vreți să reinstalați {{artifact}} {{version}}?",
+            "desc": "Reinstalați {{artifact}} {{version}}?",
             "title": "Reinstalare {{artifact}}"
         },
         "update": {
             "button_idle": "Actualizare",
             "button_processing": "Se Actualizează",
-            "desc": "Sigur vreți să actualizați {{artifact}} la versiunea {{version}}?",
+            "desc": "Actualizați {{artifact}} la {{version}}?",
             "title": "Actualizare {{artifact}}"
-        }
+        },
+        "disabled": "Pluginul rămâne dezactivat după instalare"
     },
     "PluginListIndex": {
         "freeze": "Pauză actualizări",
@@ -138,16 +150,41 @@
         "update_all_few": "Actualizați {{count}} pluginuri",
         "update_all_one": "Actualizare un plugin",
         "update_all_other": "Actualizați {{count}} pluginuri",
-        "update_to": "Actualizare pentru {{name}}"
+        "update_to": "Actualizare pentru {{name}}",
+        "all": {
+            "label": "Toate pluginurile",
+            "off": "Dezactivați toate",
+            "on": "Activați toate",
+            "off_title": "Dezactivați toate pluginurile ({{count}})?",
+            "off_desc": "Rămân instalate, cu setările lor. Reactivați-le aici, toate odată sau pe rând.",
+            "blocked": "Încă dezactivate: {{names}}",
+            "blocked_desc": "Sunt pe lista de blocare. Activați-le pe rând, dacă doriți."
+        },
+        "disable": "Dezactivați",
+        "enable": "Activați",
+        "move": "Mutați",
+        "order": {
+            "label": "Ordine",
+            "name": "Alfabetică",
+            "own": "A mea"
+        },
+        "put_back": "Puneți la loc",
+        "put_down": "Lăsați jos"
     },
     "PluginListLabel": {
-        "hidden": "Ascuns din meniul de acces rapid"
+        "hidden": "Ascuns din meniul de acces rapid",
+        "disabled": "Plugin dezactivat",
+        "panel_broken": "Nu funcționează: panoul său nu poate fi încărcat",
+        "panel_error": "Panoul său a afișat o eroare",
+        "restarting": "S-a oprit brusc, repornește…",
+        "restarting_in": "S-a oprit brusc, repornește în {{seconds}} s",
+        "stopped": "Oprit după {{count}} opriri bruște. Reîncărcați-l din meniul …"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",
         "decky_update_available": "Actualizare disponibilă pentru {{tag_name}}!",
         "error": "Eroare",
-        "plugin_error_uninstall": "Încărcarea pluginului {{name}} a cauzat o excepție, așa cum se arată mai sus. Aceasta înseamnă de obicei că pluginul necesită o actualizare pentru noua versiune de SteamUI. Verificați dacă există o actualizare sau evaluați eliminarea acesteia în setările DeckyReloaded, în secțiunea Plugin-uri.",
+        "plugin_error_uninstall": "Încărcarea {{name}} a cauzat eroarea de mai sus. De obicei pluginul are nevoie de o actualizare pentru noul Steam. Căutați o actualizare sau dezinstalați-l din setările DeckyReloaded → Pluginuri.",
         "plugin_load_error": {
             "toast": "Eroare la încărcarea {{name}}"
         },
@@ -158,41 +195,90 @@
         },
         "plugin_update_few": "Actualizări disponibile pentru {{count}} plugin-uri!",
         "plugin_update_one": "Actualizare disponibilă pentru un plugin!",
-        "plugin_update_other": "Actualizări disponibile pentru {{count}} plugin-uri!"
+        "plugin_update_other": "Actualizări disponibile pentru {{count}} plugin-uri!",
+        "decky_unsupported": "Instalare neacceptată",
+        "decky_unsupported_body": "Nu se oferă asistență oficială.",
+        "plugin_auto_disabled": {
+            "desc": "A blocat interfața Steam de două ori la rând. Îl puteți reactiva în setările DeckyReloaded.",
+            "title": "{{name}} a fost dezactivat"
+        },
+        "plugin_blocked": {
+            "desc": "Este pe lista pluginurilor dăunătoare.",
+            "title": "Dezactivat: {{name}}"
+        },
+        "plugin_disable": {
+            "button": "Dezactivați",
+            "desc": "Sigur doriți să dezactivați {{name}}?",
+            "error": "Eroare la dezactivarea {{name}}",
+            "title": "Dezactivați {{name}}"
+        },
+        "plugin_enable": {
+            "error": "Eroare la activarea {{name}}"
+        },
+        "install_problem": {
+            "gone": "Întrebarea de instalare nu mai este deschisă. Porniți din nou instalarea.",
+            "expired": "{{name}}: întrebarea a stat deschisă prea mult. Porniți din nou instalarea.",
+            "download": "{{name}}: descărcarea a eșuat. Verificați conexiunea și încercați din nou.",
+            "checksum": "{{name}}: fișierul descărcat nu este cel publicat.",
+            "unpack": "{{name}}: fișierele pluginului sunt defecte.",
+            "blocked": "{{name}} este pe lista pluginurilor dăunătoare: {{detail}}",
+            "remote_binary": "{{name}}: un fișier necesar pluginului nu a putut fi descărcat.",
+            "other": "{{name}}: {{detail}}"
+        },
+        "plugin_install_error": "Instalarea a eșuat",
+        "plugin_memory": {
+            "title": "{{name}} folosește multă memorie",
+            "desc": "Acum {{size}} GB. Dacă este mai mult decât are nevoie, reîncărcați pluginul în setări."
+        },
+        "update_error": "Actualizarea a eșuat",
+        "update_undone": {
+            "title": "Actualizarea la {{version}} a fost anulată",
+            "desc": "Noua versiune nu a pornit, așa că DeckyReloaded a revenit la cea de dinainte."
+        }
     },
     "PluginView": {
         "hidden_few": "{{count}} pluginuri sunt ascunse din această listă",
         "hidden_one": "Un plugin este ascuns din această listă",
-        "hidden_other": "{{count}} pluginuri sunt ascunse din această listă"
+        "hidden_other": "{{count}} pluginuri sunt ascunse din această listă",
+        "disabled_one": "{{count}} plugin este dezactivat",
+        "disabled_few": "{{count}} pluginuri sunt dezactivate",
+        "disabled_other": "{{count}} de pluginuri sunt dezactivate"
     },
     "RemoteDebugging": {
         "remote_cef": {
-            "desc": "Permiteți accesul neautentificat la debugger CEF oricui din rețeaua dumneavoastră",
-            "label": "Permiteți Deugging CEF la distanță"
+            "desc": "Permite accesul fără autentificare la depanatorul CEF oricui din rețeaua dumneavoastră. Acea persoană poate prelua controlul acestui dispozitiv: activați-l doar într-o rețea de încredere și dezactivați-l la final.",
+            "label": "Permiteți depanarea CEF la distanță"
         }
     },
     "SettingsDeveloperIndex": {
         "cef_console": {
-            "button": "Deschideți Consola",
-            "desc": "Deschide consola CEF. Utilă doar în scopuri de debugging. Informațiile de aici sunt potențial periculoase și ar trebui utilizate doar dacă ești dezvoltator de plugin-uri sau dacă ești îndrumat aici de unul dintre ei.",
+            "button": "Deschideți consola",
+            "desc": "Deschide consola CEF. Utilă doar pentru depanare. Ce faceți acolo poate strica lucruri: folosiți-o doar dacă dezvoltați pluginuri sau v-a cerut-o un dezvoltator de pluginuri.",
             "label": "Consola CEF"
         },
         "header": "Alte",
         "react_devtools": {
-            "desc": "Permite conectarea la un calculator care rulează React DevTools. Modificarea acestei setări va reîncărca Steam. Setați adresa IP înainte de activare.",
+            "desc": "Permite conectarea la un calculator care rulează React DevTools. Modificarea acestei setări va reîncărca Steam. Setați adresa IP înainte de activare. Conexiunea nu este criptată: oricine din rețea poate prelua controlul acestui dispozitiv cât timp este activă.",
             "ip_label": "IP",
             "label": "Activați React DevTools"
         },
         "third_party_plugins": {
             "button_install": "Instalați",
             "button_zip": "Răsfoiți",
-            "label_url": "Instalați pluginul de la URL",
-            "label_zip": "Instalați pluginul din fișierul ZIP"
+            "label_url": "Instalați un plugin de la URL",
+            "label_zip": "Instalați un plugin din fișier ZIP"
         },
         "valve_internal": {
             "desc1": "Activează meniul intern pentru dezvoltatori Valve.",
             "desc2": "Nu atingeți nimic din acest meniu decât dacă știți ce face.",
             "label": "Activare Valve Internă"
+        },
+        "restart": {
+            "button": "Reporniți",
+            "confirm": "Apăsați din nou",
+            "desc": "Oprește și pornește DeckyReloaded cu toate pluginurile. Steam rămâne pornit.",
+            "label": "Reporniți DeckyReloaded",
+            "restarting": "Se repornește…"
         }
     },
     "SettingsGeneralIndex": {
@@ -216,12 +302,20 @@
         },
         "updates": {
             "header": "Actualizări"
+        },
+        "report": {
+            "desc": "Versiuni, pluginuri și jurnale într-un singur fișier. Nu se trimite nimic. Priviți-l înainte de a-l da mai departe.",
+            "failed": "Raportul nu a putut fi salvat. Încercați din nou.",
+            "label": "Raport de problemă",
+            "save": "Salvați raportul",
+            "saved": "Salvat: {{path}}"
         }
     },
     "SettingsIndex": {
         "developer_title": "Dezvoltator",
         "general_title": "General",
-        "plugins_title": "Pluginuri"
+        "plugins_title": "Pluginuri",
+        "sources_title": "Surse"
     },
     "Store": {
         "download_progress_info": {
@@ -250,7 +344,32 @@
             "downloads_asce": "Cele mai puțin descărcate primele",
             "downloads_desc": "Cele mai descărcate primele",
             "title": "Răsfoiți"
-        }
+        },
+        "about": {
+            "adding": {
+                "desc": "DeckyReloaded nu are o listă proprie de pluginuri: autorii își adaugă pluginurile la DeckyHub sau Decky Extended. Un plugin poate fi instalat și dintr-un depozit GitHub sau dintr-un fișier și poate spune de unde vin actualizările sale.",
+                "label": "Adăugarea unui plugin"
+            },
+            "safety": {
+                "desc": "Nimeni nu verifică codul majorității pluginurilor. Instalați-le doar pe cele în care aveți încredere. Înainte să acceptați, fereastra de instalare arată de unde este fișierul și ce are nevoie pluginul, după spusele autorului.",
+                "label": "Siguranță"
+            },
+            "sources": {
+                "desc": "Magazinul arată pluginurile din fiecare listă activată în setări, la „Surse”. Un plugin aflat în mai multe liste apare o singură dată.",
+                "label": "De unde vin pluginurile"
+            }
+        },
+        "category": {
+            "all": "Toate",
+            "label": "Categorie",
+            "other": "Altele"
+        },
+        "errors": {
+            "load_failed": "Magazinul de pluginuri nu a putut fi încărcat. Încercați din nou.",
+            "source_failed": "{{source}} nu a putut fi încărcat."
+        },
+        "nothing_found": "Niciun plugin nu se potrivește. Încercați alt cuvânt sau altă categorie.",
+        "retry": "Reîncercați"
     },
     "TitleView": {
         "decky_store_desc": "Deschide Magazinul DeckyReloaded",
@@ -261,13 +380,292 @@
         "no_patch_notes_desc": "Nu există note de patch pentru această versiune",
         "patch_notes_desc": "Note de patch",
         "updates": {
-            "check_button": "Verificare pentru actualizări",
+            "check_button": "Verificați actualizările",
             "checking": "Verificare",
             "install_button": "Instalați actualizarea",
             "label": "Actualizări",
             "lat_version": "La zi cu actualizările: rulează {{ver}}",
             "reloading": "Reîncărcare",
-            "updating": "Actualizare"
+            "updating": "Actualizare",
+            "go_back_button": "Înapoi",
+            "older": "Cea mai nouă versiune stabilă, {{ver}}, este mai veche decât a dumneavoastră. Puteți reveni la ea."
+        },
+        "auto_check": {
+            "label": "Verificați automat actualizările",
+            "desc": "Caută o nouă versiune DeckyReloaded la fiecare 6 ore."
+        },
+        "hide_banner": {
+            "label": "Ascundeți bannerul de actualizare",
+            "desc": "Nu afișa bannerul de deasupra listei de pluginuri când este disponibilă o actualizare."
         }
+    },
+    "Backup": {
+        "by_hand": "Sursă necunoscută, instalați-le singuri: {{names}}.",
+        "confirm_desc": "Setările DeckyReloaded și cele ale celor {{count}} pluginuri din copie le înlocuiesc pe cele de aici, apoi DeckyReloaded repornește. Datele pluginurilor rămân neschimbate.",
+        "confirm_title": "Restaurați copia de rezervă din {{made}}?",
+        "failed": "Nu a mers: {{reason}}",
+        "header": "Copie de rezervă",
+        "list_title": "Restaurați o copie de rezervă",
+        "made": "Salvat: {{path}}",
+        "make_button": "Creați copia",
+        "make_desc": "Setările DeckyReloaded, pluginurile cu sursa lor și setările lor, într-un singur fișier în ~/drl-backups. Setările pluginurilor pot conține parole: păstrați fișierul pentru dumneavoastră.",
+        "make_label": "Copie de rezervă",
+        "none": "Nu există încă nicio copie de rezervă în ~/drl-backups.",
+        "other_file": "Alt fișier…",
+        "restore_button": "Restaurați…",
+        "restore_desc": "Din ~/drl-backups sau dintr-un alt fișier, de exemplu de pe un card SD.",
+        "restore_label": "Restaurare",
+        "restore_now": "Restaurați și reporniți",
+        "restored": "Copie de rezervă restaurată",
+        "will_install": "Apoi se instalează: {{names}}."
+    },
+    "CrashScreen": {
+        "all_plugins": "Toate pluginurile",
+        "cause_loader": "Cauza este probabil DeckyReloaded însuși.",
+        "cause_plugin": "Probabil din cauza pluginului {{name}}.",
+        "cause_plugin_off": "Pluginul {{name}} este deja dezactivat, dar eroarea persistă.",
+        "cause_steam": "Cauza este probabil Steam însuși, nu un plugin.",
+        "channel": "Canal: {{name}}",
+        "check": "Verificați",
+        "checking": "Se caută actualizări…",
+        "confirm": "Apăsați din nou",
+        "debug": "Depanare la distanță și SSH",
+        "debug_desc": "Pentru dezvoltatori, până la următoarea pornire.",
+        "debug_on": "Activat. Depanator: http://{{ip}}:8081, SSH: deck@{{ip}}",
+        "debug_on_no_ip": "Activat.",
+        "details": "Detaliile erorii",
+        "failed": "Nu a mers: {{reason}}",
+        "go_back": "Înapoi la {{version}}",
+        "go_back_to": "Înapoi la {{name}}",
+        "going_back": "Revenire la {{version}}…",
+        "hint": "Dacă eroarea revine, raportați-o la github.com/DeckyReloaded/decky-reloaded/issues.",
+        "loader": "DeckyReloaded",
+        "more": "Mai multe opțiuni",
+        "no_answer": "DeckyReloaded nu răspunde.",
+        "plugin": "Pluginul {{name}}",
+        "plugin_desc": "La dezinstalare, datele sale rămân.",
+        "restart": "Reporniți",
+        "restart_steam": "Reporniți Steam",
+        "restarting_loader": "Se repornește DeckyReloaded…",
+        "restarting_steam": "Se repornește Steam…",
+        "retry": "Încercați din nou",
+        "save": "Salvați raportul",
+        "saved": "Salvat: {{path}}",
+        "title": "Interfața Steam a încetat să funcționeze",
+        "turn_off": "Dezactivați",
+        "turn_off_name": "Dezactivați {{name}}",
+        "turn_on": "Activați",
+        "turning_off": "Se dezactivează {{name}}…",
+        "uninstall": "Dezinstalați",
+        "uninstalling": "Se dezinstalează {{name}}…",
+        "until_next_start": "DeckyReloaded până la următoarea pornire",
+        "up_to_date": "Aveți cea mai nouă versiune.",
+        "update_to": "Actualizați la {{name}}",
+        "updates": "Actualizări",
+        "updating": "Se actualizează… {{percent}}%",
+        "working": "Un moment…"
+    },
+    "Github": {
+        "again": "Cod nou",
+        "cancel": "Anulați",
+        "connect": "Conectați",
+        "connect_title": "Conectare la GitHub",
+        "connected": "Conectat",
+        "connected_as": "Conectat ca {{login}}",
+        "connected_desc": "GitHub răspunde la până la 5000 de întrebări despre pluginuri pe oră.",
+        "denied": "Nu ați permis conexiunea pe GitHub.",
+        "desc": "GitHub răspunde la doar 60 de întrebări despre pluginuri pe oră, pentru toate dispozitivele din casa dumneavoastră. Cu conectare sunt 5000. DeckyReloaded poate citi doar ce este public.",
+        "disconnect": "Deconectați",
+        "expired": "Codul nu mai este valid.",
+        "failed": "Nu s-a putut face conectarea la GitHub. Încercați mai târziu.",
+        "limit_hint": "Conectați-vă la GitHub pentru a verifica mai des.",
+        "not_cancelled": "DeckyReloaded a uitat conexiunea, dar GitHub nu a putut fi înștiințat. O puteți elimina la github.com/settings/applications.",
+        "not_connected": "Neconectat",
+        "questions_left": "Mai sunt {{left}} din {{limit}} întrebări până la {{time}}.",
+        "step_code": "2. Autentificați-vă și introduceți codul:",
+        "step_open": "1. Deschideți {{address}} pe telefon",
+        "waiting": "Se așteaptă… Codul este valabil {{minutes}} min."
+    },
+    "PanelCrashed": {
+        "desc": "Pluginul poate funcționa încă în fundal. Eroarea însăși se află în setări: Pluginuri, apoi Informații în meniul pluginului.",
+        "disable": "Dezactivați pluginul",
+        "retry": "Încercați din nou"
+    },
+    "PluginDetails": {
+        "author": "Autor",
+        "installed": "Versiune instalată",
+        "repo": "Depozit",
+        "source": "Sursă",
+        "tags": "Etichete"
+    },
+    "PluginFacts": {
+        "arch": "Făcut pentru {{arch}}, acest dispozitiv este {{device}}. Probabil nu va funcționa.",
+        "blocked": "Acest plugin este blocat deoarece este dăunător.",
+        "cancel": "Anulați",
+        "changes": "Modificări: {{list}}",
+        "checking": "Se verifică fișierul…",
+        "close": "Închideți",
+        "downloads_one": "Descarcă încă {{count}} fișier de la {{hosts}}",
+        "downloads_few": "Descarcă încă {{count}} fișiere de la {{hosts}}",
+        "downloads_other": "Descarcă încă {{count}} de fișiere de la {{hosts}}",
+        "error": {
+            "broken": "Pluginul este defect.",
+            "checksum": "Fișierul nu este cel anunțat de sursă (sumă de control greșită).",
+            "disk": "Fișierul nu a putut fi salvat. Verificați spațiul liber.",
+            "download": "Fișierul nu a putut fi descărcat sau citit.",
+            "newer_loader": "Pluginul are nevoie de un DeckyReloaded mai nou.",
+            "no_backend": "Pluginul nu are o versiune pentru procesorul acestui dispozitiv.",
+            "not_plugin": "Nu există niciun plugin în acest fișier.",
+            "not_zip": "Nu este un fișier ZIP sau este deteriorat.",
+            "other_plugin": "Fișierul conține alt plugin decât cel cerut.",
+            "packed_wrong": "Pluginul este împachetat greșit. Numai autorul îl poate repara.",
+            "several_plugins": "Există mai mult de un plugin în acest fișier.",
+            "source_code": "Acesta este cod sursă, nu un plugin gata făcut. Descărcați fișierul din versiunea publicată de autor."
+        },
+        "information": "Informații",
+        "more_title_one": "{{name}} cere mai mult decât înainte",
+        "more_title_few": "{{count}} pluginuri cer mai mult decât înainte",
+        "more_title_other": "{{count}} de pluginuri cer mai mult decât înainte",
+        "needs": "Făcut pentru DeckyReloaded {{min}} sau mai nou, aici este {{current}}. Unele părți pot să nu funcționeze.",
+        "new_permissions": "Nou: {{list}}",
+        "outside": "Nu provine dintr-o sursă. Nimeni nu a verificat acest fișier.",
+        "permission": {
+            "games": "jocuri",
+            "hardware": "hardware",
+            "network": "rețea"
+        },
+        "permission_desc": {
+            "games": "Jocuri: poate modifica fișierele lor și opțiunile de lansare",
+            "hardware": "Hardware: poate modifica setările dispozitivului, precum alimentarea și ventilatorul",
+            "network": "Rețea: poate comunica cu internetul"
+        },
+        "refused": "Nu poate fi instalat",
+        "replaces": "Înlocuiește {{name}} {{version}}",
+        "replaces_from": "Înlocuiește {{name}} {{version}} ({{place}})",
+        "resource": {
+            "brightness": "luminozitate",
+            "fan": "ventilator",
+            "launch_options": "opțiuni de lansare",
+            "rgb": "iluminare",
+            "tdp": "TDP"
+        },
+        "root": "Acces complet la sistem (root)",
+        "root_desc_one": "Poate modifica sau șterge orice de pe acest dispozitiv. Instalați-l doar dacă aveți încredere în autor.",
+        "root_desc_few": "Pot modifica sau șterge orice de pe acest dispozitiv. Instalați-le doar dacă aveți încredere în autori.",
+        "root_desc_other": "Pot modifica sau șterge orice de pe acest dispozitiv. Instalați-le doar dacă aveți încredere în autori.",
+        "root_title_one": "{{name}} primește acces complet",
+        "root_title_few": "{{count}} pluginuri primesc acces complet",
+        "root_title_other": "{{count}} de pluginuri primesc acces complet",
+        "shared": "{{resource}} este modificat(ă) și de {{names}}. Se pot încurca reciproc.",
+        "skip_one": "Săriți peste acest plugin",
+        "skip_few": "Săriți peste aceste pluginuri",
+        "skip_other": "Săriți peste aceste pluginuri",
+        "undeclared": "Autorul nu mai spune ce folosește pluginul",
+        "updates_also": "Actualizări și de la: {{place}}",
+        "updates_change": "Actualizările vor veni din altă parte: {{place}} (înainte: {{before}})",
+        "updates_from": "Actualizări de la: {{place}}",
+        "uses": "Folosește: {{list}}",
+        "uses_unknown": "Autorul nu a spus ce folosește pluginul"
+    },
+    "PluginSource": {
+        "author_changes": "Autorul se schimbă",
+        "installed_from": "Instalat: {{place}}",
+        "new_from": "Versiune nouă: {{place}}",
+        "other_author": "Versiunea {{version}} de la alt autor: {{author}}",
+        "other_source": "Versiunea {{version}} din sursa {{source}}",
+        "show": "Afișați",
+        "source_changes": "Sursa se schimbă",
+        "unavailable": "{{source}} nu răspunde, actualizările nu au fost verificate",
+        "unavailable_short": "{{source}} nu răspunde",
+        "updates_from": "actualizări: {{source}}",
+        "version_gone": "Sursa nu mai are versiunea {{version}}",
+        "zip": "Fișier ZIP"
+    },
+    "PluginUninstall": {
+        "elsewhere": "Fișierele salvate de plugin în alte locuri rămân.",
+        "elsewhere_decky": "{{list}} rămâne: Decky Loader are și el acest plugin și îl folosește.",
+        "elsewhere_named": "Șterge și {{list}}. Celelalte fișiere salvate în alte locuri rămân.",
+        "incomplete": "{{name}} nu a fost dezinstalat complet",
+        "incomplete_left": "Rămase: {{list}}",
+        "incomplete_unknown": "Unele fișiere nu au putut fi șterse. Detaliile sunt în jurnal.",
+        "kept": "Dezactivat: sunt păstrate pentru când îl instalați din nou.",
+        "remove_data": "Ștergeți și setările, datele și jurnalele sale ({{size}})"
+    },
+    "SafeMode": {
+        "title": "Mod sigur",
+        "steam": "Steam s-a închis sau a înghețat de 3 ori la rând, deci pluginurile dumneavoastră sunt dezactivate.",
+        "loader": "DeckyReloaded nu a reușit să pornească de 3 ori la rând, deci pluginurile dumneavoastră sunt dezactivate.",
+        "plugin": "Se încărca atunci: {{name}}.",
+        "no_plugin": "Ca să-l găsiți pe cel vinovat, activați-le pe rând în setări.",
+        "all_but": "Activați toate, în afară de {{name}}",
+        "all": "Activați toate"
+    },
+    "SourcesSettings": {
+        "add_button": "Adăugați",
+        "add_label": "Adăugați o sursă (adresa unei liste sau a unui depozit GitHub)",
+        "header": "Surse de pluginuri",
+        "install_header": "Instalare dintr-un fișier sau de la o adresă",
+        "legacy": "din vechea setare de magazin personalizat",
+        "no_answer": "Nu răspunde",
+        "plugins_one": "{{count}} plugin",
+        "plugins_few": "{{count}} pluginuri",
+        "plugins_other": "{{count}} de pluginuri"
+    },
+    "Usage": {
+        "disk": {
+            "desc": "DeckyReloaded, pluginurile, setările, datele și jurnalele lor.",
+            "label": "Disc"
+        },
+        "header": "Utilizare",
+        "line": "Pluginuri: {{plugins}} · Memorie: {{memory}}",
+        "memory": {
+            "desc": "DeckyReloaded cu toate pluginurile și programele pornite de ele.",
+            "label": "Memorie"
+        },
+        "quick_access": {
+            "desc": "Numărul de pluginuri și memoria lor, deasupra listei de pluginuri.",
+            "label": "Afișați în meniul Acces rapid"
+        }
+    },
+    "WarnThirdParty": {
+        "button_idle": "Adăugați",
+        "button_processing": "Așteptați {{timer}} secunde",
+        "desc_repo": "Nimeni de la DeckyReloaded nu verifică pluginurile sale. Ele ar putea să vă fure contul Steam sau să dăuneze dispozitivului. Adăugați-o doar dacă aveți încredere în autor.",
+        "title_repo": "Adăugați sursa {{name}}?"
+    },
+    "UpdateBanner": {
+        "title": "Actualizare DeckyReloaded disponibilă",
+        "desc": "Versiunea {{ver}} este gata. Deschideți setările pentru a o instala."
+    },
+    "PluginLog": {
+        "button": "Jurnal",
+        "close": "Închideți",
+        "copied": "Jurnal copiat.",
+        "copy": "Copiați",
+        "copy_failed": "Jurnalul nu a putut fi copiat.",
+        "empty": "Pluginul nu a scris nimic în jurnalul său de când a pornit DeckyReloaded.",
+        "failed": "Jurnalul nu a putut fi citit.",
+        "file": "Ultimele rânduri din ~/homebrew/logs/{{file}}. Jetoanele sunt ascunse.",
+        "none": "Acest plugin nu are jurnal.",
+        "reading": "Se citește jurnalul…",
+        "title": "Jurnal: {{name}}"
+    },
+    "WhatsNew": {
+        "all": "Note complete",
+        "failed": "Noutățile nu au putut fi citite de pe GitHub.",
+        "header": "Noutăți",
+        "missing": "Autorul nu a publicat note pentru această versiune pe GitHub.",
+        "no_text": "(fără note)",
+        "none": "Sursa acestui plugin nu oferă note despre modificări.",
+        "reading": "Se citesc noutățile…",
+        "title": "Noutăți: {{name}}"
+    },
+    "GoBack": {
+        "button": "Înapoi",
+        "desc": "Pluginul revine la {{version}} cu setările de dinainte de actualizare; ce a salvat în datele sale rămâne așa cum este acum. Versiunea {{current}} nu va mai fi oferită, una mai nouă da.",
+        "done": "Revenit la {{version}}.",
+        "failed": "Nu s-a putut reveni: {{reason}}",
+        "menu": "Înapoi la {{version}}",
+        "title": "{{name}}: înapoi la {{version}}?"
     }
 }

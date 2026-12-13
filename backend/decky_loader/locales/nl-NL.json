@@ -2,7 +2,7 @@
     "BranchSelect": {
         "update_channel": {
             "label": "Updatekanaal",
-            "prerelease": "Vooruitgave",
+            "prerelease": "Bèta",
             "stable": "Stabiel",
             "testing": "Testen"
         }
@@ -34,14 +34,14 @@
             "show_hidden": "Verborgen bestanden tonen"
         },
         "filter": {
-            "created_asce": "Aanmaakdatum (oudste)",
-            "created_desc": "Aanmaakdatum (nieuwste)",
-            "modified_asce": "Gewijzigd op (oudste)",
-            "modified_desc": "Gewijzigd op (nieuwste)",
+            "created_asce": "Gemaakt (oudste eerst)",
+            "created_desc": "Gemaakt (nieuwste eerst)",
+            "modified_asce": "Gewijzigd (oudste eerst)",
+            "modified_desc": "Gewijzigd (nieuwste eerst)",
             "name_asce": "Naam (Z-A)",
             "name_desc": "Naam (A-Z)",
-            "size_asce": "Grootte (kleinste)",
-            "size_desc": "Grootte (grootste)"
+            "size_asce": "Grootte (kleinste eerst)",
+            "size_desc": "Grootte (grootste eerst)"
         },
         "folder": {
             "label": "Map",
@@ -54,7 +54,9 @@
         "description": {
             "install": "Installeer {{name}} {{version}}",
             "reinstall": "Installeer {{name}} {{version}} opnieuw",
-            "update": "Werk {{name}} bij naar {{version}}"
+            "update": "Werk {{name}} bij naar {{version}}",
+            "downgrade": "{{name}} downgraden naar {{version}}",
+            "overwrite": "{{name}} overschrijven met {{version}}"
         },
         "ok_button": {
             "idle": "Bevestigen",
@@ -68,33 +70,65 @@
             "reinstall_one": "Installeer 1 plug-in opnieuw",
             "reinstall_other": "Installeer {{count}} plug-ins opnieuw",
             "update_one": "Werk 1 plug-in bij",
-            "update_other": "Werk {{count}} plug-ins bij"
+            "update_other": "Werk {{count}} plug-ins bij",
+            "downgrade_one": "1 plug-in downgraden",
+            "downgrade_other": "{{count}} plug-ins downgraden",
+            "overwrite_one": "1 plug-in overschrijven",
+            "overwrite_other": "{{count}} plug-ins overschrijven"
         }
     },
     "PluginCard": {
-        "plugin_full_access": "Deze plug-in heeft volledige toegang tot uw Steam Deck.",
+        "plugin_full_access": "Deze plug-in heeft volledige toegang tot je apparaat.",
         "plugin_install": "Installeren",
         "plugin_no_desc": "Geen beschrijving gegeven.",
-        "plugin_version_label": "Plug-inversie"
+        "plugin_version_label": "Plug-inversie",
+        "details": "Details",
+        "plugin_ai": {
+            "no": "AI: nee",
+            "partly": "AI: gedeeltelijk",
+            "yes": "AI: ja"
+        },
+        "plugin_installed": "Geïnstalleerd",
+        "plugin_no_checksum": "Geen controlesom",
+        "plugin_release_failed": "Er is geen versie gevonden om te installeren. Probeer het later opnieuw.",
+        "plugin_release_rate_limited": "GitHub staat maar een paar controles per uur toe. Probeer het opnieuw na {{time}}.",
+        "plugin_source": "Bron: {{source}}",
+        "plugin_downgrade": "Downgraden",
+        "plugin_overwrite": "Overschrijven",
+        "plugin_reinstall": "Opnieuw installeren",
+        "plugin_update": "Bijwerken"
     },
     "PluginInstallModal": {
         "install": {
             "button_idle": "Installeren",
             "button_processing": "Bezig met installeren",
-            "desc": "Weet je zeker dat je {{artifact}} {{version}} wilt installeren?",
+            "desc": "{{artifact}} {{version}} installeren?",
             "title": "Installeer {{artifact}}"
         },
         "reinstall": {
             "button_idle": "Opnieuw installeren",
-            "button_processing": "Bezig met opnieuw te installeren",
-            "desc": "Weet je zeker dat je {{artifact}} {{version}} opnieuw wilt installeren?",
+            "button_processing": "Bezig met opnieuw installeren",
+            "desc": "{{artifact}} {{version}} opnieuw installeren?",
             "title": "Installeer {{artifact}} opnieuw"
         },
         "update": {
             "button_idle": "Bijwerken",
             "button_processing": "Bezig met bijwerken",
-            "desc": "Weet je zeker dat je {{artifact}} {{version}} wilt bijwerken?",
+            "desc": "{{artifact}} bijwerken naar {{version}}?",
             "title": "{{artifact}} bijwerken"
+        },
+        "disabled": "De plug-in blijft na de installatie uitgeschakeld",
+        "downgrade": {
+            "desc": "{{artifact}} downgraden naar {{version}}?",
+            "button_idle": "Downgraden",
+            "button_processing": "Bezig met downgraden",
+            "title": "{{artifact}} downgraden"
+        },
+        "overwrite": {
+            "desc": "{{artifact}} overschrijven met {{version}}?",
+            "button_idle": "Overschrijven",
+            "button_processing": "Bezig met overschrijven",
+            "title": "{{artifact}} overschrijven"
         }
     },
     "PluginListIndex": {
@@ -109,16 +143,41 @@
         "uninstall": "Verwijderen",
         "update_all_one": "Werk 1 plug-in bij",
         "update_all_other": "Werk {{count}} plug-ins bij",
-        "update_to": "Bijwerken naar {{name}}"
+        "update_to": "Bijwerken naar {{name}}",
+        "all": {
+            "label": "Alle plug-ins",
+            "off": "Alles uitschakelen",
+            "on": "Alles inschakelen",
+            "off_title": "Alle plug-ins uitschakelen ({{count}})?",
+            "off_desc": "Ze blijven geïnstalleerd met hun instellingen. Schakel ze hier weer in, allemaal tegelijk of één voor één.",
+            "blocked": "Nog uit: {{names}}",
+            "blocked_desc": "Op de blokkeerlijst. Schakel ze één voor één in als je dat wilt."
+        },
+        "disable": "Uitschakelen",
+        "enable": "Inschakelen",
+        "move": "Verplaatsen",
+        "order": {
+            "label": "Volgorde",
+            "name": "Alfabetisch",
+            "own": "Eigen"
+        },
+        "put_back": "Terugleggen",
+        "put_down": "Neerleggen"
     },
     "PluginListLabel": {
-        "hidden": "Verborgen in snelle toegang"
+        "hidden": "Verborgen in snelle toegang",
+        "disabled": "Plug-in uitgeschakeld",
+        "panel_broken": "Werkt niet: het paneel kan niet worden geladen",
+        "panel_error": "Het paneel toonde een fout",
+        "restarting": "Gecrasht, start opnieuw…",
+        "restarting_in": "Gecrasht, start opnieuw over {{seconds}} s",
+        "stopped": "Gestopt na {{count}} crashes. Herstart via het …-menu"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",
         "decky_update_available": "Update naar {{tag_name}} beschikbaar!",
         "error": "Fout",
-        "plugin_error_uninstall": "Het laden van {{name}} veroorzaakte een fout zoals hierboven weergegeven. Dit betekent meestal dat de plug-in moet worden bijgewerkt voor de nieuwe versie van SteamUI. Controleer of er een update aanwezig is of evalueer de verwijdering ervan in de DeckyReloaded-instellingen, in het gedeelte Plug-ins.",
+        "plugin_error_uninstall": "Het laden van {{name}} veroorzaakte de fout hierboven. Meestal heeft de plug-in een update nodig voor de nieuwe Steam. Controleer op een update, of verwijder hem in de instellingen van DeckyReloaded onder Plug-ins.",
         "plugin_load_error": {
             "toast": "Fout bij het laden van {{name}}"
         },
@@ -128,40 +187,88 @@
             "title": "Verwijder {{name}}"
         },
         "plugin_update_one": "Updates beschikbaar voor 1 plug-in!",
-        "plugin_update_other": "Updates beschikbaar voor {{count}} plug-ins!"
+        "plugin_update_other": "Updates beschikbaar voor {{count}} plug-ins!",
+        "decky_unsupported": "Niet-ondersteunde installatie",
+        "decky_unsupported_body": "Er is geen officiële ondersteuning.",
+        "plugin_auto_disabled": {
+            "desc": "De plug-in heeft de interface van Steam twee keer achter elkaar laten crashen. Je kunt hem weer inschakelen in de instellingen van DeckyReloaded.",
+            "title": "{{name}} is uitgeschakeld"
+        },
+        "plugin_blocked": {
+            "desc": "Hij staat op de lijst met schadelijke plug-ins.",
+            "title": "Uitgeschakeld: {{name}}"
+        },
+        "plugin_disable": {
+            "button": "Uitschakelen",
+            "desc": "Weet je zeker dat je {{name}} wilt uitschakelen?",
+            "error": "Fout bij het uitschakelen van {{name}}",
+            "title": "{{name}} uitschakelen"
+        },
+        "plugin_enable": {
+            "error": "Fout bij het inschakelen van {{name}}"
+        },
+        "install_problem": {
+            "gone": "De installatievraag is niet meer open. Start de installatie opnieuw.",
+            "expired": "{{name}}: de vraag stond te lang open. Start de installatie opnieuw.",
+            "download": "{{name}}: het downloaden is mislukt. Controleer de verbinding en probeer het opnieuw.",
+            "checksum": "{{name}}: het gedownloade bestand is niet het gepubliceerde bestand.",
+            "unpack": "{{name}}: de bestanden van de plug-in zijn kapot.",
+            "blocked": "{{name}} staat op de lijst met schadelijke plug-ins: {{detail}}",
+            "remote_binary": "{{name}}: een bestand dat de plug-in nodig heeft, kon niet worden gedownload.",
+            "other": "{{name}}: {{detail}}"
+        },
+        "plugin_install_error": "De installatie is mislukt",
+        "plugin_memory": {
+            "title": "{{name}} gebruikt veel geheugen",
+            "desc": "Nu {{size}} GB. Als dat meer is dan nodig, herstart je de plug-in in de instellingen."
+        },
+        "update_error": "De update is mislukt",
+        "update_undone": {
+            "title": "Update naar {{version}} ongedaan gemaakt",
+            "desc": "De nieuwe versie startte niet, dus DeckyReloaded is teruggegaan naar de vorige."
+        }
     },
     "PluginView": {
         "hidden_one": "1 plug-in is verborgen in deze lijst",
-        "hidden_other": "{{count}} plug-ins zijn verborgen in deze lijst"
+        "hidden_other": "{{count}} plug-ins zijn verborgen in deze lijst",
+        "disabled_one": "1 plug-in is uitgeschakeld",
+        "disabled_other": "{{count}} plug-ins zijn uitgeschakeld"
     },
     "RemoteDebugging": {
         "remote_cef": {
-            "desc": "Sta ongeauthenticeerde toegang tot de CEF-debugger toe aan iedereen in uw netwerk",
+            "desc": "Sta ongeauthenticeerde toegang tot de CEF-debugger toe aan iedereen in je netwerk. Dan kan iedereen daar dit apparaat overnemen: schakel dit alleen in op een netwerk dat je vertrouwt, en daarna weer uit.",
             "label": "Externe CEF-debugging toestaan"
         }
     },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "Console openen",
-            "desc": "Opent de CEF-console. Alleen nuttig voor foutopsporingsdoeleinden. Dingen hier zijn potentieel gevaarlijk en mogen alleen worden gebruikt als je een ontwikkelaar van plug-ins bent, of hier door een ontwikkelaar naartoe wordt geleid.",
+            "desc": "Opent de CEF-console. Alleen nuttig voor debuggen. Wat je daar doet kan dingen kapotmaken: gebruik hem alleen als je plug-ins ontwikkelt of een plug-inontwikkelaar het vraagt.",
             "label": "CEF-console"
         },
         "header": "Overige",
         "react_devtools": {
-            "desc": "Maakt verbinding met een computer met React DevTools mogelijk. Als je deze instelling wijzigt, wordt Steam opnieuw geladen. Stel het IP-adres in voordat je het inschakelt.",
+            "desc": "Maakt verbinding met een computer met React DevTools mogelijk. Als je deze instelling wijzigt, laadt Steam opnieuw. Stel het IP-adres in voordat je dit inschakelt. De verbinding is niet versleuteld: iedereen op het netwerk kan dit apparaat overnemen zolang het aan staat.",
             "ip_label": "IP-adres",
             "label": "React DevTools inschakelen"
         },
         "third_party_plugins": {
             "button_install": "Installeren",
             "button_zip": "Bladeren",
-            "label_url": "Installeer plug-in via een URL",
-            "label_zip": "Installeer plug-in via een ZIP-bestand"
+            "label_url": "Plug-in installeren via een URL",
+            "label_zip": "Plug-in installeren via een ZIP-bestand"
         },
         "valve_internal": {
             "desc1": "Schakelt het interne ontwikkelaarsmenu van Valve in.",
             "desc2": "Pas niets in dit menu aan, tenzij je weet wat het doet.",
             "label": "Valve Internal inschakelen"
+        },
+        "restart": {
+            "button": "Herstarten",
+            "confirm": "Druk nogmaals",
+            "desc": "Stopt en start DeckyReloaded met alle plug-ins. Steam blijft draaien.",
+            "label": "DeckyReloaded herstarten",
+            "restarting": "Herstarten…"
         }
     },
     "SettingsGeneralIndex": {
@@ -176,7 +283,7 @@
             "label": "Ontwikkelaarsmodus"
         },
         "notifications": {
-            "decky_updates_label": "Wanneer er een DeckyReloaded-update beschikbaar is",
+            "decky_updates_label": "DeckyReloaded-update beschikbaar",
             "header": "Meldingen",
             "plugin_updates_label": "Wanneer er plug-in-updates beschikbaar zijn"
         },
@@ -185,12 +292,20 @@
         },
         "updates": {
             "header": "Bijwerkingen"
+        },
+        "report": {
+            "desc": "Versies, plug-ins en logboeken in één bestand. Er wordt niets verstuurd. Bekijk het voordat je het doorgeeft.",
+            "failed": "Het rapport kon niet worden opgeslagen. Probeer het opnieuw.",
+            "label": "Probleemrapport",
+            "save": "Rapport opslaan",
+            "saved": "Opgeslagen: {{path}}"
         }
     },
     "SettingsIndex": {
         "developer_title": "Ontwikkelaar",
         "general_title": "Algemeen",
-        "plugins_title": "Plug-ins"
+        "plugins_title": "Plug-ins",
+        "sources_title": "Bronnen"
     },
     "Store": {
         "download_progress_info": {
@@ -200,7 +315,8 @@
             "open_zip": "Zip-bestand openen",
             "parse_zip": "Zip-bestand parseren",
             "start": "Initialiseren",
-            "uninstalling_previous": "Vorige kopie verwijderen"
+            "uninstalling_previous": "Vorige kopie verwijderen",
+            "download_remote": "Externe binaire bestanden downloaden"
         },
         "store_search": {
             "label": "Zoeken"
@@ -215,10 +331,35 @@
             "alph_desc": "Alfabetisch (A naar Z)",
             "date_asce": "Oudste eerst",
             "date_desc": "Nieuwste eerst",
-            "downloads_asce": "Minste gedownload eerst",
-            "downloads_desc": "Meeste gedownload eerst",
+            "downloads_asce": "Minste downloads eerst",
+            "downloads_desc": "Meeste downloads eerst",
             "title": "Bladeren"
-        }
+        },
+        "about": {
+            "adding": {
+                "desc": "DeckyReloaded houdt geen eigen plug-inlijst bij: auteurs voegen hun plug-ins toe aan DeckyHub of Decky Extended. Een plug-in kan ook worden geïnstalleerd vanuit een GitHub-repository of een bestand, en kan aangeven waar zijn updates vandaan komen.",
+                "label": "Een plug-in toevoegen"
+            },
+            "safety": {
+                "desc": "Niemand controleert de code van de meeste plug-ins. Installeer alleen plug-ins die je vertrouwt. Voordat je akkoord gaat, laat het installatievenster zien waar het bestand vandaan komt en wat de auteur zegt dat de plug-in nodig heeft.",
+                "label": "Veiligheid"
+            },
+            "sources": {
+                "desc": "De store toont de plug-ins van elke lijst die je in de instellingen onder \"Bronnen\" hebt ingeschakeld. Een plug-in die in meerdere lijsten staat, wordt één keer getoond.",
+                "label": "Waar de plug-ins vandaan komen"
+            }
+        },
+        "category": {
+            "all": "Alles",
+            "label": "Categorie",
+            "other": "Overig"
+        },
+        "errors": {
+            "load_failed": "De plug-in-store kon niet worden geladen. Probeer het opnieuw.",
+            "source_failed": "{{source}} kon niet worden geladen."
+        },
+        "nothing_found": "Geen plug-in gevonden. Probeer een ander woord of een andere categorie.",
+        "retry": "Opnieuw proberen"
     },
     "TitleView": {
         "decky_store_desc": "DeckyReloaded Store openen",
@@ -231,11 +372,284 @@
         "updates": {
             "check_button": "Op updates controleren",
             "checking": "Bezig met controleren op updates",
-            "install_button": "Bijwerken",
+            "install_button": "Update installeren",
             "label": "Bijwerkingen",
             "lat_version": "Bijwerkt: versie {{ver}}",
             "reloading": "Bezig met herstarten",
-            "updating": "Bezig met bijwerken"
+            "updating": "Bezig met bijwerken",
+            "go_back_button": "Terug",
+            "older": "De nieuwste stabiele versie, {{ver}}, is ouder dan die van jou. Je kunt ernaar teruggaan."
+        },
+        "auto_check": {
+            "label": "Automatisch op updates controleren",
+            "desc": "Zoekt elke 6 uur naar een nieuwe versie van DeckyReloaded."
+        },
+        "hide_banner": {
+            "label": "De updatebanner verbergen",
+            "desc": "Toon de banner boven de plug-inlijst niet als er een update beschikbaar is."
         }
+    },
+    "Backup": {
+        "by_hand": "Bron onbekend, installeer deze zelf: {{names}}.",
+        "confirm_desc": "De instellingen van DeckyReloaded en die van de {{count}} plug-ins erin vervangen de huidige, en DeckyReloaded herstart. Plug-in-gegevens blijven zoals ze zijn.",
+        "confirm_title": "De back-up van {{made}} terugzetten?",
+        "failed": "Dat is niet gelukt: {{reason}}",
+        "header": "Back-up",
+        "list_title": "Een back-up terugzetten",
+        "made": "Opgeslagen: {{path}}",
+        "make_button": "Back-up maken",
+        "make_desc": "De instellingen van DeckyReloaded, de plug-ins en waar ze vandaan komen, en hun instellingen, in één bestand in ~/drl-backups. Plug-in-instellingen kunnen wachtwoorden bevatten: houd het bestand voor jezelf.",
+        "make_label": "Back-up maken",
+        "none": "Er zijn nog geen back-ups in ~/drl-backups.",
+        "other_file": "Ander bestand…",
+        "restore_button": "Terugzetten…",
+        "restore_desc": "Uit ~/drl-backups of een ander bestand, bijvoorbeeld op een SD-kaart.",
+        "restore_label": "Terugzetten",
+        "restore_now": "Terugzetten en herstarten",
+        "restored": "Back-up teruggezet",
+        "will_install": "Daarna geïnstalleerd: {{names}}."
+    },
+    "CrashScreen": {
+        "all_plugins": "Alle plug-ins",
+        "cause_loader": "De oorzaak is waarschijnlijk DeckyReloaded zelf.",
+        "cause_plugin": "Waarschijnlijk door de plug-in {{name}}.",
+        "cause_plugin_off": "De plug-in {{name}} staat al uit, maar de fout is er nog steeds.",
+        "cause_steam": "De oorzaak is waarschijnlijk Steam zelf, niet een plug-in.",
+        "channel": "Kanaal: {{name}}",
+        "check": "Controleren",
+        "checking": "Controleren op updates…",
+        "confirm": "Druk nogmaals",
+        "debug": "Remote debugging en SSH",
+        "debug_desc": "Voor ontwikkelaars, tot de volgende start.",
+        "debug_on": "Aan. Debugger: http://{{ip}}:8081, SSH: deck@{{ip}}",
+        "debug_on_no_ip": "Aan.",
+        "details": "Foutdetails",
+        "failed": "Dat is niet gelukt: {{reason}}",
+        "go_back": "Terug naar {{version}}",
+        "go_back_to": "Terug naar {{name}}",
+        "going_back": "Terug naar {{version}}…",
+        "hint": "Komt de fout terug, meld hem dan op github.com/DeckyReloaded/decky-reloaded/issues.",
+        "loader": "DeckyReloaded",
+        "more": "Meer opties",
+        "no_answer": "DeckyReloaded reageert niet.",
+        "plugin": "Plug-in {{name}}",
+        "plugin_desc": "Bij het verwijderen blijven de gegevens bewaard.",
+        "restart": "Herstarten",
+        "restart_steam": "Steam herstarten",
+        "restarting_loader": "DeckyReloaded herstarten…",
+        "restarting_steam": "Steam herstarten…",
+        "retry": "Opnieuw proberen",
+        "save": "Rapport opslaan",
+        "saved": "Opgeslagen: {{path}}",
+        "title": "De interface van Steam werkt niet meer",
+        "turn_off": "Uitschakelen",
+        "turn_off_name": "{{name}} uitschakelen",
+        "turn_on": "Inschakelen",
+        "turning_off": "{{name}} uitschakelen…",
+        "uninstall": "Verwijderen",
+        "uninstalling": "{{name}} verwijderen…",
+        "until_next_start": "DeckyReloaded tot de volgende start",
+        "up_to_date": "Je hebt de nieuwste versie.",
+        "update_to": "Bijwerken naar {{name}}",
+        "updates": "Updates",
+        "updating": "Bijwerken… {{percent}}%",
+        "working": "Een moment…"
+    },
+    "Github": {
+        "again": "Nieuwe code",
+        "cancel": "Annuleren",
+        "connect": "Verbinden",
+        "connect_title": "Verbinden met GitHub",
+        "connected": "Verbonden",
+        "connected_as": "Verbonden als {{login}}",
+        "connected_desc": "GitHub beantwoordt tot 5000 vragen over plug-ins per uur.",
+        "denied": "Je hebt de verbinding bij GitHub niet toegestaan.",
+        "desc": "GitHub beantwoordt maar 60 vragen over plug-ins per uur, voor alle apparaten bij jou thuis samen. Met verbinding zijn het er 5000. DeckyReloaded kan alleen lezen wat openbaar is.",
+        "disconnect": "Verbinding verbreken",
+        "expired": "De code is niet meer geldig.",
+        "failed": "Kon geen verbinding maken met GitHub. Probeer het later opnieuw.",
+        "limit_hint": "Verbind met GitHub om vaker te controleren.",
+        "not_cancelled": "DeckyReloaded is de verbinding vergeten, maar GitHub kon het niet laten weten. Je kunt hem verwijderen op github.com/settings/applications.",
+        "not_connected": "Niet verbonden",
+        "questions_left": "Nog {{left}} van {{limit}} vragen tot {{time}}.",
+        "step_code": "2. Log in en typ de code:",
+        "step_open": "1. Open {{address}} op je telefoon",
+        "waiting": "Wachten op jou… De code is {{minutes}} min geldig."
+    },
+    "PanelCrashed": {
+        "desc": "De plug-in werkt misschien nog op de achtergrond. De fout zelf staat in de instellingen: Plug-ins, dan Informatie in het menu van de plug-in.",
+        "disable": "De plug-in uitschakelen",
+        "retry": "Opnieuw proberen"
+    },
+    "PluginDetails": {
+        "author": "Auteur",
+        "installed": "Geïnstalleerde versie",
+        "repo": "Repository",
+        "source": "Bron",
+        "tags": "Tags"
+    },
+    "PluginFacts": {
+        "arch": "Gemaakt voor {{arch}}, dit apparaat is {{device}}. Het werkt waarschijnlijk niet.",
+        "blocked": "Deze plug-in is geblokkeerd omdat hij schadelijk is.",
+        "cancel": "Annuleren",
+        "changes": "Wijzigingen: {{list}}",
+        "checking": "Bestand controleren…",
+        "close": "Sluiten",
+        "downloads_one": "Downloadt nog {{count}} bestand van {{hosts}}",
+        "downloads_other": "Downloadt nog {{count}} bestanden van {{hosts}}",
+        "error": {
+            "broken": "De plug-in is kapot.",
+            "checksum": "Het bestand is niet het bestand dat de bron aankondigde (verkeerde controlesom).",
+            "disk": "Het bestand kon niet worden opgeslagen. Controleer de vrije ruimte.",
+            "download": "Het bestand kon niet worden gedownload of gelezen.",
+            "newer_loader": "De plug-in heeft een nieuwere DeckyReloaded nodig.",
+            "no_backend": "De plug-in heeft geen versie voor de processor van dit apparaat.",
+            "not_plugin": "In dit bestand zit geen plug-in.",
+            "not_zip": "Dit is geen ZIP-bestand, of het is beschadigd.",
+            "other_plugin": "In het bestand zit een andere plug-in dan de gevraagde.",
+            "packed_wrong": "De plug-in is verkeerd ingepakt. Alleen de auteur kan dat oplossen.",
+            "several_plugins": "In dit bestand zit meer dan één plug-in.",
+            "source_code": "Dit is broncode, geen kant-en-klare plug-in. Download het bestand uit de release van de auteur."
+        },
+        "information": "Informatie",
+        "more_title_one": "{{name}} wil meer dan eerst",
+        "more_title_other": "{{count}} plug-ins willen meer dan eerst",
+        "needs": "Gemaakt voor DeckyReloaded {{min}} of nieuwer, dit is {{current}}. Sommige dingen werken misschien niet.",
+        "new_permissions": "Nieuw: {{list}}",
+        "outside": "Niet uit een bron. Niemand heeft dit bestand gecontroleerd.",
+        "permission": {
+            "games": "games",
+            "hardware": "hardware",
+            "network": "netwerk"
+        },
+        "permission_desc": {
+            "games": "Games: kan hun bestanden en startopties wijzigen",
+            "hardware": "Hardware: kan instellingen van het apparaat wijzigen, zoals vermogen en ventilator",
+            "network": "Netwerk: kan met internet communiceren"
+        },
+        "refused": "Kan niet worden geïnstalleerd",
+        "replaces": "Vervangt {{name}} {{version}}",
+        "replaces_from": "Vervangt {{name}} {{version}} ({{place}})",
+        "resource": {
+            "brightness": "helderheid",
+            "fan": "ventilator",
+            "launch_options": "startopties",
+            "rgb": "verlichting",
+            "tdp": "TDP"
+        },
+        "root": "Volledige toegang tot het systeem (root)",
+        "root_desc_one": "Kan alles op dit apparaat wijzigen of verwijderen. Installeer hem alleen als je de auteur vertrouwt.",
+        "root_desc_other": "Kunnen alles op dit apparaat wijzigen of verwijderen. Installeer ze alleen als je de auteurs vertrouwt.",
+        "root_title_one": "{{name}} krijgt volledige toegang",
+        "root_title_other": "{{count}} plug-ins krijgen volledige toegang",
+        "shared": "{{resource}} wordt ook gewijzigd door {{names}}. Ze kunnen elkaar in de weg zitten.",
+        "skip_one": "Deze plug-in overslaan",
+        "skip_other": "Deze plug-ins overslaan",
+        "undeclared": "De auteur zegt niet meer wat de plug-in gebruikt",
+        "updates_also": "Updates ook van: {{place}}",
+        "updates_change": "Updates komen voortaan van een andere plek: {{place}} (eerder: {{before}})",
+        "updates_from": "Updates van: {{place}}",
+        "uses": "Gebruikt: {{list}}",
+        "uses_unknown": "De auteur heeft niet gezegd wat de plug-in gebruikt"
+    },
+    "PluginSource": {
+        "author_changes": "De auteur verandert",
+        "installed_from": "Geïnstalleerd: {{place}}",
+        "new_from": "Nieuwe versie: {{place}}",
+        "other_author": "Versie {{version}} van een andere auteur: {{author}}",
+        "other_source": "Versie {{version}} uit de bron {{source}}",
+        "show": "Tonen",
+        "source_changes": "De bron verandert",
+        "unavailable": "{{source}} reageert niet, updates zijn niet gecontroleerd",
+        "unavailable_short": "{{source}} reageert niet",
+        "updates_from": "updates: {{source}}",
+        "version_gone": "De bron heeft versie {{version}} niet meer",
+        "zip": "ZIP-bestand"
+    },
+    "PluginUninstall": {
+        "elsewhere": "Bestanden die de plug-in elders heeft opgeslagen, blijven staan.",
+        "elsewhere_decky": "{{list}} blijft: Decky Loader heeft deze plug-in ook en gebruikt hem.",
+        "elsewhere_named": "Verwijdert ook {{list}}. Andere bestanden die hij elders heeft opgeslagen, blijven staan.",
+        "incomplete": "{{name}} is niet helemaal verwijderd",
+        "incomplete_left": "Over: {{list}}",
+        "incomplete_unknown": "Een aantal bestanden kon niet worden verwijderd. De details staan in het logboek.",
+        "kept": "Uit: ze blijven bewaard voor als je hem opnieuw installeert.",
+        "remove_data": "Ook instellingen, gegevens en logboeken verwijderen ({{size}})"
+    },
+    "SafeMode": {
+        "title": "Veilige modus",
+        "steam": "Steam is 3 keer achter elkaar gesloten of vastgelopen, dus je plug-ins staan uit.",
+        "loader": "DeckyReloaded is 3 keer achter elkaar niet gestart, dus je plug-ins staan uit.",
+        "plugin": "Toen geladen: {{name}}.",
+        "no_plugin": "Schakel ze in de instellingen één voor één in om de boosdoener te vinden.",
+        "all_but": "Alles inschakelen behalve {{name}}",
+        "all": "Alles inschakelen"
+    },
+    "SourcesSettings": {
+        "add_button": "Toevoegen",
+        "add_label": "Een bron toevoegen (adres van een lijst of van een GitHub-repository)",
+        "header": "Plug-inbronnen",
+        "install_header": "Installeren uit een bestand of adres",
+        "legacy": "uit de oude instelling voor een eigen store",
+        "no_answer": "Reageert niet",
+        "plugins_one": "{{count}} plug-in",
+        "plugins_other": "{{count}} plug-ins"
+    },
+    "Usage": {
+        "disk": {
+            "desc": "DeckyReloaded, de plug-ins en hun instellingen, gegevens en logboeken.",
+            "label": "Schijf"
+        },
+        "header": "Gebruik",
+        "line": "Plug-ins: {{plugins}} · Geheugen: {{memory}}",
+        "memory": {
+            "desc": "DeckyReloaded met alle plug-ins en de programma's die ze hebben gestart.",
+            "label": "Geheugen"
+        },
+        "quick_access": {
+            "desc": "Het aantal plug-ins en hun geheugen, boven de plug-inlijst.",
+            "label": "Tonen in het menu Snelle toegang"
+        }
+    },
+    "WarnThirdParty": {
+        "button_idle": "Toevoegen",
+        "button_processing": "Wacht {{timer}} seconden",
+        "desc_repo": "Niemand bij DeckyReloaded controleert de plug-ins van deze bron. Ze kunnen je Steam-account stelen of het apparaat beschadigen. Voeg haar alleen toe als je de auteur vertrouwt.",
+        "title_repo": "De bron {{name}} toevoegen?"
+    },
+    "UpdateBanner": {
+        "title": "DeckyReloaded-update beschikbaar",
+        "desc": "Versie {{ver}} staat klaar. Open de instellingen om hem te installeren."
+    },
+    "PluginLog": {
+        "button": "Logboek",
+        "close": "Sluiten",
+        "copied": "Logboek gekopieerd.",
+        "copy": "Kopiëren",
+        "copy_failed": "Het logboek kon niet worden gekopieerd.",
+        "empty": "De plug-in heeft sinds de start van DeckyReloaded niets in zijn logboek geschreven.",
+        "failed": "Het logboek kon niet worden gelezen.",
+        "file": "De laatste regels van ~/homebrew/logs/{{file}}. Tokens zijn verborgen.",
+        "none": "Deze plug-in heeft geen logboek.",
+        "reading": "Logboek lezen…",
+        "title": "Logboek: {{name}}"
+    },
+    "WhatsNew": {
+        "all": "Alle opmerkingen",
+        "failed": "Wat er is veranderd kon niet van GitHub worden gelezen.",
+        "header": "Wat is er nieuw",
+        "missing": "De auteur heeft op GitHub geen opmerkingen voor deze versie gepubliceerd.",
+        "no_text": "(geen opmerkingen)",
+        "none": "De bron van deze plug-in geeft geen opmerkingen over wat er is veranderd.",
+        "reading": "Wijzigingen lezen…",
+        "title": "Wat is er nieuw: {{name}}"
+    },
+    "GoBack": {
+        "button": "Terug",
+        "desc": "De plug-in gaat terug naar {{version}} met zijn instellingen van vóór de update; wat hij in zijn gegevens heeft opgeslagen, blijft zoals het nu is. Versie {{current}} wordt niet meer aangeboden, een nieuwere wel.",
+        "done": "Terug naar {{version}}.",
+        "failed": "Teruggaan is niet gelukt: {{reason}}",
+        "menu": "Terug naar {{version}}",
+        "title": "{{name}}: terug naar {{version}}?"
     }
 }

@@ -1,108 +1,655 @@
 {
     "BranchSelect": {
         "update_channel": {
-            "label": "Kanali Përditësimet",
-            "stable": "Fiksuar"
+            "label": "Kanali i përditësimeve",
+            "stable": "I qëndrueshëm",
+            "prerelease": "Beta",
+            "testing": "Provë"
         }
     },
     "FilePickerIndex": {
         "folder": {
-            "select": "Përdore këtë folder"
+            "select": "Përdor këtë dosje",
+            "label": "Dosja",
+            "show_more": "Shfaq më shumë skedarë"
+        },
+        "file": {
+            "select": "Zgjidh këtë skedar"
+        },
+        "files": {
+            "all_files": "Të gjithë skedarët",
+            "file_type": "Lloji i skedarit",
+            "show_hidden": "Shfaq skedarët e fshehur"
+        },
+        "filter": {
+            "created_asce": "Krijuar (më i vjetri)",
+            "created_desc": "Krijuar (më i riu)",
+            "modified_asce": "Ndryshuar (më i vjetri)",
+            "modified_desc": "Ndryshuar (më i riu)",
+            "name_asce": "Z-A",
+            "name_desc": "A-Z",
+            "size_asce": "Madhësia (më i vogli)",
+            "size_desc": "Madhësia (më i madhi)"
         }
     },
     "MultiplePluginsInstallModal": {
         "title": {
-            "install_one": "",
-            "install_other": "",
-            "mixed_one": "",
-            "mixed_other": "",
-            "reinstall_one": "",
-            "reinstall_other": "",
-            "update_one": "",
-            "update_other": ""
+            "downgrade_one": "Ule 1 shtesë",
+            "downgrade_other": "Ule {{count}} shtesa",
+            "install_one": "Instalo 1 shtesë",
+            "install_other": "Instalo {{count}} shtesa",
+            "mixed_one": "Ndrysho {{count}} shtesë",
+            "mixed_other": "Ndrysho {{count}} shtesa",
+            "overwrite_one": "Mbishkruaj 1 shtesë",
+            "overwrite_other": "Mbishkruaj {{count}} shtesa",
+            "reinstall_one": "Riinstalo 1 shtesë",
+            "reinstall_other": "Riinstalo {{count}} shtesa",
+            "update_one": "Përditëso 1 shtesë",
+            "update_other": "Përditëso {{count}} shtesa"
+        },
+        "confirm": "Je i sigurt që do t'i bësh ndryshimet e mëposhtme?",
+        "description": {
+            "downgrade": "Ule {{name}} në {{version}}",
+            "install": "Instalo {{name}} {{version}}",
+            "overwrite": "Mbishkruaj {{name}} me {{version}}",
+            "reinstall": "Riinstalo {{name}} {{version}}",
+            "update": "Përditëso {{name}} në {{version}}"
+        },
+        "ok_button": {
+            "idle": "Konfirmo",
+            "loading": "Në punë"
         }
     },
     "PluginCard": {
         "plugin_install": "Instalo",
-        "plugin_version_label": "Versioni Shteses"
+        "plugin_version_label": "Versioni i shtesës",
+        "details": "Detaje",
+        "plugin_ai": {
+            "no": "AI: jo",
+            "partly": "AI: pjesërisht",
+            "yes": "AI: po"
+        },
+        "plugin_downgrade": "Ule",
+        "plugin_full_access": "Kjo shtesë ka qasje të plotë në pajisjen tënde.",
+        "plugin_installed": "E instaluar",
+        "plugin_no_checksum": "Pa shumë kontrolli",
+        "plugin_no_desc": "Nuk është dhënë përshkrim.",
+        "plugin_overwrite": "Mbishkruaj",
+        "plugin_reinstall": "Riinstalo",
+        "plugin_release_failed": "Nuk u gjet dot një version për instalim. Provo përsëri më vonë.",
+        "plugin_release_rate_limited": "GitHub lejon vetëm pak kontrolle në orë. Provo përsëri pas {{time}}.",
+        "plugin_source": "Burimi: {{source}}",
+        "plugin_update": "Përditëso"
     },
     "PluginInstallModal": {
         "install": {
             "button_idle": "Instalo",
-            "button_processing": "Instalohet",
-            "desc": "Je i sigurt që don ta instalojsh {{artifact}} {{version}}?",
+            "button_processing": "Po instalohet",
+            "desc": "Të instalohet {{artifact}} {{version}}?",
             "title": "Instalo {{artifact}}"
         },
         "reinstall": {
             "button_idle": "Riinstalo",
-            "button_processing": "Riinstalohet",
-            "desc": "Je i sigurt a don ta riinstalojsh {{artifact}} {{version}}?",
+            "button_processing": "Po riinstalohet",
+            "desc": "Të riinstalohet {{artifact}} {{version}}?",
             "title": "Riinstalo {{artifact}}"
         },
         "update": {
-            "button_processing": "Përditësohet",
-            "desc": "Je i sigurt a don ta përditësojsh {{artifact}} {{version}}?",
-            "title": "Përditëso {{artifact}}"
+            "button_processing": "Po përditësohet",
+            "desc": "Të përditësohet {{artifact}} në {{version}}?",
+            "title": "Përditëso {{artifact}}",
+            "button_idle": "Përditëso"
+        },
+        "disabled": "Shtesa mbetet e çaktivizuar pas instalimit",
+        "downgrade": {
+            "button_idle": "Ule",
+            "button_processing": "Po ulet",
+            "desc": "Të ulet {{artifact}} në {{version}}?",
+            "title": "Ule {{artifact}}"
+        },
+        "overwrite": {
+            "button_idle": "Mbishkruaj",
+            "button_processing": "Po mbishkruhet",
+            "desc": "Të mbishkruhet {{artifact}} me {{version}}?",
+            "title": "Mbishkruaj {{artifact}}"
         }
     },
     "PluginListIndex": {
-        "no_plugin": "Nuk ka shtesa të instaluar!",
+        "no_plugin": "Nuk ka shtesa të instaluara!",
         "uninstall": "Çinstalo",
-        "update_all_one": "",
-        "update_all_other": ""
+        "all": {
+            "label": "Të gjitha shtesat",
+            "off": "Fik të gjitha",
+            "on": "Ndiz të gjitha",
+            "off_title": "Të fiken të gjitha shtesat ({{count}})?",
+            "off_desc": "Mbeten të instaluara me cilësimet e tyre. Ndiza përsëri këtu, të gjitha së bashku ose një nga një.",
+            "blocked": "Ende të fikura: {{names}}",
+            "blocked_desc": "Janë në listën e bllokimit. Ndiza një nga një, nëse do."
+        },
+        "disable": "Çaktivizo",
+        "enable": "Aktivizo",
+        "freeze": "Ngri përditësimet",
+        "hide": "Qasje e shpejtë: fshih",
+        "move": "Zhvendos",
+        "order": {
+            "label": "Renditja",
+            "name": "Alfabetike",
+            "own": "E imja"
+        },
+        "plugin_actions": "Veprimet e shtesës",
+        "put_back": "Vëre mbrapsht",
+        "put_down": "Lëshoje",
+        "reinstall": "Riinstalo",
+        "reload": "Ringarko",
+        "show": "Qasje e shpejtë: shfaq",
+        "unfreeze": "Lejo përditësimet",
+        "update_all_one": "Përditëso 1 shtesë",
+        "update_all_other": "Përditëso {{count}} shtesa",
+        "update_to": "Përditëso në {{name}}"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",
         "error": "Gabim",
-        "plugin_error_uninstall": "Ju lutem shko nga {{name}} në DeckyReloaded menu nëse don ta çinstalojsh këtë shtese.",
+        "plugin_error_uninstall": "Ngarkimi i {{name}} shkaktoi gabimin e mësipërm. Zakonisht shtesa ka nevojë për përditësim për Steam-in e ri. Kontrollo për përditësim, ose çinstaloje te cilësimet e DeckyReloaded → Shtesat.",
         "plugin_uninstall": {
             "button": "Çinstalo",
-            "desc": "Je i sigurt që don ta çinstalojsh {{name}}?",
+            "desc": "Të çinstalohet {{name}}?",
             "title": "Çinstalo {{name}}"
         },
-        "plugin_update_one": "",
-        "plugin_update_other": ""
+        "decky_unsupported": "Instalim i pambështetur",
+        "decky_unsupported_body": "Nuk do të ofrohet mbështetje zyrtare.",
+        "decky_update_available": "Ka përditësim në {{tag_name}}!",
+        "plugin_auto_disabled": {
+            "desc": "Rrëzoi ndërfaqen e Steam dy herë radhazi. Mund ta ndizësh përsëri te cilësimet e DeckyReloaded.",
+            "title": "{{name}} u fik"
+        },
+        "plugin_blocked": {
+            "desc": "Është në listën e shtesave të dëmshme.",
+            "title": "U fik: {{name}}"
+        },
+        "plugin_disable": {
+            "button": "Çaktivizo",
+            "desc": "Të çaktivizohet {{name}}?",
+            "error": "Gabim gjatë çaktivizimit të {{name}}",
+            "title": "Çaktivizo {{name}}"
+        },
+        "plugin_enable": {
+            "error": "Gabim gjatë aktivizimit të {{name}}"
+        },
+        "install_problem": {
+            "gone": "Pyetja e instalimit nuk është më e hapur. Nise përsëri instalimin.",
+            "expired": "{{name}}: pyetja mbeti hapur shumë gjatë. Nise përsëri instalimin.",
+            "download": "{{name}}: shkarkimi dështoi. Kontrollo lidhjen dhe provo përsëri.",
+            "checksum": "{{name}}: skedari i shkarkuar nuk është ai që u botua.",
+            "unpack": "{{name}}: skedarët e shtesës janë të prishur.",
+            "blocked": "{{name}} është në listën e shtesave të dëmshme: {{detail}}",
+            "remote_binary": "{{name}}: një skedar që i duhet shtesës nuk u shkarkua dot.",
+            "other": "{{name}}: {{detail}}"
+        },
+        "plugin_install_error": "Instalimi dështoi",
+        "plugin_load_error": {
+            "toast": "Gabim gjatë ngarkimit të {{name}}"
+        },
+        "plugin_memory": {
+            "title": "{{name}} përdor shumë memorie",
+            "desc": "Tani {{size}} GB. Nëse është më shumë se sa i duhet, ringarko shtesën te cilësimet."
+        },
+        "plugin_update_one": "Ka përditësime për 1 shtesë!",
+        "plugin_update_other": "Ka përditësime për {{count}} shtesa!",
+        "update_error": "Përditësimi dështoi",
+        "update_undone": {
+            "title": "Përditësimi në {{version}} u anulua",
+            "desc": "Versioni i ri nuk u nis, ndaj DeckyReloaded u kthye te ai i mëparshmi."
+        }
     },
     "PluginView": {
-        "hidden_one": "",
-        "hidden_other": ""
+        "disabled_one": "1 shtesë është e çaktivizuar",
+        "disabled_other": "{{count}} shtesa janë të çaktivizuara",
+        "hidden_one": "1 shtesë është e fshehur nga kjo listë",
+        "hidden_other": "{{count}} shtesa janë të fshehura nga kjo listë"
     },
     "SettingsDeveloperIndex": {
         "react_devtools": {
             "ip_label": "IP",
-            "label": "Aktivizo React DevTools"
+            "label": "Aktivizo React DevTools",
+            "desc": "Lejon lidhjen me një kompjuter ku punon React DevTools. Ndryshimi i këtij cilësimi ringarkon Steam. Vendos adresën IP para aktivizimit. Lidhja nuk është e enkriptuar: kushdo në rrjet mund ta marrë pajisjen ndërsa është e ndezur."
         },
         "third_party_plugins": {
             "button_install": "Instalo",
-            "button_zip": "Kërko",
-            "label_url": "Instalo Shtes Nga URL",
-            "label_zip": "Instalo Shtes Nga ZIP"
+            "button_zip": "Shfleto",
+            "label_url": "Instalo shtesë nga URL",
+            "label_zip": "Instalo shtesë nga skedari ZIP"
+        },
+        "cef_console": {
+            "button": "Hap konsolën",
+            "desc": "Hap konsolën CEF. E dobishme vetëm për korrigjim. Ajo që bën aty mund të prishë gjëra: përdore vetëm nëse zhvillon shtesa ose të ka kërkuar një zhvillues shtesash.",
+            "label": "Konsola CEF"
+        },
+        "header": "Të tjera",
+        "restart": {
+            "button": "Rinis",
+            "confirm": "Shtype përsëri",
+            "desc": "Ndal dhe nis DeckyReloaded me të gjitha shtesat. Steam vazhdon të punojë.",
+            "label": "Rinis DeckyReloaded",
+            "restarting": "Po riniset…"
+        },
+        "valve_internal": {
+            "desc1": "Aktivizon menynë e brendshme të zhvilluesit të Valve.",
+            "desc2": "Mos prek asgjë në këtë meny nëse nuk e di çfarë bën.",
+            "label": "Aktivizo menynë e brendshme të Valve"
         }
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "Versioni DeckyReloaded"
+            "decky_version": "Versioni i DeckyReloaded",
+            "header": "Rreth"
         },
         "other": {
-            "header": "Të Tjera"
+            "header": "Të tjera"
         },
         "updates": {
-            "header": "Përmirësimet"
+            "header": "Përditësimet"
+        },
+        "beta": {
+            "header": "Pjesëmarrja në beta"
+        },
+        "developer_mode": {
+            "label": "Modaliteti i zhvilluesit"
+        },
+        "notifications": {
+            "decky_updates_label": "Ka përditësim të DeckyReloaded",
+            "header": "Njoftimet",
+            "plugin_updates_label": "Ka përditësime të shtesave"
+        },
+        "report": {
+            "desc": "Versionet, shtesat dhe regjistrat në një skedar. Asgjë nuk dërgohet. Shikoje para se ta japësh më tej.",
+            "failed": "Raporti nuk u ruajt dot. Provo përsëri.",
+            "label": "Raport problemi",
+            "save": "Ruaj raportin",
+            "saved": "U ruajt: {{path}}"
         }
     },
     "SettingsIndex": {
         "developer_title": "Zhvillues",
-        "general_title": "Gjeneral"
+        "general_title": "Të përgjithshme",
+        "plugins_title": "Shtesat",
+        "sources_title": "Burimet"
     },
     "Store": {
         "store_search": {
             "label": "Kërko"
         },
         "store_sort": {
-            "label": "Rendit"
+            "label": "Rendit",
+            "label_def": "Përditësuar së fundi (më i riu)"
         },
         "store_tabs": {
-            "title": "Kërko"
+            "title": "Shfleto",
+            "about": "Rreth",
+            "alph_asce": "Alfabetike (Z në A)",
+            "alph_desc": "Alfabetike (A në Z)",
+            "date_asce": "Më të vjetrat së pari",
+            "date_desc": "Më të rejat së pari",
+            "downloads_asce": "Më pak të shkarkuarat së pari",
+            "downloads_desc": "Më të shkarkuarat së pari"
+        },
+        "about": {
+            "adding": {
+                "desc": "DeckyReloaded nuk mban listë të vetën me shtesa: autorët i shtojnë shtesat e tyre në DeckyHub ose Decky Extended. Një shtesë mund të instalohet edhe nga një depo GitHub ose nga një skedar, dhe mund të tregojë vetë nga vijnë përditësimet e saj.",
+                "label": "Shtimi i një shtese"
+            },
+            "safety": {
+                "desc": "Askush nuk e kontrollon kodin e shumicës së shtesave. Instalo ato që u beson. Para se të pranosh, dritarja e instalimit tregon nga është skedari dhe çfarë thotë autori se i duhet shtesës.",
+                "label": "Siguria"
+            },
+            "sources": {
+                "desc": "Dyqani shfaq shtesat e çdo liste që ke ndezur te cilësimet, tek “Burimet”. Një shtesë që është në disa lista shfaqet vetëm një herë.",
+                "label": "Nga vijnë shtesat"
+            }
+        },
+        "category": {
+            "all": "Të gjitha",
+            "label": "Kategoria",
+            "other": "Të tjera"
+        },
+        "download_progress_info": {
+            "download_remote": "Po shkarkohen skedarët e jashtëm të ekzekutueshëm",
+            "download_zip": "Po shkarkohet shtesa",
+            "increment_count": "Po rritet numri i shkarkimeve",
+            "installing_plugin": "Po instalohet shtesa",
+            "open_zip": "Po hapet skedari ZIP",
+            "parse_zip": "Po lexohet skedari ZIP",
+            "start": "Po përgatitet",
+            "uninstalling_previous": "Po çinstalohet kopja e mëparshme"
+        },
+        "errors": {
+            "load_failed": "Dyqani i shtesave nuk u ngarkua dot. Provo përsëri.",
+            "source_failed": "{{source}} nuk u ngarkua dot."
+        },
+        "nothing_found": "Asnjë shtesë nuk përputhet. Provo një fjalë ose kategori tjetër.",
+        "retry": "Provo përsëri"
+    },
+    "Backup": {
+        "by_hand": "Burimi nuk dihet, instaloji vetë këto: {{names}}.",
+        "confirm_desc": "Cilësimet e DeckyReloaded dhe ato të {{count}} shtesave në kopje do të zëvendësojnë ato që ke këtu, dhe DeckyReloaded riniset. Të dhënat e shtesave mbeten siç janë.",
+        "confirm_title": "Të rikthehet kopja rezervë nga {{made}}?",
+        "failed": "Nuk funksionoi: {{reason}}",
+        "header": "Kopje rezervë",
+        "list_title": "Rikthe një kopje rezervë",
+        "made": "U ruajt: {{path}}",
+        "make_button": "Krijo kopje",
+        "make_desc": "Cilësimet e DeckyReloaded, shtesat dhe nga vijnë, si dhe cilësimet e tyre, në një skedar në ~/drl-backups. Cilësimet e shtesave mund të përmbajnë fjalëkalime: mbaje skedarin për vete.",
+        "make_label": "Krijo kopje rezervë",
+        "none": "Ende nuk ka kopje rezervë në ~/drl-backups.",
+        "other_file": "Skedar tjetër…",
+        "restore_button": "Rikthe…",
+        "restore_desc": "Nga ~/drl-backups ose nga një skedar tjetër, për shembull në një kartë SD.",
+        "restore_label": "Rikthe",
+        "restore_now": "Rikthe dhe rinis",
+        "restored": "Kopja rezervë u rikthye",
+        "will_install": "Pastaj do të instalohen: {{names}}."
+    },
+    "CrashScreen": {
+        "all_plugins": "Të gjitha shtesat",
+        "cause_loader": "Shkaku ka gjasa të jetë vetë DeckyReloaded.",
+        "cause_plugin": "Ka gjasa për shkak të shtesës {{name}}.",
+        "cause_plugin_off": "Shtesa {{name}} është fikur tashmë, por gabimi vazhdon.",
+        "cause_steam": "Shkaku ka gjasa të jetë vetë Steam, jo një shtesë.",
+        "channel": "Kanali: {{name}}",
+        "check": "Kontrollo",
+        "checking": "Po kontrollohen përditësimet…",
+        "confirm": "Shtype përsëri",
+        "debug": "Korrigjim në distancë dhe SSH",
+        "debug_desc": "Për zhvilluesit, deri në nisjen tjetër.",
+        "debug_on": "Aktiv. Korrigjuesi: http://{{ip}}:8081, SSH: deck@{{ip}}",
+        "debug_on_no_ip": "Aktiv.",
+        "details": "Detajet e gabimit",
+        "failed": "Nuk funksionoi: {{reason}}",
+        "go_back": "Kthehu te {{version}}",
+        "go_back_to": "Kthehu te {{name}}",
+        "going_back": "Po kthehet te {{version}}…",
+        "hint": "Nëse gabimi kthehet, raportoje te github.com/DeckyReloaded/decky-reloaded/issues.",
+        "loader": "DeckyReloaded",
+        "more": "Më shumë opsione",
+        "no_answer": "DeckyReloaded nuk përgjigjet.",
+        "plugin": "Shtesa {{name}}",
+        "plugin_desc": "Çinstalimi i ruan të dhënat e saj.",
+        "restart": "Rinis",
+        "restart_steam": "Rinis Steam",
+        "restarting_loader": "Po riniset DeckyReloaded…",
+        "restarting_steam": "Po riniset Steam…",
+        "retry": "Provo përsëri",
+        "save": "Ruaj raportin",
+        "saved": "U ruajt: {{path}}",
+        "title": "Ndërfaqja e Steam ndaloi së punuari",
+        "turn_off": "Fik",
+        "turn_off_name": "Fik {{name}}",
+        "turn_on": "Ndiz",
+        "turning_off": "Po fiket {{name}}…",
+        "uninstall": "Çinstalo",
+        "uninstalling": "Po çinstalohet {{name}}…",
+        "until_next_start": "DeckyReloaded deri në nisjen tjetër",
+        "up_to_date": "Ke versionin më të ri.",
+        "update_to": "Përditëso në {{name}}",
+        "updates": "Përditësimet",
+        "updating": "Po përditësohet… {{percent}}%",
+        "working": "Një çast…"
+    },
+    "Developer": {
+        "5secreload": "Ringarkim pas 5 sekondash",
+        "disabling": "Po çaktivizohet React DevTools",
+        "enabling": "Po aktivizohet React DevTools"
+    },
+    "DropdownMultiselect": {
+        "button": {
+            "back": "Prapa"
         }
+    },
+    "FilePickerError": {
+        "errors": {
+            "file_not_found": "Rruga e dhënë nuk është e vlefshme. Kontrolloje dhe shkruaje saktë.",
+            "perm_denied": "Nuk ke qasje te drejtoria e dhënë. Kontrollo nëse përdoruesi yt (deck në Steam Deck) ka lejen për të hyrë te dosja/skedari i dhënë.",
+            "unknown": "Ndodhi një gabim i panjohur. Gabimi origjinal është: {{raw_error}}"
+        }
+    },
+    "Github": {
+        "again": "Kod i ri",
+        "cancel": "Anulo",
+        "connect": "Lidhu",
+        "connect_title": "Lidhu me GitHub",
+        "connected": "I lidhur",
+        "connected_as": "I lidhur si {{login}}",
+        "connected_desc": "GitHub përgjigjet deri në 5000 pyetje për shtesat në orë.",
+        "denied": "Nuk e lejove lidhjen te GitHub.",
+        "desc": "GitHub përgjigjet vetëm 60 pyetje për shtesat në orë, për të gjitha pajisjet në shtëpinë tënde. Me lidhje janë 5000. DeckyReloaded mund të lexojë vetëm atë që është publike.",
+        "disconnect": "Shkëputu",
+        "expired": "Kodi nuk është më i vlefshëm.",
+        "failed": "Nuk u lidh dot me GitHub. Provo përsëri më vonë.",
+        "limit_hint": "Lidhu me GitHub për të kontrolluar më shpesh.",
+        "not_cancelled": "DeckyReloaded e harroi lidhjen, por GitHub nuk u njoftua dot. Mund ta heqësh te github.com/settings/applications.",
+        "not_connected": "Pa lidhje",
+        "questions_left": "Mbeten {{left}} nga {{limit}} pyetje deri në {{time}}.",
+        "step_code": "2. Hyr dhe shkruaj kodin:",
+        "step_open": "1. Hap {{address}} në telefon",
+        "waiting": "Po të pret… Kodi vlen për {{minutes}} min."
+    },
+    "PanelCrashed": {
+        "desc": "Shtesa mund të punojë ende në sfond. Vetë gabimi është te cilësimet: Shtesat, pastaj Informacion në menynë e shtesës.",
+        "disable": "Fik shtesën",
+        "retry": "Provo përsëri"
+    },
+    "PluginDetails": {
+        "author": "Autori",
+        "installed": "Versioni i instaluar",
+        "repo": "Depoja",
+        "source": "Burimi",
+        "tags": "Etiketat"
+    },
+    "PluginFacts": {
+        "arch": "Krijuar për {{arch}}, kjo pajisje është {{device}}. Ka gjasa të mos punojë.",
+        "blocked": "Kjo shtesë është bllokuar sepse është e dëmshme.",
+        "cancel": "Anulo",
+        "changes": "Ndryshime: {{list}}",
+        "checking": "Po kontrollohet skedari…",
+        "close": "Mbyll",
+        "downloads_one": "Shkarkon edhe {{count}} skedar nga {{hosts}}",
+        "downloads_other": "Shkarkon edhe {{count}} skedarë nga {{hosts}}",
+        "error": {
+            "broken": "Shtesa është e prishur.",
+            "checksum": "Skedari nuk është ai që njoftoi burimi (shumë kontrolli e gabuar).",
+            "disk": "Skedari nuk u ruajt dot. Kontrollo hapësirën e lirë.",
+            "download": "Skedari nuk u shkarkua ose nuk u lexua dot.",
+            "newer_loader": "Shtesa kërkon një DeckyReloaded më të ri.",
+            "no_backend": "Shtesa nuk ka version për procesorin e kësaj pajisjeje.",
+            "not_plugin": "Në këtë skedar nuk ka shtesë.",
+            "not_zip": "Ky nuk është skedar ZIP, ose është i dëmtuar.",
+            "other_plugin": "Skedari ka një shtesë tjetër nga ajo e kërkuar.",
+            "packed_wrong": "Shtesa është paketuar gabim. Vetëm autori mund ta rregullojë.",
+            "several_plugins": "Në këtë skedar ka më shumë se një shtesë.",
+            "source_code": "Ky është kod burimor, jo shtesë e gatshme. Shkarko skedarin nga versioni i autorit."
+        },
+        "information": "Informacion",
+        "more_title_one": "{{name}} kërkon më shumë se më parë",
+        "more_title_other": "{{count}} shtesa kërkojnë më shumë se më parë",
+        "needs": "Krijuar për DeckyReloaded {{min}} ose më të ri, ky është {{current}}. Një pjesë mund të mos punojë.",
+        "new_permissions": "E re: {{list}}",
+        "outside": "Nuk është nga një burim. Askush nuk e ka kontrolluar këtë skedar.",
+        "permission": {
+            "games": "lojëra",
+            "hardware": "pajisje",
+            "network": "rrjet"
+        },
+        "permission_desc": {
+            "games": "Lojëra: mund të ndryshojë skedarët dhe opsionet e nisjes së tyre",
+            "hardware": "Pajisje: mund të ndryshojë cilësimet e pajisjes, si energjia dhe ventilatori",
+            "network": "Rrjet: mund të lidhet me internetin"
+        },
+        "refused": "Nuk mund të instalohet",
+        "replaces": "Zë vendin e {{name}} {{version}}",
+        "replaces_from": "Zë vendin e {{name}} {{version}} ({{place}})",
+        "resource": {
+            "brightness": "ndriçimin",
+            "fan": "ventilatorin",
+            "launch_options": "opsionet e nisjes",
+            "rgb": "ndriçimin LED",
+            "tdp": "TDP"
+        },
+        "root": "Qasje e plotë në sistem (root)",
+        "root_desc_one": "Mund të ndryshojë ose fshijë çdo gjë në këtë pajisje. Instaloje vetëm nëse i beson autorit.",
+        "root_desc_other": "Mund të ndryshojnë ose fshijnë çdo gjë në këtë pajisje. Instaloji vetëm nëse u beson autorëve.",
+        "root_title_one": "{{name}} merr qasje të plotë",
+        "root_title_other": "{{count}} shtesa marrin qasje të plotë",
+        "shared": "{{resource}} ndryshohet edhe nga {{names}}. Mund të pengojnë njëra-tjetrën.",
+        "skip_one": "Kapërce këtë shtesë",
+        "skip_other": "Kapërce këto shtesa",
+        "undeclared": "Autori nuk thotë më çfarë përdor shtesa",
+        "updates_also": "Përditësime edhe nga: {{place}}",
+        "updates_change": "Përditësimet do të vijnë nga një vend tjetër: {{place}} (më parë: {{before}})",
+        "updates_from": "Përditësime nga: {{place}}",
+        "uses": "Përdor: {{list}}",
+        "uses_unknown": "Autori nuk tha çfarë përdor shtesa"
+    },
+    "PluginListLabel": {
+        "disabled": "Shtesa është e çaktivizuar",
+        "hidden": "E fshehur nga menyja e qasjes së shpejtë",
+        "panel_broken": "Nuk punon: paneli i saj nuk ngarkohet dot",
+        "panel_error": "Paneli i saj tregoi një gabim",
+        "restarting": "U rrëzua, po niset përsëri…",
+        "restarting_in": "U rrëzua, niset përsëri pas {{seconds}} s",
+        "stopped": "U ndal pas {{count}} rrëzimesh. Ringarkoje nga menyja …"
+    },
+    "PluginSource": {
+        "author_changes": "Autori ndryshon",
+        "installed_from": "E instaluar: {{place}}",
+        "new_from": "Version i ri: {{place}}",
+        "other_author": "Versioni {{version}} nga një autor tjetër: {{author}}",
+        "other_source": "Versioni {{version}} nga burimi {{source}}",
+        "show": "Shfaq",
+        "source_changes": "Burimi ndryshon",
+        "unavailable": "{{source}} nuk përgjigjet, përditësimet nuk u kontrolluan",
+        "unavailable_short": "{{source}} nuk përgjigjet",
+        "updates_from": "përditësime: {{source}}",
+        "version_gone": "Burimi nuk e ka më versionin {{version}}",
+        "zip": "Skedar ZIP"
+    },
+    "PluginUninstall": {
+        "elsewhere": "Skedarët që shtesa ruajti diku tjetër mbeten.",
+        "elsewhere_decky": "{{list}} mbetet: Decky Loader e ka edhe ai këtë shtesë dhe e përdor.",
+        "elsewhere_named": "Fshin edhe {{list}}. Skedarët e tjerë që ruajti diku tjetër mbeten.",
+        "incomplete": "{{name}} nuk u çinstalua plotësisht",
+        "incomplete_left": "Mbetën: {{list}}",
+        "incomplete_unknown": "Disa nga skedarët e saj nuk u hoqën dot. Detajet janë në regjistër.",
+        "kept": "Joaktive: ruhen për kur ta instalosh përsëri.",
+        "remove_data": "Fshi edhe cilësimet, të dhënat dhe regjistrat e saj ({{size}})"
+    },
+    "RemoteDebugging": {
+        "remote_cef": {
+            "desc": "Lejo qasje pa autentifikim te korrigjuesi CEF për këdo në rrjetin tënd. Atëherë kushdo aty mund ta marrë pajisjen: ndize vetëm në rrjet që i beson, dhe fike kur të mbarosh.",
+            "label": "Lejo korrigjimin në distancë të CEF"
+        }
+    },
+    "SafeMode": {
+        "title": "Modaliteti i sigurt",
+        "steam": "Steam u mbyll ose u ngrir 3 herë radhazi, ndaj shtesat e tua janë fikur.",
+        "loader": "DeckyReloaded nuk u nis 3 herë radhazi, ndaj shtesat e tua janë fikur.",
+        "plugin": "Po ngarkohej: {{name}}.",
+        "no_plugin": "Për të gjetur fajtorin, ndiz shtesat një nga një te cilësimet.",
+        "all_but": "Ndiz të gjitha përveç {{name}}",
+        "all": "Ndiz të gjitha"
+    },
+    "SourcesSettings": {
+        "add_button": "Shto",
+        "add_label": "Shto një burim (adresa e një liste ose e një depoje GitHub)",
+        "header": "Burimet e shtesave",
+        "install_header": "Instalo nga një skedar ose adresë",
+        "legacy": "nga cilësimi i vjetër i dyqanit të personalizuar",
+        "no_answer": "Nuk përgjigjet",
+        "plugins_one": "{{count}} shtesë",
+        "plugins_other": "{{count}} shtesa"
+    },
+    "TitleView": {
+        "decky_store_desc": "Hap dyqanin e DeckyReloaded",
+        "settings_desc": "Hap cilësimet e DeckyReloaded"
+    },
+    "Updater": {
+        "decky_updates": "Përditësimet e DeckyReloaded",
+        "no_patch_notes_desc": "nuk ka shënime ndryshimesh për këtë version",
+        "patch_notes_desc": "Shënime ndryshimesh",
+        "updates": {
+            "check_button": "Kontrollo për përditësime",
+            "checking": "Po kontrollohet",
+            "go_back_button": "Kthehu",
+            "install_button": "Instalo përditësimin",
+            "label": "Përditësimet",
+            "lat_version": "I përditësuar: po punon {{ver}}",
+            "older": "Versioni i fundit i qëndrueshëm, {{ver}}, është më i vjetër se yti. Mund të kthehesh te ai.",
+            "reloading": "Po ringarkohet",
+            "updating": "Po përditësohet"
+        },
+        "auto_check": {
+            "label": "Kontrollo automatikisht për përditësime",
+            "desc": "Kërkon një version të ri të DeckyReloaded çdo 6 orë."
+        },
+        "hide_banner": {
+            "label": "Fshih banerin e përditësimit",
+            "desc": "Mos e shfaq banerin mbi listën e shtesave kur ka përditësim."
+        }
+    },
+    "Usage": {
+        "disk": {
+            "desc": "DeckyReloaded, shtesat, si dhe cilësimet, të dhënat dhe regjistrat e tyre.",
+            "label": "Disku"
+        },
+        "header": "Përdorimi",
+        "line": "Shtesa: {{plugins}} · Memoria: {{memory}}",
+        "memory": {
+            "desc": "DeckyReloaded me të gjitha shtesat dhe programet që ato nisën.",
+            "label": "Memoria"
+        },
+        "quick_access": {
+            "desc": "Numri i shtesave dhe memoria e tyre, mbi listën e shtesave.",
+            "label": "Shfaq në menynë e qasjes së shpejtë"
+        }
+    },
+    "WarnThirdParty": {
+        "button_idle": "Shto",
+        "button_processing": "Prit {{timer}} sekonda",
+        "desc_repo": "Askush te DeckyReloaded nuk i kontrollon shtesat e saj. Mund të vjedhin llogarinë tënde Steam ose të dëmtojnë pajisjen. Shtoje vetëm nëse i beson autorit.",
+        "title_repo": "Të shtohet burimi {{name}}?"
+    },
+    "UpdateBanner": {
+        "title": "Ka përditësim të DeckyReloaded",
+        "desc": "Versioni {{ver}} është gati. Hap cilësimet për ta instaluar."
+    },
+    "PluginLog": {
+        "button": "Regjistri",
+        "close": "Mbyll",
+        "copied": "Regjistri u kopjua.",
+        "copy": "Kopjo",
+        "copy_failed": "Regjistri nuk u kopjua dot.",
+        "empty": "Shtesa nuk ka shkruar asgjë në regjistrin e saj që nga nisja e DeckyReloaded.",
+        "failed": "Regjistri nuk u lexua dot.",
+        "file": "Rreshtat e fundit të ~/homebrew/logs/{{file}}. Tokenët janë të fshehur.",
+        "none": "Kjo shtesë nuk ka regjistër.",
+        "reading": "Po lexohet regjistri…",
+        "title": "Regjistri: {{name}}"
+    },
+    "WhatsNew": {
+        "all": "Shënimet e plota",
+        "failed": "Ndryshimet nuk u lexuan dot nga GitHub.",
+        "header": "Çfarë ka të re",
+        "missing": "Autori nuk ka botuar shënime për këtë version në GitHub.",
+        "no_text": "(pa shënime)",
+        "none": "Burimi i kësaj shtese nuk jep shënime për ndryshimet.",
+        "reading": "Po lexohen ndryshimet…",
+        "title": "Çfarë ka të re: {{name}}"
+    },
+    "GoBack": {
+        "button": "Kthehu",
+        "desc": "Shtesa kthehet te {{version}} me cilësimet e saj nga para përditësimit; ajo që ruajti te të dhënat e saj mbetet siç është tani. Versioni {{current}} nuk do të ofrohet më, një më i ri po.",
+        "done": "U kthye te {{version}}.",
+        "failed": "Kthimi nuk u bë dot: {{reason}}",
+        "menu": "Kthehu te {{version}}",
+        "title": "{{name}}: të kthehet te {{version}}?"
     }
 }

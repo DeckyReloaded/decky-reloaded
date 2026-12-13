@@ -2,7 +2,7 @@
     "BranchSelect": {
         "update_channel": {
             "label": "Aktualizační kanál",
-            "prerelease": "Předběžná vydání",
+            "prerelease": "Beta",
             "stable": "Stabilní",
             "testing": "Testování"
         }
@@ -34,14 +34,14 @@
             "show_hidden": "Zobrazit skryté soubory"
         },
         "filter": {
-            "created_asce": "Vytvořeno (Nejstarší)",
-            "created_desc": "Vytvořeno (Nejnovější)",
-            "modified_asce": "Upraveno (Nejstarší)",
-            "modified_desc": "Upraveno (Nejnovější)",
+            "created_asce": "Vytvořeno (nejstarší)",
+            "created_desc": "Vytvořeno (nejnovější)",
+            "modified_asce": "Upraveno (nejstarší)",
+            "modified_desc": "Upraveno (nejnovější)",
             "name_asce": "Z-A",
             "name_desc": "A-Z",
-            "size_asce": "Velikost (Nejmenší)",
-            "size_desc": "Velikost (Největší)"
+            "size_asce": "Velikost (nejmenší)",
+            "size_desc": "Velikost (největší)"
         },
         "folder": {
             "label": "Složka",
@@ -63,91 +63,135 @@
             "loading": "Probíhá"
         },
         "title": {
-            "downgrade_few": "Downgradovat {{count}} pluginy",
-            "downgrade_one": "Downgradovat {{count}} plugin",
-            "downgrade_other": "Downgradovat {{count}} pluginů",
-            "install_few": "Instalovat {{count}} pluginů",
-            "install_one": "Instalovat 1 plugin",
+            "downgrade_one": "Vrátit starší verzi: {{count}} plugin",
+            "downgrade_few": "Vrátit starší verzi: {{count}} pluginy",
+            "downgrade_many": "Vrátit starší verzi: {{count}} pluginu",
+            "downgrade_other": "Vrátit starší verzi: {{count}} pluginů",
+            "install_one": "Instalovat {{count}} plugin",
+            "install_few": "Instalovat {{count}} pluginy",
+            "install_many": "Instalovat {{count}} pluginu",
             "install_other": "Instalovat {{count}} pluginů",
-            "mixed_few": "Upravit {{count}} pluginů",
             "mixed_one": "Upravit {{count}} plugin",
+            "mixed_few": "Upravit {{count}} pluginy",
+            "mixed_many": "Upravit {{count}} pluginu",
             "mixed_other": "Upravit {{count}} pluginů",
-            "overwrite_few": "Přepsat {{count}} pluginy",
             "overwrite_one": "Přepsat {{count}} plugin",
+            "overwrite_few": "Přepsat {{count}} pluginy",
+            "overwrite_many": "Přepsat {{count}} pluginu",
             "overwrite_other": "Přepsat {{count}} pluginů",
-            "reinstall_few": "Přeinstalovat {{count}} pluginů",
-            "reinstall_one": "Přeinstalovat 1 plugin",
+            "reinstall_one": "Přeinstalovat {{count}} plugin",
+            "reinstall_few": "Přeinstalovat {{count}} pluginy",
+            "reinstall_many": "Přeinstalovat {{count}} pluginu",
             "reinstall_other": "Přeinstalovat {{count}} pluginů",
-            "update_few": "Aktualizovat {{count}} pluginů",
-            "update_one": "Aktualizovat 1 plugin",
+            "update_one": "Aktualizovat {{count}} plugin",
+            "update_few": "Aktualizovat {{count}} pluginy",
+            "update_many": "Aktualizovat {{count}} pluginu",
             "update_other": "Aktualizovat {{count}} pluginů"
         }
     },
     "PluginCard": {
         "plugin_downgrade": "Downgrade",
-        "plugin_full_access": "Tento plugin má plný přístup k vašemu Steam Decku.",
+        "plugin_full_access": "Tento plugin má plný přístup k vašemu zařízení.",
         "plugin_install": "Instalovat",
         "plugin_no_desc": "Nebyl uveden žádný popis.",
         "plugin_overwrite": "Přepsat",
         "plugin_reinstall": "Přeinstalovat",
         "plugin_update": "Aktualizovat",
-        "plugin_version_label": "Verze pluginu"
+        "plugin_version_label": "Verze pluginu",
+        "details": "Podrobnosti",
+        "plugin_ai": {
+            "no": "AI: ne",
+            "partly": "AI: částečně",
+            "yes": "AI: ano"
+        },
+        "plugin_installed": "Nainstalováno",
+        "plugin_no_checksum": "Bez kontrolního součtu",
+        "plugin_release_failed": "Nepodařilo se najít vydání k instalaci. Zkuste to později.",
+        "plugin_release_rate_limited": "GitHub povoluje jen několik kontrol za hodinu. Zkuste to znovu po {{time}}.",
+        "plugin_source": "Zdroj: {{source}}"
     },
     "PluginInstallModal": {
         "downgrade": {
             "button_idle": "Downgrade",
             "button_processing": "Downgradování",
-            "desc": "Opravdu chcete downgradovat {{artifact}} na verzi {{version}}?",
+            "desc": "Downgradovat {{artifact}} na verzi {{version}}?",
             "title": "Downgradovat {{artifact}}"
         },
         "install": {
             "button_idle": "Instalovat",
             "button_processing": "Instalování",
-            "desc": "Jste si jisti, že chcete nainstalovat {{artifact}} {{version}}?",
+            "desc": "Nainstalovat {{artifact}} {{version}}?",
             "title": "Instalovat {{artifact}}"
         },
         "overwrite": {
             "button_idle": "Přepsat",
             "button_processing": "Přepisování",
-            "desc": "Opravdu chcete přepsat {{artifact}} na verzi {{version}}?",
+            "desc": "Přepsat {{artifact}} verzí {{version}}?",
             "title": "Přepsat {{artifact}}"
         },
         "reinstall": {
             "button_idle": "Přeinstalovat",
             "button_processing": "Přeinstalování",
-            "desc": "Jste si jisti, že chcete přeinstalovat {{artifact}} {{version}}?",
+            "desc": "Přeinstalovat {{artifact}} {{version}}?",
             "title": "Přeinstalovat {{artifact}}"
         },
         "update": {
             "button_idle": "Aktualizovat",
             "button_processing": "Aktualizování",
-            "desc": "Opravdu chcete aktualizovat {{artifact}} na verzi {{version}}?",
+            "desc": "Aktualizovat {{artifact}} na verzi {{version}}?",
             "title": "Aktualizovat {{artifact}}"
-        }
+        },
+        "disabled": "Plugin po instalaci zůstane vypnutý"
     },
     "PluginListIndex": {
         "freeze": "Pozastavit aktualizace",
-        "hide": "Rychlý přístup: Skrýt",
+        "hide": "Rychlý přístup: skrýt",
         "no_plugin": "Nejsou nainstalovány žádné pluginy!",
         "plugin_actions": "Akce pluginu",
         "reinstall": "Přeinstalovat",
         "reload": "Znovu načíst",
-        "show": "Rychlý přístup: Zobrazit",
+        "show": "Rychlý přístup: zobrazit",
         "unfreeze": "Povolit aktualizace",
         "uninstall": "Odinstalovat",
-        "update_all_few": "Aktualizovat {{count}} pluginů",
-        "update_all_one": "Aktualizovat 1 plugin",
-        "update_all_other": "Aktualizovat {{count}} pluginů",
-        "update_to": "Aktualizovat na {{name}}"
+        "update_to": "Aktualizovat na {{name}}",
+        "all": {
+            "label": "Všechny pluginy",
+            "off": "Vypnout vše",
+            "on": "Zapnout vše",
+            "off_title": "Vypnout všechny pluginy ({{count}})?",
+            "off_desc": "Zůstanou nainstalované se svým nastavením. Znovu je zapnete tady, všechny najednou nebo jednotlivě.",
+            "blocked": "Stále vypnuto: {{names}}",
+            "blocked_desc": "Jsou na seznamu blokovaných. Zapněte je jednotlivě, pokud chcete."
+        },
+        "disable": "Vypnout",
+        "enable": "Zapnout",
+        "move": "Přesunout",
+        "order": {
+            "label": "Řazení",
+            "name": "Abecedně",
+            "own": "Vlastní"
+        },
+        "put_back": "Vrátit zpět",
+        "put_down": "Položit",
+        "update_all_one": "Aktualizovat {{count}} plugin",
+        "update_all_few": "Aktualizovat {{count}} pluginy",
+        "update_all_many": "Aktualizovat {{count}} pluginu",
+        "update_all_other": "Aktualizovat {{count}} pluginů"
     },
     "PluginListLabel": {
-        "hidden": "Skryto z nabídky rychlého přístupu"
+        "hidden": "Skryto z nabídky rychlého přístupu",
+        "disabled": "Plugin je vypnutý",
+        "panel_broken": "Nefunguje: jeho panel nelze načíst",
+        "panel_error": "Jeho panel zobrazil chybu",
+        "restarting": "Spadl, spouští se znovu…",
+        "restarting_in": "Spadl, znovu se spustí za {{seconds}} s",
+        "stopped": "Zastaveno po {{count}} pádech. Znovu načtěte z nabídky …"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",
         "decky_update_available": "Aktualizace na {{tag_name}} dostupná!",
         "error": "Chyba",
-        "plugin_error_uninstall": "Načítání {{name}} způsobilo chybu uvedenou výše. To obvykle znamená, že plugin vyžaduje aktualizaci SteamUI. Zkontrolujte, zda je aktualizace k dispozici, nebo zvažte odstranění pluginu v nastavení DeckyReloaded v sekci Pluginy.",
+        "plugin_error_uninstall": "Načítání {{name}} způsobilo výše uvedenou chybu. Plugin obvykle potřebuje aktualizaci pro nový Steam. Zkontrolujte aktualizace, nebo ho odinstalujte v nastavení DeckyReloaded → Pluginy.",
         "plugin_load_error": {
             "toast": "Chyba při načítání {{name}}"
         },
@@ -156,30 +200,75 @@
             "desc": "Opravdu chcete odinstalovat {{name}}?",
             "title": "Odinstalovat {{name}}"
         },
-        "plugin_update_few": "Jsou dostupné aktualizace pro {{count}} pluginů!",
-        "plugin_update_one": "Je dostupná aktualizace pro 1 plugin!",
+        "decky_unsupported": "Nepodporovaná instalace",
+        "decky_unsupported_body": "Oficiální podpora nebude poskytnuta.",
+        "plugin_auto_disabled": {
+            "desc": "Dvakrát po sobě zhroutil rozhraní Steamu. Znovu ho můžete zapnout v nastavení DeckyReloaded.",
+            "title": "{{name}} byl vypnut"
+        },
+        "plugin_blocked": {
+            "desc": "Je na seznamu škodlivých pluginů.",
+            "title": "Vypnuto: {{name}}"
+        },
+        "plugin_disable": {
+            "button": "Vypnout",
+            "desc": "Opravdu chcete vypnout {{name}}?",
+            "error": "Chyba při vypínání {{name}}",
+            "title": "Vypnout {{name}}"
+        },
+        "plugin_enable": {
+            "error": "Chyba při zapínání {{name}}"
+        },
+        "install_problem": {
+            "gone": "Dotaz na instalaci už není otevřený. Spusťte instalaci znovu.",
+            "expired": "{{name}}: dotaz byl otevřený příliš dlouho. Spusťte instalaci znovu.",
+            "download": "{{name}}: stahování selhalo. Zkontrolujte připojení a zkuste to znovu.",
+            "checksum": "{{name}}: stažený soubor není ten, který byl zveřejněn.",
+            "unpack": "{{name}}: soubory pluginu jsou poškozené.",
+            "blocked": "{{name}} je na seznamu škodlivých pluginů: {{detail}}",
+            "remote_binary": "{{name}}: soubor, který plugin potřebuje, se nepodařilo stáhnout.",
+            "other": "{{name}}: {{detail}}"
+        },
+        "plugin_install_error": "Instalace selhala",
+        "plugin_memory": {
+            "title": "{{name}} používá hodně paměti",
+            "desc": "Nyní {{size}} GB. Pokud je to víc, než potřebuje, znovu plugin načtěte v nastavení."
+        },
+        "update_error": "Aktualizace selhala",
+        "update_undone": {
+            "title": "Aktualizace na {{version}} vrácena",
+            "desc": "Nová verze se nespustila, proto se DeckyReloaded vrátil k předchozí."
+        },
+        "plugin_update_one": "Je dostupná aktualizace pro {{count}} plugin!",
+        "plugin_update_few": "Jsou dostupné aktualizace pro {{count}} pluginy!",
+        "plugin_update_many": "Jsou dostupné aktualizace pro {{count}} pluginu!",
         "plugin_update_other": "Jsou dostupné aktualizace pro {{count}} pluginů!"
     },
     "PluginView": {
-        "hidden_few": "{{count}} pluginů je v tomto seznamu skryto",
-        "hidden_one": "1 plugin je v tomto seznamu skrytý",
+        "disabled_one": "1 plugin je vypnutý",
+        "disabled_few": "{{count}} pluginy jsou vypnuté",
+        "disabled_many": "{{count}} pluginu je vypnuto",
+        "disabled_other": "{{count}} pluginů je vypnuto",
+        "hidden_one": "{{count}} plugin je v tomto seznamu skrytý",
+        "hidden_few": "{{count}} pluginy jsou v tomto seznamu skryté",
+        "hidden_many": "{{count}} pluginu je v tomto seznamu skryto",
         "hidden_other": "{{count}} pluginů je v tomto seznamu skryto"
     },
     "RemoteDebugging": {
         "remote_cef": {
-            "desc": "Umožní neověřený přístup k CEF ladění komukoli ve vaší síti",
-            "label": "Povolit vzdálené CEF ladění"
+            "desc": "Povolí neověřený přístup k ladicímu nástroji CEF komukoli ve vaší síti. Kdokoli tam pak může převzít toto zařízení: zapněte to jen v síti, které důvěřujete, a po skončení vypněte.",
+            "label": "Povolit vzdálené ladění CEF"
         }
     },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "Otevřít konzoli",
-            "desc": "Otevře CEF konzoli. Užitečné pouze pro účely ladění. Věci zde jsou potenciálně nebezpečné a měly by být používány pouze v případě, že jste vývojář pluginů, nebo vás sem nějaký nasměroval.",
-            "label": "CEF konzole"
+            "desc": "Otevře konzoli CEF. Užitečné jen pro ladění. To, co tam uděláte, může věci rozbít: používejte ji, jen pokud vyvíjíte pluginy nebo vás o to požádal vývojář pluginu.",
+            "label": "Konzole CEF"
         },
         "header": "Ostatní",
         "react_devtools": {
-            "desc": "Umožňuje připojení k počítači, na kterém běží React DevTools. Změnou tohoto nastavení se znovu načte Steam. Před povolením nastavte IP adresu.",
+            "desc": "Umožní připojení k počítači, na kterém běží React DevTools. Změna tohoto nastavení znovu načte Steam. Před zapnutím nastavte IP adresu. Spojení není šifrované: kdokoli v síti může toto zařízení převzít, dokud je zapnuté.",
             "ip_label": "IP adresa",
             "label": "Zapnout React DevTools"
         },
@@ -187,17 +276,24 @@
             "button_install": "Instalovat",
             "button_zip": "Procházet",
             "label_url": "Instalovat plugin z URL",
-            "label_zip": "Instalovat plugin ze ZIP souboru"
+            "label_zip": "Instalovat plugin ze souboru ZIP"
         },
         "valve_internal": {
             "desc1": "Zapíná interní vývojářské menu Valve.",
             "desc2": "Nedotýkejte se ničeho v této nabídce, pokud nevíte, co děláte.",
             "label": "Zapnout Valve Internal"
+        },
+        "restart": {
+            "button": "Restartovat",
+            "confirm": "Stiskněte znovu",
+            "desc": "Zastaví a znovu spustí DeckyReloaded se všemi pluginy. Steam zůstane spuštěný.",
+            "label": "Restartovat DeckyReloaded",
+            "restarting": "Restartuji…"
         }
     },
     "SettingsGeneralIndex": {
         "about": {
-            "decky_version": "DeckyReloaded verze",
+            "decky_version": "Verze DeckyReloaded",
             "header": "O DeckyReloaded"
         },
         "beta": {
@@ -207,7 +303,7 @@
             "label": "Vývojářský režim"
         },
         "notifications": {
-            "decky_updates_label": "Dostupná aktualizace DeckyReloaded",
+            "decky_updates_label": "Je dostupná aktualizace DeckyReloaded",
             "header": "Notifikace",
             "plugin_updates_label": "Dostupná aktualizace pluginu"
         },
@@ -216,12 +312,20 @@
         },
         "updates": {
             "header": "Aktualizace"
+        },
+        "report": {
+            "desc": "Verze, pluginy a logy v jednom souboru. Nic se neodesílá. Než ho předáte dál, projděte si ho.",
+            "failed": "Hlášení se nepodařilo uložit. Zkuste to znovu.",
+            "label": "Hlášení o problému",
+            "save": "Uložit hlášení",
+            "saved": "Uloženo: {{path}}"
         }
     },
     "SettingsIndex": {
         "developer_title": "Vývojář",
         "general_title": "Obecné",
-        "plugins_title": "Pluginy"
+        "plugins_title": "Pluginy",
+        "sources_title": "Zdroje"
     },
     "Store": {
         "download_progress_info": {
@@ -239,18 +343,43 @@
         },
         "store_sort": {
             "label": "Seřadit",
-            "label_def": "Naposledy aktualizováno (Nejnovější)"
+            "label_def": "Naposledy aktualizováno (nejnovější)"
         },
         "store_tabs": {
             "about": "O DeckyReloaded Plugin Store",
             "alph_asce": "Abecedně (Z do A)",
             "alph_desc": "Abecedně (A do Z)",
-            "date_asce": "Nejstarší",
-            "date_desc": "Nejnovější",
-            "downloads_asce": "Nejméně stažené",
-            "downloads_desc": "Nejvíce stažené",
+            "date_asce": "Nejstarší první",
+            "date_desc": "Nejnovější první",
+            "downloads_asce": "Nejméně stažené první",
+            "downloads_desc": "Nejvíce stažené první",
             "title": "Procházet"
-        }
+        },
+        "about": {
+            "adding": {
+                "desc": "DeckyReloaded si nevede vlastní seznam pluginů: autoři přidávají své pluginy do DeckyHub nebo Decky Extended. Plugin lze také nainstalovat z repozitáře GitHub nebo ze souboru a může uvést, odkud pocházejí jeho aktualizace.",
+                "label": "Přidání pluginu"
+            },
+            "safety": {
+                "desc": "Kód většiny pluginů nikdo nekontroluje. Instalujte jen ty, kterým důvěřujete. Než souhlasíte, okno instalace ukáže, odkud soubor pochází a co podle autora plugin potřebuje.",
+                "label": "Bezpečnost"
+            },
+            "sources": {
+                "desc": "Obchod zobrazuje pluginy ze všech seznamů, které jste v nastavení zapnuli, v části „Zdroje“. Plugin, který je ve více seznamech, se zobrazí jednou.",
+                "label": "Odkud pluginy pocházejí"
+            }
+        },
+        "category": {
+            "all": "Vše",
+            "label": "Kategorie",
+            "other": "Ostatní"
+        },
+        "errors": {
+            "load_failed": "Obchod s pluginy se nepodařilo načíst. Zkuste to znovu.",
+            "source_failed": "Nepodařilo se načíst {{source}}."
+        },
+        "nothing_found": "Žádný plugin neodpovídá. Zkuste jiné slovo nebo kategorii.",
+        "retry": "Zkusit znovu"
     },
     "TitleView": {
         "decky_store_desc": "Otevřít obchod DeckyReloaded",
@@ -267,7 +396,292 @@
             "label": "Aktualizace",
             "lat_version": "Aktuální: běží na verzi {{ver}}",
             "reloading": "Znovu načítání",
-            "updating": "Aktualizování"
+            "updating": "Aktualizování",
+            "go_back_button": "Vrátit zpět",
+            "older": "Nejnovější stabilní verze {{ver}} je starší než ta vaše. Můžete se k ní vrátit."
+        },
+        "auto_check": {
+            "label": "Kontrolovat aktualizace automaticky",
+            "desc": "Hledá novou verzi DeckyReloaded každých 6 hodin."
+        },
+        "hide_banner": {
+            "label": "Skrýt banner aktualizace",
+            "desc": "Nezobrazovat banner nad seznamem pluginů, když je dostupná aktualizace."
         }
+    },
+    "Backup": {
+        "by_hand": "Zdroj není znám, nainstalujte je sami: {{names}}.",
+        "confirm_desc": "Nastavení DeckyReloaded a nastavení pluginů v záloze (počet: {{count}}) nahradí ta současná a DeckyReloaded se restartuje. Data pluginů zůstanou beze změny.",
+        "confirm_title": "Obnovit zálohu z {{made}}?",
+        "failed": "Nepovedlo se: {{reason}}",
+        "header": "Záloha",
+        "list_title": "Obnovit zálohu",
+        "made": "Uloženo: {{path}}",
+        "make_button": "Zálohovat",
+        "make_desc": "Nastavení DeckyReloaded, pluginy, odkud pocházejí, a jejich nastavení do jednoho souboru v ~/drl-backups. Nastavení pluginů může obsahovat hesla: soubor nikomu nedávejte.",
+        "make_label": "Zálohovat",
+        "none": "V ~/drl-backups zatím nejsou žádné zálohy.",
+        "other_file": "Jiný soubor…",
+        "restore_button": "Obnovit…",
+        "restore_desc": "Z ~/drl-backups nebo z jiného souboru, například na SD kartě.",
+        "restore_label": "Obnovit",
+        "restore_now": "Obnovit a restartovat",
+        "restored": "Záloha obnovena",
+        "will_install": "Poté se nainstalují: {{names}}."
+    },
+    "CrashScreen": {
+        "all_plugins": "Všechny pluginy",
+        "cause_loader": "Příčinou je pravděpodobně samotný DeckyReloaded.",
+        "cause_plugin": "Pravděpodobně kvůli pluginu {{name}}.",
+        "cause_plugin_off": "Plugin {{name}} je už vypnutý, ale chyba stále trvá.",
+        "cause_steam": "Příčinou je pravděpodobně samotný Steam, ne plugin.",
+        "channel": "Kanál: {{name}}",
+        "check": "Zkontrolovat",
+        "checking": "Kontroluji aktualizace…",
+        "confirm": "Stiskněte znovu",
+        "debug": "Vzdálené ladění a SSH",
+        "debug_desc": "Pro vývojáře, do dalšího spuštění.",
+        "debug_on": "Zapnuto. Debugger: http://{{ip}}:8081, SSH: deck@{{ip}}",
+        "debug_on_no_ip": "Zapnuto.",
+        "details": "Podrobnosti o chybě",
+        "failed": "Nepovedlo se: {{reason}}",
+        "go_back": "Zpět na {{version}}",
+        "go_back_to": "Vrátit se na {{name}}",
+        "going_back": "Vracím se na {{version}}…",
+        "hint": "Pokud se chyba vrátí, nahlaste ji na github.com/DeckyReloaded/decky-reloaded/issues.",
+        "loader": "DeckyReloaded",
+        "more": "Další možnosti",
+        "no_answer": "DeckyReloaded neodpovídá.",
+        "plugin": "Plugin {{name}}",
+        "plugin_desc": "Odinstalováním data zůstanou.",
+        "restart": "Restartovat",
+        "restart_steam": "Restartovat Steam",
+        "restarting_loader": "Restartuji DeckyReloaded…",
+        "restarting_steam": "Restartuji Steam…",
+        "retry": "Zkusit znovu",
+        "save": "Uložit hlášení",
+        "saved": "Uloženo: {{path}}",
+        "title": "Rozhraní Steamu přestalo fungovat",
+        "turn_off": "Vypnout",
+        "turn_off_name": "Vypnout {{name}}",
+        "turn_on": "Zapnout",
+        "turning_off": "Vypínám {{name}}…",
+        "uninstall": "Odinstalovat",
+        "uninstalling": "Odinstalovávám {{name}}…",
+        "until_next_start": "DeckyReloaded do dalšího spuštění",
+        "up_to_date": "Máte nejnovější verzi.",
+        "update_to": "Aktualizovat na {{name}}",
+        "updates": "Aktualizace",
+        "updating": "Aktualizuji… {{percent}} %",
+        "working": "Chviličku…"
+    },
+    "Github": {
+        "again": "Nový kód",
+        "cancel": "Zrušit",
+        "connect": "Připojit",
+        "connect_title": "Připojit k GitHub",
+        "connected": "Připojeno",
+        "connected_as": "Připojeno jako {{login}}",
+        "connected_desc": "GitHub odpoví na až 5000 dotazů na pluginy za hodinu.",
+        "denied": "Připojení na GitHub jste nepovolili.",
+        "desc": "GitHub odpoví na pouhých 60 dotazů na pluginy za hodinu, a to pro všechna zařízení ve vaší domácnosti. Po připojení je to 5000. DeckyReloaded umí číst jen to, co je veřejné.",
+        "disconnect": "Odpojit",
+        "expired": "Kód už neplatí.",
+        "failed": "K GitHub se nepodařilo připojit. Zkuste to později.",
+        "limit_hint": "Připojením k GitHub můžete kontrolovat častěji.",
+        "not_cancelled": "Připojení bylo v DeckyReloaded zapomenuto, ale GitHub se to nepodařilo oznámit. Odebrat ho můžete na github.com/settings/applications.",
+        "not_connected": "Nepřipojeno",
+        "questions_left": "Zbývá {{left}} z {{limit}} dotazů do {{time}}.",
+        "step_code": "2. Přihlaste se a zadejte kód:",
+        "step_open": "1. Otevřete {{address}} v telefonu",
+        "waiting": "Čekám na vás… Kód platí {{minutes}} min."
+    },
+    "PanelCrashed": {
+        "desc": "Plugin může na pozadí stále fungovat. Samotná chyba je v nastavení: Pluginy, pak Informace v nabídce pluginu.",
+        "disable": "Vypnout plugin",
+        "retry": "Zkusit znovu"
+    },
+    "PluginDetails": {
+        "author": "Autor",
+        "installed": "Nainstalovaná verze",
+        "repo": "Repozitář",
+        "source": "Zdroj",
+        "tags": "Štítky"
+    },
+    "PluginFacts": {
+        "arch": "Vytvořeno pro {{arch}}, toto zařízení je {{device}}. Pravděpodobně nebude fungovat.",
+        "blocked": "Tento plugin je zablokovaný, protože je škodlivý.",
+        "cancel": "Zrušit",
+        "changes": "Změny: {{list}}",
+        "checking": "Kontroluji soubor…",
+        "close": "Zavřít",
+        "downloads_one": "Stáhne ještě {{count}} soubor z {{hosts}}",
+        "downloads_few": "Stáhne ještě {{count}} soubory z {{hosts}}",
+        "downloads_many": "Stáhne ještě {{count}} souboru z {{hosts}}",
+        "downloads_other": "Stáhne ještě {{count}} souborů z {{hosts}}",
+        "error": {
+            "broken": "Plugin je poškozený.",
+            "checksum": "Soubor není ten, který zdroj ohlásil (špatný kontrolní součet).",
+            "disk": "Soubor se nepodařilo uložit. Zkontrolujte volné místo.",
+            "download": "Soubor se nepodařilo stáhnout nebo přečíst.",
+            "newer_loader": "Plugin vyžaduje novější DeckyReloaded.",
+            "no_backend": "Plugin nemá verzi pro procesor tohoto zařízení.",
+            "not_plugin": "V tomto souboru není žádný plugin.",
+            "not_zip": "Toto není soubor ZIP, nebo je poškozený.",
+            "other_plugin": "Soubor obsahuje jiný plugin, než o jaký jste žádali.",
+            "packed_wrong": "Plugin je špatně zabalený. Opravit to může jen jeho autor.",
+            "several_plugins": "V tomto souboru je více než jeden plugin.",
+            "source_code": "Toto je zdrojový kód, ne hotový plugin. Stáhněte soubor z vydání autora."
+        },
+        "information": "Informace",
+        "more_title_one": "{{name}} chce víc než dřív",
+        "more_title_few": "{{count}} pluginy chtějí víc než dřív",
+        "more_title_many": "{{count}} pluginu chce víc než dřív",
+        "more_title_other": "{{count}} pluginů chce víc než dřív",
+        "needs": "Vytvořeno pro DeckyReloaded {{min}} nebo novější, tento je {{current}}. Něco z toho nemusí fungovat.",
+        "new_permissions": "Nové: {{list}}",
+        "outside": "Není ze zdroje. Tento soubor nikdo nezkontroloval.",
+        "permission": {
+            "games": "hry",
+            "hardware": "hardware",
+            "network": "síť"
+        },
+        "permission_desc": {
+            "games": "Hry: může měnit jejich soubory a parametry spuštění",
+            "hardware": "Hardware: může měnit nastavení zařízení, například napájení a ventilátor",
+            "network": "Síť: může komunikovat s internetem"
+        },
+        "refused": "Nelze nainstalovat",
+        "replaces": "Nahradí {{name}} {{version}}",
+        "replaces_from": "Nahradí {{name}} {{version}} ({{place}})",
+        "resource": {
+            "brightness": "jas",
+            "fan": "ventilátor",
+            "launch_options": "parametry spuštění",
+            "rgb": "osvětlení",
+            "tdp": "TDP"
+        },
+        "root": "Plný přístup k systému (root)",
+        "root_desc_one": "Může na tomto zařízení cokoli změnit nebo smazat. Instalujte ho, jen pokud autorovi věříte.",
+        "root_desc_few": "Mohou na tomto zařízení cokoli změnit nebo smazat. Instalujte je, jen pokud autorům věříte.",
+        "root_desc_many": "Mohou na tomto zařízení cokoli změnit nebo smazat. Instalujte je, jen pokud autorům věříte.",
+        "root_desc_other": "Mohou na tomto zařízení cokoli změnit nebo smazat. Instalujte je, jen pokud autorům věříte.",
+        "root_title_one": "{{name}} získá plný přístup",
+        "root_title_few": "{{count}} pluginy získají plný přístup",
+        "root_title_many": "{{count}} pluginu získá plný přístup",
+        "root_title_other": "{{count}} pluginů získá plný přístup",
+        "shared": "{{resource}} mění také {{names}}. Mohou si navzájem překážet.",
+        "skip_one": "Přeskočit tento plugin",
+        "skip_few": "Přeskočit tyto pluginy",
+        "skip_many": "Přeskočit tyto pluginy",
+        "skip_other": "Přeskočit tyto pluginy",
+        "undeclared": "Autor už neuvádí, co plugin používá",
+        "updates_also": "Aktualizace také z: {{place}}",
+        "updates_change": "Aktualizace budou přicházet z jiného místa: {{place}} (dříve: {{before}})",
+        "updates_from": "Aktualizace z: {{place}}",
+        "uses": "Používá: {{list}}",
+        "uses_unknown": "Autor neuvedl, co plugin používá"
+    },
+    "PluginSource": {
+        "author_changes": "Mění se autor",
+        "installed_from": "Nainstalováno: {{place}}",
+        "new_from": "Nová verze: {{place}}",
+        "other_author": "Verze {{version}} od jiného autora: {{author}}",
+        "other_source": "Verze {{version}} ze zdroje {{source}}",
+        "show": "Zobrazit",
+        "source_changes": "Mění se zdroj",
+        "unavailable": "{{source}} neodpovídá, aktualizace nebyly zkontrolovány",
+        "unavailable_short": "{{source}} neodpovídá",
+        "updates_from": "aktualizace: {{source}}",
+        "version_gone": "Zdroj už nemá verzi {{version}}",
+        "zip": "Soubor ZIP"
+    },
+    "PluginUninstall": {
+        "elsewhere": "Soubory, které plugin uložil jinam, zůstanou.",
+        "elsewhere_decky": "{{list}} zůstane: Decky Loader má tento plugin také a používá ho.",
+        "elsewhere_named": "Smaže také {{list}}. Ostatní soubory uložené jinam zůstanou.",
+        "incomplete": "{{name}} nebyl odinstalován úplně",
+        "incomplete_left": "Zbylo: {{list}}",
+        "incomplete_unknown": "Některé jeho soubory se nepodařilo odstranit. Podrobnosti jsou v logu.",
+        "kept": "Vypnuto: zachovají se pro případ, že ho nainstalujete znovu.",
+        "remove_data": "Smazat také jeho nastavení, data a logy ({{size}})"
+    },
+    "SafeMode": {
+        "title": "Nouzový režim",
+        "steam": "Steam se 3krát po sobě zavřel nebo zamrzl, proto jsou pluginy vypnuté.",
+        "loader": "DeckyReloaded se 3krát po sobě nepodařilo spustit, proto jsou pluginy vypnuté.",
+        "plugin": "Právě se načítal: {{name}}.",
+        "no_plugin": "Chcete-li najít viníka, zapínejte je v nastavení jeden po druhém.",
+        "all_but": "Zapnout všechny kromě {{name}}",
+        "all": "Zapnout všechny"
+    },
+    "SourcesSettings": {
+        "add_button": "Přidat",
+        "add_label": "Přidat zdroj (adresa seznamu nebo repozitáře GitHub)",
+        "header": "Zdroje pluginů",
+        "install_header": "Instalovat ze souboru nebo adresy",
+        "legacy": "ze starého nastavení vlastního obchodu",
+        "no_answer": "Neodpovídá",
+        "plugins_one": "{{count}} plugin",
+        "plugins_few": "{{count}} pluginy",
+        "plugins_many": "{{count}} pluginu",
+        "plugins_other": "{{count}} pluginů"
+    },
+    "Usage": {
+        "disk": {
+            "desc": "DeckyReloaded, pluginy a jejich nastavení, data a logy.",
+            "label": "Disk"
+        },
+        "header": "Využití",
+        "line": "Pluginy: {{plugins}} · Paměť: {{memory}}",
+        "memory": {
+            "desc": "DeckyReloaded se všemi pluginy a programy, které spustily.",
+            "label": "Paměť"
+        },
+        "quick_access": {
+            "desc": "Počet pluginů a jejich paměť, nad seznamem pluginů.",
+            "label": "Zobrazit v nabídce rychlého přístupu"
+        }
+    },
+    "WarnThirdParty": {
+        "button_idle": "Přidat",
+        "button_processing": "Počkejte prosím {{timer}} s",
+        "desc_repo": "Nikdo z DeckyReloaded jeho pluginy nekontroluje. Mohly by ukrást váš účet Steam nebo poškodit zařízení. Přidejte jej, jen pokud autorovi věříte.",
+        "title_repo": "Přidat zdroj {{name}}?"
+    },
+    "UpdateBanner": {
+        "title": "Je dostupná aktualizace DeckyReloaded",
+        "desc": "Verze {{ver}} je připravena. Otevřete nastavení a nainstalujte ji."
+    },
+    "PluginLog": {
+        "button": "Log",
+        "close": "Zavřít",
+        "copied": "Log zkopírován.",
+        "copy": "Kopírovat",
+        "copy_failed": "Log se nepodařilo zkopírovat.",
+        "empty": "Plugin od spuštění DeckyReloaded nezapsal do logu nic.",
+        "failed": "Log se nepodařilo přečíst.",
+        "file": "Poslední řádky ze ~/homebrew/logs/{{file}}. Tokeny jsou skryté.",
+        "none": "Tento plugin nemá žádný log.",
+        "reading": "Čtu log…",
+        "title": "Log: {{name}}"
+    },
+    "WhatsNew": {
+        "all": "Úplné poznámky",
+        "failed": "Změny se nepodařilo přečíst z GitHub.",
+        "header": "Co je nového",
+        "missing": "Autor pro tuto verzi na GitHub nezveřejnil poznámky.",
+        "no_text": "(bez poznámek)",
+        "none": "Zdroj tohoto pluginu neposkytuje poznámky o změnách.",
+        "reading": "Čtu změny…",
+        "title": "Co je nového: {{name}}"
+    },
+    "GoBack": {
+        "button": "Vrátit zpět",
+        "desc": "Plugin se vrátí na {{version}} se svým nastavením z doby před aktualizací; to, co uložil do svých dat, zůstane tak, jak je teď. Verze {{current}} se už nabízet nebude, novější ano.",
+        "done": "Zpět na {{version}}.",
+        "failed": "Nepodařilo se vrátit: {{reason}}",
+        "menu": "Zpět na {{version}}",
+        "title": "{{name}}: zpět na {{version}}?"
     }
 }

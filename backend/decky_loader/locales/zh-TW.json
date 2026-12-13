@@ -2,7 +2,7 @@
     "BranchSelect": {
         "update_channel": {
             "label": "更新頻道",
-            "prerelease": "預發佈",
+            "prerelease": "測試版",
             "stable": "穩定版",
             "testing": "測試版"
         }
@@ -54,7 +54,9 @@
         "description": {
             "install": "安裝 {{name}} {{version}}",
             "reinstall": "重新安裝 {{name}} {{version}}",
-            "update": "更新 {{name}} 的版本到 {{version}}"
+            "update": "更新 {{name}} 的版本到 {{version}}",
+            "downgrade": "將 {{name}} 降級到 {{version}}",
+            "overwrite": "以 {{version}} 覆寫 {{name}}"
         },
         "ok_button": {
             "idle": "確定",
@@ -64,33 +66,63 @@
             "install_other": "安裝 {{count}} 個外掛程式",
             "mixed_other": "修改 {{count}} 個外掛程式",
             "reinstall_other": "重新安裝 {{count}} 個外掛程式",
-            "update_other": "更新 {{count}} 個外掛程式"
+            "update_other": "更新 {{count}} 個外掛程式",
+            "downgrade_other": "降級 {{count}} 個外掛程式",
+            "overwrite_other": "覆寫 {{count}} 個外掛程式"
         }
     },
     "PluginCard": {
-        "plugin_full_access": "此外掛程式擁有您的 Steam Deck 的完整存取權。",
+        "plugin_full_access": "此外掛程式擁有您裝置的完整存取權。",
         "plugin_install": "安裝",
         "plugin_no_desc": "未提供描述。",
-        "plugin_version_label": "外掛程式版本"
+        "plugin_version_label": "外掛程式版本",
+        "details": "詳細資料",
+        "plugin_ai": {
+            "no": "AI：否",
+            "partly": "AI：部分",
+            "yes": "AI：是"
+        },
+        "plugin_downgrade": "降級",
+        "plugin_installed": "已安裝",
+        "plugin_no_checksum": "無檢查碼",
+        "plugin_overwrite": "覆寫",
+        "plugin_reinstall": "重新安裝",
+        "plugin_release_failed": "找不到可安裝的發行版本，請稍後再試。",
+        "plugin_release_rate_limited": "GitHub 每小時只允許少量檢查。請在 {{time}} 之後再試。",
+        "plugin_source": "來源：{{source}}",
+        "plugin_update": "更新"
     },
     "PluginInstallModal": {
         "install": {
             "button_idle": "安裝",
             "button_processing": "正在安裝",
-            "desc": "您確定要安裝 {{artifact}} {{version}} 嗎？",
+            "desc": "安裝 {{artifact}} {{version}}？",
             "title": "安裝 {{artifact}}"
         },
         "reinstall": {
             "button_idle": "重新安裝",
             "button_processing": "正在重新安裝",
-            "desc": "您確定要重新安裝 {{artifact}} {{version}} 嗎？",
+            "desc": "重新安裝 {{artifact}} {{version}}？",
             "title": "重新安裝 {{artifact}}"
         },
         "update": {
             "button_idle": "更新",
             "button_processing": "正在更新",
-            "desc": "您確定要更新 {{artifact}} {{version}} 嗎？",
+            "desc": "將 {{artifact}} 更新到 {{version}}？",
             "title": "更新 {{artifact}}"
+        },
+        "disabled": "安裝後此外掛程式維持關閉",
+        "downgrade": {
+            "button_idle": "降級",
+            "button_processing": "正在降級",
+            "desc": "將 {{artifact}} 降級到 {{version}}？",
+            "title": "降級 {{artifact}}"
+        },
+        "overwrite": {
+            "button_idle": "覆寫",
+            "button_processing": "正在覆寫",
+            "desc": "以 {{version}} 覆寫 {{artifact}}？",
+            "title": "覆寫 {{artifact}}"
         }
     },
     "PluginListIndex": {
@@ -104,16 +136,41 @@
         "unfreeze": "允許更新",
         "uninstall": "解除安裝",
         "update_all_other": "更新 {{count}} 個外掛程式",
-        "update_to": "更新到 {{name}}"
+        "update_to": "更新到 {{name}}",
+        "all": {
+            "label": "所有外掛程式",
+            "off": "全部關閉",
+            "on": "全部開啟",
+            "off_title": "關閉所有外掛程式（{{count}} 個）？",
+            "off_desc": "外掛程式及其設定仍會保留。您可以在這裡重新開啟，全部或逐一都可以。",
+            "blocked": "仍然關閉：{{names}}",
+            "blocked_desc": "在封鎖名單上。需要的話，請逐一開啟。"
+        },
+        "disable": "停用",
+        "enable": "啟用",
+        "move": "移動",
+        "order": {
+            "label": "排序",
+            "name": "依字母",
+            "own": "自訂"
+        },
+        "put_back": "放回",
+        "put_down": "放下"
     },
     "PluginListLabel": {
-        "hidden": "已從快速存取選單中移除"
+        "hidden": "已從快速存取選單中移除",
+        "disabled": "外掛程式已停用",
+        "panel_broken": "無法使用：無法載入其面板",
+        "panel_error": "其面板出現了錯誤",
+        "restarting": "已當機，正在重新啟動…",
+        "restarting_in": "已當機，{{seconds}} 秒後重新啟動",
+        "stopped": "當機 {{count}} 次後已停止。請從 … 選單重新載入"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",
         "decky_update_available": "可更新至版本 {{tag_name}}！",
         "error": "錯誤",
-        "plugin_error_uninstall": "載入 {{name}} 導致上述異常。這通常意味著該外掛程式需要針對新版本的 SteamUI 進行更新。在 DeckyReloaded 設定中檢查是否存在更新，或評估刪除此外掛程式。",
+        "plugin_error_uninstall": "載入 {{name}} 造成了上述錯誤。通常是外掛程式需要針對新版 Steam 更新。請檢查更新，或在 DeckyReloaded 設定 → 外掛程式中將其解除安裝。",
         "plugin_load_error": {
             "toast": "{{name}} 載入出錯"
         },
@@ -122,26 +179,66 @@
             "desc": "您確定要解除安裝 {{name}} 嗎？",
             "title": "解除安裝 {{name}}"
         },
-        "plugin_update_other": "可更新 {{count}} 個外掛程式！"
+        "plugin_update_other": "可更新 {{count}} 個外掛程式！",
+        "decky_unsupported": "不受支援的安裝方式",
+        "decky_unsupported_body": "不提供官方支援。",
+        "plugin_auto_disabled": {
+            "desc": "它連續兩次造成 Steam 介面當機。您可以在 DeckyReloaded 設定中重新開啟。",
+            "title": "{{name}} 已被關閉"
+        },
+        "plugin_blocked": {
+            "desc": "它在有害外掛程式名單上。",
+            "title": "已關閉：{{name}}"
+        },
+        "plugin_disable": {
+            "button": "停用",
+            "desc": "您確定要停用 {{name}} 嗎？",
+            "error": "停用 {{name}} 時發生錯誤",
+            "title": "停用 {{name}}"
+        },
+        "plugin_enable": {
+            "error": "啟用 {{name}} 時發生錯誤"
+        },
+        "install_problem": {
+            "gone": "安裝確認已失效。請重新開始安裝。",
+            "expired": "{{name}}：確認等待太久。請重新開始安裝。",
+            "download": "{{name}}：下載失敗。請檢查網路連線後再試一次。",
+            "checksum": "{{name}}：下載的檔案與發行的不一致。",
+            "unpack": "{{name}}：外掛程式的檔案已損壞。",
+            "blocked": "{{name}} 在有害外掛程式名單上：{{detail}}",
+            "remote_binary": "{{name}}：無法下載外掛程式所需的檔案。",
+            "other": "{{name}}：{{detail}}"
+        },
+        "plugin_install_error": "安裝失敗",
+        "plugin_memory": {
+            "title": "{{name}} 佔用大量記憶體",
+            "desc": "目前 {{size}} GB。如果超出所需，請在設定中重新載入該外掛程式。"
+        },
+        "update_error": "更新失敗",
+        "update_undone": {
+            "title": "已復原更新到 {{version}}",
+            "desc": "新版本無法啟動，所以 DeckyReloaded 回到了先前的版本。"
+        }
     },
     "PluginView": {
-        "hidden_other": "{{count}} 個外掛程式已隱藏"
+        "hidden_other": "{{count}} 個外掛程式已隱藏",
+        "disabled_other": "{{count}} 個外掛程式已停用"
     },
     "RemoteDebugging": {
         "remote_cef": {
-            "desc": "允許您的網路中的任何人未經認證地存取 CEF 偵錯器",
+            "desc": "允許您網路中的任何人未經驗證即可存取 CEF 偵錯器。這樣一來，網路中的任何人都能接管這台裝置：請只在信任的網路上開啟，用完後關閉。",
             "label": "允許 CEF 遠端偵錯"
         }
     },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "開啟控制台",
-            "desc": "開啟 CEF 控制台。僅用於偵錯。這裡的東西有潛在的風險，只有當您是一個外掛程式開發者或者被外掛程式開發者引導到這裡時，才應該使用。",
+            "desc": "開啟 CEF 控制台，僅用於偵錯。您在那裡的操作可能會弄壞東西：只有在開發外掛程式，或外掛程式開發者要求時才使用。",
             "label": "CEF 控制台"
         },
         "header": "其他",
         "react_devtools": {
-            "desc": "啟用與執行 React DevTools 的電腦的連接。改變這個設定將重新載入 Steam。啟用前必須設定 IP 位址。",
+            "desc": "允許連線到執行 React DevTools 的電腦。變更此設定將重新載入 Steam。請在啟用前設定 IP 位址。連線未加密：開啟期間，網路中的任何人都能接管這台裝置。",
             "ip_label": "IP",
             "label": "啟用 React DevTools"
         },
@@ -149,12 +246,19 @@
             "button_install": "安裝",
             "button_zip": "瀏覽",
             "label_url": "從網址安裝外掛程式",
-            "label_zip": "從 ZIP 檔案安裝外掛程式"
+            "label_zip": "從 ZIP 檔安裝外掛程式"
         },
         "valve_internal": {
             "desc1": "啟用 Valve 內建開發人員選單。",
             "desc2": "除非您知道它的作用，否則不要碰這個選單中的任何東西。",
-            "label": "啟用 Valve 內建"
+            "label": "啟用 Valve 內部選單"
+        },
+        "restart": {
+            "button": "重新啟動",
+            "confirm": "再按一次",
+            "desc": "停止並重新啟動 DeckyReloaded 與所有外掛程式。Steam 會繼續執行。",
+            "label": "重新啟動 DeckyReloaded",
+            "restarting": "正在重新啟動…"
         }
     },
     "SettingsGeneralIndex": {
@@ -169,7 +273,7 @@
             "label": "開發人員模式"
         },
         "notifications": {
-            "decky_updates_label": "DeckyReloaded 可更新",
+            "decky_updates_label": "DeckyReloaded 有可用更新",
             "header": "通知",
             "plugin_updates_label": "外掛程式有更新"
         },
@@ -178,12 +282,20 @@
         },
         "updates": {
             "header": "更新"
+        },
+        "report": {
+            "desc": "將版本、外掛程式與記錄檔整理成一個檔案，不會傳送給任何人。轉交他人之前請先看過一遍。",
+            "failed": "無法儲存報告，請再試一次。",
+            "label": "問題報告",
+            "save": "儲存報告",
+            "saved": "已儲存：{{path}}"
         }
     },
     "SettingsIndex": {
         "developer_title": "開發人員",
         "general_title": "一般",
-        "plugins_title": "外掛程式"
+        "plugins_title": "外掛程式",
+        "sources_title": "來源"
     },
     "Store": {
         "store_search": {
@@ -191,18 +303,53 @@
         },
         "store_sort": {
             "label": "排序",
-            "label_def": "最後更新 (最新)"
+            "label_def": "最後更新（最新）"
         },
         "store_tabs": {
             "about": "關於",
             "alph_asce": "依字母排序 (Z 到 A)",
             "alph_desc": "依字母排序 (A 到 Z)",
-            "date_asce": "日期舊到新",
-            "date_desc": "日期新到舊",
-            "downloads_asce": "下載量低到高",
-            "downloads_desc": "下載量高到低",
+            "date_asce": "最舊的在前",
+            "date_desc": "最新的在前",
+            "downloads_asce": "下載最少的在前",
+            "downloads_desc": "下載最多的在前",
             "title": "瀏覽"
-        }
+        },
+        "about": {
+            "adding": {
+                "desc": "DeckyReloaded 沒有自己的外掛程式清單：作者會把外掛程式加到 DeckyHub 或 Decky Extended。外掛程式也可以從 GitHub 儲存庫或檔案安裝，並可以指明更新來自哪裡。",
+                "label": "新增外掛程式"
+            },
+            "safety": {
+                "desc": "大多數外掛程式的程式碼沒有人審查。請只安裝您信任的外掛程式。同意之前，安裝視窗會顯示檔案來自哪裡，以及作者說這個外掛程式需要什麼。",
+                "label": "安全性"
+            },
+            "sources": {
+                "desc": "商店會顯示您在設定的「來源」中開啟的所有清單裡的外掛程式。出現在多個清單中的外掛程式只會顯示一次。",
+                "label": "外掛程式來自哪裡"
+            }
+        },
+        "category": {
+            "all": "全部",
+            "label": "分類",
+            "other": "其他"
+        },
+        "download_progress_info": {
+            "download_remote": "正在下載外部二進位檔",
+            "download_zip": "正在下載外掛程式",
+            "increment_count": "正在計入下載次數",
+            "installing_plugin": "正在安裝外掛程式",
+            "open_zip": "正在開啟 ZIP 檔",
+            "parse_zip": "正在解析 ZIP 檔",
+            "start": "正在初始化",
+            "uninstalling_previous": "正在解除安裝先前的版本"
+        },
+        "errors": {
+            "load_failed": "無法載入外掛程式商店，請再試一次。",
+            "source_failed": "無法載入 {{source}}。"
+        },
+        "nothing_found": "沒有相符的外掛程式。請換個關鍵字或分類試試。",
+        "retry": "重試"
     },
     "TitleView": {
         "decky_store_desc": "開啟 DeckyReloaded 商店",
@@ -211,7 +358,7 @@
     "Updater": {
         "decky_updates": "DeckyReloaded 更新",
         "no_patch_notes_desc": "這個版本沒有更新日誌",
-        "patch_notes_desc": "更新日誌",
+        "patch_notes_desc": "更新說明",
         "updates": {
             "check_button": "檢查更新",
             "checking": "正在檢查",
@@ -219,7 +366,274 @@
             "label": "更新",
             "lat_version": "已是最新：執行 {{ver}}",
             "reloading": "正在重新載入",
-            "updating": "正在更新"
+            "updating": "正在更新",
+            "go_back_button": "還原舊版",
+            "older": "最新的穩定版 {{ver}} 比您的版本舊。您可以回到該版本。"
+        },
+        "auto_check": {
+            "label": "自動檢查更新",
+            "desc": "每 6 小時檢查一次 DeckyReloaded 新版本。"
+        },
+        "hide_banner": {
+            "label": "隱藏更新橫幅",
+            "desc": "有更新時，不在外掛程式清單上方顯示橫幅。"
         }
+    },
+    "Backup": {
+        "by_hand": "來源不明，請自行安裝：{{names}}。",
+        "confirm_desc": "備份中 DeckyReloaded 的設定與 {{count}} 個外掛程式的設定將取代目前的設定，DeckyReloaded 會重新啟動。外掛程式的資料維持不變。",
+        "confirm_title": "還原 {{made}} 的備份？",
+        "failed": "操作失敗：{{reason}}",
+        "header": "備份",
+        "list_title": "還原備份",
+        "made": "已儲存：{{path}}",
+        "make_button": "備份",
+        "make_desc": "將 DeckyReloaded 的設定、外掛程式及其來源、外掛程式的設定備份到 ~/drl-backups 中的一個檔案。外掛程式設定可能包含密碼，請妥善保管該檔案。",
+        "make_label": "備份",
+        "none": "~/drl-backups 裡還沒有備份。",
+        "other_file": "其他檔案…",
+        "restore_button": "還原…",
+        "restore_desc": "從 ~/drl-backups 或其他檔案（例如 SD 卡上的檔案）還原。",
+        "restore_label": "還原",
+        "restore_now": "還原並重新啟動",
+        "restored": "備份已還原",
+        "will_install": "接著安裝：{{names}}。"
+    },
+    "CrashScreen": {
+        "all_plugins": "所有外掛程式",
+        "cause_loader": "原因很可能是 DeckyReloaded 本身。",
+        "cause_plugin": "很可能是外掛程式 {{name}} 造成的。",
+        "cause_plugin_off": "外掛程式 {{name}} 已關閉，但錯誤仍然存在。",
+        "cause_steam": "原因很可能是 Steam 本身，而不是外掛程式。",
+        "channel": "頻道：{{name}}",
+        "check": "檢查",
+        "checking": "正在檢查更新…",
+        "confirm": "再按一次",
+        "debug": "遠端偵錯與 SSH",
+        "debug_desc": "供開發人員使用，直到下次啟動為止。",
+        "debug_on": "已開啟。偵錯器：http://{{ip}}:8081，SSH：deck@{{ip}}",
+        "debug_on_no_ip": "已開啟。",
+        "details": "錯誤詳細資料",
+        "failed": "操作失敗：{{reason}}",
+        "go_back": "回到 {{version}}",
+        "go_back_to": "回到 {{name}}",
+        "going_back": "正在回到 {{version}}…",
+        "hint": "如果錯誤再次出現，請到 github.com/DeckyReloaded/decky-reloaded/issues 回報。",
+        "loader": "DeckyReloaded",
+        "more": "更多選項",
+        "no_answer": "DeckyReloaded 沒有回應。",
+        "plugin": "外掛程式 {{name}}",
+        "plugin_desc": "解除安裝後會保留其資料。",
+        "restart": "重新啟動",
+        "restart_steam": "重新啟動 Steam",
+        "restarting_loader": "正在重新啟動 DeckyReloaded…",
+        "restarting_steam": "正在重新啟動 Steam…",
+        "retry": "重試",
+        "save": "儲存報告",
+        "saved": "已儲存：{{path}}",
+        "title": "Steam 介面停止運作了",
+        "turn_off": "關閉",
+        "turn_off_name": "關閉 {{name}}",
+        "turn_on": "開啟",
+        "turning_off": "正在關閉 {{name}}…",
+        "uninstall": "解除安裝",
+        "uninstalling": "正在解除安裝 {{name}}…",
+        "until_next_start": "DeckyReloaded，直到下次啟動",
+        "up_to_date": "您已是最新版本。",
+        "update_to": "更新到 {{name}}",
+        "updates": "更新",
+        "updating": "正在更新… {{percent}}%",
+        "working": "請稍候…"
+    },
+    "Github": {
+        "again": "新代碼",
+        "cancel": "取消",
+        "connect": "連線",
+        "connect_title": "連線到 GitHub",
+        "connected": "已連線",
+        "connected_as": "已連線為 {{login}}",
+        "connected_desc": "GitHub 每小時最多回應 5000 次外掛程式查詢。",
+        "denied": "您沒有在 GitHub 上允許此連線。",
+        "desc": "GitHub 每小時只回應 60 次外掛程式查詢，家中所有裝置共用。連線後可達 5000 次。DeckyReloaded 只能讀取公開內容。",
+        "disconnect": "中斷連線",
+        "expired": "代碼已失效。",
+        "failed": "無法連線到 GitHub，請稍後再試。",
+        "limit_hint": "連線 GitHub 後可以更頻繁地檢查。",
+        "not_cancelled": "DeckyReloaded 已忘記此連線，但無法通知 GitHub。您可以到 github.com/settings/applications 移除它。",
+        "not_connected": "未連線",
+        "questions_left": "到 {{time}} 前還剩 {{left}} 次（共 {{limit}} 次）查詢。",
+        "step_code": "2. 登入並輸入代碼：",
+        "step_open": "1. 在手機上開啟 {{address}}",
+        "waiting": "正在等待您操作…代碼有效時間 {{minutes}} 分鐘。"
+    },
+    "PanelCrashed": {
+        "desc": "外掛程式可能仍在背景執行。錯誤內容可在設定中查看：外掛程式，然後在該外掛程式的選單中選擇資訊。",
+        "disable": "關閉此外掛程式",
+        "retry": "重試"
+    },
+    "PluginDetails": {
+        "author": "作者",
+        "installed": "已安裝版本",
+        "repo": "儲存庫",
+        "source": "來源",
+        "tags": "標籤"
+    },
+    "PluginFacts": {
+        "arch": "此外掛程式是為 {{arch}} 製作，而這台裝置是 {{device}}，很可能無法運作。",
+        "blocked": "此外掛程式有害，已被封鎖。",
+        "cancel": "取消",
+        "changes": "變更：{{list}}",
+        "checking": "正在檢查檔案…",
+        "close": "關閉",
+        "downloads_other": "還會從 {{hosts}} 下載 {{count}} 個檔案",
+        "error": {
+            "broken": "外掛程式已損壞。",
+            "checksum": "該檔案與來源公布的不一致（檢查碼錯誤）。",
+            "disk": "無法儲存檔案。請檢查剩餘空間。",
+            "download": "無法下載或讀取檔案。",
+            "newer_loader": "此外掛程式需要更新版本的 DeckyReloaded。",
+            "no_backend": "此外掛程式沒有適用於這台裝置處理器的版本。",
+            "not_plugin": "此檔案中沒有外掛程式。",
+            "not_zip": "這不是 ZIP 檔，或已損壞。",
+            "other_plugin": "此檔案中的外掛程式不是所要求的那個。",
+            "packed_wrong": "外掛程式封裝有誤，只有作者能修正。",
+            "several_plugins": "此檔案中有多個外掛程式。",
+            "source_code": "這是原始碼，不是成品外掛程式。請從作者的發行頁面下載檔案。"
+        },
+        "information": "資訊",
+        "more_title_other": "{{count}} 個外掛程式要求的權限比之前更多",
+        "needs": "此外掛程式是為 DeckyReloaded {{min}} 或更新版本製作，目前是 {{current}}。部分功能可能無法使用。",
+        "new_permissions": "新增：{{list}}",
+        "outside": "不是來自任何來源，沒有人檢查過此檔案。",
+        "permission": {
+            "games": "遊戲",
+            "hardware": "硬體",
+            "network": "網路"
+        },
+        "permission_desc": {
+            "games": "遊戲：可以更改遊戲檔案與啟動選項",
+            "hardware": "硬體：可以更改裝置設定，例如功耗與風扇",
+            "network": "網路：可以連上網際網路"
+        },
+        "refused": "無法安裝",
+        "replaces": "將取代 {{name}} {{version}}",
+        "replaces_from": "將取代 {{name}} {{version}}（{{place}}）",
+        "resource": {
+            "brightness": "亮度",
+            "fan": "風扇",
+            "launch_options": "啟動選項",
+            "rgb": "燈效",
+            "tdp": "TDP"
+        },
+        "root": "系統的完整存取權（root）",
+        "root_desc_other": "它們可以更改或刪除這台裝置上的任何內容。只有信任作者時才安裝。",
+        "root_title_other": "{{count}} 個外掛程式將獲得完整存取權",
+        "shared": "{{names}} 也會更改{{resource}}，它們可能互相干擾。",
+        "skip_other": "略過",
+        "undeclared": "作者不再說明此外掛程式會用到什麼",
+        "updates_also": "也從此處更新：{{place}}",
+        "updates_change": "更新將來自另一處：{{place}}（原本是：{{before}}）",
+        "updates_from": "更新來自：{{place}}",
+        "uses": "會用到：{{list}}",
+        "uses_unknown": "作者沒有說明此外掛程式會用到什麼"
+    },
+    "PluginSource": {
+        "author_changes": "作者變更",
+        "installed_from": "已安裝：{{place}}",
+        "new_from": "新版本：{{place}}",
+        "other_author": "來自其他作者的 {{version}} 版：{{author}}",
+        "other_source": "來自來源 {{source}} 的 {{version}} 版",
+        "show": "顯示",
+        "source_changes": "來源變更",
+        "unavailable": "{{source}} 沒有回應，未檢查更新",
+        "unavailable_short": "{{source}} 沒有回應",
+        "updates_from": "更新：{{source}}",
+        "version_gone": "來源已不再提供 {{version}} 版",
+        "zip": "ZIP 檔"
+    },
+    "PluginUninstall": {
+        "elsewhere": "外掛程式儲存在其他位置的檔案會保留。",
+        "elsewhere_decky": "{{list}} 會保留：Decky Loader 也有這個外掛程式並在使用它。",
+        "elsewhere_named": "同時會刪除 {{list}}。外掛程式儲存在其他位置的檔案會保留。",
+        "incomplete": "{{name}} 沒有解除安裝乾淨",
+        "incomplete_left": "剩餘：{{list}}",
+        "incomplete_unknown": "部分檔案無法移除。詳情請見記錄檔。",
+        "kept": "已關閉：保留它們，以便您再次安裝時使用。",
+        "remove_data": "同時刪除其設定、資料與記錄檔（{{size}}）"
+    },
+    "SafeMode": {
+        "title": "安全模式",
+        "steam": "Steam 連續 3 次關閉或當掉，所以您的外掛程式已關閉。",
+        "loader": "DeckyReloaded 連續 3 次啟動失敗，所以您的外掛程式已關閉。",
+        "plugin": "當時正在載入：{{name}}。",
+        "no_plugin": "要找出有問題的外掛程式，請在設定中逐一開啟。",
+        "all_but": "開啟除 {{name}} 以外的全部外掛程式",
+        "all": "全部開啟"
+    },
+    "SourcesSettings": {
+        "add_button": "新增",
+        "add_label": "新增來源（清單或 GitHub 儲存庫的位址）",
+        "header": "外掛程式來源",
+        "install_header": "從檔案或網址安裝",
+        "legacy": "來自舊的自訂商店設定",
+        "no_answer": "沒有回應",
+        "plugins_other": "{{count}} 個外掛程式"
+    },
+    "Usage": {
+        "disk": {
+            "desc": "DeckyReloaded、外掛程式及其設定、資料與記錄檔。",
+            "label": "磁碟"
+        },
+        "header": "用量",
+        "line": "外掛程式：{{plugins}} · 記憶體：{{memory}}",
+        "memory": {
+            "desc": "DeckyReloaded 與所有外掛程式及它們啟動的程式。",
+            "label": "記憶體"
+        },
+        "quick_access": {
+            "desc": "在外掛程式清單上方顯示外掛程式數量及其記憶體用量。",
+            "label": "在快速存取選單中顯示"
+        }
+    },
+    "WarnThirdParty": {
+        "button_idle": "新增",
+        "button_processing": "請等待 {{timer}} 秒",
+        "desc_repo": "DeckyReloaded 沒有人檢查它的外掛程式。它們可能盜取您的 Steam 帳號或損害裝置。只有信任其作者時才新增。",
+        "title_repo": "新增來源 {{name}}？"
+    },
+    "UpdateBanner": {
+        "title": "DeckyReloaded 有可用更新",
+        "desc": "{{ver}} 版已就緒。開啟設定進行安裝。"
+    },
+    "PluginLog": {
+        "button": "記錄",
+        "close": "關閉",
+        "copied": "記錄已複製。",
+        "copy": "複製",
+        "copy_failed": "無法複製記錄。",
+        "empty": "自 DeckyReloaded 啟動以來，此外掛程式沒有寫入任何記錄。",
+        "failed": "無法讀取記錄。",
+        "file": "~/homebrew/logs/{{file}} 的最後幾行。權杖已隱藏。",
+        "none": "此外掛程式沒有記錄。",
+        "reading": "正在讀取記錄…",
+        "title": "記錄：{{name}}"
+    },
+    "WhatsNew": {
+        "all": "完整說明",
+        "failed": "無法從 GitHub 讀取更新內容。",
+        "header": "更新內容",
+        "missing": "作者沒有在 GitHub 上發布此版本的說明。",
+        "no_text": "（無說明）",
+        "none": "此外掛程式的來源沒有提供更新內容說明。",
+        "reading": "正在讀取更新內容…",
+        "title": "更新內容：{{name}}"
+    },
+    "GoBack": {
+        "button": "還原舊版",
+        "desc": "外掛程式會回到 {{version}}，並使用更新前的設定；它存放在資料中的內容維持現狀。不會再提供 {{current}} 版，但會提供更新的版本。",
+        "done": "已回到 {{version}}。",
+        "failed": "無法還原舊版：{{reason}}",
+        "menu": "回到 {{version}}",
+        "title": "{{name}}：回到 {{version}}？"
     }
 }

@@ -6,6 +6,8 @@ All notable changes to DeckyReloaded, newest first.
 
 ### ✨ Added
 
+- The panel in all 24 languages: every text of DeckyReloaded translated, also the ones Decky Loader left in English
+  or empty (Georgian was empty).
 - "Turn all off" and "Turn all on" in the settings' plugin list, to look for the plugin behind a problem.
 - A GitHub repository can be added as a source of its own: one plugin, by the repository's owner, from its releases.
 - Plugins built for Steam beta that look for Steam's internals with `findVar` also load on stable Steam (TabMaster from DeckyHub).

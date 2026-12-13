@@ -2,7 +2,7 @@
     "BranchSelect": {
         "update_channel": {
             "label": "Päivityskanava",
-            "prerelease": "Esijulkaisu",
+            "prerelease": "Beta",
             "stable": "Vakaa versio",
             "testing": "Testiversio"
         }
@@ -36,8 +36,8 @@
         "filter": {
             "created_asce": "Luotu (vanhin ensin)",
             "created_desc": "Luotu (uusin ensin)",
-            "modified_asce": "Muokattu (vanhin)",
-            "modified_desc": "Muokattu (uusin)",
+            "modified_asce": "Muokattu (vanhin ensin)",
+            "modified_desc": "Muokattu (uusin ensin)",
             "name_asce": "Z-A",
             "name_desc": "A-Z",
             "size_asce": "Koko (pienin ensin)",
@@ -54,7 +54,9 @@
         "description": {
             "install": "Asenna {{name}} {{version}}",
             "reinstall": "Uudelleenasenna {{name}} {{version}}",
-            "update": "Päivitä {{name}} versioon {{version}}"
+            "update": "Päivitä {{name}} versioon {{version}}",
+            "downgrade": "Palauta {{name}} versioon {{version}}",
+            "overwrite": "Korvaa {{name}} versiolla {{version}}"
         },
         "ok_button": {
             "idle": "Vahvista",
@@ -68,55 +70,114 @@
             "reinstall_one": "Uudelleenasenna yksi laajennus",
             "reinstall_other": "Uudelleenasenna {{count}} laajennusta",
             "update_one": "Päivitä yksi laajennus",
-            "update_other": "Päivitä {{count}} laajennusta"
+            "update_other": "Päivitä {{count}} laajennusta",
+            "downgrade_one": "Palauta yhden laajennuksen vanhempi versio",
+            "downgrade_other": "Palauta {{count}} laajennuksen vanhempi versio",
+            "overwrite_one": "Korvaa yksi laajennus",
+            "overwrite_other": "Korvaa {{count}} laajennusta"
         }
     },
     "PluginCard": {
-        "plugin_full_access": "Tällä laajennuksella on täysi pääsy Steam Deckkiisi.",
+        "plugin_full_access": "Tällä laajennuksella on täysi pääsy laitteeseesi.",
         "plugin_install": "Asenna",
         "plugin_no_desc": "Ei kuvausta.",
-        "plugin_version_label": "Laajennuksen versio"
+        "plugin_version_label": "Laajennuksen versio",
+        "details": "Tiedot",
+        "plugin_ai": {
+            "no": "AI: ei",
+            "partly": "AI: osittain",
+            "yes": "AI: kyllä"
+        },
+        "plugin_installed": "Asennettu",
+        "plugin_no_checksum": "Ei tarkistussummaa",
+        "plugin_release_failed": "Asennettavaa julkaisua ei löytynyt. Yritä myöhemmin uudelleen.",
+        "plugin_release_rate_limited": "GitHub sallii vain muutaman tarkistuksen tunnissa. Yritä uudelleen {{time}} jälkeen.",
+        "plugin_source": "Lähde: {{source}}",
+        "plugin_downgrade": "Palauta vanhempi",
+        "plugin_overwrite": "Korvaa",
+        "plugin_reinstall": "Asenna uudelleen",
+        "plugin_update": "Päivitä"
     },
     "PluginInstallModal": {
         "install": {
             "button_idle": "Asenna",
             "button_processing": "Asennetaan",
-            "desc": "Haluatko varmasti asentaa {{artifact}} {{version}}?",
+            "desc": "Asennetaanko {{artifact}} {{version}}?",
             "title": "Asenna {{artifact}}"
         },
         "reinstall": {
             "button_idle": "Uudelleenasenna",
             "button_processing": "Uudelleenasennetaan",
-            "desc": "Haluatko varmasti uudelleenasentaa {{artifact}} {{version}}?",
+            "desc": "Asennetaanko {{artifact}} {{version}} uudelleen?",
             "title": "Uudelleenasenna {{artifact}}"
         },
         "update": {
             "button_idle": "Päivitä",
             "button_processing": "Päivitetään",
-            "desc": "Haluatko varmasti päivittää {{artifact}} {{version}}?",
+            "desc": "Päivitetäänkö {{artifact}} versioon {{version}}?",
             "title": "Päivitä {{artifact}}"
+        },
+        "disabled": "Laajennus pysyy pois käytöstä asennuksen jälkeen",
+        "downgrade": {
+            "desc": "Palautetaanko {{artifact}} versioon {{version}}?",
+            "button_idle": "Palauta vanhempi",
+            "button_processing": "Palautetaan vanhempi",
+            "title": "Palauta vanhempi versio: {{artifact}}"
+        },
+        "overwrite": {
+            "desc": "Korvataanko {{artifact}} versiolla {{version}}?",
+            "button_idle": "Korvaa",
+            "button_processing": "Korvataan",
+            "title": "Korvaa {{artifact}}"
         }
     },
     "PluginListIndex": {
-        "hide": "Pikavalikko: Piilota",
+        "hide": "Pikavalikko: piilota",
         "no_plugin": "Ei asennettuja laajennuksia!",
         "plugin_actions": "Laajennustoiminnot",
         "reinstall": "Uudelleenasenna",
         "reload": "Lataa uudelleen",
-        "show": "Pikavalikko: Näytä",
+        "show": "Pikavalikko: näytä",
         "uninstall": "Poista asennus",
         "update_all_one": "Päivitä yksi laajennus",
         "update_all_other": "Päivitä {{count}} laajennusta",
-        "update_to": "Päivitä versioon {{name}}"
+        "update_to": "Päivitä versioon {{name}}",
+        "freeze": "Estä päivitykset",
+        "unfreeze": "Salli päivitykset",
+        "all": {
+            "label": "Kaikki laajennukset",
+            "off": "Poista kaikki käytöstä",
+            "on": "Ota kaikki käyttöön",
+            "off_title": "Poistetaanko kaikki laajennukset käytöstä ({{count}})?",
+            "off_desc": "Ne pysyvät asennettuina asetuksineen. Ota ne takaisin käyttöön täällä, kaikki kerralla tai yksi kerrallaan.",
+            "blocked": "Yhä pois käytöstä: {{names}}",
+            "blocked_desc": "Estolistalla. Ota ne käyttöön yksi kerrallaan, jos haluat."
+        },
+        "disable": "Poista käytöstä",
+        "enable": "Ota käyttöön",
+        "move": "Siirrä",
+        "order": {
+            "label": "Järjestys",
+            "name": "Aakkosjärjestys",
+            "own": "Oma"
+        },
+        "put_back": "Aseta takaisin",
+        "put_down": "Laske alas"
     },
     "PluginListLabel": {
-        "hidden": "Piilotettu pikavalikosta"
+        "hidden": "Piilotettu pikavalikosta",
+        "disabled": "Laajennus ei ole käytössä",
+        "panel_broken": "Ei toimi: sen paneelia ei voi ladata",
+        "panel_error": "Sen paneeli näytti virheen",
+        "restarting": "Kaatui, käynnistyy uudelleen…",
+        "restarting_in": "Kaatui, käynnistyy uudelleen {{seconds}} s kuluttua",
+        "stopped": "Pysäytetty {{count}} kaatumisen jälkeen. Lataa se uudelleen …-valikosta"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",
         "decky_update_available": "Päivitys versioon {{tag_name}} on saatavilla!",
         "error": "Virhe",
-        "plugin_error_uninstall": "{{name}} lataaminen aiheutti yllä olevan poikkeuksen. Tämä tarkoittaa yleensä sitä, että laajennus vaatii päivityksen uudelle SteamUI-versiolle. Tarkista, onko päivitystä saatavilla, tai harkitse laajennuksen poistoa DeckyReloaded-asetuksista, laajennukset-osiosta.",
+        "plugin_error_uninstall": "Laajennuksen {{name}} lataaminen aiheutti yllä olevan virheen. Yleensä laajennus tarvitsee päivityksen uudelle Steamille. Tarkista päivitys tai poista laajennus DeckyReloadedin asetuksissa → Laajennukset.",
         "plugin_load_error": {
             "toast": "Virhe ladattaessa {{name}}"
         },
@@ -126,27 +187,68 @@
             "title": "Poista {{name}}"
         },
         "plugin_update_one": "Päivityksiä saatavilla yhdelle laajennukselle!",
-        "plugin_update_other": "Päivityksiä saatavilla {{count}} laajennukselle!"
+        "plugin_update_other": "Päivityksiä saatavilla {{count}} laajennukselle!",
+        "decky_unsupported": "Ei tuettu asennus",
+        "decky_unsupported_body": "Virallista tukea ei anneta.",
+        "plugin_auto_disabled": {
+            "desc": "Se kaatoi Steamin käyttöliittymän kaksi kertaa peräkkäin. Voit ottaa sen takaisin käyttöön DeckyReloadedin asetuksissa.",
+            "title": "{{name}} poistettiin käytöstä"
+        },
+        "plugin_blocked": {
+            "desc": "Se on haitallisten laajennusten listalla.",
+            "title": "Poistettu käytöstä: {{name}}"
+        },
+        "plugin_disable": {
+            "button": "Poista käytöstä",
+            "desc": "Haluatko varmasti poistaa laajennuksen {{name}} käytöstä?",
+            "error": "Virhe poistettaessa {{name}} käytöstä",
+            "title": "Poista {{name}} käytöstä"
+        },
+        "plugin_enable": {
+            "error": "Virhe otettaessa {{name}} käyttöön"
+        },
+        "install_problem": {
+            "gone": "Asennuskysymys ei ole enää auki. Aloita asennus uudelleen.",
+            "expired": "{{name}}: kysymys oli auki liian kauan. Aloita asennus uudelleen.",
+            "download": "{{name}}: lataus epäonnistui. Tarkista yhteys ja yritä uudelleen.",
+            "checksum": "{{name}}: ladattu tiedosto ei ole se, joka julkaistiin.",
+            "unpack": "{{name}}: laajennuksen tiedostot ovat rikki.",
+            "blocked": "{{name}} on haitallisten laajennusten listalla: {{detail}}",
+            "remote_binary": "{{name}}: laajennuksen tarvitsemaa tiedostoa ei voitu ladata.",
+            "other": "{{name}}: {{detail}}"
+        },
+        "plugin_install_error": "Asennus epäonnistui",
+        "plugin_memory": {
+            "title": "{{name}} käyttää paljon muistia",
+            "desc": "Nyt {{size}} Gt. Jos se on enemmän kuin tarvitaan, lataa laajennus uudelleen asetuksissa."
+        },
+        "update_error": "Päivitys epäonnistui",
+        "update_undone": {
+            "title": "Päivitys versioon {{version}} peruttu",
+            "desc": "Uusi versio ei käynnistynyt, joten DeckyReloaded palasi edelliseen."
+        }
     },
     "PluginView": {
         "hidden_one": "Yksi laajennus on piilotettu tästä luettelosta",
-        "hidden_other": "{{count}} laajennusta on piilotettu tästä luettelosta"
+        "hidden_other": "{{count}} laajennusta on piilotettu tästä luettelosta",
+        "disabled_one": "1 laajennus ei ole käytössä",
+        "disabled_other": "{{count}} laajennusta ei ole käytössä"
     },
     "RemoteDebugging": {
         "remote_cef": {
-            "desc": "Salli todentamaton pääsy CEF-debuggeriin kenelle tahansa verkossasi",
+            "desc": "Sallii todentamattoman pääsyn CEF-debuggeriin kenelle tahansa verkossasi. Kuka tahansa siellä voi silloin ottaa tämän laitteen haltuunsa: ota tämä käyttöön vain luotetussa verkossa ja poista käytöstä, kun olet valmis.",
             "label": "Salli CEF-etädebugaus"
         }
     },
     "SettingsDeveloperIndex": {
         "cef_console": {
             "button": "Avaa konsoli",
-            "desc": "Avaa CEF-konsolin. Hyödyllinen vain debugaustarkoituksiin. Täällä olevat jutut ovat mahdollisesti vaarallisia, ja niitä tulisi käyttää vain, jos olet laajennuksen kehittäjä tai jos kehittäjä on ohjannut sinut tänne.",
+            "desc": "Avaa CEF-konsolin. Hyödyllinen vain debugaukseen. Se, mitä siellä teet, voi rikkoa asioita: käytä sitä vain, jos kehität laajennuksia tai laajennuksen kehittäjä pyysi sinua.",
             "label": "CEF-konsoli"
         },
         "header": "Muu",
         "react_devtools": {
-            "desc": "Mahdollistaa yhteyden tietokoneeseen, jossa on käytössä React DevTools. Tämän asetuksen muuttaminen lataa Steamin uudelleen. Aseta IP-osoite ennen käyttöönottoa.",
+            "desc": "Mahdollistaa yhteyden tietokoneeseen, jossa on käytössä React DevTools. Tämän asetuksen muuttaminen lataa Steamin uudelleen. Aseta IP-osoite ennen käyttöönottoa. Yhteys ei ole salattu: kuka tahansa verkossa voi ottaa tämän laitteen haltuunsa, kun asetus on päällä.",
             "ip_label": "IP-osoite",
             "label": "Ota React DevTools käyttöön"
         },
@@ -160,6 +262,13 @@
             "desc1": "Ottaa käyttöön Valven sisäisen kehittäjävalikon.",
             "desc2": "Älä koske mihinkään tässä valikossa, ellet tiedä mitä se tekee.",
             "label": "Ota Valve Internal käyttöön"
+        },
+        "restart": {
+            "button": "Käynnistä uudelleen",
+            "confirm": "Paina uudelleen",
+            "desc": "Pysäyttää ja käynnistää DeckyReloadedin kaikkine laajennuksineen. Steam pysyy käynnissä.",
+            "label": "Käynnistä DeckyReloaded uudelleen",
+            "restarting": "Käynnistetään uudelleen…"
         }
     },
     "SettingsGeneralIndex": {
@@ -183,12 +292,20 @@
         },
         "updates": {
             "header": "Päivitykset"
+        },
+        "report": {
+            "desc": "Versiot, laajennukset ja lokit yhteen tiedostoon. Mitään ei lähetetä. Käy se läpi, ennen kuin annat sen eteenpäin.",
+            "failed": "Raporttia ei voitu tallentaa. Yritä uudelleen.",
+            "label": "Ongelmaraportti",
+            "save": "Tallenna raportti",
+            "saved": "Tallennettu: {{path}}"
         }
     },
     "SettingsIndex": {
         "developer_title": "Kehittäjä",
         "general_title": "Yleinen",
-        "plugins_title": "Laajennukset"
+        "plugins_title": "Laajennukset",
+        "sources_title": "Lähteet"
     },
     "Store": {
         "store_search": {
@@ -202,8 +319,47 @@
             "about": "Tietoja",
             "alph_asce": "Aakkosjärjestyksessä (Z–A)",
             "alph_desc": "Aakkosjärjestyksessä (A–Z)",
-            "title": "Selaa"
-        }
+            "title": "Selaa",
+            "date_asce": "Vanhin ensin",
+            "date_desc": "Uusin ensin",
+            "downloads_asce": "Vähiten ladatut ensin",
+            "downloads_desc": "Eniten ladatut ensin"
+        },
+        "download_progress_info": {
+            "download_remote": "Ladataan mahdolliset ulkoiset ohjelmatiedostot",
+            "download_zip": "Ladataan laajennusta",
+            "increment_count": "Kasvatetaan latauslaskuria",
+            "installing_plugin": "Asennetaan laajennusta",
+            "open_zip": "Avataan ZIP-tiedostoa",
+            "parse_zip": "Luetaan ZIP-tiedostoa",
+            "start": "Aloitetaan",
+            "uninstalling_previous": "Poistetaan edellinen kopio"
+        },
+        "about": {
+            "adding": {
+                "desc": "DeckyReloaded ei pidä omaa laajennuslistaa: tekijät lisäävät laajennuksensa DeckyHubiin tai Decky Extendediin. Laajennuksen voi asentaa myös GitHub-repositoriosta tai tiedostosta, ja se voi kertoa, mistä sen päivitykset tulevat.",
+                "label": "Laajennuksen lisääminen"
+            },
+            "safety": {
+                "desc": "Useimpien laajennusten koodia ei tarkista kukaan. Asenna vain ne, joihin luotat. Ennen kuin hyväksyt, asennusikkuna näyttää, mistä tiedosto on peräisin ja mitä tekijän mukaan laajennus tarvitsee.",
+                "label": "Turvallisuus"
+            },
+            "sources": {
+                "desc": "Myymälä näyttää kaikkien asetuksissa, kohdassa ”Lähteet”, käyttöön ottamiesi listojen laajennukset. Laajennus, joka on useassa listassa, näytetään kerran.",
+                "label": "Mistä laajennukset ovat peräisin"
+            }
+        },
+        "category": {
+            "all": "Kaikki",
+            "label": "Luokka",
+            "other": "Muut"
+        },
+        "errors": {
+            "load_failed": "Laajennusmyymälää ei voitu ladata. Yritä uudelleen.",
+            "source_failed": "Lähdettä {{source}} ei voitu ladata."
+        },
+        "nothing_found": "Mikään laajennus ei vastaa. Kokeile toista sanaa tai luokkaa.",
+        "retry": "Yritä uudelleen"
     },
     "TitleView": {
         "decky_store_desc": "Avaa DeckyReloaded-myymälä",
@@ -212,7 +368,7 @@
     "Updater": {
         "decky_updates": "DeckyReloaded-päivitykset",
         "no_patch_notes_desc": "tälle versiolle ei ole korjausmerkintöjä",
-        "patch_notes_desc": "Korjausmerkinnät",
+        "patch_notes_desc": "Julkaisutiedot",
         "updates": {
             "check_button": "Tarkista päivitykset",
             "checking": "Tarkistetaan",
@@ -220,7 +376,280 @@
             "label": "Päivitykset",
             "lat_version": "Ajan tasalla: versio {{ver}}",
             "reloading": "Uudelleenladataan",
-            "updating": "Päivitetään"
+            "updating": "Päivitetään",
+            "go_back_button": "Palaa",
+            "older": "Uusin vakaa versio {{ver}} on vanhempi kuin sinun versiosi. Voit palata siihen."
+        },
+        "auto_check": {
+            "label": "Tarkista päivitykset automaattisesti",
+            "desc": "Etsii uutta DeckyReloaded-versiota 6 tunnin välein."
+        },
+        "hide_banner": {
+            "label": "Piilota päivityspalkki",
+            "desc": "Älä näytä palkkia laajennuslistan yläpuolella, kun päivitys on saatavilla."
         }
+    },
+    "Backup": {
+        "by_hand": "Lähde on tuntematon, asenna nämä itse: {{names}}.",
+        "confirm_desc": "DeckyReloadedin asetukset ja varmuuskopion {{count}} laajennuksen asetukset korvaavat nykyiset, ja DeckyReloaded käynnistyy uudelleen. Laajennusten tiedot säilyvät ennallaan.",
+        "confirm_title": "Palautetaanko varmuuskopio ajalta {{made}}?",
+        "failed": "Ei onnistunut: {{reason}}",
+        "header": "Varmuuskopio",
+        "list_title": "Palauta varmuuskopio",
+        "made": "Tallennettu: {{path}}",
+        "make_button": "Varmuuskopioi",
+        "make_desc": "DeckyReloadedin asetukset, laajennukset ja niiden alkuperä sekä laajennusten asetukset yhteen tiedostoon kansiossa ~/drl-backups. Laajennusten asetuksissa voi olla salasanoja: pidä tiedosto omana tietonasi.",
+        "make_label": "Varmuuskopioi",
+        "none": "Kansiossa ~/drl-backups ei ole vielä varmuuskopioita.",
+        "other_file": "Toinen tiedosto…",
+        "restore_button": "Palauta…",
+        "restore_desc": "Kansiosta ~/drl-backups tai toisesta tiedostosta, esimerkiksi SD-kortilta.",
+        "restore_label": "Palauta",
+        "restore_now": "Palauta ja käynnistä uudelleen",
+        "restored": "Varmuuskopio palautettu",
+        "will_install": "Sen jälkeen asennetaan: {{names}}."
+    },
+    "CrashScreen": {
+        "all_plugins": "Kaikki laajennukset",
+        "cause_loader": "Syy on todennäköisesti DeckyReloaded itse.",
+        "cause_plugin": "Todennäköisesti laajennuksen {{name}} takia.",
+        "cause_plugin_off": "Laajennus {{name}} on jo pois käytöstä, mutta virhe on yhä olemassa.",
+        "cause_steam": "Syy on todennäköisesti Steam itse, ei laajennus.",
+        "channel": "Kanava: {{name}}",
+        "check": "Tarkista",
+        "checking": "Tarkistetaan päivityksiä…",
+        "confirm": "Paina uudelleen",
+        "debug": "Etädebugaus ja SSH",
+        "debug_desc": "Kehittäjille, seuraavaan käynnistykseen asti.",
+        "debug_on": "Päällä. Debuggeri: http://{{ip}}:8081, SSH: deck@{{ip}}",
+        "debug_on_no_ip": "Päällä.",
+        "details": "Virheen tiedot",
+        "failed": "Ei onnistunut: {{reason}}",
+        "go_back": "Takaisin versioon {{version}}",
+        "go_back_to": "Palaa versioon {{name}}",
+        "going_back": "Palataan versioon {{version}}…",
+        "hint": "Jos virhe toistuu, ilmoita siitä osoitteessa github.com/DeckyReloaded/decky-reloaded/issues.",
+        "loader": "DeckyReloaded",
+        "more": "Lisää vaihtoehtoja",
+        "no_answer": "DeckyReloaded ei vastaa.",
+        "plugin": "Laajennus {{name}}",
+        "plugin_desc": "Asennuksen poistaminen säilyttää sen tiedot.",
+        "restart": "Käynnistä uudelleen",
+        "restart_steam": "Käynnistä Steam uudelleen",
+        "restarting_loader": "Käynnistetään DeckyReloaded uudelleen…",
+        "restarting_steam": "Käynnistetään Steam uudelleen…",
+        "retry": "Yritä uudelleen",
+        "save": "Tallenna raportti",
+        "saved": "Tallennettu: {{path}}",
+        "title": "Steamin käyttöliittymä lakkasi toimimasta",
+        "turn_off": "Poista käytöstä",
+        "turn_off_name": "Poista {{name}} käytöstä",
+        "turn_on": "Ota käyttöön",
+        "turning_off": "Poistetaan {{name}} käytöstä…",
+        "uninstall": "Poista asennus",
+        "uninstalling": "Poistetaan {{name}} asennusta…",
+        "until_next_start": "DeckyReloaded seuraavaan käynnistykseen asti",
+        "up_to_date": "Sinulla on uusin versio.",
+        "update_to": "Päivitä versioon {{name}}",
+        "updates": "Päivitykset",
+        "updating": "Päivitetään… {{percent}} %",
+        "working": "Hetki…"
+    },
+    "Github": {
+        "again": "Uusi koodi",
+        "cancel": "Peruuta",
+        "connect": "Yhdistä",
+        "connect_title": "Yhdistä GitHubiin",
+        "connected": "Yhdistetty",
+        "connected_as": "Yhdistetty käyttäjänä {{login}}",
+        "connected_desc": "GitHub vastaa jopa 5000 laajennuskyselyyn tunnissa.",
+        "denied": "Et sallinut yhteyttä GitHubissa.",
+        "desc": "GitHub vastaa vain 60 laajennuskyselyyn tunnissa, kaikille kotisi laitteille yhteensä. Yhdistettynä määrä on 5000. DeckyReloaded voi lukea vain sen, mikä on julkista.",
+        "disconnect": "Katkaise yhteys",
+        "expired": "Koodi ei ole enää voimassa.",
+        "failed": "GitHubiin ei saatu yhteyttä. Yritä myöhemmin uudelleen.",
+        "limit_hint": "Yhdistä GitHubiin, niin voit tarkistaa useammin.",
+        "not_cancelled": "DeckyReloaded unohti yhteyden, mutta GitHubille ei saatu kerrottua siitä. Voit poistaa sen osoitteessa github.com/settings/applications.",
+        "not_connected": "Ei yhdistetty",
+        "questions_left": "Kyselyjä jäljellä {{left}} / {{limit}} kello {{time}} asti.",
+        "step_code": "2. Kirjaudu sisään ja kirjoita koodi:",
+        "step_open": "1. Avaa {{address}} puhelimellasi",
+        "waiting": "Odotetaan sinua… Koodi on voimassa {{minutes}} min."
+    },
+    "PanelCrashed": {
+        "desc": "Laajennus voi yhä toimia taustalla. Itse virhe näkyy asetuksissa: Laajennukset, sitten laajennuksen valikosta Tiedot.",
+        "disable": "Poista laajennus käytöstä",
+        "retry": "Yritä uudelleen"
+    },
+    "PluginDetails": {
+        "author": "Tekijä",
+        "installed": "Asennettu versio",
+        "repo": "Repositorio",
+        "source": "Lähde",
+        "tags": "Tunnisteet"
+    },
+    "PluginFacts": {
+        "arch": "Tehty alustalle {{arch}}, tämä laite on {{device}}. Se ei todennäköisesti toimi.",
+        "blocked": "Tämä laajennus on estetty, koska se on haitallinen.",
+        "cancel": "Peruuta",
+        "changes": "Muutokset: {{list}}",
+        "checking": "Tarkistetaan tiedostoa…",
+        "close": "Sulje",
+        "downloads_one": "Lataa vielä {{count}} tiedoston osoitteesta {{hosts}}",
+        "downloads_other": "Lataa vielä {{count}} tiedostoa osoitteesta {{hosts}}",
+        "error": {
+            "broken": "Laajennus on rikki.",
+            "checksum": "Tiedosto ei ole se, jonka lähde ilmoitti (väärä tarkistussumma).",
+            "disk": "Tiedostoa ei voitu tallentaa. Tarkista vapaa tila.",
+            "download": "Tiedostoa ei voitu ladata tai lukea.",
+            "newer_loader": "Laajennus vaatii uudemman DeckyReloadedin.",
+            "no_backend": "Laajennuksesta ei ole versiota tämän laitteen suorittimelle.",
+            "not_plugin": "Tässä tiedostossa ei ole laajennusta.",
+            "not_zip": "Tämä ei ole ZIP-tiedosto, tai se on vioittunut.",
+            "other_plugin": "Tiedostossa on eri laajennus kuin pyydetty.",
+            "packed_wrong": "Laajennus on pakattu väärin. Vain sen tekijä voi korjata sen.",
+            "several_plugins": "Tässä tiedostossa on useampi kuin yksi laajennus.",
+            "source_code": "Tämä on lähdekoodi, ei valmis laajennus. Lataa tiedosto tekijän julkaisusta."
+        },
+        "information": "Tiedot",
+        "more_title_one": "{{name}} haluaa enemmän kuin aiemmin",
+        "more_title_other": "{{count}} laajennusta haluaa enemmän kuin aiemmin",
+        "needs": "Tehty DeckyReloadedille {{min}} tai uudemmalle, tämä on {{current}}. Osa siitä ei ehkä toimi.",
+        "new_permissions": "Uutta: {{list}}",
+        "outside": "Ei lähteestä. Kukaan ei ole tarkistanut tätä tiedostoa.",
+        "permission": {
+            "games": "pelit",
+            "hardware": "laitteisto",
+            "network": "verkko"
+        },
+        "permission_desc": {
+            "games": "Pelit: voi muuttaa niiden tiedostoja ja käynnistysasetuksia",
+            "hardware": "Laitteisto: voi muuttaa laitteen asetuksia, kuten virtaa ja tuuletinta",
+            "network": "Verkko: voi olla yhteydessä internetiin"
+        },
+        "refused": "Ei voi asentaa",
+        "replaces": "Korvaa laajennuksen {{name}} {{version}}",
+        "replaces_from": "Korvaa laajennuksen {{name}} {{version}} ({{place}})",
+        "resource": {
+            "brightness": "kirkkaus",
+            "fan": "tuuletin",
+            "launch_options": "käynnistysasetukset",
+            "rgb": "valaistus",
+            "tdp": "TDP"
+        },
+        "root": "Täysi pääsy järjestelmään (root)",
+        "root_desc_one": "Se voi muuttaa tai poistaa mitä tahansa tässä laitteessa. Asenna se vain, jos luotat tekijään.",
+        "root_desc_other": "Ne voivat muuttaa tai poistaa mitä tahansa tässä laitteessa. Asenna ne vain, jos luotat tekijöihin.",
+        "root_title_one": "{{name}} saa täyden pääsyn",
+        "root_title_other": "{{count}} laajennusta saa täyden pääsyn",
+        "shared": "{{resource}} muuttuu myös seuraavilta: {{names}}. Ne voivat häiritä toisiaan.",
+        "skip_one": "Ohita tämä laajennus",
+        "skip_other": "Ohita nämä laajennukset",
+        "undeclared": "Tekijä ei enää kerro, mitä laajennus käyttää",
+        "updates_also": "Päivitykset myös täältä: {{place}}",
+        "updates_change": "Päivitykset tulevat toisesta paikasta: {{place}} (ennen: {{before}})",
+        "updates_from": "Päivitykset täältä: {{place}}",
+        "uses": "Käyttää: {{list}}",
+        "uses_unknown": "Tekijä ei kertonut, mitä laajennus käyttää"
+    },
+    "PluginSource": {
+        "author_changes": "Tekijä vaihtuu",
+        "installed_from": "Asennettu: {{place}}",
+        "new_from": "Uusi versio: {{place}}",
+        "other_author": "Versio {{version}} toiselta tekijältä: {{author}}",
+        "other_source": "Versio {{version}} lähteestä {{source}}",
+        "show": "Näytä",
+        "source_changes": "Lähde vaihtuu",
+        "unavailable": "{{source}} ei vastaa, päivityksiä ei tarkistettu",
+        "unavailable_short": "{{source}} ei vastaa",
+        "updates_from": "päivitykset: {{source}}",
+        "version_gone": "Lähteessä ei ole enää versiota {{version}}",
+        "zip": "ZIP-tiedosto"
+    },
+    "PluginUninstall": {
+        "elsewhere": "Tiedostot, jotka laajennus tallensi muualle, säilyvät.",
+        "elsewhere_decky": "{{list}} säilyy: Decky Loaderissa on tämä laajennus myös ja se käyttää sitä.",
+        "elsewhere_named": "Poistaa myös: {{list}}. Muut muualle tallennetut tiedostot säilyvät.",
+        "incomplete": "{{name}} ei poistunut kokonaan",
+        "incomplete_left": "Jäljellä: {{list}}",
+        "incomplete_unknown": "Joitakin sen tiedostoja ei voitu poistaa. Tiedot ovat lokissa.",
+        "kept": "Pois: ne säilytetään siltä varalta, että asennat sen uudelleen.",
+        "remove_data": "Poista myös sen asetukset, tiedot ja lokit ({{size}})"
+    },
+    "SafeMode": {
+        "title": "Vikasietotila",
+        "steam": "Steam sulkeutui tai jäätyi 3 kertaa peräkkäin, joten laajennuksesi ovat pois käytöstä.",
+        "loader": "DeckyReloaded ei käynnistynyt 3 kertaa peräkkäin, joten laajennuksesi ovat pois käytöstä.",
+        "plugin": "Silloin latautumassa: {{name}}.",
+        "no_plugin": "Löydät syyllisen ottamalla ne käyttöön yksi kerrallaan asetuksissa.",
+        "all_but": "Ota kaikki käyttöön paitsi {{name}}",
+        "all": "Ota kaikki käyttöön"
+    },
+    "SourcesSettings": {
+        "add_button": "Lisää",
+        "add_label": "Lisää lähde (listan tai GitHub-repositorion osoite)",
+        "header": "Laajennusten lähteet",
+        "install_header": "Asenna tiedostosta tai osoitteesta",
+        "legacy": "vanhasta oman myymälän asetuksesta",
+        "no_answer": "Ei vastaa",
+        "plugins_one": "{{count}} laajennus",
+        "plugins_other": "{{count}} laajennusta"
+    },
+    "Usage": {
+        "disk": {
+            "desc": "DeckyReloaded, laajennukset sekä niiden asetukset, tiedot ja lokit.",
+            "label": "Levy"
+        },
+        "header": "Käyttö",
+        "line": "Laajennukset: {{plugins}} · Muisti: {{memory}}",
+        "memory": {
+            "desc": "DeckyReloaded kaikkine laajennuksineen ja niiden käynnistämine ohjelmineen.",
+            "label": "Muisti"
+        },
+        "quick_access": {
+            "desc": "Laajennusten määrä ja niiden muisti laajennuslistan yläpuolella.",
+            "label": "Näytä pikavalikossa"
+        }
+    },
+    "WarnThirdParty": {
+        "button_idle": "Lisää",
+        "button_processing": "Odota {{timer}} sekuntia",
+        "desc_repo": "Kukaan DeckyReloadedissa ei tarkista sen laajennuksia. Ne voisivat varastaa Steam-tilisi tai vahingoittaa laitetta. Lisää se vain, jos luotat sen tekijään.",
+        "title_repo": "Lisätäänkö lähde {{name}}?"
+    },
+    "UpdateBanner": {
+        "title": "DeckyReloaded-päivitys saatavilla",
+        "desc": "Versio {{ver}} on valmis. Asenna se avaamalla asetukset."
+    },
+    "PluginLog": {
+        "button": "Loki",
+        "close": "Sulje",
+        "copied": "Loki kopioitu.",
+        "copy": "Kopioi",
+        "copy_failed": "Lokia ei voitu kopioida.",
+        "empty": "Laajennus ei ole kirjoittanut lokiinsa mitään DeckyReloadedin käynnistymisen jälkeen.",
+        "failed": "Lokia ei voitu lukea.",
+        "file": "Tiedoston ~/homebrew/logs/{{file}} viimeiset rivit. Tunnisteet on piilotettu.",
+        "none": "Tällä laajennuksella ei ole lokia.",
+        "reading": "Luetaan lokia…",
+        "title": "Loki: {{name}}"
+    },
+    "WhatsNew": {
+        "all": "Täydet julkaisutiedot",
+        "failed": "Muutoksia ei voitu lukea GitHubista.",
+        "header": "Mitä uutta",
+        "missing": "Tekijä ei ole julkaissut tämän version tietoja GitHubissa.",
+        "no_text": "(ei julkaisutietoja)",
+        "none": "Tämän laajennuksen lähde ei anna tietoja muutoksista.",
+        "reading": "Luetaan muutoksia…",
+        "title": "Mitä uutta: {{name}}"
+    },
+    "GoBack": {
+        "button": "Palaa",
+        "desc": "Laajennus palaa versioon {{version}} ja sen asetukset palautuvat ennen päivitystä olleiksi; se, mitä laajennus tallensi tietoihinsa, säilyy nykyisellään. Versiota {{current}} ei tarjota uudelleen, uudempaa tarjotaan.",
+        "done": "Palattu versioon {{version}}.",
+        "failed": "Palaaminen ei onnistunut: {{reason}}",
+        "menu": "Takaisin versioon {{version}}",
+        "title": "{{name}}: palataanko versioon {{version}}?"
     }
 }

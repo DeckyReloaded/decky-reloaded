@@ -433,6 +433,71 @@ mod tests {
         head
     }
 
+    /// Fuzzing without a toolchain of its own, in every test run: the window and the unpacking get thousands of damaged
+    /// ZIPs, the same ones each time. Neither may panic, and nothing may land outside the folder each was given.
+    #[test]
+    fn damaged_zips_are_refused_not_followed() {
+        let seeds = [
+            zip_of(&[
+                ("a/plugin.json", PLUGIN.as_bytes()),
+                ("a/package.json", PACKAGE.as_bytes()),
+                ("a/bin/x", &elf(62)),
+                ("a/../../up", b"x"),
+                ("/abs", b"y"),
+                ("a\\b", b"z"),
+            ]),
+            zip_of(&[
+                ("b/plugin.json", PLUGIN.as_bytes()),
+                ("b/package.json", PACKAGE.as_bytes()),
+                ("b/main.py", b""),
+            ]),
+        ];
+        let mut state: u64 = 0x2545_f491_4f6c_dd1d;
+        let mut next = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        let base = std::env::temp_dir().join(format!("drl-fuzz-{}", std::process::id()));
+        let (mut looked, mut unpacked) = (0, 0);
+        for case in 0..2000 {
+            let mut zip = seeds[case % seeds.len()].clone();
+            for _ in 0..=next() % 2 {
+                let at = next() as usize % zip.len();
+                zip[at] = next() as u8;
+            }
+            if next() % 16 == 0 {
+                zip.truncate(next() as usize % zip.len());
+            }
+            let dir = base.join("in/case");
+            let _ = fs::remove_dir_all(&base);
+            fs::create_dir_all(&dir).unwrap();
+            looked += u32::from(inspect(Cursor::new(&zip), &dir.join("look"), "A", "1.0").is_ok());
+            unpacked += u32::from(crate::installer::unpack(&zip, &dir.join("new")).is_ok());
+            let names = |d: &Path| -> Vec<String> {
+                let read = fs::read_dir(d).unwrap();
+                read.map(|e| e.unwrap().file_name().into_string().unwrap())
+                    .collect()
+            };
+            assert_eq!(names(&base), ["in"], "case {case}");
+            assert_eq!(names(&base.join("in")), ["case"], "case {case}");
+            for name in names(&dir) {
+                assert!(
+                    ["look", "new"].contains(&name.as_str()),
+                    "case {case}: {name}"
+                );
+            }
+        }
+        let _ = fs::remove_dir_all(&base);
+        // most damage must get past the first check, or this tests nothing
+        eprintln!("looked {looked}, unpacked {unpacked}");
+        assert!(
+            looked > 400 && unpacked > 400,
+            "looked {looked}, unpacked {unpacked}"
+        );
+    }
+
     #[test]
     fn tells_what_is_in_a_plugin() {
         let manifest = r#"{"name": "A", "author": "me", "flags": ["root"],

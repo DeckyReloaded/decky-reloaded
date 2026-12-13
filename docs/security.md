@@ -32,7 +32,8 @@ loader do that.
 - Loader updates are installed only when `SHA256SUMS` is signed with the built-in key and every file matches; the
   version inside the package must equal the release tag. Failed updates roll back.
 - ZIP files never create links, keep no permission bits, cannot write outside the plugin's folder and unpack to at most
-  100,000 files and 4 GiB.
+  100,000 files and 4 GiB. Every test run feeds the install window and the unpacking 2,000 damaged ZIPs
+  (`damaged_zips_are_refused_not_followed` in `inspect.rs`).
 - Files served over HTTP never leave the folder named in the URL, except through a link to a file everyone may read or
   the Steam user's own.
 - Where updates of a plugin may come from (the origin the user agreed to) and a backup waiting for the next start are

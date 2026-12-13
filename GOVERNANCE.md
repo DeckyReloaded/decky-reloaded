@@ -1,8 +1,7 @@
 # How the project is run
 
 DeckyReloaded is maintained by Rayek ([@Rayekkk](https://github.com/Rayekkk)), who decides what goes in and makes the
-releases. More maintainers are welcome, especially for the Rust core and security: if you want to help, say so in
-GitHub Discussions.
+releases.
 
 ## Promises that do not change
 
@@ -31,4 +30,4 @@ How a version gets from beta to stable: [docs/releases.md](docs/releases.md).
 
 ## Conduct
 
-Be kind and assume good intent. The maintainers may remove comments and block people who harass others.
+Be kind and assume good intent. The maintainer may remove comments and block people who harass others.

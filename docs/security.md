@@ -42,7 +42,7 @@ loader do that.
 - The GitHub token is stored readable by root only and is never shown or logged.
 - Backups are created readable by the user only (0600).
 - Files a plugin asks to delete outside `~/homebrew` are deleted with the user's rights, only below `~/.config`,
-  `~/.cache`, `~/.local/share` and `~/.local/state`.
+  `~/.cache`, `~/.local/share` and `~/.local/state`, never in Steam's `~/.local/share/Steam`.
 - No telemetry: the loader only downloads (lists, releases, plugins); it never uploads data about the device or plugins.
 
 ## Known limits
@@ -52,6 +52,8 @@ loader do that.
   link to the real folder.
 - A plugin's frontend can do anything the panel can, including installing plugins.
 - Plugins with `root` start in `~/homebrew/services`, a folder of the user's, as in Decky Loader.
+- Without an administrator password the installer sets `Decky!` for as long as it runs, as Decky Loader's does;
+  programs of the user could use it meanwhile, and it stays if the device loses power during the install.
 
 ## Reporting a vulnerability
 

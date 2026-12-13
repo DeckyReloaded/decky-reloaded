@@ -30,7 +30,7 @@ The uninstall window has a switch, off by default:
   plugin names in `decky_reloaded.cleanup` of its `plugin.json` (only a plugin with a backend in Rust): they count in the size, the switch says `It also deletes ~/.config/x.`,
   and they go with the data. MoonDeck, for example, keeps its settings in a folder of its own.
 - Such a file is only taken in `~/.config`, `~/.cache`, `~/.local/share` or `~/.local/state`, at least one folder below, written as
-  `~/…` without `.`, `..`, patterns or empty parts; anything else is left out with a line in the log. Game files and `/etc` are the
+  `~/…` without `.`, `..`, patterns or empty parts, and never in Steam's `~/.local/share/Steam`; anything else is left out with a line in the log. Game files and `/etc` are the
   plugin's own `_uninstall`. The core deletes them with the user's rights (`setpriv … rm -rf --one-file-system`), so a link on the way
   cannot make root delete what the user could not.
 - They are outside the folders that switch between the loaders, so Decky Loader's copy of the same plugin, parked in `~/homebrew-decky`,

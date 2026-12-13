@@ -17,7 +17,7 @@ use crate::requests::Call;
 
 pub const ADDRESS: &str =
     "https://raw.githubusercontent.com/DeckyReloaded/plugin-list/list/blocked.json";
-/// In loader.json: where a plugin was installed from, by its name.
+/// In the trusted settings (`Manager::trusted`): where a plugin was installed from, by its name.
 pub(crate) const ORIGINS: &str = "drl_plugin_origins";
 /// In loader.json: the plugins turned off because of the list, by their name. The user may turn one on again.
 pub(crate) const TURNED_OFF: &str = "drl_blocked_plugins";

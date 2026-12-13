@@ -45,7 +45,7 @@ Cargo.toml, src/     the backend: a binary called `backend`
 | `permissions` | what the plugin uses (`hardware`, `network`, `games`), shown before it is installed |
 | `resources` | what it changes on the device (`tdp`, `fan`, …): a warning when another plugin changes the same |
 | `min_version` | the oldest DeckyReloaded it is made for: older ones show a warning |
-| `cleanup` | its files outside `~/homebrew` (`~/.config/…`, `~/.cache/…`, `~/.local/share/…`, `~/.local/state/…`), deleted with its data |
+| `cleanup` | its files outside `~/homebrew` (`~/.config/…`, `~/.cache/…`, `~/.local/share/…`, `~/.local/state/…`; never Steam's `~/.local/share/Steam`), deleted with its data |
 | `updates` | its own source of updates: a GitHub repository or a list ([source-format.md](../source-format.md)) |
 
 ## The backend

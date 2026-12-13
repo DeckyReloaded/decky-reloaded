@@ -95,6 +95,7 @@ All notable changes to DeckyReloaded, newest first.
 - A plugin's update that wants root needs the install window: the plugin cannot confirm it for itself.
 - Remote CEF debugging and React DevTools say that anyone on the network can take over the device while they are on.
 - Plugins' ZIP files unpack to at most 100,000 files and 4 GiB.
+- A Rust plugin's files to delete with its data are never in Steam's `~/.local/share/Steam`.
 - Default plugin sources are DeckyHub and Decky Extended; Decky Loader's store is on the list, turned off. DeckyReloaded keeps no
   plugin list of its own any more, and drops it from the sources of those who had it.
 - Installing a plugin no longer holds its whole ZIP in memory: a 50 MB plugin used to raise the loader's memory by 52 MB. The

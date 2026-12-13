@@ -143,11 +143,18 @@ pub(crate) fn declared(dir: &Path) -> Result<Declared, String> {
 /// Folders of the user's home a plugin's own files may be deleted in, as root does it (docs/design/install-window.md).
 const CLEANUP_IN: [&str; 4] = [".config", ".cache", ".local/share", ".local/state"];
 
-/// `~/` and one of `CLEANUP_IN`, then at least one more name; no `.`, `..`, patterns or empty parts.
+/// `~/` and one of `CLEANUP_IN`, then at least one more name; no `.`, `..`, patterns or empty parts, and nothing of
+/// Steam's own: its library is in `~/.local/share/Steam`.
 pub(crate) fn cleanup_path(path: &str) -> bool {
     let Some(rest) = path.strip_prefix("~/") else {
         return false;
     };
+    let steam = rest
+        .strip_prefix(".local/share/")
+        .and_then(|r| r.split('/').next());
+    if steam.is_some_and(|name| name.eq_ignore_ascii_case("steam")) {
+        return false;
+    }
     let fine = |part: &str| {
         !["", ".", ".."].contains(&part) && !part.contains(['*', '?', '[', '\\', '\0'])
     };
@@ -348,6 +355,9 @@ mod tests {
             ".config/a",
             "~/.config2/a",
             "~/.local/shared/a",
+            "~/.local/share/Steam",
+            "~/.local/share/Steam/steamapps",
+            "~/.local/share/steam/x",
         ] {
             assert!(!cleanup_path(refused), "{refused}");
         }

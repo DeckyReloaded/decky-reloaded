@@ -90,6 +90,10 @@ fn main() {
 | folders | `decky.DECKY_PLUGIN_SETTINGS_DIR` … | `settings_dir()`, `runtime_dir()`, `log_dir()`, `plugin_dir()`, `user_home()`, `homebrew_dir()` |
 | settings | `SettingsManager` | `Settings::open("name")`: the same file and format, so settings carry over from a Python version; a write never leaves half a file |
 
+The uninstall step also runs when the plugin is updated or goes back to an earlier version, on both loaders: an update
+is an uninstall and an install, as in Decky Loader. The plugin's settings, data and logs stay in those cases, so do not
+delete them in `.on_uninstall`; the loader removes them when the user asks for it.
+
 Only on DeckyReloaded (on Decky Loader they never happen, so plan for that):
 
 - `.on_event`: a game starts or ends (`Event::GameStart(app id)`, `GameStop`), the device goes to sleep or wakes up

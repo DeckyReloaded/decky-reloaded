@@ -2,8 +2,10 @@
 
 Status: stage 2d. Done: the loader's side (reading, checking, running, events, restart; Python plugins back to Decky's
 API), the `drl-plugin` library with its `main.py` shim (`crates/drl-plugin`), the example (`examples/rust-plugin`), the
-build script, the contract test on both loaders, a run on the Legion. Not yet: the Odin (aarch64), a template repository,
-the store's Docker build. For authors: [plugins/rust.md](../plugins/rust.md).
+build script, the contract test on both loaders, runs on the Legion (x86_64) and the Odin (aarch64): install, calls,
+events, restart, `root`, an arm64-only plugin, update and going back with settings, uninstall, a refusal for another CPU
+(measurements: `2026-12-13-legion-2d.md`, `2026-12-13-odin-2d.md`). Not yet: a template repository, the store's Docker
+build. For authors: [plugins/rust.md](../plugins/rust.md).
 
 ## The split
 
@@ -98,7 +100,9 @@ One JSON object per line on the Unix socket the binary serves. The base is Decky
   loader never sends a line the binary's protocol version does not have: the plugin states its version as
   `decky_reloaded.protocol` in `plugin.json` (the template fills it in), so the loader knows it before the start. A plugin
   that needs a newer protocol than the loader has is refused in the install window, as with `min_version`.
-- Stop: SIGTERM (or SIGINT) → unload step, uninstall step when asked, exit 0. The loader kills after 5 s.
+- Stop: SIGTERM (or SIGINT) → unload step, uninstall step when asked, exit 0. The loader kills after 5 s. As in Decky
+  Loader, an update and going back to an earlier version ask for the uninstall step too (seen on the Odin); the
+  plugin's settings, data and logs stay, and `cleanup` runs only on a real uninstall.
 
 ## The library
 

@@ -136,7 +136,8 @@ impl Plugin {
         self
     }
 
-    /// `_uninstall`: after the unload step, when the plugin is being uninstalled.
+    /// `_uninstall`: after the unload step, when the plugin is being uninstalled, and also when it is updated or goes back
+    /// to an earlier version (an update is an uninstall and an install, as in Decky Loader). Keep the user's data here.
     pub fn on_uninstall<F: FnOnce() -> Fut + 'static, Fut: Future<Output = ()> + 'static>(
         mut self,
         f: F,

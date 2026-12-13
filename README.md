@@ -1,39 +1,65 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
-    <img src="docs/images/logo-light.svg" alt="DeckyReloaded" width="96">
-  </picture>
-</p>
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+  <img src="docs/images/logo-light.svg" alt="DeckyReloaded" width="96">
+</picture>
 
 # DeckyReloaded
 
-A plugin loader for the Steam Deck and other SteamOS / Gamescope handhelds. It runs every
-[Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) plugin without changes.
+[![Last commit](https://img.shields.io/github/last-commit/DeckyReloaded/decky-reloaded?label=last%20commit&style=flat-square&logoColor=white&logo=git&color=0969DA)](https://github.com/DeckyReloaded/decky-reloaded/commits/main)
+[![License](https://img.shields.io/badge/license-GPL--2.0-9A6700?style=flat-square&logoColor=white&logo=opensourceinitiative)](LICENSE)<br>
+[![Tested on](https://img.shields.io/badge/tested_on-Legion_Go_2%2C_Odin_3-6E40C9?style=flat-square&logoColor=white&logo=lenovo)](#requirements)
+[![SteamOS](https://img.shields.io/badge/SteamOS-Stable_and_Beta-0E7490?style=flat-square&logoColor=white&logo=steam)](#requirements)
 
-**Independent fork of Decky Loader, not affiliated with SteamDeckHomebrew or Valve.** See [Credits](#credits).
+**A plugin loader for SteamOS handhelds that runs every Decky Loader plugin without changes.** It restarts plugins that
+crash, gets Steam's interface back from a bad plugin, lets you undo an update and shows what a plugin does before you
+install it. Going back to Decky Loader is one command.
 
-> Status: in development, not released yet.
+[Features](#features) · [Requirements](#requirements) · [Installation](#installation) · [Quick start](#quick-start) · [Common problems](#common-problems) · [Documentation](#documentation)
 
-## Goals
+</div>
 
-- **Drop-in replacement:** everything that works on Decky Loader works on DeckyReloaded, plugins included.
-- **Stability:** plugins isolated and restarted after a crash, a safe mode when the Steam UI keeps crashing.
-- **No central store:** you choose where plugins come from (DeckyHub and Decky Extended by default, Decky's store when you turn it on, any
-  other list or GitHub repository); DeckyReloaded keeps no plugin list of its own.
-- **Safety from the loader:** permissions shown before install, checked downloads, a block list.
-- **Handhelds:** SteamOS, Bazzite, CachyOS Handheld and Armada, on x86_64 and ARM64.
+> Status: in development, not released yet. An independent fork of Decky Loader, not affiliated with SteamDeckHomebrew
+> or Valve.
 
-## Supported
+## Features
 
-| | |
+| | What it does |
 |---|---|
-| Systems | SteamOS and Armada (tested on a Legion Go 2 and an AYN Odin 3); Bazzite and CachyOS Handheld (installer tested) |
-| Processors | x86_64 and ARM64 (aarch64) |
-| Steam | Stable and Beta client |
-| Channels | Stable and Beta ([how a beta becomes stable](docs/releases.md)) |
-| Plugins | every Decky Loader plugin; plugins with a backend in Rust ([for plugin authors](docs/for-plugin-authors.md)) |
+| **[Your plugins, unchanged](docs/wiki/FAQ.md)** | Every Decky Loader plugin, its settings and folders work as they are; every release is compared with unchanged Decky Loader on every plugin of the plugin lists |
+| **[Sources and store](docs/wiki/Features.md#where-plugins-come-from)** | DeckyHub and Decky Extended by default, Decky Loader's store when you turn it on, any list or GitHub repository; each plugin shown once |
+| **[Install window](docs/wiki/Features.md#before-you-install)** | Where the file is from, what the plugin uses and changes, who else changes the same, whether it wants root; checked downloads and a block list |
+| **[Crash protection](docs/wiki/Features.md#plugins-that-misbehave)** | Crashed plugins restart; a crash screen names the plugin that broke Steam's interface; safe mode after 3 crashes |
+| **[Updates you can undo](docs/wiki/Features.md#updates)** | Updates only from the same author, from the source with the newest version; **Back to x.y** restores the previous version and its settings |
+| **[Backup and report](docs/wiki/Features.md#settings-and-data)** | Settings and plugins in one file to restore on any device; a problem report that sends nothing |
+| **[Plugins in Rust](docs/plugins/rust.md)** | A backend without Python: less memory, faster start, still runs on Decky Loader |
 
-Not supported: Windows, and desktop Linux without Steam's Game Mode.
+No telemetry. The panel in 24 languages.
+
+## Requirements
+
+| Requirement | Details |
+|---|---|
+| **Device** | A handheld with Steam's Game Mode. Tested on a Lenovo Legion Go 2 (x86_64) and an AYN Odin 3 (ARM64) |
+| **System** | SteamOS, Armada; Bazzite and CachyOS Handheld (installer tested) |
+| **Steam** | Stable or Beta client |
+| **Decky Loader** | Not needed. If installed, it is kept untouched and comes back with one command |
+
+Not checked yet: a Steam Deck itself, and Steam's interface on Bazzite and CachyOS Handheld.
+
+## Compatibility
+
+| | Status |
+|---|---|
+| **SteamOS** (x86_64) | ✅ tested on a Lenovo Legion Go 2 |
+| **Armada** (ARM64) | ✅ tested on an AYN Odin 3 |
+| **Bazzite, CachyOS Handheld** | ⚠️ installer tested, Steam's interface not yet |
+| **Steam client** | ✅ Stable and Beta |
+| **Decky Loader plugins** | ✅ all, compared with Decky Loader 3.3.1 |
+| **Windows, Linux without Game Mode** | ❌ not supported |
+
+More about other systems: [the installer on other systems](docs/design/other-systems.md).
 
 ## Installation
 
@@ -43,78 +69,57 @@ In Desktop Mode, open a terminal (Konsole on SteamOS) and run:
 curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/latest/download/decky-reloaded.sh && bash decky-reloaded.sh install
 ```
 
-If you have no admin password yet, the installer offers to set a temporary one and removes it when it is done.
-`install --beta` installs the newest beta instead.
+Go back to Game Mode: DeckyReloaded is in the Quick Access menu. If you have no admin password yet, the installer offers a
+temporary one and removes it when it is done. On KDE Plasma you can instead open `decky-reloaded-installer.desktop` from
+the latest release.
 
-On KDE Plasma (SteamOS, Bazzite's desktop) you can instead download `decky-reloaded-installer.desktop` from the latest
-release and open it. GNOME's Files does not run downloaded launchers: on GNOME use the command above.
+**Coming from Decky Loader:** your plugins and settings come along, and Decky Loader's folder is kept untouched as
+`~/homebrew-decky`.
 
-Switching from Decky Loader keeps Decky's `~/homebrew` folder untouched as `~/homebrew-decky` and gives
-DeckyReloaded a copy, so your plugins and settings come along.
+### Updating and going back
 
-### Going back to Decky Loader
+- **Update:** Settings → General → **Check for updates**. Choose **Stable** or **Beta** in **Update channel**.
+- **Back to Decky Loader:** `bash decky-reloaded.sh uninstall`. Decky Loader comes back exactly as it was; DeckyReloaded's
+  plugins wait in `~/homebrew-reloaded` for the next time.
+- **A chosen version:** `bash decky-reloaded.sh install --version TAG`. Every release is signed and checked.
 
-```sh
-curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/latest/download/decky-reloaded.sh && bash decky-reloaded.sh uninstall
-```
+## Quick start
 
-Decky Loader comes back exactly as it was before. DeckyReloaded's plugins and settings stay in
-`~/homebrew-reloaded` for the next time; the installer lists the plugins Decky Loader does not have or has in an older
-version.
+1. Open the Quick Access menu and the plug icon: your plugins are there, as on Decky Loader.
+2. Open the **store** (the shop icon at the top) and install a plugin; the install window shows what it does first.
+3. In **Settings → Sources**, turn on Decky Loader's store or add another list if you want more plugins.
 
-When the panel does not start, `bash decky-reloaded.sh report` saves a problem report in `~/homebrew/logs`. With
-`install --version TAG` the installer puts a chosen release in place, also an older one.
+## Common problems
 
-## Help
+| What you see | What to do |
+|---|---|
+| No DeckyReloaded in the Quick Access menu | `bash decky-reloaded.sh status`, then `sudo systemctl restart decky-reloaded` |
+| Steam's interface crashed | The crash screen offers to turn off, uninstall or go back with the plugin it names |
+| All plugins are off | Safe mode: turn them on one by one in Settings → Plugins |
+| A plugin stopped working after an update | Its **…** menu → **Back to x.y** |
 
-- The [wiki](https://github.com/DeckyReloaded/decky-reloaded/wiki): installation, features, FAQ, guides for plugin authors.
-- Something does not work: [When something does not work](docs/troubleshooting.md), then an issue with the problem report.
-- Questions and ideas: [GitHub Discussions](https://github.com/DeckyReloaded/decky-reloaded/discussions).
-- A security problem: [SECURITY.md](SECURITY.md).
-- Making plugins: [for plugin authors](docs/for-plugin-authors.md).
-- How the project is run: [GOVERNANCE.md](GOVERNANCE.md).
+More: [when something does not work](docs/troubleshooting.md). Bugs: an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues)
+with the problem report (Settings → General → **Save report**). Questions:
+[Discussions](https://github.com/DeckyReloaded/decky-reloaded/discussions). Security problems: [SECURITY.md](SECURITY.md).
 
-## Development
+## Documentation
 
-- Plugin contract kept by this loader: [docs/compat/CONTRACT.md](docs/compat/CONTRACT.md).
-- Contract test: `bash tests/compat/run-local.sh --core <drl-core> --compare tests/compat/baseline/decky-374ac9b-user.json`
-  (Linux or WSL, Python 3.14).
-- Installer tests: `python3.14 -W error -m unittest discover -s tests/installer`.
-- Rust core (`crates/`): `cargo fmt --all --check`,
-  `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo deny check`.
+- [Wiki](docs/wiki/Home.md): installation, features, FAQ, going back to Decky Loader
+- [For plugin authors](docs/for-plugin-authors.md) and [plugins in Rust](docs/plugins/rust.md)
+- [Security and the threat model](docs/security.md), [how a beta becomes stable](docs/releases.md)
+- [Architecture](docs/ARCHITECTURE.md), [the plugin contract](docs/compat/CONTRACT.md), [changelog](CHANGELOG.md)
+- [Building and testing](docs/development.md), [how the project is run](GOVERNANCE.md)
 
-## AI disclaimer
+## AI disclosure
 
-This project was built with substantial help from AI coding assistants. Most of the code,
-tests and documentation were written by AI agents (Anthropic's Claude Code) working under my direction:
-I defined what each feature should do, made the design and safety decisions, reviewed the
-results and chose what was released.
+Most of this code was written by AI. What I tested, and what I haven't, is listed under [Compatibility](#compatibility),
+and every release is in the [changelog](CHANGELOG.md). I'm an IT engineer, I know what this code does, and I run it on my
+own hardware. Bugs are on me, not the AI.
 
-The AI was used to:
+## About this project
 
-- port Decky Loader's backend to a Rust core and keep its Python plugin host compatible;
-- build the automated test suites (about 300 tests for the Rust core, the plugin host, the installer and the panel,
-  plus a contract test that compares every result with unchanged Decky Loader);
-- audit the code for bugs, security issues and wasted work, with every finding checked by
-  independent review passes and, where possible, reproduced before it was fixed;
-- check how hundreds of real plugins load and translate the panel, and write this documentation.
-
-Nothing here is untested AI output. I tested DeckyReloaded on a Lenovo Legion Go 2 with SteamOS and an
-AYN Odin 3 with Armada, with my own plugins and those from the plugin lists. Features were
-held back until they behaved correctly on the real devices, and behaving exactly like Decky Loader for every plugin,
-signed releases and a way back to Decky Loader that leaves it untouched were kept as hard requirements.
-
-Even so, DeckyReloaded runs as root and installs and runs plugins written by other people on your device. It is
-provided as is, without warranty (see [License](#license)); use it at your own risk.
-
-## Credits
-
-DeckyReloaded is built on [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) by the SteamDeckHomebrew
-team and its [contributors](https://github.com/SteamDeckHomebrew/decky-loader/graphs/contributors), and on
-[@decky/ui](https://github.com/SteamDeckHomebrew/decky-frontend-lib). The original plugin loader idea comes from
-[marios8543's Steam Deck UI Inject](https://github.com/marios8543/steamdeck-ui-inject). Translations come from the
-Decky Loader translators. Thank you all. Details: [NOTICE](NOTICE).
-
-## License
-
-GPL-2.0, like Decky Loader ([LICENSE](LICENSE)).
+Released under [GPL-2.0](LICENSE), like Decky Loader; other licenses are listed in [NOTICE](NOTICE). Built on
+[Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) by the SteamDeckHomebrew team and its contributors,
+[@decky/ui](https://github.com/SteamDeckHomebrew/decky-frontend-lib), and the idea of
+[marios8543's Steam Deck UI Inject](https://github.com/marios8543/steamdeck-ui-inject). Translations from the Decky Loader
+translators. Thank you all.

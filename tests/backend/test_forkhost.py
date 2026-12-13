@@ -139,7 +139,7 @@ class ForkHost(unittest.TestCase):
         probe = self.call(a, "probe")
         self.assertRegex(probe.pop("drl"), r"^(dev|unknown|\d+\.\d+\.\d+.*)$")  # no "v", unlike DECKY_VERSION
         self.assertEqual(probe.pop("decky"), "v3.3.1", "the Decky whose contract is kept, not DeckyReloaded's version")
-        self.assertEqual(probe.pop("cwd"), str(self.home), "Decky's working folder, ~/homebrew (services when it is there)")
+        self.assertEqual(probe.pop("cwd"), str(self.home / "services"), "Decky's working folder, made when it is missing")
         self.assertEqual(probe, {
             "name": "_", "executable": os.path.basename(sys.executable), "argv": [], "library_path": ["", ""], "channel": None,
             "plugin": "A", "handlers": True, "program": 0, "own_host_module": True, "settings": "SettingsManager"})

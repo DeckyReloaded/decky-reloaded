@@ -92,9 +92,15 @@ ignores an empty one.
 
 Also as in Decky: `multiprocessing` in a plugin works (the host's main module does nothing when it is imported again),
 short names for `decky_loader` modules, `__name__` is `_`, the process title, SIGTERM, then `_unload`, and SIGKILL after 5 s.
-The working folder is `~/homebrew/services` (Decky's service runs there and plugins inherit it), or `~/homebrew` when that
-is missing. `DECKY_VERSION` is `v3.3.1`, the Decky Loader whose contract is kept, not DeckyReloaded's own version
+The working folder is `~/homebrew/services` (Decky's service runs there and plugins inherit it); the host makes it, as
+the user, when it is missing (no Decky Loader was ever installed). Not `~/homebrew` itself: some plugins write a `.json`
+there by a relative path, and Decky's `SettingsManager` moves every `.json` of `~/homebrew` into its settings folder. `DECKY_VERSION` is `v3.3.1`, the Decky Loader whose contract is kept, not DeckyReloaded's own version
 ([detection.md](detection.md)).
+
+A test switch, not an API: with `DRL_TEST_NATIVE=1` in the service's environment, a plugin whose folder holds an
+executable `drl-backend` runs that program instead of its `main.py`, as the plugin's user with the same environment plus
+`DRL_PLUGIN_SOCKET` and `DRL_PLUGIN_API_VERSION`; it serves the same socket protocol. It measures backends written in
+Rust against their Python originals (`scripts/dev/measure-plugin.py`).
 
 Different on purpose: `sys._MEIPASS` and `sys.frozen` do not exist, and the standard library is complete.
 

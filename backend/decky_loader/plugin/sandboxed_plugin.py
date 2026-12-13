@@ -1,5 +1,5 @@
 import sys
-from os import path, environ
+from os import path, environ, execv
 from importlib.util import module_from_spec, spec_from_file_location
 from json import dumps, loads
 from logging import getLogger
@@ -52,6 +52,35 @@ class SandboxedPlugin:
 
         return self.name
 
+    def _become_plugin(self) -> None:
+        """The plugin's user and the environment Decky gives plugins."""
+        setgid(UserType.EFFECTIVE_USER if "root" in self.flags else UserType.HOST_USER)
+        setuid(UserType.EFFECTIVE_USER if "root" in self.flags else UserType.HOST_USER)
+        # export a bunch of environment variables to help plugin developers
+        environ["HOME"] = get_home_path(UserType.EFFECTIVE_USER if "root" in self.flags else UserType.HOST_USER)
+        environ["USER"] = "root" if "root" in self.flags else get_username()
+        environ["DECKY_VERSION"] = helpers.DECKY_COMPAT_VERSION  # not DeckyReloaded's 1.x, which reads as an old Decky
+        environ["DECKY_USER"] = get_username()
+        environ["DECKY_USER_HOME"] = helpers.get_home_path()
+        environ["DECKY_HOME"] = helpers.get_homebrew_path()
+        environ["DECKY_PLUGIN_SETTINGS_DIR"] = path.join(environ["DECKY_HOME"], "settings", self.plugin_directory)
+        environ["DECKY_PLUGIN_RUNTIME_DIR"] = path.join(environ["DECKY_HOME"], "data", self.plugin_directory)
+        environ["DECKY_PLUGIN_LOG_DIR"] = path.join(environ["DECKY_HOME"], "logs", self.plugin_directory)
+        environ["DECKY_PLUGIN_DIR"] = path.join(self.plugin_path, self.plugin_directory)
+        environ["DECKY_PLUGIN_NAME"] = self.name
+        if self.version:
+            environ["DECKY_PLUGIN_VERSION"] = self.version
+        environ["DECKY_PLUGIN_AUTHOR"] = self.author
+
+    def exec_native(self, socket: LocalSocket, binary: str) -> None:
+        """shortcut: a test of backends in Rust (DRL_TEST_NATIVE=1), not an API; the binary takes the place of this
+        process with the same user and environment and serves the same socket protocol (docs/design/python-host.md)."""
+        setproctitle(f"{self.name} ({binary})")
+        self._become_plugin()
+        environ["DRL_PLUGIN_SOCKET"] = socket.socket_addr
+        environ["DRL_PLUGIN_API_VERSION"] = str(self.api_version)
+        execv(binary, [binary])
+
     def initialize(self, socket: LocalSocket):
         self._socket = socket
 
@@ -69,23 +98,7 @@ class SandboxedPlugin:
             if self.passive:
                 return
                 
-            setgid(UserType.EFFECTIVE_USER if "root" in self.flags else UserType.HOST_USER)
-            setuid(UserType.EFFECTIVE_USER if "root" in self.flags else UserType.HOST_USER)
-            # export a bunch of environment variables to help plugin developers
-            environ["HOME"] = get_home_path(UserType.EFFECTIVE_USER if "root" in self.flags else UserType.HOST_USER)
-            environ["USER"] = "root" if "root" in self.flags else get_username()
-            environ["DECKY_VERSION"] = helpers.DECKY_COMPAT_VERSION  # not DeckyReloaded's 1.x, which reads as an old Decky
-            environ["DECKY_USER"] = get_username()
-            environ["DECKY_USER_HOME"] = helpers.get_home_path()
-            environ["DECKY_HOME"] = helpers.get_homebrew_path()
-            environ["DECKY_PLUGIN_SETTINGS_DIR"] = path.join(environ["DECKY_HOME"], "settings", self.plugin_directory)
-            environ["DECKY_PLUGIN_RUNTIME_DIR"] = path.join(environ["DECKY_HOME"], "data", self.plugin_directory)
-            environ["DECKY_PLUGIN_LOG_DIR"] = path.join(environ["DECKY_HOME"], "logs", self.plugin_directory)
-            environ["DECKY_PLUGIN_DIR"] = path.join(self.plugin_path, self.plugin_directory)
-            environ["DECKY_PLUGIN_NAME"] = self.name
-            if self.version:
-                environ["DECKY_PLUGIN_VERSION"] = self.version
-            environ["DECKY_PLUGIN_AUTHOR"] = self.author
+            self._become_plugin()
 
             # append the plugin's `py_modules` to the recognized python paths
             sys.path.append(path.join(environ["DECKY_PLUGIN_DIR"], "py_modules"))

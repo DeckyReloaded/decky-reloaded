@@ -3482,6 +3482,7 @@
     "logs/compat-v0",
     "logs/compat-v1",
     "logs/compat-zip",
+    "services",
     "settings",
     "settings/compat-iife",
     "settings/compat-native",

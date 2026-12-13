@@ -95,6 +95,7 @@ def host_user() -> pwd.struct_passwd:
 def prepare(home: Path, user: pwd.struct_passwd) -> None:
     plugins = home / "plugins"
     shutil.copytree(HERE / "plugins", plugins)
+    (home / "services").mkdir()  # an installed Decky Loader has it: its program lives there, and its service runs there
     for main in plugins.glob("*/main.py"):
         (main.parent / "py_modules").mkdir()
         shutil.copy(HERE / "common" / "compat_probe.py", main.parent / "py_modules")

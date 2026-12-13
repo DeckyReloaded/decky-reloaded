@@ -19,7 +19,8 @@ from typing import Any, NoReturn
 
 from setproctitle import setproctitle
 
-from .helpers import get_csrf_token, get_homebrew_path, get_loader_version, get_system_pythonpaths, user_agent
+from .helpers import (get_csrf_token, get_homebrew_path, get_loader_version, get_system_pythonpaths, mkdir_as_user,
+                      user_agent)
 from .localplatform.localsocket import LocalSocket
 from .plugin.sandboxed_plugin import SandboxedPlugin
 
@@ -41,6 +42,12 @@ class Host:
             pass  # the core is gone: `serve` notices and ends the plugins
 
     def start(self, msg: dict[str, Any]) -> None:
+        services = os.path.join(get_homebrew_path(), "services")
+        if not os.path.isdir(services):  # Decky Loader's installer makes it; a DeckyReloaded without Decky had none
+            try:
+                mkdir_as_user(services)
+            except OSError as e:
+                print(f"cannot make {services}: {e}", file=sys.stderr)
         plugin = SandboxedPlugin(msg["name"], False, msg["flags"], msg["file"], msg["folder"], msg["plugins"], msg["version"],
                                  msg["author"], msg["api_version"])
         plugin_socket = LocalSocket()
@@ -60,13 +67,15 @@ class Host:
             for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGCHLD):
                 signal.signal(signum, signal.SIG_DFL)
             self.core.close()
-            # Decky's service runs in ~/homebrew/services, and plugins inherit it: relative paths stay where they were
-            for place in (os.path.join(get_homebrew_path(), "services"), get_homebrew_path()):
-                try:
-                    os.chdir(place)
-                    break
-                except OSError:
-                    pass
+            # Decky's service runs in ~/homebrew/services, and plugins inherit it: relative paths land where they did
+            # (in ~/homebrew itself Decky's SettingsManager would move a plugin's own .json files away)
+            try:
+                os.chdir(os.path.join(get_homebrew_path(), "services"))
+            except OSError:
+                os.chdir("/")
+            native = os.path.join(plugin.plugin_path, plugin.plugin_directory, "drl-backend")
+            if os.environ.get("DRL_TEST_NATIVE") == "1" and os.access(native, os.X_OK):
+                plugin.exec_native(plugin_socket, native)  # only returns by raising
             plugin.initialize(plugin_socket)
             code = 0
         except SystemExit as e:

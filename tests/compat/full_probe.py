@@ -154,8 +154,9 @@ async def main() -> None:
     home = user_home / "homebrew"
     plugins = home / "plugins"
     plugins.mkdir(parents=True)
+    (home / "services").mkdir()  # where Decky's service runs, and its plugins with it
     if os.geteuid() == 0:
-        for path in (user_home, home, plugins):
+        for path in (user_home, home, plugins, home / "services"):
             os.chown(path, user.pw_uid, user.pw_gid)
     port = free_port()
     env = dict(os.environ, HOME=pwd.getpwuid(os.getuid()).pw_dir, UNPRIVILEGED_PATH=str(home),
@@ -166,7 +167,7 @@ async def main() -> None:
         env["CHOWN_PLUGIN_PATH"] = "0"
     log_path = Path(kept_log)
     with open(log_path, "wb") as log:
-        proc = subprocess.Popen(command, env=env, stdout=log, stderr=subprocess.STDOUT, cwd="/tmp",
+        proc = subprocess.Popen(command, env=env, stdout=log, stderr=subprocess.STDOUT, cwd=home / "services",
                                 start_new_session=True)
         base = f"http://127.0.0.1:{port}"
         try:

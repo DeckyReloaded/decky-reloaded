@@ -141,6 +141,7 @@ All notable changes to DeckyReloaded, newest first.
 - Plugins read `DECKY_VERSION` as `v3.3.1`, the Decky Loader whose plugins DeckyReloaded runs. They read DeckyReloaded's own
   1.x before, which looked like a very old Decky to plugins that check it; DeckyReloaded's version is in `DRL_VERSION`.
 - A plugin's backend starts in `~/homebrew/services`, as on Decky Loader, so files it names without a folder land where they did.
+  DeckyReloaded makes that folder when no Decky Loader was installed before; plugins such as Decky DoT DNS lost their settings there.
 - An update of DeckyReloaded is refused when the release holds another version than its number says. The signature alone
   would let an older signed release pass as a newer one.
 - "Turn all on" and going back to a plugin's previous version leave plugins on the block list off. Turn one on by itself

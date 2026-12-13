@@ -241,6 +241,23 @@ def stop(proc: subprocess.Popen) -> dict:
     return {"exited": True, "under_10s": time.monotonic() - start < 10}
 
 
+def leftovers(home: Path, seconds: float = 5) -> list[str]:
+    """The plugins' programs that outlived the stopped loader, by name; none may. A plugin's process has DECKY_HOME."""
+    mark = f"DECKY_HOME={home}".encode()
+    end = time.monotonic() + seconds
+    while True:
+        found = []
+        for pid in filter(str.isdigit, os.listdir("/proc")):
+            try:
+                if mark in Path(f"/proc/{pid}/environ").read_bytes().split(b"\0"):
+                    found.append(Path(os.readlink(f"/proc/{pid}/exe")).name)
+            except OSError:  # ended meanwhile, or not ours to read
+                pass
+        if not found or time.monotonic() > end:
+            return sorted(found)
+        time.sleep(0.2)
+
+
 def collect_files(home: Path) -> dict:
     tree = sorted(str(p.relative_to(home)) for p in home.rglob("*")
                   if "__pycache__" not in p.parts and p.parts[len(home.parts)] != "plugins"
@@ -317,11 +334,13 @@ async def main_async(args) -> dict:
             raise
         finally:
             result_stop = stop(proc) if proc.poll() is None else {"exited": True, "crashed": proc.returncode}
+            left = leftovers(home)
             try:
                 os.killpg(proc.pid, signal.SIGKILL)  # leftovers of the loader's process group
             except ProcessLookupError:
                 pass
     result["stop"] = result_stop
+    result["leftovers"] = left
     result.update(collect_files(home))
     result["log"] = loader_log_summary(log_path.read_text(errors="replace"))
     result["mode"] = "root" if os.geteuid() == 0 else "user"

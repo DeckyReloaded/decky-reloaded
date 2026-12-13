@@ -95,7 +95,10 @@ stand-in for Decky, with the contract test's binary): an uninstall during a kill
 Proven: `tests/compat/plugins/compat-rust` (a backend built with this library, and this shim) gives the same answers,
 events and steps on unmodified Decky `374ac9b` and on DeckyReloaded in the contract test. Cost on Decky: one Python plugin process more (a simple one took 28 to 29 MiB PSS on
 Decky 3.3.1, Legion, 2026-12-09) next to the binary, so on Decky a Rust plugin costs about what a Python one does. On
-DeckyReloaded the shim costs nothing.
+DeckyReloaded the shim costs nothing. Measured with `scripts/dev/measure-plugin.py` on the template's plugin, Legion Go 2,
+2026-12-13, 3 runs: on Decky 3.3.1 the shim's process 24.4 MiB PSS and the binary 1.1 MiB, start from a reload 2135 ms
+(a Python plugin there: 2135 ms, the reload itself), calls 0.7 ms middle, 0.9 ms at 95 %; on DeckyReloaded the binary
+alone, 1.1 MiB, start 68 ms, calls 0.2 and 0.3 ms.
 
 DeckyReloaded's extras do not exist under the shim. The library says so (`drl_plugin::available()` is false) and every extra has a
 plain fallback (an event simply never comes).

@@ -1,0 +1,19 @@
+{
+  "name": "DRL Diff Fixture",
+  "home": "home",
+  "mounts": {"/sys/class/net": "net"},
+  "programs": {"drl-fake-tool": {"stdout": "tool says hi\n"}},
+  "steps": [
+    {"call": "add", "args": [2, 3]},
+    {"call": "fail"},
+    {"call": "save", "args": ["zażółć", {"list": [1, 2.5, null]}]},
+    {"parallel": [{"call": "add", "args": [1, 1]}, {"call": "add", "args": [2, 2]}]},
+    {"call": "run", "args": ["x y"]},
+    {"call": "read_sys"},
+    {"call": "write_sys", "args": [7]},
+    {"call": "read_sys"},
+    {"call": "shout", "args": ["hej"]},
+    {"lifecycle": "unload"},
+    {"lifecycle": "uninstall"}
+  ]
+}

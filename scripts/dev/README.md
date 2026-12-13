@@ -17,6 +17,9 @@ run in WSL. Python always runs in WSL (Python 3.14 only).
 | `shot.py` | a device with DeckyReloaded, Game Mode | a picture of one Steam page over the debugging port, also of toasts and the Quick Access menu, after JavaScript run in `SharedJSContext`; with DeckyReloaded's Python (`/opt/decky-reloaded/python-*/bin/python3`) |
 | `wiki.py` | anywhere (Python) | the GitHub wiki into a folder (a clone of `decky-reloaded.wiki.git`): pages of its own from `docs/wiki/`, the rest copied from `docs/` with links fixed |
 | `i18n.py` | anywhere (Python) | translations: `todo OUT_DIR` lists per language what is missing or whose English changed; `merge IN_DIR` writes translations back; `frontend/tests/locales.test.ts` checks every language in CI |
+| `measure-plugin.py` | a device, Game Mode, as root (next to `../measure-loader.py`) | one plugin's backend: start, memory per process, idle CPU, calls; on DeckyReloaded and on Decky Loader (a backend in Rust there: drl-plugin's `main.py` and the binary) |
+| `switch-loader.sh` | a test device, as root, next to `dist/decky-reloaded.sh` | `decky`: Decky Loader with its own `~/homebrew`; `drl <folder>`: DeckyReloaded again from the packs in that folder; waits for the port. Restore Magic Black after it |
+| `legacy-updaters.py` | WSL (Python) | would every released version of a plugin take a release ZIP from its own updater: `python3.14 legacy-updaters.py <plugin repo> <ZIP>`, the code of each tag, one process per tag |
 | `blackguard.py` | a device with DeckyReloaded, Game Mode | a black layer on Steam's page while Magic Black cannot cover the OLED screen (tests that restart Steam or the loader); stops after 15 minutes or at `/tmp/drl-blackguard.stop` |
 
 Each of the others ends with `ALL OK` or `FAIL: ...` and a matching exit code.

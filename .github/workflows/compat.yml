@@ -52,14 +52,16 @@ jobs:
         run: |
           rustup target add x86_64-unknown-linux-musl
           cargo build --locked --release -p drl-core -p compat-rust-backend --target x86_64-unknown-linux-musl
-      - name: drl-plugin's main.py under a stand-in for Decky
+      - name: drl-plugin's main.py under a stand-in for Decky, and diff.py
         env:
           DRL_REQUIRE_RUST_BACKEND: "1"
           MODE: ${{ matrix.mode }}
         run: |
           py="$RUNNER_TEMP/venv/bin/python"
+          # diff.py binds its stand-ins in a user namespace, which Ubuntu's AppArmor refuses by default
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           if [ "$MODE" = root ]; then sudo -E "$py" -W error -m unittest tests/compat/test_shim.py -v
-          else "$py" -W error -m unittest tests/compat/test_shim.py -v; fi
+          else "$py" -W error -m unittest tests/compat/test_shim.py tests/compat/test_diff.py -v; fi
       - name: Run against the baseline
         env:
           MODE: ${{ matrix.mode }}
@@ -77,6 +79,13 @@ jobs:
           else
             "$py" -I tests/compat/run.py "${args[@]}" --compare tests/compat/baseline/decky-374ac9b-user.json
           fi
+      - name: The Rust plugin on Decky as released
+        if: matrix.mode == 'user'
+        run: |
+          py="$RUNNER_TEMP/venv/bin/python"
+          released=$("$py" -I tests/compat/released_decky.py fetch)
+          "$py" -I tests/compat/run.py --out "$RUNNER_TEMP/released.json" -- "$released"
+          "$py" -I tests/compat/released_decky.py check "$RUNNER_TEMP/released.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -1,9 +1,12 @@
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from run import without_decky_faults  # noqa: E402
+from run import leftovers, without_decky_faults  # noqa: E402
 
 LOAD = {"args": ["Zip", "1.1.0"], "event": "loader/import_plugin"}
 DONE = {"args": ["Zip"], "event": "loader/plugin_download_finish"}
@@ -31,3 +34,18 @@ class DeckyFaults(unittest.TestCase):
         self.assertNotEqual(*without_decky_faults(decky, result([LOAD], {"a": ["main"]}, 2)))
         # Decky killed a plugin, but DeckyReloaded started another one twice
         self.assertNotEqual(*without_decky_faults(decky, result([LOAD], {"a": ["main", "main", "unload"]}, 0)))
+
+
+@unittest.skipUnless(sys.platform == "linux", "Linux only")
+class Leftovers(unittest.TestCase):
+    def test_a_plugin_program_that_outlived_the_loader_is_named(self):
+        home = Path(tempfile.mkdtemp(prefix="drl-left-"))
+        child = subprocess.Popen(["sleep", "30"], env={**os.environ, "DECKY_HOME": str(home)})
+        other = subprocess.Popen(["sleep", "30"], env={**os.environ, "DECKY_HOME": f"{home}-other"})
+        try:
+            self.assertEqual(leftovers(home, seconds=0.3), ["sleep"])
+        finally:
+            for p in (child, other):
+                p.kill()
+                p.wait()
+        self.assertEqual(leftovers(home, seconds=0.3), [])

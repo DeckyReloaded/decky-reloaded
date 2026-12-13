@@ -3,7 +3,11 @@ the environment its PyInstaller bundle sets), compared with the baseline of Deck
 The rest differs on purpose: the baseline is Decky's main@374ac9b, newer than the release.
 
     python released_decky.py fetch                      the release's PluginLoader, checked; prints its path
-    python released_decky.py check <result.json>        run.py's result on it against the user baseline
+    python released_decky.py check <result.json> [<loader.log>]   run.py's result on it against the user baseline
+
+In this test (not on a device: checked on the Legion) the released PluginLoader sometimes starts a second copy of itself
+when it restarts steamwebhelper; that copy loads every plugin, cannot take the port and stops them again. Given the
+loader's log, the check leaves out the steps of that copy: one `main`, `unload` pair before the real ones per extra start.
 """
 
 import hashlib
@@ -41,8 +45,20 @@ def rust_part(result: dict) -> dict:
     }  # its lifecycle shows it stopped in time; Decky's own kills of Python plugins (#975) are not its business
 
 
-def check(result_file: Path) -> int:
+def extra_starts(log: str) -> int:
+    """How many copies of the loader started besides the real one and gave up for want of the port."""
+    starts = log.count("Starting Decky version")
+    return starts - 1 if starts > 1 and "address already in use" in log else 0
+
+
+def check(result_file: Path, loader_log: Path | None = None) -> int:
     expected, got = rust_part(json.loads(BASELINE.read_text())), rust_part(json.loads(result_file.read_text()))
+    extra = extra_starts(loader_log.read_text(errors="replace")) if loader_log else 0
+    steps = got["lifecycle"] or []
+    for _ in range(extra):
+        if steps[:2] == ["main", "unload"] and steps[2:3] == ["main"]:
+            steps = steps[2:]
+    got["lifecycle"] = steps or got["lifecycle"]
     diff = [k for k in expected if expected[k] != got[k]]
     if diff:
         for k in diff:
@@ -56,7 +72,7 @@ def check(result_file: Path) -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["fetch"]:
         print(fetch())
-    elif sys.argv[1:2] == ["check"] and len(sys.argv) == 3:
-        sys.exit(check(Path(sys.argv[2])))
+    elif sys.argv[1:2] == ["check"] and len(sys.argv) in (3, 4):
+        sys.exit(check(Path(sys.argv[2]), Path(sys.argv[3]) if len(sys.argv) == 4 else None))
     else:
         sys.exit(__doc__)

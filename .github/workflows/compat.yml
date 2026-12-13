@@ -84,8 +84,12 @@ jobs:
         run: |
           py="$RUNNER_TEMP/venv/bin/python"
           released=$("$py" -I tests/compat/released_decky.py fetch)
-          "$py" -I tests/compat/run.py --out "$RUNNER_TEMP/released.json" -- "$released"
-          "$py" -I tests/compat/released_decky.py check "$RUNNER_TEMP/released.json"
+          "$py" -I tests/compat/run.py --keep --out "$RUNNER_TEMP/released.json" -- "$released" 2> >(tee "$RUNNER_TEMP/released.err" >&2)
+          kept=$(sed -n 's/^kept //p' "$RUNNER_TEMP/released.err" | tail -1)
+          cp "$kept/loader.log" "$RUNNER_TEMP/released-loader.log"
+          "$py" -I tests/compat/released_decky.py check "$RUNNER_TEMP/released.json" "$RUNNER_TEMP/released-loader.log" || {
+            grep -nE "Compat Rust|compat-rust|import plugins|Hot reload|Installing|Installed|uninstall|Loaded" \
+              "$RUNNER_TEMP/released-loader.log" | head -80; exit 1; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -93,4 +97,6 @@ jobs:
           path: |
             ${{ runner.temp }}/result-${{ matrix.mode }}.json
             ${{ runner.temp }}/decky-374ac9b-root.json
+            ${{ runner.temp }}/released.json
+            ${{ runner.temp }}/released-loader.log
           if-no-files-found: ignore

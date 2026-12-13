@@ -43,7 +43,21 @@ def _program():
     path = backends.get(platform.machine())
     if path is None:
         raise RuntimeError(f"this plugin has no backend for {platform.machine()}")
-    return os.path.join(HERE, path)
+    path = os.path.join(HERE, path)
+    if not os.access(path, os.X_OK):  # a loader that did not set the plugin's modes
+        os.chmod(path, os.stat(path).st_mode | 0o100)
+    return path
+
+
+def _decky_plugin():
+    # Decky's SandboxedPlugin, which decky.emit closes over: it knows whether the stop is an uninstall
+    for cell in getattr(getattr(decky, "emit", None), "__closure__", None) or ():
+        try:
+            if hasattr(cell.cell_contents, "uninstalling"):
+                return cell.cell_contents
+        except ValueError:  # an empty cell
+            continue
+    return None
 
 
 class Plugin:
@@ -75,9 +89,10 @@ class Plugin:
     async def _main(self):
         program = _program()
         while True:
-            # shortcut: runs the packed file; when Decky writes an update over a running plugin's folder
-            # (decky-loader#993), Linux refuses to replace it. Run a copy from DECKY_PLUGIN_RUNTIME_DIR if that shows.
-            process = await asyncio.create_subprocess_exec(program, env={**os.environ, "DRL_PLUGIN_SOCKET": self._socket})
+            env = {**os.environ, "DRL_PLUGIN_SOCKET": self._socket}
+            if getattr(decky, "DECKY_PLUGIN_LOG", None):
+                env["DRL_PLUGIN_LOG"] = decky.DECKY_PLUGIN_LOG  # one log for both
+            process = await asyncio.create_subprocess_exec(program, env=env)
             reader = await self._connect(process)
             if reader is not None:
                 await self._relay(reader)
@@ -124,7 +139,11 @@ class Plugin:
                 decky.logger.error(f"the backend's {step} step: {e}")
 
     async def _unload(self):
-        # the program ends when this process does and the connection closes, after _uninstall if that comes
+        # the program ends when this process does and the connection closes, after _uninstall if that comes. It
+        # learns of an uninstall first, so it still runs that step if Decky kills this process during the unload step.
+        plugin = _decky_plugin()
+        if self._ready.is_set() and plugin is not None and plugin.uninstalling:
+            self._writer.write(b'{"uninstall": true}\n')
         await self._lifecycle("unload")
 
     async def _uninstall(self):

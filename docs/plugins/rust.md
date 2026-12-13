@@ -95,6 +95,11 @@ The uninstall step also runs when the plugin is updated or goes back to an earli
 is an uninstall and an install, as in Decky Loader. The plugin's settings, data and logs stay in those cases, so do not
 delete them in `.on_uninstall`; the loader removes them when the user asks for it.
 
+The unload and uninstall steps together must fit in 5 s: both loaders kill the plugin after that. Under Decky Loader a
+step that has begun still ends if Decky kills `main.py` first, within 10 s. One backend of a plugin runs at a time: a
+new one (an update, a reload) waits until the one before it has ended, so its steps never overlap. Read files from the
+plugin's own folder at the start, not in `.on_unload` or `.on_uninstall`: an update may already have removed them.
+
 Only on DeckyReloaded (on Decky Loader they never happen, so plan for that):
 
 - `.on_event`: a game starts or ends (`Event::GameStart(app id)`, `GameStop`), the device goes to sleep or wakes up

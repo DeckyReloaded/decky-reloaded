@@ -11,6 +11,7 @@ categories = ["api-bindings", "games"]
 # the only crate on crates.io; published on the day of DeckyReloaded 1.0.0
 
 [dependencies]
+libc = { version = "0.2", default-features = false }
 serde = "1"
 serde_json = { version = "1", features = ["preserve_order"] }
 tokio = { version = "1", default-features = false, features = ["rt", "macros", "net", "io-util", "sync", "signal", "time"] }

@@ -65,17 +65,32 @@ ending the programs it leaves, telling the core when it ended.
 Decky ignores the `decky_reloaded` block and imports `main.py`. The shim:
 
 - starts the binary for `platform.machine()` with the environment Decky gave it (Decky sets `DECKY_*` in the plugin's process,
-  so the child inherits them, `root` included);
+  so the child inherits them, `root` included), plus `DRL_PLUGIN_LOG`: the log `decky.py` opened for this start, so one
+  start writes one log file (`DECKY_PLUGIN_LOG` is not in the environment). It sets the binary's execute bit when a
+  loader left it off;
 - relays calls (`Plugin.__getattr__` for every name not starting with `_`) and events (`decky.emit`);
-- on `_unload` and `_uninstall`: sends `{"lifecycle": "unload"}` or `"uninstall"` and waits for the step, up to 4 s (Decky
-  kills after 5). The program ends when the shim's process does: its connection closes;
+- on `_unload`: when Decky's `SandboxedPlugin.uninstalling` is set (found through the `decky.emit` closure), first sends
+  `{"uninstall": true}`, so the binary runs the uninstall step even if Decky kills the shim during the unload step. Then,
+  on `_unload` and `_uninstall`: sends `{"lifecycle": "unload"}` or `"uninstall"` and waits for the step, up to 4 s (Decky
+  kills after 5). The program ends when the shim's process does: its connection closes. A step it began still ends then,
+  and the uninstall step runs if it was asked for, all within 10 s of the close (`FINISH` in the library);
 - starts the program again when it exits with 75 (`restart()`), as DeckyReloaded does; any other exit is logged and later
   calls fail;
 - patches Decky's socket reader to wait at EOF instead of spinning (SteamDeckHomebrew/decky-loader#975, open), else
   `_unload` and `_uninstall` never run before Decky's SIGKILL;
-- runs the packed program itself. Not checked yet: whether Decky ever writes a new version over the folder of a running
-  plugin (a local ZIP whose name differs from the plugin's, decky-loader#993); Linux refuses to overwrite a running
-  executable, so then the shim would run a copy from `DECKY_PLUGIN_RUNTIME_DIR`.
+- runs the packed program itself. Decky 3.3.1 installs an update by uninstalling the old version and removing its
+  folder before it unpacks the new one (`browser.py`, `374ac9b`), so the new binary is a new file and Linux has no running
+  executable to refuse. Only a ZIP whose plugin name differs from the running one's, in the same folder, unpacks over a
+  running binary: Decky stops nothing then, fails with "Text file busy" and leaves the folder half replaced (seen on the
+  Legion, 2026-12-13; decky-loader#993). A plugin keeps its name across versions, so this is not worked around.
+
+**One backend at a time.** A binary that outlives the shim (killed by Decky during a step, or `KillMode=process` after the
+loader was killed) can still be restoring hardware when the next version or a reload starts. So each backend takes a
+lock after it binds its socket and before its migration step: `/run/drl-plugin/<name>.lock` when it runs as root (a
+folder only root writes; the runtime folder belongs to the user), else `.drl-backend.lock` in `DECKY_PLUGIN_RUNTIME_DIR`.
+A new backend waits for it as long as it takes, never going on without it; calls wait in the socket's queue meanwhile.
+The old one holds it until it exits, at most 10 s after the close. Tested in `tests/compat/test_shim.py` (the shim under a
+stand-in for Decky, with the contract test's binary): an uninstall during a killed unload step, the second backend, the log.
 
 Proven: `tests/compat/plugins/compat-rust` (a backend built with this library, and this shim) gives the same answers,
 events and steps on unmodified Decky `374ac9b` and on DeckyReloaded in the contract test. Cost on Decky: one Python plugin process more (a simple one took 28 to 29 MiB PSS on
@@ -103,7 +118,8 @@ One JSON object per line on the Unix socket the binary serves. The base is Decky
   loader never sends a line the binary's protocol version does not have: the plugin states its version as
   `decky_reloaded.protocol` in `plugin.json` (the template fills it in), so the loader knows it before the start. A plugin
   that needs a newer protocol than the loader has is refused in the install window, as with `min_version`.
-- Stop: SIGTERM (or SIGINT) → unload step, uninstall step when asked, exit 0. The loader kills after 5 s. As in Decky
+- Stop: SIGTERM (or SIGINT) → unload step, uninstall step when asked, exit 0. The loader kills after 5 s, so a plugin's
+  steps must fit in 5 s on both loaders; the 10 s limit only bounds a binary that outlives the shim. As in Decky
   Loader, an update and going back to an earlier version ask for the uninstall step too (seen on the Odin); the
   plugin's settings, data and logs stay, and `cleanup` runs only on a real uninstall.
 

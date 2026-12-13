@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 drl-plugin = { path = "../../../crates/drl-plugin" }
+tokio = { version = "1", default-features = false, features = ["time"] }
 
 [lints]
 workspace = true

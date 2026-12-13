@@ -3527,6 +3527,7 @@
     "data/compat-passive",
     "data/compat-root",
     "data/compat-rust",
+    "data/compat-rust/.drl-backend.lock",
     "data/compat-v0",
     "logs",
     "logs/compat-iife",

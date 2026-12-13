@@ -52,6 +52,14 @@ jobs:
         run: |
           rustup target add x86_64-unknown-linux-musl
           cargo build --locked --release -p drl-core -p compat-rust-backend --target x86_64-unknown-linux-musl
+      - name: drl-plugin's main.py under a stand-in for Decky
+        env:
+          DRL_REQUIRE_RUST_BACKEND: "1"
+          MODE: ${{ matrix.mode }}
+        run: |
+          py="$RUNNER_TEMP/venv/bin/python"
+          if [ "$MODE" = root ]; then sudo -E "$py" -W error -m unittest tests/compat/test_shim.py -v
+          else "$py" -W error -m unittest tests/compat/test_shim.py -v; fi
       - name: Run against the baseline
         env:
           MODE: ${{ matrix.mode }}

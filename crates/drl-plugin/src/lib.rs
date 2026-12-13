@@ -26,7 +26,10 @@
 //! - in `{"drl_event", "args"}` (DeckyReloaded only): [`Event`], `{}` back once handled;
 //! - in `{"lifecycle": "unload" | "uninstall", "id"?}` (the shim only): that step, then a reply to `id`, or `{}`;
 //! - SIGTERM or SIGINT: the unload step, the uninstall step when asked, exit 0. Under the shim the program also ends when
-//!   the shim's connection closes.
+//!   the shim's connection closes; a step it started still ends then, within 10 s.
+//!
+//! One backend of a plugin runs at a time: a new one waits for the lock of the one before (`/run/drl-plugin/<name>.lock`
+//! as root, else in the runtime folder) before its migration step. With `DRL_PLUGIN_LOG` (the shim) it logs to that file.
 
 #![warn(missing_docs)]
 #![cfg_attr(not(unix), allow(dead_code))] // nothing serves the socket there
@@ -50,8 +53,9 @@ pub const RESTART_CODE: i32 = 75;
 
 type Boxed<T> = Pin<Box<dyn Future<Output = T>>>;
 type Handler = Rc<dyn Fn(Vec<Value>) -> Boxed<Result<Value, String>>>;
-type Step = Rc<RefCell<Option<Box<dyn FnOnce() -> Boxed<()>>>>>;
+type Step = Rc<StepCell>;
 type EventHandler = Rc<dyn Fn(Event) -> Boxed<()>>;
+type StepFn = Box<dyn FnOnce() -> Boxed<()>>;
 
 /// One of DeckyReloaded's own events. Decky Loader sends none.
 #[derive(Clone, Debug, PartialEq)]
@@ -78,22 +82,34 @@ pub struct Plugin {
     events: Option<EventHandler>,
 }
 
+/// A step of the plugin's life and whether it ran.
+#[derive(Default)]
+struct StepCell {
+    f: RefCell<Option<StepFn>>,
+    done: tokio::sync::OnceCell<()>,
+}
+
 fn step<F, Fut>(f: F) -> Step
 where
     F: FnOnce() -> Fut + 'static,
     Fut: Future<Output = ()> + 'static,
 {
-    Rc::new(RefCell::new(Some(Box::new(move || {
-        Box::pin(f()) as Boxed<()>
-    }))))
+    Rc::new(StepCell {
+        f: RefCell::new(Some(Box::new(move || Box::pin(f()) as Boxed<()>))),
+        done: tokio::sync::OnceCell::new(),
+    })
 }
 
-/// Runs a step once; later calls do nothing.
+/// Runs a step once. A call while it runs waits for its end; later calls do nothing.
 async fn once(step: &Step) {
-    let f = step.borrow_mut().take();
-    if let Some(f) = f {
-        f().await;
-    }
+    step.done
+        .get_or_init(|| async {
+            let f = step.f.borrow_mut().take();
+            if let Some(f) = f {
+                f().await;
+            }
+        })
+        .await;
 }
 
 impl Plugin {
@@ -229,7 +245,13 @@ impl Plugin {
         if let Some(step) = data.get("lifecycle").and_then(Value::as_str) {
             match step {
                 "unload" => once(&self.unload).await,
-                "uninstall" => once(&self.uninstall).await,
+                "uninstall" => {
+                    // a stop while it runs waits for its end
+                    state.uninstalling.set(true);
+                    // never beside the unload step: the shim stops waiting for that after 4 s, it may still run
+                    once(&self.unload).await;
+                    once(&self.uninstall).await;
+                }
                 _ => {}
             }
             // with an id the answer is a reply the shim waits for
@@ -285,6 +307,8 @@ async fn serve(plugin: Plugin) -> i32 {
         error!("cannot wait for the loader's signals");
         return 1;
     };
+    // calls wait in the socket's queue meanwhile
+    let _instance = single_instance().await;
     once(&plugin.migration).await;
     let main = plugin.main.clone();
     tokio::task::spawn_local(async move { once(&main).await });
@@ -333,12 +357,111 @@ async fn serve(plugin: Plugin) -> i32 {
             _ = gone.recv() => break,
         }
     }
-    once(&plugin.unload).await;
-    if state.uninstalling.get() {
-        once(&plugin.uninstall).await;
+    // steps the shim started finish after it is gone (Decky kills it 5 s after asking), but not for ever
+    let finish = async {
+        once(&plugin.unload).await;
+        if state.uninstalling.get() {
+            once(&plugin.uninstall).await;
+        }
+    };
+    if tokio::time::timeout(FINISH, finish).await.is_err() {
+        error!("the unload and uninstall steps did not end within {FINISH:?}");
     }
     let _ = std::fs::remove_file(&path);
     0
+}
+
+/// How long the unload and uninstall steps may take after the loader stopped the plugin.
+const FINISH: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// The lock that keeps one backend of a plugin at a time: a new one (an update, a reload, after Decky killed the shim)
+/// waits until the old one ended its steps. It never goes on without the lock while another backend holds it.
+#[cfg(unix)]
+fn lock_path() -> io::Result<Option<PathBuf>> {
+    use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _};
+    let name: String = std::env::var("DECKY_PLUGIN_NAME")
+        .unwrap_or_default()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if name.is_empty() {
+        return Ok(None); // not under a loader: the plugin's own tests
+    }
+    if std::fs::metadata("/proc/self")?.uid() != 0 {
+        let dir = runtime_dir();
+        return Ok((!dir.as_os_str().is_empty()).then(|| dir.join(".drl-backend.lock")));
+    }
+    // a root backend trusts no folder the user can write to, so not the runtime folder
+    let dir = Path::new("/run/drl-plugin");
+    match std::fs::DirBuilder::new().mode(0o700).create(dir) {
+        Err(e) if e.kind() != io::ErrorKind::AlreadyExists => return Err(e),
+        _ => {}
+    }
+    let meta = std::fs::symlink_metadata(dir)?;
+    if !meta.is_dir() || meta.uid() != 0 || meta.mode() & 0o022 != 0 {
+        return Err(io::Error::other(format!(
+            "{dir:?} is not root's own folder"
+        )));
+    }
+    Ok(Some(dir.join(format!("{name}.lock"))))
+}
+
+#[cfg(unix)]
+async fn single_instance() -> Option<std::fs::File> {
+    match lock_path() {
+        Ok(path) => wait_for_lock(&path?).await,
+        Err(e) => {
+            error!("no lock against a second backend: {e}");
+            None
+        }
+    }
+}
+
+#[cfg(unix)]
+async fn wait_for_lock(path: &Path) -> Option<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt as _;
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(path);
+    let file = match file {
+        Ok(file) => file,
+        Err(e) => {
+            error!("no lock against a second backend, {path:?}: {e}");
+            return None;
+        }
+    };
+    let mut tries = 0u32;
+    loop {
+        match file.try_lock() {
+            Ok(()) => {
+                if tries > 0 {
+                    info!("the earlier backend ended; starting");
+                }
+                return Some(file);
+            }
+            Err(std::fs::TryLockError::WouldBlock) => {
+                if tries.is_multiple_of(50) {
+                    warn!("waiting for the earlier backend of this plugin to end");
+                }
+                tries += 1;
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+            Err(std::fs::TryLockError::Error(e)) => {
+                error!("no lock against a second backend, {path:?}: {e}");
+                return None;
+            }
+        }
+    }
 }
 
 // ---- events for the panel ----
@@ -488,6 +611,10 @@ static LOG: OnceLock<Mutex<Option<std::fs::File>>> = OnceLock::new();
 
 fn log_file() -> &'static Mutex<Option<std::fs::File>> {
     LOG.get_or_init(|| {
+        // under Decky Loader the shim passes the log decky.py opened for this start: one file, not two
+        if let Some(path) = std::env::var_os("DRL_PLUGIN_LOG") {
+            return Mutex::new(append(Path::new(&path)).ok());
+        }
         let dir = log_dir();
         if dir.as_os_str().is_empty() || std::fs::create_dir_all(&dir).is_err() {
             return Mutex::new(None);
@@ -506,12 +633,17 @@ fn log_file() -> &'static Mutex<Option<std::fs::File>> {
         }
         let (y, mo, d, h, mi, s, _) = local_now();
         let name = format!("{y}-{mo:02}-{d:02} {h:02}.{mi:02}.{s:02}.log");
-        let file = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(dir.join(name));
-        Mutex::new(file.ok())
+        Mutex::new(append(&dir.join(name)).ok())
     })
+}
+
+/// Opens a log to add to; never through a link, as a root backend writes in the user's folder.
+fn append(path: &Path) -> io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).append(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, libc::O_NOFOLLOW);
+    options.open(path)
 }
 
 /// Seconds east of UTC, from `date +%z` once.
@@ -692,6 +824,116 @@ mod tests {
             111,
             "the event once, unload once, uninstall once"
         );
+    }
+
+    fn block_on<F: Future>(f: F) -> F::Output {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        tokio::task::LocalSet::new().block_on(&runtime, f)
+    }
+
+    #[test]
+    fn a_stop_waits_for_the_step_the_shim_started() {
+        let ran = Rc::new(Cell::new(0));
+        let (unloads, uninstalls) = (ran.clone(), ran.clone());
+        let plugin = Plugin::new()
+            .on_unload(move || async move {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                unloads.set(unloads.get() + 1);
+            })
+            .on_uninstall(move || async move { uninstalls.set(uninstalls.get() + 10) });
+        let state = Rc::new(State::default());
+        block_on(async {
+            let (p, st) = (plugin.clone(), state.clone());
+            // the shim asks for the unload step, then is gone while it runs
+            tokio::task::spawn_local(async move {
+                p.message(r#"{"lifecycle": "unload", "id": "1"}"#, &st)
+                    .await
+            });
+            tokio::task::yield_now().await;
+            once(&plugin.unload).await;
+            assert_eq!(ran.get(), 1, "the stop waited for the unload step's end");
+            let (p, st) = (plugin.clone(), state.clone());
+            tokio::task::spawn_local(async move {
+                p.message(r#"{"lifecycle": "uninstall", "id": "2"}"#, &st)
+                    .await
+            });
+            tokio::task::yield_now().await;
+            assert!(
+                state.uninstalling.get(),
+                "an uninstall the shim began counts"
+            );
+            once(&plugin.uninstall).await;
+            once(&plugin.unload).await;
+        });
+        assert_eq!(ran.get(), 11, "each step once");
+    }
+
+    #[test]
+    fn the_uninstall_step_waits_for_the_unload_step() {
+        let order = Rc::new(RefCell::new(vec![]));
+        let (unloads, uninstalls) = (order.clone(), order.clone());
+        let plugin = Plugin::new()
+            .on_unload(move || async move {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                unloads.borrow_mut().push("unload");
+            })
+            .on_uninstall(move || async move { uninstalls.borrow_mut().push("uninstall") });
+        let state = Rc::new(State::default());
+        block_on(async {
+            let (p, st) = (plugin.clone(), state.clone());
+            tokio::task::spawn_local(async move {
+                p.message(r#"{"lifecycle": "unload", "id": "1"}"#, &st)
+                    .await
+            });
+            tokio::task::yield_now().await;
+            // the shim gave up waiting for the unload step and asks for the uninstall step
+            plugin
+                .message(r#"{"lifecycle": "uninstall", "id": "2"}"#, &state)
+                .await;
+        });
+        assert_eq!(*order.borrow(), ["unload", "uninstall"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_second_backend_waits_for_the_first() {
+        let dir = std::env::temp_dir().join(format!("drl-plugin-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("p.lock");
+        block_on(async {
+            let first = wait_for_lock(&path)
+                .await
+                .expect("the first takes the lock");
+            let path2 = path.clone();
+            let second = tokio::task::spawn_local(async move { wait_for_lock(&path2).await });
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            assert!(
+                !second.is_finished(),
+                "never goes on while the first holds it"
+            );
+            drop(first);
+            let second = tokio::time::timeout(std::time::Duration::from_secs(2), second).await;
+            assert!(
+                second.unwrap().unwrap().is_some(),
+                "goes on once the first ended"
+            );
+        });
+        std::os::unix::fs::symlink(dir.join("elsewhere"), dir.join("link.lock")).unwrap();
+        assert!(
+            block_on(wait_for_lock(&dir.join("link.lock"))).is_none(),
+            "not through a link"
+        );
+        std::os::unix::fs::symlink(dir.join("elsewhere.log"), dir.join("link.log")).unwrap();
+        assert!(
+            append(&dir.join("link.log")).is_err(),
+            "a log not through a link"
+        );
+        assert!(!dir.join("elsewhere.log").exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

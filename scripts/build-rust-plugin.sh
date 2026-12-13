@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a plugin with a backend in Rust for both processors and packs it as Decky's store does (docs/plugins/rust.md):
+# Builds a plugin with a backend in Rust for both processors and packs the ZIP both loaders install (docs/plugins/rust.md):
 #
 #   scripts/build-rust-plugin.sh <plugin folder> [out folder]
 #

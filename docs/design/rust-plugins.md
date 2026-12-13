@@ -5,15 +5,17 @@ API), the `drl-plugin` library with its `main.py` shim (`crates/drl-plugin`), th
 build script, the contract test on both loaders, runs on the Legion (x86_64) and the Odin (aarch64): install, calls,
 events, restart, `root`, an arm64-only plugin, update and going back with settings, uninstall, the refusals for another CPU and for a newer protocol, suspend and resume
 (both reach the binary and the panel; suspend waits 0.4 s for the plugin on the Odin) (measurements: `2026-12-13-legion-2d.md`, `2026-12-13-odin-2d.md`). The template repository
-(`DeckyReloaded/rust-plugin-template`) builds from scratch and its plugin works on the Legion. Not yet: the store's
-Docker build, the template's plugin on Decky Loader and on an `aarch64` device. For authors: [plugins/rust.md](../plugins/rust.md).
+(`DeckyReloaded/rust-plugin-template`) builds from scratch and its plugin works on the Legion. Not yet: the template's
+plugin on Decky Loader and on an `aarch64` device. For authors: [plugins/rust.md](../plugins/rust.md).
 
 ## The split
 
 - **Python plugins get Decky Loader's API, nothing more.** DeckyReloaded follows what Decky defines there. The
   DeckyReloaded-only extras that Python plugins had (events `_drl_*` and `drl/…`, the whole `decky_reloaded` block in
   `plugin.json`: `permissions`, `updates`, `resources`, `min_version`, `cleanup`, `arch`; `DRL_VERSION`, `DRL_FEATURES`,
-  `window.DeckyReloaded`) are withdrawn. A Python plugin's `decky_reloaded` block is ignored.
+  `window.DeckyReloaded`) are withdrawn. Of a Python plugin's `decky_reloaded` block only `updates` counts: its own
+  source of updates, so that DeckyReloaded finds and installs its updates and the author needs no updater of their own
+  ([plugin-updates.md](plugin-updates.md)); Decky Loader ignores the field.
 - **Plugins with a backend in Rust get DeckyReloaded's own API:** Decky's minimum, plus what is useful and distinctive.
 - The panel of every plugin stays JavaScript (Steam runs nothing else) and keeps using `@decky/api` as it is:
   `callable(name)` and `addEventListener(event, …)`. DeckyReloaded's extras reach the panel through the plugin's own
@@ -132,7 +134,7 @@ anything for Python.
 | `cleanup`: files outside `~/homebrew` removed on uninstall | | a line in the install window | exists; root-side bounds already reviewed |
 | `arch` | which CPUs it supports | a refusal in the install window | exists |
 | `permissions`: declared, shown before install | | a list in the install window | exists; enforcing them is stage 3 |
-| `updates`: the plugin's own update source | | updates without the store | exists |
+| `updates`: the plugin's own update source | | updates without the store | exists; Python plugins too |
 | Restart the backend alone, from the plugin | exit code 75; `drl_plugin::restart()` | none | done |
 
 Not candidates: anything a Python plugin would need; anything the loader can do without the author (those stay for
@@ -140,15 +142,12 @@ every plugin).
 
 ## Tools for authors
 
-- `examples/rust-plugin`: what a plugin starts from. A template repository of its own (crate + panel from Decky's template +
-  shim + CI) comes when the repositories are public.
+- `examples/rust-plugin`: the smallest plugin, for this repository's tests. New plugins start from the template repository
+  `DeckyReloaded/rust-plugin-template` (crate + panel from Decky's template + shim + build script + CI).
 - `scripts/build-rust-plugin.sh` builds `x86_64` and `aarch64` musl with `rust-lld`, no C compiler, and the ZIP in the
-  store's layout (about 1 MB a program).
-- Decky's store builds plugins itself (`decky-plugin-database` CI, Decky CLI 0.0.7 on an x86_64 runner): `backend/Dockerfile`
-  runs and whatever it writes to `/backend/out` becomes `bin/` in the ZIP, mode 755. No `--platform`, no CPU field in the
-  store. Since our build needs no C compiler, the template's Dockerfile builds both CPUs in that one run and the shim picks
-  one. PowerTools (Rust backend started by `main.py`, `root`) is the same pattern and is in the store today. The store asks
-  for static linking (musl does that) and public source.
+  layout both loaders install (about 1 MB a program).
+- Nothing is built for or sent to Decky's store (decided 2026-12-13): the ZIP is installed from a source, a file or a
+  URL, on DeckyReloaded and on Decky Loader alike.
 - Everything here is written so it can move to the wiki in 2e.
 
 ## Tests

@@ -40,7 +40,8 @@ The core compares the new file with the installed plugin. "More" is:
 }
 ```
 
-Optional, in `plugin.json`, next to `permissions`, for a plugin with a backend in Rust only ([rust-plugins.md](rust-plugins.md));
+Optional, in `plugin.json`, for any plugin: the one part of `decky_reloaded` a Python plugin may use, so its author needs
+no updater of its own (the rest of the block is for plugins with a backend in Rust, [rust-plugins.md](rust-plugins.md)).
 Decky ignores it. Two kinds of address:
 
 | Address | What the loader reads |

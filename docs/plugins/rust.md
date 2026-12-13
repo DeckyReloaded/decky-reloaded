@@ -37,7 +37,8 @@ Cargo.toml, src/     the backend: a binary called `backend`
 - `backend` names a program for each processor; leave one out and the plugin is not offered there. DeckyReloaded
   refuses to install a plugin with no program for the device, and one whose `protocol` is newer than its own.
 - `flags` work as for any plugin: with `root` the backend runs as root.
-- The rest of `decky_reloaded`, all optional, is for plugins with a backend in Rust only:
+- The rest of `decky_reloaded`, all optional, is for plugins with a backend in Rust only, except `updates`, which a
+  Python plugin may use as well:
 
 | Field | What it does |
 |---|---|
@@ -125,7 +126,7 @@ scripts/build-rust-plugin.sh path/to/plugin
 ```
 
 builds both processors (`x86_64` and `aarch64`, static musl, linked by `rust-lld`: no C compiler, any host) and writes
-`out/<folder>/` and `out/<folder>.zip`, packed as Decky's store packs plugins. Install the ZIP from the developer
+`out/<folder>/` and `out/<folder>.zip`, which both loaders install. Install the ZIP from the developer
 settings. It needs the targets once: `rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl`, and
 in `.cargo/config.toml`:
 
@@ -143,11 +144,8 @@ linker = "rust-lld"
 backend in `backend/`, the panel from Decky's plugin template, `main.py`, and `scripts/build.sh`, which tests, builds
 both processors and packs the ZIP. It keeps `main.py` equal to the shim of the `drl-plugin` version it uses.
 
-### Decky's store and GitHub Actions (not tried yet)
-
-The store builds plugins itself: its CLI runs `backend/Dockerfile` with `backend/` at `/backend` and puts what lands in
-`/backend/out` into `bin/`. Its build runs on x86_64, but the template's `backend/entrypoint.sh` builds both processors
-there. The template also has a GitHub Actions workflow that runs `scripts/build.sh` and uploads the ZIP.
+The template also has a GitHub Actions workflow that runs `scripts/build.sh` and uploads the ZIP (not tried yet). It
+does not build for Decky's store: the ZIP is what both loaders install.
 
 ## What it does not do
 

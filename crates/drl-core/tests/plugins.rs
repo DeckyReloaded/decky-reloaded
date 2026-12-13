@@ -1484,6 +1484,22 @@ async fn an_update_source_counts_once_the_user_agreed_to_it() {
 }
 
 #[tokio::test]
+async fn a_python_plugin_names_its_own_update_source_and_nothing_else() {
+    let core = Core::with_plugins("python-updates", &["Py"]).await;
+    let mut page = core.frontend().await;
+    let file = core.dir.join("plugins/py/plugin.json");
+    let text = r#"{"name": "Py", "author": "x", "flags": [], "decky_reloaded":
+        {"updates": "https://github.com/a/b", "permissions": ["network"]}}"#;
+    std::fs::write(file, text).unwrap();
+    page.route(1, "drl/update_sources", json!([])).await;
+    let sources = page.until_answer(1).await.1["result"].clone();
+    assert_eq!(
+        sources,
+        json!({"Py": {"url": "https://github.com/a/b", "agreed": true}})
+    );
+}
+
+#[tokio::test]
 async fn goes_back_to_the_kept_version_with_its_settings() {
     let core = Core::with_plugins("go-back", &["Kept"]).await;
     let mut page = core.frontend().await;

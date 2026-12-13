@@ -69,8 +69,9 @@ pub(crate) fn inspect_installed(plugins: &Path, name: &str) -> Result<Value, Str
     facts(&dir, plugin, programs)
 }
 
-/// What a plugin with a backend in Rust says about itself to this loader, in `decky_reloaded` of its `plugin.json`. A Python
-/// plugin's block counts for nothing: Python plugins get Decky's API only (docs/design/rust-plugins.md).
+/// What a plugin with a backend in Rust says about itself to this loader, in `decky_reloaded` of its `plugin.json`. Of a
+/// Python plugin's block only `updates` counts: Python plugins get Decky's API, and the loader finds their updates
+/// (docs/design/rust-plugins.md).
 #[derive(Default)]
 pub(crate) struct Declared {
     pub(crate) permissions: Option<Vec<String>>,
@@ -87,13 +88,9 @@ pub(crate) struct Declared {
 
 pub(crate) fn declared(dir: &Path) -> Result<Declared, String> {
     let manifest = installed::object(&dir.join("plugin.json"))?;
-    let Some(declared) = manifest
-        .get("decky_reloaded")
-        .filter(|d| d.get("backend").is_some())
-    else {
+    let Some(declared) = manifest.get("decky_reloaded") else {
         return Ok(Declared::default());
     };
-    let texts = |key| declared.get(key).and_then(texts);
     let updates = declared.get("updates").and_then(|value| {
         let address = value.as_str().and_then(update_source);
         if address.is_none() {
@@ -102,6 +99,13 @@ pub(crate) fn declared(dir: &Path) -> Result<Declared, String> {
         }
         address
     });
+    if declared.get("backend").is_none() {
+        return Ok(Declared {
+            updates,
+            ..Declared::default()
+        });
+    }
+    let texts = |key| declared.get(key).and_then(texts);
     let cleanup = texts("cleanup").unwrap_or_default().into_iter().filter(|path| {
         let taken = cleanup_path(path);
         if !taken {
@@ -511,17 +515,25 @@ mod tests {
             ];
             look(&zip_of(&files), "A", "")
         };
-        // Python plugins get Decky's API: their block says nothing
-        let python =
-            with(r#"{"permissions": ["network"], "resources": ["tdp"], "min_version": "9"}"#)
-                .unwrap();
+        // Python plugins get Decky's API: of their block only their own source of updates counts
+        let python = with(
+            r#"{"permissions": ["network"], "resources": ["tdp"], "min_version": "9",
+                "updates": "https://github.com/me/a"}"#,
+        )
+        .unwrap();
         assert_eq!(
             (
                 &python["permissions"],
                 &python["resources"],
-                &python["min_version"]
+                &python["min_version"],
+                &python["updates"]
             ),
-            (&Value::Null, &Value::Null, &Value::Null)
+            (
+                &Value::Null,
+                &Value::Null,
+                &Value::Null,
+                &json!("https://github.com/me/a")
+            )
         );
         assert_eq!(
             with(&format!(r#"{{"backend": {{"{other}": "b"}}}}"#)),

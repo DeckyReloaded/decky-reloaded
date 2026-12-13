@@ -31,12 +31,14 @@ class SandboxedPlugin:
                  plugin_path: str,
                  version: str|None,
                  author: str,
-                 api_version: int) -> None:
+                 api_version: int,
+                 shown: str | None = None) -> None:
         self.name = name
         self.passive = passive
         self.flags = flags
         self.file = file
-        self.plugin_path = plugin_path
+        self.plugin_path = plugin_path  # where the files really are: the core's own folder when installed
+        self.shown = shown or plugin_path  # what plugins are told, `~/homebrew/plugins` as in Decky
         self.plugin_directory = plugin_directory
         self.version = version
         self.author = author
@@ -69,7 +71,7 @@ class SandboxedPlugin:
         environ["DECKY_PLUGIN_SETTINGS_DIR"] = path.join(environ["DECKY_HOME"], "settings", self.plugin_directory)
         environ["DECKY_PLUGIN_RUNTIME_DIR"] = path.join(environ["DECKY_HOME"], "data", self.plugin_directory)
         environ["DECKY_PLUGIN_LOG_DIR"] = path.join(environ["DECKY_HOME"], "logs", self.plugin_directory)
-        environ["DECKY_PLUGIN_DIR"] = path.join(self.plugin_path, self.plugin_directory)
+        environ["DECKY_PLUGIN_DIR"] = path.join(self.shown, self.plugin_directory)
         environ["DECKY_PLUGIN_NAME"] = self.name
         if self.version:
             environ["DECKY_PLUGIN_VERSION"] = self.version
@@ -103,7 +105,8 @@ class SandboxedPlugin:
             self._become_plugin()
 
             # append the plugin's `py_modules` to the recognized python paths
-            sys.path.append(path.join(environ["DECKY_PLUGIN_DIR"], "py_modules"))
+            # from the real folder: the user can change where `~/homebrew/plugins` leads
+            sys.path.append(path.join(self.plugin_path, self.plugin_directory, "py_modules"))
 
             #TODO: FIX IN A LESS CURSED WAY
             keys = [key for key in sys.modules if key.startswith("decky_loader.")]

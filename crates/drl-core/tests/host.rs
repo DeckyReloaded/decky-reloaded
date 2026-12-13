@@ -128,7 +128,7 @@ async fn core_runs_plugins_through_the_host() {
         start,
         json!({
             "type": "start", "id": start["id"], "name": "A", "flags": ["debug"], "file": plugins.join("a/main.py"),
-            "folder": "a", "plugins": plugins, "version": null, "author": "x", "api_version": 1,
+            "folder": "a", "plugins": plugins, "shown": plugins, "version": null, "author": "x", "api_version": 1,
             "backend": null, "protocol": 1,
         })
     );

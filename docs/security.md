@@ -15,7 +15,7 @@ loader do that.
 
 | Who | Trusted? | Why |
 |---|---|---|
-| The Steam user (`deck`) and **every process it runs** (games, Wine/Proton, mods, plugins without `root`) | **Yes, as root-equivalent** | As in Decky Loader: the plugins live in the user's home (`~/homebrew/plugins`), and the user's processes are given the local token. DeckyReloaded does not try to keep a `deck` process from becoming root. |
+| The Steam user (`deck`) and **every process it runs** (games, Wine/Proton, mods, plugins without `root`) | **Yes, as root-equivalent** | The user's processes are given the local token, as in Decky Loader, and a plugin's frontend can install plugins. Their files alone are not enough: the plugins live in `/home/.decky-reloaded/plugins`, which only root can change, and the loader never reads them through `~/homebrew`. |
 | Plugins with the `root` flag, their authors and their update channels | Yes | They run as root by design. Installing one is the user's decision, shown in the install window. An update that adds `root` needs the window too: a plugin cannot confirm that for itself. |
 | Plugins without `root` | Partly | They run as `deck`; see the first row. |
 | Other local users and system services | No | The token, and every route that takes it, is answered only to root, the loader's own user and the Steam user (the owner of the connecting socket in `/proc/net/tcp`). |
@@ -26,6 +26,9 @@ loader do that.
 
 ## What the loader guarantees
 
+- Installed, the plugins' files are in `/home/.decky-reloaded/plugins` (every folder on the way root's);
+  `~/homebrew/plugins` is a link to it for plugins and people, and plugins are still told `~/homebrew/plugins/<folder>`
+  (`DECKY_PLUGIN_DIR`). Going back to Decky Loader puts the files in `~/homebrew/plugins` again.
 - Loader updates are installed only when `SHA256SUMS` is signed with the built-in key and every file matches; the
   version inside the package must equal the release tag. Failed updates roll back.
 - ZIP files never create links, keep no permission bits, cannot write outside the plugin's folder and unpack to at most
@@ -44,8 +47,9 @@ loader do that.
 
 ## Known limits
 
-- Any process of the Steam user can become root (first row): it can replace `~/homebrew/plugins`, which the loader
-  trusts at its next start, or ask the loader for the token. Decky Loader has the same limits.
+- Any process of the Steam user can ask the loader for the token and with it install a plugin (first row). Decky Loader
+  has the same limit. Unlike Decky Loader, changing files in `~/homebrew` is not enough: `~/homebrew/plugins` is only a
+  link to the real folder.
 - A plugin's frontend can do anything the panel can, including installing plugins.
 - Plugins with `root` start in `~/homebrew/services`, a folder of the user's, as in Decky Loader.
 

@@ -50,7 +50,7 @@ class Host:
             except OSError as e:
                 print(f"cannot make {services}: {e}", file=sys.stderr)
         plugin = SandboxedPlugin(msg["name"], False, msg["flags"], msg["file"], msg["folder"], msg["plugins"], msg["version"],
-                                 msg["author"], msg["api_version"])
+                                 msg["author"], msg["api_version"], msg.get("shown"))
         plugin_socket = LocalSocket()
         backend = msg.get("backend")  # a backend in Rust, run instead of main.py
         pid = os.fork()

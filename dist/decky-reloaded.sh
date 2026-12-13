@@ -33,6 +33,10 @@ DRL_DIR="$SYSROOT/var/lib/decky-reloaded"
 # in /var/opt. The core looks in the same two places (crates/drl-core/src/updater.rs, `pythons`).
 APP="$DRL_DIR/app"
 PYTHONS="$SYSROOT/opt/decky-reloaded"
+# The plugins' files, in a folder only root can change; ~/homebrew/plugins leads there (docs/security.md). The service
+# file names it too.
+BESIDE="$SYSROOT/home/.decky-reloaded"
+PLUGINS_DIR="$BESIDE/plugins"
 
 find_pythons() {
     [ -d "$PYTHONS" ] || mkdir -p "$PYTHONS" 2>/dev/null || PYTHONS="$SYSROOT/var/opt/decky-reloaded"
@@ -145,6 +149,49 @@ switch_to_decky() {
     if [ -d "$PARK_DECKY" ]; then
         mv "$PARK_DECKY" "$HOMEBREW"
     fi
+}
+
+# DeckyReloaded's plugins move to the root's folder, and ~/homebrew/plugins becomes a link there. What is already there
+# stays; a plugin of the same name from ~/homebrew is left in ~/homebrew/plugins.left.
+own_plugins() {
+    local link="$HOMEBREW/plugins" entry
+    mkdir -p "$PLUGINS_DIR"
+    [ -n "$SYSROOT" ] || { chown root:root "$BESIDE" "$PLUGINS_DIR"; chmod 755 "$BESIDE" "$PLUGINS_DIR"; }
+    if [ -L "$link" ]; then
+        [ "$(readlink "$link")" = "$PLUGINS_DIR" ] && return 0
+        rm "$link"
+    elif [ -d "$link" ]; then
+        for entry in "$link"/* "$link"/.[!.]*; do
+            [ -e "$entry" ] || [ -L "$entry" ] || continue
+            [ -e "$PLUGINS_DIR/${entry##*/}" ] || mv "$entry" "$PLUGINS_DIR/" || return 1
+        done
+        if rmdir "$link" 2>/dev/null; then :; else
+            rm -rf "$link.left"
+            mv "$link" "$link.left" || return 1
+            say "Plugins already in DeckyReloaded's folder are kept; the copies from ~/homebrew are in $link.left"
+        fi
+    fi
+    # earlier versions kept for going back live next to the plugins now
+    if [ -d "$HOMEBREW/.drl-previous" ] && [ ! -e "$BESIDE/.drl-previous" ]; then
+        mv "$HOMEBREW/.drl-previous" "$BESIDE/" || return 1
+    fi
+    ln -s "$PLUGINS_DIR" "$link"
+    # a plugin that finds ~/homebrew from its own file (../../data) finds it here too
+    for entry in settings data logs services; do
+        ln -sfn "$HOMEBREW/$entry" "$BESIDE/$entry"
+    done
+}
+
+# Before going back to Decky Loader: the plugins are files in ~/homebrew/plugins again, as Decky Loader has them.
+give_plugins_back() {
+    local link="$HOMEBREW/plugins"
+    [ -d "$PLUGINS_DIR" ] && [ -L "$link" ] || return 0
+    rm "$link"
+    mv "$PLUGINS_DIR" "$link" || return 1
+    if [ -d "$BESIDE/.drl-previous" ] && [ ! -e "$HOMEBREW/.drl-previous" ]; then
+        mv "$BESIDE/.drl-previous" "$HOMEBREW/" || return 1
+    fi
+    rm -rf "$BESIDE"
 }
 
 as_user() {
@@ -416,7 +463,11 @@ cmd_install() {
     fi
     use_slot "$NEW"
 
-    as_user mkdir -p "$HOMEBREW/plugins"
+    own_plugins || die "could not move the plugins to $PLUGINS_DIR."
+    if [ ! -f "$DRL_DIR/trusted.json" ] && [ -f "$HOMEBREW/settings/.drl-trusted.json" ]; then
+        mv -f "$HOMEBREW/settings/.drl-trusted.json" "$DRL_DIR/trusted.json"
+        [ -n "$SYSROOT" ] || chown root:root "$DRL_DIR/trusted.json"
+    fi
     for steam in "$USER_HOME/.steam/steam" "$USER_HOME/.var/app/com.valvesoftware.Steam/data/Steam"; do
         [ -d "$steam" ] && as_user touch "$steam/.cef-enable-remote-debugging"
     done
@@ -455,6 +506,11 @@ cmd_uninstall() {
     rm -f "$UNIT_DIR/$UNIT"
     give_decky_name_back
     "$SYSTEMCTL" daemon-reload
+    give_plugins_back || say "Could not move the plugins back to ~/homebrew/plugins: they are in $PLUGINS_DIR."
+    # where plugins' updates may come from goes with their settings, for a later install of DeckyReloaded
+    if [ -f "$DRL_DIR/trusted.json" ] && [ -d "$HOMEBREW/settings" ]; then
+        cp -f "$DRL_DIR/trusted.json" "$HOMEBREW/settings/.drl-trusted.json" || true
+    fi
     switch_to_decky
     start_decky_if_it_was_on
     if [ "$keep" = false ]; then

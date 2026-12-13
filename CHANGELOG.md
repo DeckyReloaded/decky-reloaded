@@ -87,6 +87,8 @@ All notable changes to DeckyReloaded, newest first.
 
 ### 🔧 Changed
 
+- Plugins' files live in `/home/.decky-reloaded/plugins`, which only root can change; `~/homebrew/plugins` leads there,
+  and plugins see the same paths as before. The installer moves them, and moves them back when going back to Decky Loader.
 - Only this device's root, DeckyReloaded itself and the Steam user get DeckyReloaded's token; other users, system
   services and the network get none, also with `SERVER_HOST` changed.
 - A plugin downloaded over plain `http://` from another device needs its SHA-256, or it is not installed.

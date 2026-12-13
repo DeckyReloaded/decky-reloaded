@@ -2,7 +2,7 @@
 //! "Step 4"). The Python host makes and ends their processes when told; `host.rs` is the connection to it.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -117,6 +117,9 @@ enum Why {
 pub struct Manager {
     /// The folder with `plugins` and `settings`.
     root: PathBuf,
+    /// The plugins' files. Installed, a folder only root can change (`DRL_PLUGINS_PATH`, docs/security.md), and
+    /// `~/homebrew/plugins` a link to it; else `root/plugins`, as in Decky.
+    plugins: PathBuf,
     /// Never held while a plugin is called through `processes`: a call comes in with the frontend's lock held and then takes
     /// this one. Sending events is fine.
     state: Arc<Mutex<State>>,
@@ -131,8 +134,11 @@ pub struct Manager {
 
 impl Manager {
     pub fn new(root: PathBuf) -> Self {
+        let plugins = std::env::var_os("DRL_PLUGINS_PATH")
+            .map_or_else(|| root.join("plugins"), PathBuf::from);
         Self {
             root,
+            plugins,
             state: Arc::default(),
             settings: Arc::default(),
             trusted: Arc::default(),
@@ -204,7 +210,14 @@ impl Manager {
     }
 
     pub(crate) fn plugins_dir(&self) -> PathBuf {
-        self.root.join("plugins")
+        self.plugins.clone()
+    }
+
+    /// Where earlier versions of plugins are kept: next to the plugins, on their file system and out of their folder.
+    pub(crate) fn beside_plugins(&self) -> PathBuf {
+        self.plugins
+            .parent()
+            .map_or_else(|| self.home(), Path::to_path_buf)
     }
 
     /// Every plugin was started.
@@ -545,7 +558,7 @@ impl Manager {
         } else {
             let msg = json!({
                 "type": "start", "name": plugin.name, "flags": plugin.flags, "file": plugins.join(&plugin.folder).join("main.py"),
-                "folder": plugin.folder, "plugins": plugins, "version": plugin.version, "author": plugin.author,
+                "folder": plugin.folder, "plugins": plugins, "shown": self.home().join("plugins"), "version": plugin.version, "author": plugin.author,
                 "api_version": plugin.api_version,
                 "backend": plugin.backend.as_ref().map(|b| plugins.join(&plugin.folder).join(b)),
                 "protocol": crate::installed::PROTOCOL,
@@ -635,6 +648,7 @@ impl Manager {
         if let Err(e) = owners::plugins_folder(&plugins) {
             eprintln!("core: cannot prepare the plugins folder: {e}");
         }
+        owners::link_from_home(&self.home(), &plugins);
         let debugging = self.settings(|s| s.get("cef_forward") == Some(&true.into()));
         let route = match debugging {
             Some(true) => "utilities/allow_remote_debugging",

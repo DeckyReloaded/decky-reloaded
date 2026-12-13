@@ -17,6 +17,29 @@ pub fn plugins_folder(plugins: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// `~/homebrew/plugins` leads to the plugins' real folder, for the plugins and people who look there; the core itself
+/// never goes through it, since the user can change it.
+pub fn link_from_home(home: &Path, plugins: &Path) {
+    let link = home.join("plugins");
+    if link == plugins {
+        return;
+    }
+    match fs::symlink_metadata(&link) {
+        Ok(meta) if meta.is_symlink() && fs::read_link(&link).is_ok_and(|to| to == plugins) => {}
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            #[cfg(unix)]
+            if let Err(e) = std::os::unix::fs::symlink(plugins, &link) {
+                eprintln!("core: cannot link {} to the plugins: {e}", link.display());
+            }
+        }
+        _ => eprintln!(
+            "core: {} is not a link to {}: what is in it is not loaded",
+            link.display(),
+            plugins.display()
+        ),
+    }
+}
+
 /// Before a plugin is loaded: its files get their owners if its folder has the wrong one, and its folders in
 /// `settings`, `data` and `logs` are made and given to the user.
 pub fn prepare(plugins: &Path, folder: &str, home: &Path) -> io::Result<()> {
@@ -275,6 +298,24 @@ fn set_mode(path: &Path) -> io::Result<()> {
 mod tests {
     use super::*;
     use std::os::unix::fs::{MetadataExt, PermissionsExt, chown, symlink};
+
+    #[test]
+    fn home_leads_to_the_plugins_but_is_never_trusted() {
+        let base = std::env::temp_dir().join(format!("drl-link-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let (home, plugins) = (base.join("homebrew"), base.join("real/plugins"));
+        fs::create_dir_all(&home).unwrap();
+        fs::create_dir_all(&plugins).unwrap();
+        link_from_home(&home, &plugins);
+        assert_eq!(fs::read_link(home.join("plugins")).unwrap(), plugins);
+        link_from_home(&home, &plugins); // again: nothing to do
+        // the user's own folder in its place stays as it is, and is not loaded
+        fs::remove_file(home.join("plugins")).unwrap();
+        fs::create_dir(home.join("plugins")).unwrap();
+        link_from_home(&home, &plugins);
+        assert!(fs::symlink_metadata(home.join("plugins")).unwrap().is_dir());
+        let _ = fs::remove_dir_all(&base);
+    }
 
     /// With `UNPRIVILEGED_USER`, the user the files go to (scripts/dev/check-rust.sh).
     #[test]

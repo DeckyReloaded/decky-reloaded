@@ -9,11 +9,12 @@ then, from the plugin's menu (Back to x.y) or from the crash screen when the plu
 - One version per plugin: the files of the version an update replaced, and a copy of its folder in `settings`. Its
   `data` is not kept: it can be large, and a plugin's data usually survives updates both ways.
 - Kept only when the update changes the version; a reinstall of the same version keeps what was kept before it.
-- In `~/homebrew/.drl-previous/<folder>/`: `plugin/` (the files), `settings/` (the copy) and `kept.json` (name, folder,
+- In `.drl-previous/<folder>/` next to the plugins folder (installed: `/home/.decky-reloaded/.drl-previous`, before the
+  installer moved the plugins `~/homebrew/.drl-previous`): `plugin/` (the files), `settings/` (the copy) and `kept.json` (name, folder,
   version, the version that replaced it, and the origin record from `drl_plugin_origins`). The folder is on the same
   file system as the plugins, so keeping and putting back are a move, not a copy; it is outside `plugins` because some
   plugins read that folder.
-- `~/homebrew` belongs to the user, so only folders that root owns (mode 0700) count. A folder of the user's or a link
+- The folder above may belong to the user (a loader without the installer), so only folders that root owns (mode 0700) count. A folder of the user's or a link
   in its place is removed and made again. The settings are copied without following links, each file opened below the
   plugin's settings folder, with owners and modes as they were, at most 50 MB; when the copy fails, going back keeps the
   settings of now.

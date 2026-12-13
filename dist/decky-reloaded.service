@@ -1,7 +1,7 @@
 [Unit]
 Description=DeckyReloaded plugin loader
 After=network.target
-RequiresMountsFor=/opt/decky-reloaded
+RequiresMountsFor=/opt/decky-reloaded /home/.decky-reloaded
 [Service]
 Type=simple
 User=root
@@ -14,5 +14,6 @@ WorkingDirectory=/var/lib/decky-reloaded
 Environment=UNPRIVILEGED_PATH=${HOMEBREW_FOLDER}
 Environment=PRIVILEGED_PATH=${HOMEBREW_FOLDER}
 Environment=LOG_LEVEL=INFO
+Environment=DRL_PLUGINS_PATH=/home/.decky-reloaded/plugins
 [Install]
 WantedBy=multi-user.target

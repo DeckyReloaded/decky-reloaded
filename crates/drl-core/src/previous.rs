@@ -1,7 +1,8 @@
 //! One version back: the files a plugin had before its last update and a copy of its settings from then
-//! (docs/design/go-back.md). Kept in `~/homebrew/.drl-previous/<folder>`: on the plugins' file system, so moving is one
-//! step, but not in the plugins folder, which some plugins read. `~/homebrew` is the user's, so only folders that root
-//! owns count: the user can move ours away, but cannot make one of theirs root's.
+//! (docs/design/go-back.md). Kept in `.drl-previous/<folder>` next to the plugins folder (installed:
+//! `/home/.decky-reloaded`): on the plugins' file system, so moving is one step, but not in the plugins folder, which
+//! some plugins read. Only folders that root owns count, also where the parent is the user's (`~/homebrew` without the
+//! installer).
 
 use std::fs;
 use std::io;

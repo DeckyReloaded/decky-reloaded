@@ -453,6 +453,34 @@ esac
         self.assertNotIn("Older", r.stdout)
         self.assertEqual(json.loads((self.home / "homebrew/plugins/n/package.json").read_text())["version"], "1.10")
 
+    def test_plugins_live_in_roots_folder_while_drl_runs(self):
+        self.install_decky()
+        self.plugin(self.home / "homebrew", "a", "Decky's", "1.0")
+        (self.home / "homebrew/.drl-previous/old").mkdir(parents=True)
+        self.serve_token()
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        real = self.root / "home/.decky-reloaded/plugins"
+        link = self.home / "homebrew/plugins"
+        self.assertEqual(os.readlink(link), str(real))
+        self.assertTrue((real / "a/plugin.json").is_file())
+        self.assertTrue((real.parent / ".drl-previous/old").is_dir())
+        self.assertEqual(os.readlink(real.parent / "data"), str(self.home / "homebrew/data"))
+        # an update leaves it as it is
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        self.assertEqual(os.readlink(link), str(real))
+        (self.drl_dir / "trusted.json").write_text('{"drl_plugin_origins": {}}')
+        r = self.run_script("uninstall")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        kept = self.home / "homebrew-reloaded/plugins"
+        self.assertFalse(kept.is_symlink())
+        self.assertTrue((kept / "a/plugin.json").is_file())
+        self.assertTrue((self.home / "homebrew-reloaded/.drl-previous/old").is_dir())
+        self.assertFalse(real.parent.exists())
+        # and back: the plugins and where their updates come from
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        self.assertTrue((real / "a/plugin.json").is_file())
+        self.assertEqual((self.drl_dir / "trusted.json").read_text(), '{"drl_plugin_origins": {}}')
+
     def test_report_without_the_panel(self):
         self.serve_token()
         self.assertEqual(self.run_script("install", *self.local).returncode, 0)

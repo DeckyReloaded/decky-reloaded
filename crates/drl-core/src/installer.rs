@@ -282,8 +282,8 @@ impl Installer {
                 })
             }
             ("drl/previous_versions", []) => {
-                let home = self.manager.home();
-                blocking(move || Ok(previous::all(&home)))
+                let beside = self.manager.beside_plugins();
+                blocking(move || Ok(previous::all(&beside)))
             }
             // the version it went back to (docs/design/go-back.md)
             ("drl/go_back", [Value::String(name)]) => {
@@ -729,7 +729,7 @@ impl Installer {
             });
             let settings = self.manager.home().join("settings");
             let kept = previous::keep(
-                &self.manager.home(),
+                &self.manager.beside_plugins(),
                 &settings,
                 &stage.old_dir().join(old),
                 &about,
@@ -811,8 +811,8 @@ impl Installer {
 
     /// Puts the kept version back with its settings, and the version it replaced is not offered again.
     async fn go_back(&self, name: &str) -> Result<String, String> {
-        let (kept, about) =
-            previous::find(&self.manager.home(), name).ok_or("no older version is kept")?;
+        let (kept, about) = previous::find(&self.manager.beside_plugins(), name)
+            .ok_or("no older version is kept")?;
         let (tx, rx) = tokio::sync::oneshot::channel();
         let (me, plugin) = (self.clone(), name.to_owned());
         self.manager.queue(name, async move {
@@ -903,7 +903,7 @@ impl Installer {
         if let Some(Err(e)) = written {
             eprintln!("core: cannot write the settings of {name}: {e}");
         }
-        previous::forget(&self.manager.home(), name);
+        previous::forget(&self.manager.beside_plugins(), name);
         eprintln!("core: {name} went back to {version}");
         self.manager.load_again(&folder).await;
         if self.manager.is_off(name) {
@@ -961,7 +961,7 @@ impl Installer {
         if let Some(Err(e)) = forgotten {
             eprintln!("core: cannot forget the origin of {name}: {e}");
         }
-        previous::forget(&self.manager.home(), name);
+        previous::forget(&self.manager.beside_plugins(), name);
         let home = self.manager.home();
         let mut left = vec![];
         for kind in DATA {

@@ -77,7 +77,7 @@ async fn main() -> ExitCode {
     drl_core::sleep::watch(routes.manager());
     let mut cmd = Command::new(program);
     cmd.args(program_args).kill_on_drop(true);
-    cmd.env("DRL_FEATURES", drl_core::FEATURES.join(",")); // plugins inherit it from the host
+    cmd.env("DRL_FEATURES", drl_core::FEATURES.join(",")); // the host gives it to backends in Rust only
     #[cfg(unix)]
     let channel_dir = match drl_core::host::socket_dir() {
         Ok(dir) => dir,

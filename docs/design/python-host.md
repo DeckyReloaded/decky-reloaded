@@ -97,10 +97,9 @@ the user, when it is missing (no Decky Loader was ever installed). Not `~/homebr
 there by a relative path, and Decky's `SettingsManager` moves every `.json` of `~/homebrew` into its settings folder. `DECKY_VERSION` is `v3.3.1`, the Decky Loader whose contract is kept, not DeckyReloaded's own version
 ([detection.md](detection.md)).
 
-A test switch, not an API: with `DRL_TEST_NATIVE=1` in the service's environment, a plugin whose folder holds an
-executable `drl-backend` runs that program instead of its `main.py`, as the plugin's user with the same environment plus
-`DRL_PLUGIN_SOCKET` and `DRL_PLUGIN_API_VERSION`; it serves the same socket protocol. It measures backends written in
-Rust against their Python originals (`scripts/dev/measure-plugin.py`).
+A plugin with a backend in Rust ([rust-plugins.md](rust-plugins.md)) is forked the same way, and the child, once it has the
+plugin's user and environment, runs the program in its place (`exec`), with `DRL_PLUGIN_SOCKET`, `DRL_PLUGIN_PROTOCOL`,
+`DRL_VERSION` and `DRL_FEATURES` added. No Python stays in that process. Python plugins get none of the `DRL_*` variables.
 
 Different on purpose: `sys._MEIPASS` and `sys.frozen` do not exist, and the standard library is complete.
 
@@ -112,9 +111,9 @@ from [plugin-host.md](plugin-host.md), "Channel", protocol 4:
 | direction | type | fields | effect |
 |---|---|---|---|
 | host → core | `hello` | `protocol: 4`, `python`, `token`, `user_agent`, `files`, `version`, `repo`, `branch`, `pr` | ready |
-| core → host | `start` | `id`, `name`, `flags`, `file` (its `main.py`), `folder`, `plugins` (the folder of all plugins), `version`, `author`, `api_version` | forks the plugin |
+| core → host | `start` | `id`, `name`, `flags`, `file` (its `main.py`), `folder`, `plugins` (the folder of all plugins), `version`, `author`, `api_version`, `backend` (a program to run instead of `main.py`, or null), `protocol` | forks the plugin |
 | core → host | `stop` | `pid`, `clean` (bool) | SIGTERM, SIGKILL after 5 s; `clean`: its programs end too ([plugin-host.md](plugin-host.md), "Programs a plugin leaves running") |
-| host → core | `plugin_started` | `id` of `start`, `name`, `pid`, `socket` (path), `label` (name with version, for logs) | calls can go to it |
+| host → core | `plugin_started` | `id` of `start`, `name`, `pid`, `socket` (path), `label` (name with version, for logs), `native` (it runs `backend`) | calls can go to it |
 | host → core | `plugin_exited` | `name`, `pid`, `code` (negative: the signal), `expected` (it was asked to end) | |
 | host → core | `start_failed` | `id`, `name`, `error` | no process was made |
 

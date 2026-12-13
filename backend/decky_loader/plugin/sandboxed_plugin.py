@@ -72,13 +72,12 @@ class SandboxedPlugin:
             environ["DECKY_PLUGIN_VERSION"] = self.version
         environ["DECKY_PLUGIN_AUTHOR"] = self.author
 
-    def exec_native(self, socket: LocalSocket, binary: str) -> None:
-        """shortcut: a test of backends in Rust (DRL_TEST_NATIVE=1), not an API; the binary takes the place of this
-        process with the same user and environment and serves the same socket protocol (docs/design/python-host.md)."""
+    def exec_native(self, socket: LocalSocket, binary: str, more: dict[str, str]) -> None:
+        """A backend in Rust takes the place of this process, with the same user and environment plus `more`, and serves
+        the same socket protocol (docs/design/rust-plugins.md)."""
         setproctitle(f"{self.name} ({binary})")
         self._become_plugin()
-        environ["DRL_PLUGIN_SOCKET"] = socket.socket_addr
-        environ["DRL_PLUGIN_API_VERSION"] = str(self.api_version)
+        environ.update(more, DRL_PLUGIN_SOCKET=socket.socket_addr)
         execv(binary, [binary])
 
     def initialize(self, socket: LocalSocket):
@@ -208,16 +207,6 @@ class SandboxedPlugin:
         if "uninstall" in data:
             self.uninstalling = data.get("uninstall")
             return "{}" if data.get("confirm") else None
-
-        if "drl_event" in data:  # DeckyReloaded's own events, which Decky never sends (docs/design/events.md)
-            method = getattr(self.Plugin, "_drl_" + data["drl_event"], None)
-            if method is not None:
-                try:
-                    args = data.get("args", [])
-                    await (method(*args) if self.api_version > 0 else method(self.Plugin, *args))
-                except:
-                    self.log.error(f"{self.get_display_name()} failed to handle {data['drl_event']}!\n{format_exc()}")
-            return "{}"
 
         d: SocketResponseDict = {"type": SocketMessageType.RESPONSE, "res": None, "success": True, "id": data["id"]}
         try:

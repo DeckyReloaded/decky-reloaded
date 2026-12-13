@@ -211,6 +211,8 @@
             "checksum": "The file is not the one the source announced (wrong checksum).",
             "disk": "The file could not be saved. Check the free space.",
             "download": "The file could not be downloaded or read.",
+            "newer_loader": "The plugin needs a newer DeckyReloaded.",
+            "no_backend": "The plugin has no version for this device's processor.",
             "not_plugin": "There is no plugin in this file.",
             "not_zip": "This is not a ZIP file, or it is damaged.",
             "other_plugin": "The file has another plugin than the one asked for.",

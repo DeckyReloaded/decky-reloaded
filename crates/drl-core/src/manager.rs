@@ -27,6 +27,9 @@ use crate::system::Task;
 const WORKS_AFTER: Duration = Duration::from_secs(60);
 const GONE: &str = "the Python host is gone";
 /// How long a plugin may take with `_drl_game_start` or `_drl_game_stop` before nobody waits for it any more.
+/// The exit code a backend in Rust ends with to be started again at once (`EX_TEMPFAIL`).
+pub const RESTART_CODE: i64 = 75;
+const RESTART_AGAIN: Duration = Duration::from_secs(10);
 #[cfg(unix)]
 const GAME_WAIT: Duration = Duration::from_secs(30);
 
@@ -86,6 +89,8 @@ struct State {
     /// plugin meanwhile takes it out.
     restarts: HashMap<String, u64>,
     crashes: u64,
+    /// When each backend in Rust last asked for its own restart: a second one within `RESTART_AGAIN` is a crash.
+    asked_restart: HashMap<String, Instant>,
     /// The host connected now.
     host: Option<Arc<Host>>,
     /// Processes the host was asked to end, and who waits for that.
@@ -499,6 +504,8 @@ impl Manager {
                 "type": "start", "name": plugin.name, "flags": plugin.flags, "file": plugins.join(&plugin.folder).join("main.py"),
                 "folder": plugin.folder, "plugins": plugins, "version": plugin.version, "author": plugin.author,
                 "api_version": plugin.api_version,
+                "backend": plugin.backend.as_ref().map(|b| plugins.join(&plugin.folder).join(b)),
+                "protocol": crate::installed::PROTOCOL,
             });
             let host = lock(&self.state).host.clone();
             host.ok_or(GONE)?.start(msg).await?;
@@ -713,7 +720,8 @@ impl Manager {
                 #[cfg(unix)]
                 if let Some(socket) = msg["socket"].as_str() {
                     let label = msg["label"].as_str().unwrap_or(name);
-                    self.processes.started(name, label, socket.into());
+                    let native = msg["native"].as_bool().unwrap_or(false);
+                    self.processes.started(name, label, socket.into(), native);
                 }
                 self.states.running(name);
                 host.done(msg);
@@ -744,6 +752,22 @@ impl Manager {
         };
         if let Some(late) = late {
             let _ = late.send(());
+        }
+        // a backend in Rust asks for its own restart (docs/design/rust-plugins.md): not a crash
+        let asked =
+            !expected && code.as_i64() == Some(RESTART_CODE) && self.processes.native(name) && {
+                let now = Instant::now();
+                let last = lock(&self.state).asked_restart.insert(name.to_owned(), now);
+                last.is_none_or(|last| now - last >= RESTART_AGAIN)
+            };
+        if asked {
+            self.processes.stopped(name);
+            eprintln!("core: plugin {name} asked to be started again");
+            if let Some(folder) = self.folder(name) {
+                let me = self.clone();
+                self.queue(name, async move { me.load_again(&folder).await });
+            }
+            return;
         }
         if expected {
             self.processes.stopped(name);

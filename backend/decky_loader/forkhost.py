@@ -29,8 +29,9 @@ KILL_AFTER = 5  # seconds from SIGTERM to SIGKILL, as in Decky
 
 
 class Host:
-    def __init__(self, core: socket.socket) -> None:
+    def __init__(self, core: socket.socket, features: str = "") -> None:
         self.core = core
+        self.features = features  # DeckyReloaded's, for backends in Rust only (docs/design/rust-plugins.md)
         self.plugins: dict[int, str] = {}  # running processes: pid and the plugin's name
         self.ending: dict[int, float] = {}  # those asked to end, and when they are killed
         self.clean: dict[int, dict[int, Program]] = {}  # the programs of those asked to end, to end with them
@@ -51,15 +52,16 @@ class Host:
         plugin = SandboxedPlugin(msg["name"], False, msg["flags"], msg["file"], msg["folder"], msg["plugins"], msg["version"],
                                  msg["author"], msg["api_version"])
         plugin_socket = LocalSocket()
+        backend = msg.get("backend")  # a backend in Rust, run instead of main.py
         pid = os.fork()
         if pid == 0:
             os.setpgid(0, 0)  # so what it leaves running can be found
-            self.run(plugin, plugin_socket)
+            self.run(plugin, plugin_socket, backend, msg.get("protocol"))
         self.plugins[pid] = plugin.name
         self.report("plugin_started", id=msg["id"], name=plugin.name, pid=pid, socket=plugin_socket.socket_addr,
-                    label=plugin.get_display_name())
+                    label=plugin.get_display_name(), native=backend is not None)
 
-    def run(self, plugin: SandboxedPlugin, plugin_socket: LocalSocket) -> NoReturn:
+    def run(self, plugin: SandboxedPlugin, plugin_socket: LocalSocket, backend: str | None, protocol: Any) -> NoReturn:
         """The plugin's own process. Ends like an interpreter does, but without the host's part of the stack."""
         code = 1
         try:
@@ -73,9 +75,10 @@ class Host:
                 os.chdir(os.path.join(get_homebrew_path(), "services"))
             except OSError:
                 os.chdir("/")
-            native = os.path.join(plugin.plugin_path, plugin.plugin_directory, "drl-backend")
-            if os.environ.get("DRL_TEST_NATIVE") == "1" and os.access(native, os.X_OK):
-                plugin.exec_native(plugin_socket, native)  # only returns by raising
+            if backend is not None:
+                plugin.exec_native(plugin_socket, backend, {  # only returns by raising
+                    "DRL_VERSION": get_loader_version().removeprefix("v"), "DRL_FEATURES": self.features,
+                    "DRL_PLUGIN_PROTOCOL": str(protocol)})
             plugin.initialize(plugin_socket)
             code = 0
         except SystemExit as e:
@@ -222,7 +225,7 @@ def main() -> None:
     if os.path.exists(build):  # written by scripts/pack.sh; plugins see the same in Decky
         with open(build, encoding="utf-8") as f:
             os.environ.update(load(f))
-    os.environ["DRL_VERSION"] = get_loader_version().removeprefix("v")  # how a plugin knows it runs on DeckyReloaded
+    features = os.environ.pop("DRL_FEATURES", "")  # Python plugins get Decky's environment only
     core = socket.socket(socket.AF_UNIX)
     # taken out, so plugins see the same environment as under Decky
     core.connect(os.environ.pop("DRL_HOST_SOCKET"))
@@ -231,7 +234,7 @@ def main() -> None:
         os.environ.setdefault(name, "")
     sys.path.extend(get_system_pythonpaths())
     multiprocessing.set_start_method("forkserver")  # as a plugin finds it in Decky
-    host = Host(core)
+    host = Host(core, features)
     # the panel's files, the token and the version are the core's; they are packed with the host
     host.report("hello", protocol=PROTOCOL, python=sys.version.split()[0], token=get_csrf_token(), user_agent=user_agent,
                 files=os.path.dirname(__file__), version=get_loader_version(),

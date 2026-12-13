@@ -1,0 +1,148 @@
+# Plugins with a backend in Rust
+
+Status: design accepted 2026-12-13, stage 2d. Done: the loader's side (reading, checking, running, events, restart; Python
+plugins back to Decky's API). Not yet: the `drl-plugin` library, the `main.py` shim, the template, tests on devices.
+
+## The split
+
+- **Python plugins get Decky Loader's API, nothing more.** DeckyReloaded follows what Decky defines there. The
+  DeckyReloaded-only extras that Python plugins had (events `_drl_*` and `drl/…`, the whole `decky_reloaded` block in
+  `plugin.json`: `permissions`, `updates`, `resources`, `min_version`, `cleanup`, `arch`; `DRL_VERSION`, `DRL_FEATURES`,
+  `window.DeckyReloaded`) are withdrawn. A Python plugin's `decky_reloaded` block is ignored.
+- **Plugins with a backend in Rust get DeckyReloaded's own API:** Decky's minimum, plus what is useful and distinctive.
+- The panel of every plugin stays JavaScript (Steam runs nothing else) and keeps using `@decky/api` as it is:
+  `callable(name)` and `addEventListener(event, …)`. DeckyReloaded's extras reach the panel through the plugin's own
+  backend, never through a second panel API.
+- Measured gain, Legion Go 2, 2026-12-13: CSS Loader's backend 31.8 → 9.8 MiB PSS, Vibrance HDR's
+  21.8 → 6.9 MiB, start about 40 % shorter, calls and idle CPU the same.
+
+## A plugin's files
+
+```
+plugin.json          "decky_reloaded": { "backend": { "x86_64": "bin/backend-x86_64", "aarch64": "bin/backend-aarch64" }, … }
+main.py              the shim: the same file in every Rust plugin, from the template; only Decky Loader runs it
+dist/index.js        the panel, unchanged
+bin/backend-x86_64   static musl ELF
+bin/backend-aarch64  static musl ELF (optional: without it the plugin is for x86_64 only)
+```
+
+- Everything DeckyReloaded reads is in the `decky_reloaded` block; Decky Loader ignores it. A plugin is a Rust plugin when the
+  block has `backend`; then the block's other fields (next sections) apply too.
+- The loader checks the program when it reads the plugin, before installing and before every start (`installed.rs`): a
+  relative path inside the plugin, no link on the way, an ELF program for the device's CPU. No program for this CPU
+  (`no_backend`) or a newer `decky_reloaded.protocol` than the loader's (`newer_loader`): the install window says so in
+  words and nothing is installed; an installed one is not loaded.
+
+## Running it
+
+### On DeckyReloaded
+
+`main.py` is not run. The host forks the plugin's process as for a Python plugin, gives it the plugin's user and
+environment, and the process then runs the program in its place (`exec`), so no Python stays in it (`forkhost.py`,
+`sandboxed_plugin.py` `exec_native`). That reuses everything the host does for a process: its user, its group, stopping it,
+ending the programs it leaves, telling the core when it ended.
+
+- The same user as a Python plugin (`root` flag honoured, as for Python), the same `DECKY_*`, `HOME`, `USER`, working folder
+  `~/homebrew/services`, its own process group.
+- Plus `DRL_PLUGIN_SOCKET` (the socket to serve), `DRL_VERSION`, `DRL_FEATURES` and `DRL_PLUGIN_PROTOCOL`. These are for
+  Rust backends only; Python plugins no longer get `DRL_*`.
+- The same supervision as Python plugins: crash restarts (2 s, 10 s, 30 s, then stop), crash screen, safe mode, SIGTERM and
+  SIGKILL after 5 s, memory warning, its log in the report, updates, going back, backups, the block list.
+- The core connects to the socket like it does to a Python plugin's, so calls, events and `loader/plugin_event` need no
+  new route.
+- **Restart on its own request:** a backend that exits with code 75 (`EX_TEMPFAIL`) is started again at once and it does not
+  count as a crash. A second such exit within 10 s counts as a crash, so a plugin cannot loop (`manager.rs`).
+
+### On Decky Loader (the shim)
+
+Decky ignores the `decky_reloaded` block and imports `main.py`. The shim:
+
+- starts the binary for `platform.machine()` with the environment Decky gave it (Decky sets `DECKY_*` in the plugin's process,
+  so the child inherits them, `root` included);
+- relays calls (`Plugin.__getattr__` for every name not starting with `_`) and events (`decky.emit`);
+- on `_unload`: SIGTERM, waits up to 4 s; on `_uninstall`: asks the binary to run its uninstall step;
+- patches Decky's socket reader to wait at EOF instead of spinning (SteamDeckHomebrew/decky-loader#975, open), else
+  `_unload` and `_uninstall` never run before Decky's SIGKILL;
+- **(to check in step 4)** whether Decky ever writes a new version over the folder of a running plugin (a local ZIP whose name
+  differs from the plugin's, decky-loader#993); Linux refuses to overwrite a running executable, so then the shim runs a copy
+  of the binary from `DECKY_PLUGIN_RUNTIME_DIR`.
+
+Proven already: `tests/compat/plugins/compat-native` is such a shim and passes the contract test on unmodified Decky
+`374ac9b` in CI, as user and as root. Cost on Decky: one Python plugin process more (a simple one took 28 to 29 MiB PSS on
+Decky 3.3.1, Legion, 2026-12-09) next to the binary, so on Decky a Rust plugin costs about what a Python one does. On
+DeckyReloaded the shim costs nothing.
+
+DeckyReloaded's extras do not exist under the shim. The library says so (`drl_plugin::available()` is false) and every extra has a
+plain fallback (an event simply never comes).
+
+## Protocol, version 1
+
+One JSON object per line on the Unix socket the binary serves. The base is Decky's own worker protocol
+(`plugin/messages.py`, `sandboxed_plugin.py` at `374ac9b`):
+
+| Direction | Line | Answer |
+|---|---|---|
+| in | `{"id", "method", "args"}` (args a list, `api_version` 1) | `{"type": 1, "id", "res", "success"}` |
+| out | `{"type": 2, "event", "args"}` | none: an event for the panel |
+| in | `{"uninstall": true}`, maybe with `"confirm": true` | `{}` with `confirm`; the next stop runs the uninstall step after the unload step |
+| in, DeckyReloaded only | `{"drl_event", "args"}` | `{}` once handled |
+
+- Legacy calls (`api_version` 0, named arguments) are refused: Rust plugins start at `api_version` 1.
+- `DRL_PLUGIN_PROTOCOL` is the version the loader speaks. Additions only; a binary ignores lines it does not know, the
+  loader never sends a line the binary's protocol version does not have: the plugin states its version as
+  `decky_reloaded.protocol` in `plugin.json` (the template fills it in), so the loader knows it before the start. A plugin
+  that needs a newer protocol than the loader has is refused in the install window, as with `min_version`.
+- Stop: SIGTERM (or SIGINT) → unload step, uninstall step when asked, exit 0. The loader kills after 5 s.
+
+## The library
+
+The crate `drl-plugin`, from the measurement's prototype of the same name rewritten as a public API; on crates.io with the
+1.0 release (everything stays private until then). Licence MIT OR Apache-2.0, so any plugin may link it. It gives:
+
+- Decky's minimum: methods for the panel, `emit`, a logger writing the plugin's log like `decky.logger` (name, rotation,
+  format), the folders (`settings`, `runtime`, `log`, `plugin`, homes), `main` / `unload` / `uninstall` / `migration`
+  steps, the `DECKY_*` values;
+- settings saved without data loss (temporary file and rename), in the JSON `SettingsManager` writes, so a plugin
+  rewritten from Python keeps its users' settings;
+- the extras in the next section, each with `available()`;
+- a tester that drives a backend without a device (the measurement's `smoke.py`, rewritten in Rust).
+
+It does not: talk to Steam, give a panel library, pick an async runtime other than Tokio's current-thread one, or offer
+anything for Python.
+
+## Extras (all accepted 2026-12-13)
+
+| Extra | What the plugin gets | What the user sees | Cost |
+|---|---|---|---|
+| Game start and end, sleep and wake-up, sleep waiting up to 3 s | callbacks in the backend | a fan curve or TDP restored before sleep | code exists (`sleep.rs`, `events.md`), moves to Rust plugins only |
+| Detection | `DRL_VERSION`, features | nothing | exists |
+| `resources`: declared hardware | a warning when two plugins declare the same | a line in the install window | exists |
+| `min_version` | a warning on an older loader | a line in the install window | exists |
+| `cleanup`: files outside `~/homebrew` removed on uninstall | | a line in the install window | exists; root-side bounds already reviewed |
+| `arch` | which CPUs it supports | a refusal in the install window | exists |
+| `permissions`: declared, shown before install | | a list in the install window | exists; enforcing them is stage 3 |
+| `updates`: the plugin's own update source | | updates without the store | exists |
+| Restart the backend alone, from the plugin | exit code 75; `drl_plugin::restart()` | none | done |
+
+Not candidates: anything a Python plugin would need; anything the loader can do without the author (those stay for
+every plugin).
+
+## Tools for authors
+
+- A template repository: crate + panel from Decky's template + `main.py` shim + CI that builds both CPUs.
+- One command builds `x86_64` and `aarch64` musl with `rust-lld`, no C compiler, and the ZIP in the store's layout.
+- Decky's store builds plugins itself (`decky-plugin-database` CI, Decky CLI 0.0.7 on an x86_64 runner): `backend/Dockerfile`
+  runs and whatever it writes to `/backend/out` becomes `bin/` in the ZIP, mode 755. No `--platform`, no CPU field in the
+  store. Since our build needs no C compiler, the template's Dockerfile builds both CPUs in that one run and the shim picks
+  one. PowerTools (Rust backend started by `main.py`, `root`) is the same pattern and is in the store today. The store asks
+  for static linking (musl does that) and public source.
+- Everything here is written so it can move to the wiki in 2e.
+
+## Tests
+
+- The contract test gets a real Rust plugin (built in CI) instead of `compat-native`'s Python stand-in: on DeckyReloaded
+  natively, on unmodified Decky through the shim, user and root.
+- Core and installer tests: the `backend` field, ELF and CPU checks, the missing-binary message.
+- Legion (x86_64) and Odin (aarch64) with the example plugin: install, call, event, update, go back, uninstall.
+- Measured before and after on the Legion: start, the loader's PSS, calls.
+- Full test (plan §3.3) without regressions for Python plugins after the extras are withdrawn.

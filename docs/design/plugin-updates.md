@@ -40,7 +40,8 @@ The core compares the new file with the installed plugin. "More" is:
 }
 ```
 
-Optional, in `plugin.json`, next to `permissions`; Decky ignores it. Two kinds of address:
+Optional, in `plugin.json`, next to `permissions`, for a plugin with a backend in Rust only ([rust-plugins.md](rust-plugins.md));
+Decky ignores it. Two kinds of address:
 
 | Address | What the loader reads |
 |---|---|
@@ -101,7 +102,7 @@ Whoever controls that address can offer the next version, so the user hears of i
 
 - Choosing the update source by hand.
 - Prereleases and channels of a plugin: stage 2.
-- Silencing a plugin's built-in update check: the plugin's own code, which can tell from `DRL_FEATURES` that the loader checks ([detection.md](detection.md)).
+- Silencing a plugin's built-in update check: the plugin's own code; a backend in Rust can tell from `DRL_FEATURES` that the loader checks ([detection.md](detection.md)).
 - Using `package.json` as a guess (above).
 
 ## Tests

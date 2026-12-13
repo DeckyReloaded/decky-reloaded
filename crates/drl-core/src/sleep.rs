@@ -46,7 +46,6 @@ async fn follow(manager: &Manager) -> std::io::Result<()> {
     while let Some(line) = lines.next_line().await? {
         match sleeping(&line) {
             Some(true) => {
-                manager.event("drl/suspend", json!([]));
                 manager
                     .processes
                     .tell_all("suspend", json!([]), SUSPEND_WAIT)
@@ -55,7 +54,6 @@ async fn follow(manager: &Manager) -> std::io::Result<()> {
             }
             Some(false) => {
                 lock = lock.or_else(hold);
-                manager.event("drl/resume", json!([]));
                 let processes = manager.processes.clone();
                 tokio::spawn(
                     async move { processes.tell_all("resume", json!([]), RESUME_WAIT).await },

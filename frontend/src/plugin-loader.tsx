@@ -59,8 +59,6 @@ declare global {
     __DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit?: {
       connect: (version: number, key: string) => any; // Returns the backend API used above, no real point adding types to this.
     };
-    /** Only on DeckyReloaded: how a plugin's panel knows where it runs (docs/design/detection.md). */
-    DeckyReloaded?: Readonly<{ version: string; features: readonly string[] }>;
   }
 }
 
@@ -120,8 +118,6 @@ class PluginLoader extends Logger {
     DeckyBackend.addEventListener(`loader/plugin_event`, this.pluginEventListener);
     DeckyBackend.addEventListener('drl/plugin_memory', this.notifyMemory.bind(this));
     DeckyBackend.addEventListener('drl/plugins_blocked', this.notifyBlocked.bind(this));
-    DeckyBackend.addEventListener('drl/suspend', () => this.tellPlugins('drl/suspend', []));
-    DeckyBackend.addEventListener('drl/resume', () => this.tellPlugins('drl/resume', []));
     startFeature('Game events', () => this.watchGames());
 
     startFeature('Quick Access tab', () => this.tabsHook.init());
@@ -208,7 +204,7 @@ class PluginLoader extends Logger {
 
     this.initPluginBackendAPI();
 
-    Promise.all([this.getUserInfo(), this.updateVersion(), this.setAbout()])
+    Promise.all([this.getUserInfo(), this.updateVersion()])
       .then(() => this.loadPlugins())
       .then(() => this.log('Initialized'))
       .then(() => {
@@ -411,12 +407,6 @@ class PluginLoader extends Logger {
     setSetting('user_info.user_home', userInfo.path);
   }
 
-  /** Before any plugin loads, so one can look at it right away. */
-  private async setAbout() {
-    const about = await DeckyBackend.call<[], { version: string; features: string[] }>('drl/about');
-    window.DeckyReloaded = Object.freeze({ version: about.version, features: Object.freeze(about.features) });
-  }
-
   public async updateVersion() {
     const versionInfo = await getVersionInfo();
     this.deckyState.setVersionInfo(versionInfo);
@@ -612,21 +602,14 @@ class PluginLoader extends Logger {
     this.gameWatch?.unregister();
   }
 
-  /** Starts and ends of games, for every plugin's panel and backend (docs/design/events.md). */
+  /** Starts and ends of games, for backends in Rust (docs/design/events.md). */
   private watchGames() {
     // shortcut: Steam gives 0 for a non-Steam game, so plugins get 0 too; when a plugin needs the shortcut's id
     this.gameWatch = SteamClient.GameSessions.RegisterForAppLifetimeNotifications((game) => {
-      this.tellPlugins(game.bRunning ? 'drl/game_start' : 'drl/game_stop', [game.unAppID]);
       DeckyBackend.call<[number, boolean]>('drl/game', game.unAppID, game.bRunning).catch((e) =>
         this.error('Could not tell the plugins about a game', e),
       );
     });
-  }
-
-  /** One of DeckyReloaded's own events, to the listeners of every running plugin: one turned off or removed hears none. */
-  private tellPlugins(event: string, args: any[]) {
-    for (const plugin of this.pluginEventListeners.keys())
-      if (this.plugins.some((p) => p.name === plugin)) this.pluginEventListener({ plugin, event, args });
   }
 
   // `version`: a disabled plugin was updated and stays disabled

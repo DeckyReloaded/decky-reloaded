@@ -185,7 +185,7 @@ async def exercise(base: str, token: str, home: Path, programs: Path, window: st
         r["v1_private"] = await m(V1, "_main")
         r["v1_legacy_call"] = await call("loader/call_legacy_plugin_method", V1, "add", {"a": 2, "b": 3})
         r["v1_emit"] = await m(V1, "emit_test", "hello")
-        # a main.py that relays to a program, as with beallio's native backends (plugins/compat-native)
+        # a main.py that relays to a program (plugins/compat-native)
         r["native_add"] = await m(NATIVE, "add", 2, 3)
         r["native_emit"] = await m(NATIVE, "emit", "hello")
         r["native_missing"] = await m(NATIVE, "nope")

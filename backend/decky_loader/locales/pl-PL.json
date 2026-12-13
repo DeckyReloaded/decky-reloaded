@@ -225,6 +225,8 @@
             "checksum": "Plik jest inny niż ten, który zapowiada źródło (zła suma kontrolna).",
             "disk": "Nie udało się zapisać pliku. Sprawdź wolne miejsce.",
             "download": "Nie udało się pobrać lub odczytać pliku.",
+            "newer_loader": "Ten plugin potrzebuje nowszego DeckyReloaded.",
+            "no_backend": "Ten plugin nie ma wersji dla procesora tego urządzenia.",
             "not_plugin": "W tym pliku nie ma pluginu.",
             "not_zip": "To nie jest plik ZIP albo jest uszkodzony.",
             "other_plugin": "W pliku jest inny plugin niż ten, który miał być zainstalowany.",

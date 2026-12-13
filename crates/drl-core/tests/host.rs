@@ -129,6 +129,7 @@ async fn core_runs_plugins_through_the_host() {
         json!({
             "type": "start", "id": start["id"], "name": "A", "flags": ["debug"], "file": plugins.join("a/main.py"),
             "folder": "a", "plugins": plugins, "version": null, "author": "x", "api_version": 1,
+            "backend": null, "protocol": 1,
         })
     );
     let running = |start: &Value, pid: i64| json!({"type": "plugin_started", "id": start["id"], "name": "A", "pid": pid, "socket": "/nothing", "label": "A"});

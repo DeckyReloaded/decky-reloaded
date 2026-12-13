@@ -131,7 +131,8 @@ impl Core {
                 self.last_pid += 1;
                 let (name, pid) = (&request["name"], self.last_pid);
                 let socket = self.dir.join(format!("plugin-{pid}"));
-                json!({"type": "plugin_started", "id": request["id"], "name": name, "pid": pid, "socket": socket, "label": name})
+                let native = !request["backend"].is_null(); // as the host does
+                json!({"type": "plugin_started", "id": request["id"], "name": name, "pid": pid, "socket": socket, "label": name, "native": native})
             }
             Some("stop") => {
                 let name = self.name_of(&request["pid"]);
@@ -174,14 +175,24 @@ impl Core {
     }
 
     async fn report_started(&mut self, name: &str, pid: i64) -> PathBuf {
+        self.report_running(name, pid, false).await
+    }
+
+    async fn report_running(&mut self, name: &str, pid: i64, native: bool) -> PathBuf {
         let socket = self.dir.join(format!("plugin-{pid}"));
-        self.report(json!({"type": "plugin_started", "name": name, "pid": pid, "socket": socket, "label": name}))
-            .await;
+        let msg = json!({"type": "plugin_started", "name": name, "pid": pid, "socket": socket, "label": name, "native": native});
+        self.report(msg).await;
         socket
     }
 
     async fn plugin(&mut self, name: &str, pid: i64) -> Plugin {
         let socket = self.report_started(name, pid).await;
+        Plugin::listen(socket).await
+    }
+
+    /// One whose backend is in Rust: the host says so when it starts it.
+    async fn rust_plugin(&mut self, name: &str, pid: i64) -> Plugin {
+        let socket = self.report_running(name, pid, true).await;
         Plugin::listen(socket).await
     }
 
@@ -891,8 +902,63 @@ async fn crashed_plugins_restart_unless_something_else_came_first() {
     core.asks_nothing().await; // not B, and C ended as expected
 }
 
+#[tokio::test]
+async fn a_rust_backend_starts_again_when_it_asks_once() {
+    let mut core = Core::with_plugins("asks", &["R", "P"]).await;
+    let mut front = core.frontend().await;
+    core.report_running("R", 100, true).await;
+    let exit = |name: &str, pid: i64| json!({"type": "plugin_exited", "name": name, "pid": pid, "code": 75, "expected": false});
+    core.report(exit("R", 100)).await;
+    let start = core.asked_to_start("R").await; // at once, not after a crash's delay
+    core.done(&start).await;
+    assert_eq!(front.message().await, import_event("R"));
+
+    // a second time soon after, or a Python plugin with that code: a crash
+    core.report_running("R", 101, true).await;
+    core.report(exit("R", 101)).await;
+    let p = core
+        .running
+        .iter()
+        .find(|(_, n)| n == "P")
+        .unwrap()
+        .0
+        .as_i64()
+        .unwrap();
+    core.report(exit("P", p)).await;
+    front.route(1, "drl/plugin_states", json!([])).await;
+    let states = front.message().await["result"].clone();
+    assert_eq!(
+        (&states["R"]["state"], &states["P"]["state"]),
+        (&json!("restarting"), &json!("restarting")),
+        "{states}"
+    );
+}
+
 fn zip_of(dir: &std::path::Path, name: &str, folder: &str, version: &str) -> String {
     zip_with(dir, name, folder, version, "")
+}
+
+/// `decky_reloaded`'s field naming a backend in Rust for this CPU, at `bin/b`; `put_backend` writes the program.
+fn backend() -> String {
+    format!(r#""backend": {{"{}": "bin/b"}}"#, std::env::consts::ARCH)
+}
+
+/// The head of a program for this CPU, all `installed::read` looks at.
+fn program() -> Vec<u8> {
+    let machine: u16 = if std::env::consts::ARCH == "aarch64" {
+        183
+    } else {
+        62
+    };
+    let mut head = vec![0x7f, b'E', b'L', b'F', 2, 1];
+    head.resize(18, 0);
+    head.extend(machine.to_le_bytes());
+    head
+}
+
+fn put_backend(plugin: &std::path::Path) {
+    std::fs::create_dir_all(plugin.join("bin")).unwrap();
+    std::fs::write(plugin.join("bin/b"), program()).unwrap();
 }
 
 /// `more`: what else `plugin.json` has, starting with a comma.
@@ -912,6 +978,13 @@ fn zip_with(dir: &std::path::Path, name: &str, folder: &str, version: &str, more
         zip.start_file(format!("{folder}/{file}"), options).unwrap();
         zip.write_all(text.as_bytes()).unwrap();
     }
+    // a backend in Rust, if `more` names one
+    zip.start_file(
+        format!("{folder}/bin/b"),
+        zip::write::SimpleFileOptions::default(),
+    )
+    .unwrap();
+    zip.write_all(&program()).unwrap();
     zip.finish().unwrap();
     format!("file://{}", path.display())
 }
@@ -1342,10 +1415,14 @@ async fn an_update_source_counts_once_the_user_agreed_to_it() {
     let core = Core::with_plugins("updates", &["Old"]).await;
     let mut page = core.frontend().await;
     let says = |url: &str| {
-        format!(r#", "decky_reloaded": {{"updates": "{url}", "permissions": ["network"]}}"#)
+        let backend = backend();
+        format!(
+            r#", "decky_reloaded": {{{backend}, "updates": "{url}", "permissions": ["network"]}}"#
+        )
     };
     let (first, other) = ("https://github.com/a/b", "https://github.com/c/d");
     // nobody was asked about a plugin that was here before
+    put_backend(&core.dir.join("plugins/old"));
     let file = core.dir.join("plugins/old/plugin.json");
     let text = format!(
         r#"{{"name": "Old", "author": "x", "flags": []{}}}"#,
@@ -1449,15 +1526,13 @@ async fn a_plugin_says_what_it_changes_and_what_to_delete_with_it() {
     let core = Core::with_plugins("declared", &["Tidy", "Other"]).await;
     let mut page = core.frontend().await;
     let declare = |name: &str, more: &str| {
+        let backend = backend();
         let text = format!(
-            r#"{{"name": "{name}", "author": "x", "flags": [], "decky_reloaded": {{{more}}}}}"#
+            r#"{{"name": "{name}", "author": "x", "flags": [], "decky_reloaded": {{{backend}, {more}}}}}"#
         );
-        let file = core
-            .dir
-            .join("plugins")
-            .join(name.to_lowercase())
-            .join("plugin.json");
-        std::fs::write(file, text).unwrap();
+        let dir = core.dir.join("plugins").join(name.to_lowercase());
+        put_backend(&dir);
+        std::fs::write(dir.join("plugin.json"), text).unwrap();
     };
     let mine = format!("drl-test-{}", std::process::id());
     let wants = format!(r#""cleanup": ["~/.config/{mine}", "~/.ssh", "~/.config/../x", "/etc/x"]"#);
@@ -1520,10 +1595,14 @@ async fn a_plugin_says_what_it_changes_and_what_to_delete_with_it() {
 }
 
 #[tokio::test]
-async fn games_reach_every_plugin_and_nobody_waits_for_them() {
+async fn games_reach_every_rust_backend_and_nobody_waits_for_them() {
     let mut core = Core::start("games").await;
     let mut front = core.frontend().await;
-    let (mut a, mut b) = (core.plugin("A", 1).await, core.plugin("B", 2).await);
+    let (mut a, mut b) = (
+        core.rust_plugin("A", 1).await,
+        core.rust_plugin("B", 2).await,
+    );
+    let python = core.plugin("P", 3).await;
     front.route(1, "drl/game", json!([730, true])).await;
     assert_eq!(
         front.message().await,
@@ -1548,4 +1627,7 @@ async fn games_reach_every_plugin_and_nobody_waits_for_them() {
         front.message().await["error"].is_object(),
         "an app id is a number"
     );
+    // Python plugins get Decky's API only
+    let told = timeout(Duration::from_millis(300), python.listener.accept()).await;
+    assert!(told.is_err(), "a Python plugin was told");
 }

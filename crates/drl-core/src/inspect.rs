@@ -28,7 +28,11 @@ pub(crate) fn inspect(
     let programs = skeleton(zip, look)?;
     let folder = plugin_folder(look, name, version)?;
     let broken = |e| Refusal("broken", format!("the plugin's files are wrong: {e}"));
-    let plugin = installed::read(look, &folder).map_err(broken)?;
+    let plugin = installed::read(look, &folder).map_err(|e| match e {
+        e if e.starts_with(installed::NEWER) => Refusal("newer_loader", e),
+        e if e.starts_with(installed::NO_BACKEND) => Refusal("no_backend", e),
+        e => broken(e),
+    })?;
     let dir = look.join(&folder);
     let downloads = binaries(&dir).map_err(broken)?;
     let hosts: BTreeSet<&str> = downloads.iter().map(|b| host(&b.url)).collect();
@@ -65,7 +69,8 @@ pub(crate) fn inspect_installed(plugins: &Path, name: &str) -> Result<Value, Str
     facts(&dir, plugin, programs)
 }
 
-/// What a plugin says about itself to this loader, in `decky_reloaded` of its `plugin.json`.
+/// What a plugin with a backend in Rust says about itself to this loader, in `decky_reloaded` of its `plugin.json`. A Python
+/// plugin's block counts for nothing: Python plugins get Decky's API only (docs/design/rust-plugins.md).
 #[derive(Default)]
 pub(crate) struct Declared {
     pub(crate) permissions: Option<Vec<String>>,
@@ -82,7 +87,10 @@ pub(crate) struct Declared {
 
 pub(crate) fn declared(dir: &Path) -> Result<Declared, String> {
     let manifest = installed::object(&dir.join("plugin.json"))?;
-    let Some(declared) = manifest.get("decky_reloaded") else {
+    let Some(declared) = manifest
+        .get("decky_reloaded")
+        .filter(|d| d.get("backend").is_some())
+    else {
         return Ok(Declared::default());
     };
     let texts = |key| declared.get(key).and_then(texts);
@@ -111,9 +119,13 @@ pub(crate) fn declared(dir: &Path) -> Result<Declared, String> {
             list.push("hardware".into());
         }
     }
+    // the CPUs it has a backend for say more than a list beside them
+    let backends = declared["backend"]
+        .as_object()
+        .map(|b| b.keys().cloned().collect());
     Ok(Declared {
         permissions,
-        arch: texts("arch"),
+        arch: backends.or_else(|| texts("arch")),
         updates,
         min_version: declared
             .get("min_version")
@@ -190,7 +202,7 @@ fn facts(dir: &Path, plugin: Plugin, programs: BTreeSet<&str>) -> Result<Value, 
 }
 
 /// The files `plugin_folder` and `installed::read` ask about, put where `unpack` would put them: the JSON files with their
-/// content, the others empty. Returns the architectures of programs, each with the folder at the top it is in.
+/// content, programs with their first bytes, the others empty. Returns the architectures of programs, each with the folder at the top it is in.
 fn skeleton(
     zip: impl io::Read + io::Seek,
     look: &Path,
@@ -250,6 +262,7 @@ fn skeleton(
             read.map_err(|e: io::Error| broken(format!("{name}: {e}")))?;
             if let Some(arch) = elf_arch(&head) {
                 programs.insert(((*top).to_owned(), arch));
+                put(&parts, &head)?; // `installed::read` checks a Rust backend's head
             }
         }
     }
@@ -257,7 +270,7 @@ fn skeleton(
 }
 
 /// The architecture of a Linux program or library, from its first 20 bytes. The names are those of Rust and `uname -m`.
-fn elf_arch(head: &[u8]) -> Option<&'static str> {
+pub(crate) fn elf_arch(head: &[u8]) -> Option<&'static str> {
     let [0x7f, b'E', b'L', b'F', _, order, .., low, high] = head else {
         return None;
     };
@@ -406,7 +419,7 @@ mod tests {
     #[test]
     fn tells_what_is_in_a_plugin() {
         let manifest = r#"{"name": "A", "author": "me", "flags": ["root"],
-            "decky_reloaded": {"permissions": ["network", "later"]}}"#;
+            "decky_reloaded": {"permissions": ["network", "later"], "backend": {"aarch64": "bin/one", "x86_64": "bin/two"}}}"#;
         let package = r#"{"version": "1.0", "remote_binary": [
             {"name": "b", "url": "https://github.com/o/r/b", "sha256hash": "00"},
             {"name": "c", "url": "https://github.com/o/r/c", "sha256hash": "00"}]}"#;
@@ -455,11 +468,17 @@ mod tests {
 
     #[test]
     fn changing_something_means_the_hardware() {
+        let cpu = std::env::consts::ARCH;
+        let program = elf(if cpu == "aarch64" { 183 } else { 62 });
         let with = |more: &str| {
             let manifest = format!(
-                r#"{{"name": "A", "author": "me", "flags": [], "decky_reloaded": {{{more}}}}}"#
+                r#"{{"name": "A", "author": "me", "flags": [], "decky_reloaded": {{"backend": {{"{cpu}": "b"}}, {more}}}}}"#
             );
-            look(&zip_of(&[("a/plugin.json", manifest.as_bytes())]), "A", "").unwrap()["permissions"].clone()
+            let files = [
+                ("a/plugin.json", manifest.as_bytes()),
+                ("a/b", program.as_slice()),
+            ];
+            look(&zip_of(&files), "A", "").unwrap()["permissions"].clone()
         };
         assert_eq!(with(r#""resources": ["tdp"]"#), json!(["hardware"]));
         assert_eq!(
@@ -471,6 +490,57 @@ mod tests {
             json!(["hardware"])
         );
         assert_eq!(with(r#""resources": []"#), Value::Null);
+    }
+
+    #[test]
+    fn only_a_rust_plugin_with_a_backend_for_this_cpu_is_taken() {
+        let cpu = std::env::consts::ARCH;
+        let other = if cpu == "aarch64" {
+            "x86_64"
+        } else {
+            "aarch64"
+        };
+        let program = elf(if cpu == "aarch64" { 183 } else { 62 });
+        let with = |block: &str| {
+            let manifest = format!(
+                r#"{{"name": "A", "author": "me", "flags": [], "decky_reloaded": {block}}}"#
+            );
+            let files = [
+                ("a/plugin.json", manifest.as_bytes()),
+                ("a/b", program.as_slice()),
+            ];
+            look(&zip_of(&files), "A", "")
+        };
+        // Python plugins get Decky's API: their block says nothing
+        let python =
+            with(r#"{"permissions": ["network"], "resources": ["tdp"], "min_version": "9"}"#)
+                .unwrap();
+        assert_eq!(
+            (
+                &python["permissions"],
+                &python["resources"],
+                &python["min_version"]
+            ),
+            (&Value::Null, &Value::Null, &Value::Null)
+        );
+        assert_eq!(
+            with(&format!(r#"{{"backend": {{"{other}": "b"}}}}"#)),
+            Err("no_backend")
+        );
+        assert_eq!(
+            with(&format!(
+                r#"{{"backend": {{"{cpu}": "b"}}, "protocol": 2}}"#
+            )),
+            Err("newer_loader")
+        );
+        let rust = with(&format!(
+            r#"{{"backend": {{"{cpu}": "b"}}, "min_version": "9"}}"#
+        ))
+        .unwrap();
+        assert_eq!(
+            (&rust["min_version"], &rust["backend"], &rust["arch"]),
+            (&json!("9"), &json!(true), &json!([cpu]))
+        );
     }
 
     #[test]

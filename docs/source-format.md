@@ -2,7 +2,7 @@
 
 DeckyReloaded reads plugin lists in three formats: the Decky store API, the DeckyHub registry, and this one. DeckyReloaded itself
 keeps no list of its own; this format is for anyone who hosts a list, and for a plugin that names where its updates come from, in
-`plugin.json`: `"decky_reloaded": {"updates": "https://example.org/plugins.json"}`. Only the entry with the plugin's name counts then.
+`plugin.json` (a plugin with a backend in Rust): `"decky_reloaded": {"updates": "https://example.org/plugins.json"}`. Only the entry with the plugin's name counts then.
 
 The format is open: any loader or tool may read it, and anyone may host a list in it.
 

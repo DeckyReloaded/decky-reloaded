@@ -37,6 +37,8 @@ type Pending = Arc<Mutex<HashMap<u64, Call>>>;
 
 struct Running {
     label: String,
+    /// A backend in Rust: only these get the loader's own events.
+    native: bool,
     #[cfg(unix)]
     socket: std::path::PathBuf,
     lines: mpsc::UnboundedSender<String>,
@@ -127,7 +129,7 @@ impl Processes {
 
     /// A plugin process started and will listen on `socket`.
     #[cfg(unix)]
-    pub fn started(&self, name: &str, label: &str, socket: std::path::PathBuf) {
+    pub fn started(&self, name: &str, label: &str, socket: std::path::PathBuf, native: bool) {
         let (lines, to_plugin) = mpsc::unbounded_channel();
         let pending = Pending::default();
         let ended = Arc::new(AtomicBool::new(false));
@@ -147,6 +149,7 @@ impl Processes {
             name.to_owned(),
             Running {
                 label: label.to_owned(),
+                native,
                 socket,
                 lines,
                 pending,
@@ -186,13 +189,19 @@ impl Processes {
         let _ = tokio::time::timeout(Duration::from_secs(1), tell).await;
     }
 
-    /// Gives every running plugin one of the loader's events (`_drl_<event>` in its backend, docs/design/events.md) and
-    /// waits until all have handled it, or `wait`. A plugin without the method answers at once.
+    /// Whether the plugin runs a backend in Rust now.
+    pub(crate) fn native(&self, name: &str) -> bool {
+        lock(&self.running).get(name).is_some_and(|p| p.native)
+    }
+
+    /// Gives every running backend in Rust one of the loader's events (docs/design/events.md) and waits until all have
+    /// handled it, or `wait`. Python plugins get Decky's API only, so none of these.
     #[cfg(unix)]
     pub async fn tell_all(&self, event: &str, args: serde_json::Value, wait: Duration) {
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
         let sockets: Vec<_> = lock(&self.running)
             .values()
+            .filter(|p| p.native)
             .map(|p| p.socket.clone())
             .collect();
         let line = serde_json::json!({"drl_event": event, "args": args}).to_string() + "\n";

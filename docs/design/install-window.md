@@ -71,8 +71,12 @@ A code (`not_zip`, `not_plugin`, `packed_wrong`, `source_code`, `several_plugins
 
 ## What a plugin declares
 
+Only a plugin with a backend in Rust ([rust-plugins.md](rust-plugins.md)): a Python plugin's `decky_reloaded` is not read, so its
+window has the grey line about what it uses.
+
 ```json
 "decky_reloaded": {
+  "backend": {"x86_64": "bin/backend-x86_64", "aarch64": "bin/backend-aarch64"},
   "permissions": ["hardware", "network", "games"],
   "arch": ["x86_64"],
   "resources": ["tdp", "fan"],
@@ -88,7 +92,9 @@ A code (`not_zip`, `not_plugin`, `packed_wrong`, `source_code`, `several_plugins
 | `games` | changes files or launch options of games |
 
 - Optional, in `plugin.json`; Decky ignores it. Root stays the `root` flag, so there is one place for it.
-- `arch` is only for plugins that get their programs later; otherwise the loader sees it in the files.
+- `arch` is only for plugins that get their programs later; otherwise the loader sees it in the files. The CPUs `backend` names
+  count before both. No program for the device's CPU (`no_backend`) or a newer `decky_reloaded.protocol` than the loader's
+  (`newer_loader`) is a refusal.
 - Without it the plugin works as always and the window has one grey line about it.
 - An unknown permission is shown as it is written, so an old loader does not hide a new one.
 - In stage 1 this is information. Enforcing it, for plugins without root that declare it, comes after the public release.
@@ -98,7 +104,7 @@ A code (`not_zip`, `not_plugin`, `packed_wrong`, `source_code`, `several_plugins
   A plugin that names any also has the permission `hardware`, so it need not say that twice.
 - `min_version`: the oldest DeckyReloaded it is made for. An older one gets a warning (`needs`), never a refusal.
 - `cleanup`: its files outside `~/homebrew`, deleted with its data ([uninstall-and-broken.md](uninstall-and-broken.md)).
-- Every field is optional: a plugin without them works as on Decky ([detection.md](detection.md)).
+- Every field but `backend` is optional.
 
 ## The window
 

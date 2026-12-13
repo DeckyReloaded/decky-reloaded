@@ -31,7 +31,7 @@ class Plugin:
     async def probe(self):
         return {"name": __name__, "executable": os.path.basename(sys.executable), "argv": sys.argv[1:],
                 "library_path": [os.environ["LD_LIBRARY_PATH"], os.environ["LD_LIBRARY_PATH_ORIG"]],
-                "channel": os.environ.get("DRL_HOST_SOCKET"), "plugin": decky.DECKY_PLUGIN_NAME, "drl": os.environ.get("DRL_VERSION"), "decky": os.environ.get("DECKY_VERSION"), "cwd": os.getcwd(),
+                "channel": os.environ.get("DRL_HOST_SOCKET"), "plugin": decky.DECKY_PLUGIN_NAME, "drl": [os.environ.get("DRL_VERSION"), os.environ.get("DRL_FEATURES")], "decky": os.environ.get("DECKY_VERSION"), "cwd": os.getcwd(),
                 "handlers": signal.getsignal(signal.SIGCHLD) == signal.SIG_DFL,
                 "program": os.system("true"), "own_host_module": importlib.util.find_spec("host") is None, "settings": SettingsManager.__name__}
     async def child(self):
@@ -49,11 +49,6 @@ class Plugin:
         time.sleep(60)
     async def crash(self):
         os._exit(7)
-    async def _drl_game_start(self, appid):
-        with open(decky.DECKY_PLUGIN_RUNTIME_DIR + "/game", "w") as f:
-            print(appid, file=f)
-    async def _drl_suspend(self):
-        raise RuntimeError("a plugin's own mistake")
     async def _unload(self):
         import subprocess
         with open(decky.DECKY_PLUGIN_RUNTIME_DIR + "/unloaded", "w") as f:
@@ -94,14 +89,14 @@ class ForkHost(unittest.TestCase):
     def send(self, **msg):
         self.core.sendall(json.dumps(msg).encode() + b"\n")
 
-    def start(self, name, source=PLUGIN):
+    def start(self, name, source=PLUGIN, **more):
         folder = self.home / "plugins" / name
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "main.py").write_text(source)
         for kind in ("settings", "data", "logs"):
             (self.home / kind / name).mkdir(parents=True, exist_ok=True)
         self.send(type="start", id=1, name=name, flags=[], file=str(folder / "main.py"), folder=name,
-                  plugins=str(folder.parent), version="1.0", author="x", api_version=1)
+                  plugins=str(folder.parent), version="1.0", author="x", api_version=1, **more)
         started = self.read()
         self.assertEqual((started["type"], started["name"], started["label"]), ("plugin_started", name, f"{name} (v1.0)"))
         return started
@@ -125,19 +120,25 @@ class ForkHost(unittest.TestCase):
             with s.makefile("r", encoding="utf-8") as lines:
                 return json.loads(lines.readline())["res"]
 
-    def test_the_loaders_own_events_reach_the_methods_a_plugin_has(self):
-        a = self.start("A")
-        event = lambda name, *args: self.call(a, None, {"drl_event": name, "args": list(args)})
-        self.assertEqual(event("game_start", 730), {})
-        self.assertEqual((self.home / "data" / "A" / "game").read_text(), "730\n")
-        self.assertEqual(event("suspend"), {}, "an error in the plugin still answers")
-        self.assertEqual(event("resume"), {}, "no such method")
-        self.assertEqual(self.call(a, "child"), 0, "and the plugin goes on")
+    def test_a_backend_in_rust_takes_the_place_of_the_process(self):
+        backend = self.home / "plugins" / "R" / "bin" / "b"
+        backend.parent.mkdir(parents=True)
+        out = self.home / "data" / "R" / "env"
+        # any program stands in for one built from Rust: the core checks that it is one for the device
+        backend.write_text(f"#!{sys.executable}\nimport json, os\njson.dump(dict(os.environ), open({str(out)!r}, 'w'))\n")
+        backend.chmod(0o755)
+        r = self.start("R", backend=str(backend), protocol=1)
+        self.assertTrue(r["native"])
+        self.assertEqual(self.read(), {"type": "plugin_exited", "name": "R", "pid": r["pid"], "code": 0, "expected": False})
+        env = json.loads(out.read_text())
+        self.assertEqual((env["DECKY_PLUGIN_NAME"], env["DRL_PLUGIN_SOCKET"], env["DRL_PLUGIN_PROTOCOL"]), ("R", r["socket"], "1"))
+        self.assertRegex(env["DRL_VERSION"], r"^(dev|unknown|\d+\.\d+\.\d+.*)$")  # no "v", unlike DECKY_VERSION
+        self.assertIn("DRL_FEATURES", env)
 
     def test_plugins_run_apart_and_end_when_asked(self):
         a, b = self.start("A"), self.start("B")
         probe = self.call(a, "probe")
-        self.assertRegex(probe.pop("drl"), r"^(dev|unknown|\d+\.\d+\.\d+.*)$")  # no "v", unlike DECKY_VERSION
+        self.assertEqual(probe.pop("drl"), [None, None], "Python plugins get Decky's environment only")
         self.assertEqual(probe.pop("decky"), "v3.3.1", "the Decky whose contract is kept, not DeckyReloaded's version")
         self.assertEqual(probe.pop("cwd"), str(self.home / "services"), "Decky's working folder, made when it is missing")
         self.assertEqual(probe, {

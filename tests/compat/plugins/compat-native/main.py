@@ -1,5 +1,4 @@
-# A plugin for two loaders in the way of beallio's native backends: plugin.json names a program ("backend"), and this
-# main.py, which Decky imports, runs that program and relays the frontend's calls and events to it. Written for the
+# A plugin whose backend is a program: this main.py, which Decky imports, runs that program and relays the frontend's calls and events to it. Written for the
 # contract test; it does what such a main.py does to a loader: a Plugin whose methods come from __getattr__, a child
 # process, and a patch of Decky's socket reader.
 import asyncio

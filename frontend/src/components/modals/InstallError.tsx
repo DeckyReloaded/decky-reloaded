@@ -16,6 +16,8 @@ const InstallError: FC<{ error: InstallProblem }> = ({ error: { code, reason } }
         // t('PluginFacts.error.checksum')
         // t('PluginFacts.error.disk')
         // t('PluginFacts.error.download')
+        // t('PluginFacts.error.newer_loader')
+        // t('PluginFacts.error.no_backend')
         // t('PluginFacts.error.not_plugin')
         // t('PluginFacts.error.not_zip')
         // t('PluginFacts.error.other_plugin')

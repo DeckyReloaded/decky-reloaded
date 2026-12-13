@@ -27,7 +27,7 @@ The uninstall window has a switch, off by default:
   does not wait for it; the switch appears with it, and without the switch the data is kept.
 - A plugin with nothing in these folders has no switch.
 - What stays in any case is said only with the switch on: `Files the plugin saved elsewhere stay.` The loader knows only those the
-  plugin names in `decky_reloaded.cleanup` of its `plugin.json`: they count in the size, the switch says `It also deletes ~/.config/x.`,
+  plugin names in `decky_reloaded.cleanup` of its `plugin.json` (only a plugin with a backend in Rust): they count in the size, the switch says `It also deletes ~/.config/x.`,
   and they go with the data. MoonDeck, for example, keeps its settings in a folder of its own.
 - Such a file is only taken in `~/.config`, `~/.cache`, `~/.local/share` or `~/.local/state`, at least one folder below, written as
   `~/…` without `.`, `..`, patterns or empty parts; anything else is left out with a line in the log. Game files and `/etc` are the

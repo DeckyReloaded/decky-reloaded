@@ -12,16 +12,14 @@ All notable changes to DeckyReloaded, newest first.
 - `decky-reloaded.sh report` saves a problem report like the panel's when the panel or the loader does not start; the
   installer's menu has it too. `install --version TAG` installs a chosen release, also an older one.
 - Going back to Decky Loader lists the plugins it does not have, or has in an older version.
-- Plugins can tell they run on DeckyReloaded, with its version and features: `DRL_VERSION` and `DRL_FEATURES` in the
-  backend, `window.DeckyReloaded` in the panel. On Decky Loader neither is there, so one plugin works on both.
-- Events for plugins: a game starts or ends, the device goes to sleep or wakes up. A plugin writes `_drl_game_start`,
-  `_drl_suspend` and the like in its backend, or listens to `drl/game_start` and the like in its panel; sleep waits up to
-  3 s for the plugins. Decky Loader never calls them.
-- More a plugin can say in `decky_reloaded` of its `plugin.json`, all optional: what it changes on the device (the install window
-  warns when another plugin changes the same), the oldest DeckyReloaded it needs (an older one gets a warning), and its files outside
-  `~/homebrew`, which uninstalling deletes with its data, unless Decky Loader's parked folder has the same plugin, which uses them too.
-  A plugin that names what it changes also counts as using the hardware. An update that no longer declares its permissions is only
-  mentioned in its window, without a question.
+- Plugins with a backend in Rust (`decky_reloaded.backend` in `plugin.json`, a program for each processor): DeckyReloaded runs
+  the program without Python, supervised like any plugin; the same plugin runs on Decky Loader through a small `main.py`. Only
+  these plugins get DeckyReloaded's own features: events (a game starts or ends, sleep and wake-up; sleep waits up to 3 s),
+  its version and features, a restart of their own backend, and in `decky_reloaded` what they use, what they change on the
+  device (the install window warns when another plugin changes the same), their own source of updates, the oldest
+  DeckyReloaded they need, and their files outside `~/homebrew`, which uninstalling deletes with their data. Python plugins
+  get exactly Decky Loader's API. A plugin with no program for the device's processor, or one that needs a newer
+  DeckyReloaded, is refused in the install window.
 - Backup and restore in General: DeckyReloaded's settings, the plugins with where they came from, and their settings in one
   file in `~/drl-backups`. Restoring restarts DeckyReloaded and then installs the plugins that are missing.
 - Back to the previous version of a plugin: after an update the old version and its settings are kept, and the plugin's
@@ -72,11 +70,8 @@ All notable changes to DeckyReloaded, newest first.
 - The install window looks into the file before it asks: what the plugin uses, whether it gets root, whether it fits the device's
   processor, what it downloads on top and which plugin it replaces. A file that cannot be installed says so there.
 - A plugin that gets root for the first time has its own question.
-- Plugins can declare what they use (`decky_reloaded` in `plugin.json`: hardware, network, games).
 - An update that wants more than the installed version has a question of its own: new permissions, another address for updates, or no
   word any more about what the plugin uses. In "Update all" those plugins can be skipped, the others are updated.
-- A plugin can name its own source of updates (`decky_reloaded.updates` in `plugin.json`: a GitHub repository or a list), so one that is in
-  none of the sources gets updates too.
 - "Information" in the menu of an installed plugin says the same about it.
 - A public list of harmful plugins: one that is on it cannot be installed, and an installed one is turned off once, with a notification that
   says why. The loader only reads the list and sends nothing.
@@ -139,14 +134,13 @@ All notable changes to DeckyReloaded, newest first.
 ### 🐛 Fixed
 
 - Plugins read `DECKY_VERSION` as `v3.3.1`, the Decky Loader whose plugins DeckyReloaded runs. They read DeckyReloaded's own
-  1.x before, which looked like a very old Decky to plugins that check it; DeckyReloaded's version is in `DRL_VERSION`.
+  1.x before, which looked like a very old Decky to plugins that check it.
 - A plugin's backend starts in `~/homebrew/services`, as on Decky Loader, so files it names without a folder land where they did.
   DeckyReloaded makes that folder when no Decky Loader was installed before; plugins such as Decky DoT DNS lost their settings there.
 - An update of DeckyReloaded is refused when the release holds another version than its number says. The signature alone
   would let an older signed release pass as a newer one.
 - "Turn all on" and going back to a plugin's previous version leave plugins on the block list off. Turn one on by itself
   to use it anyway.
-- A turned off or uninstalled plugin no longer gets DeckyReloaded's events (game started, sleep and so on) in the panel.
 - A restore that fails halfway through a plugin's settings puts that plugin's settings from before back.
 - The screen after Steam crashed several times in a row offers to go back to the stable version on the beta, instead of
   saying the version is the newest.

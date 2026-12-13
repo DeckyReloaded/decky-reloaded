@@ -19,8 +19,10 @@ pub struct Plugin {
     pub load_type: u8,
     /// The `debug` flag: the plugin is reloaded when its files change.
     pub debug: bool,
-    /// No `main.py`, so no process.
+    /// No `main.py` and no backend in Rust, so no process.
     pub passive: bool,
+    /// A backend in Rust for this device's CPU, its path in the plugin's folder (docs/design/rust-plugins.md).
+    pub backend: Option<String>,
     /// What else the plugin's process is told, from `plugin.json`.
     pub flags: Value,
     pub author: Value,
@@ -67,13 +69,15 @@ pub fn read(dir: &Path, folder: &str) -> Result<Plugin, String> {
     } else {
         (Value::Null, 0)
     };
+    let backend = backend(&plugin, &root)?;
     Ok(Plugin {
         folder: folder.to_owned(),
         name: name.to_owned(),
         version,
         load_type,
         debug: has_flag(&flags, "debug"),
-        passive: !root.join("main.py").is_file(),
+        passive: !root.join("main.py").is_file() && backend.is_none(),
+        backend,
         flags,
         author,
         api_version: plugin.get("api_version").cloned().unwrap_or(0.into()),
@@ -131,6 +135,59 @@ pub(crate) fn folders(dir: &Path) -> Vec<String> {
         .collect()
 }
 
+/// The protocol with backends in Rust this loader speaks; a plugin states the one it needs in `decky_reloaded.protocol`.
+pub const PROTOCOL: u64 = 1;
+/// How `read` starts the two errors the install window names in words (`inspect.rs`).
+pub(crate) const NEWER: &str = "it needs a newer DeckyReloaded";
+pub(crate) const NO_BACKEND: &str = "it has no backend for this device";
+
+/// `decky_reloaded.backend` for this device's CPU. Only a plugin with one is a Rust plugin, and only a Rust plugin's
+/// `decky_reloaded` counts: Python plugins get Decky's API and nothing more.
+fn backend(plugin: &Map<String, Value>, root: &Path) -> Result<Option<String>, String> {
+    let Some(declared) = plugin
+        .get("decky_reloaded")
+        .filter(|d| d.get("backend").is_some())
+    else {
+        return Ok(None);
+    };
+    let protocol = declared
+        .get("protocol")
+        .and_then(Value::as_u64)
+        .unwrap_or(1);
+    if protocol > PROTOCOL {
+        return Err(format!(
+            "{NEWER} (protocol {protocol}, this one has {PROTOCOL})"
+        ));
+    }
+    let cpu = std::env::consts::ARCH;
+    let path = declared["backend"]
+        .get(cpu)
+        .and_then(Value::as_str)
+        .ok_or(format!("{NO_BACKEND}'s CPU ({cpu})"))?;
+    let wrong = || format!("its backend {path} is not a program in the plugin's folder");
+    let parts: Vec<&str> = path.split('/').collect();
+    if parts.iter().any(|part| ["", ".", ".."].contains(part)) {
+        return Err(wrong());
+    }
+    // no part may be a link: the host runs it as root for a plugin with the `root` flag
+    let mut at = root.to_owned();
+    for part in parts {
+        at.push(part);
+        let meta = fs::symlink_metadata(&at).map_err(|_| wrong())?;
+        if meta.file_type().is_symlink() {
+            return Err(wrong());
+        }
+    }
+    let mut head = vec![];
+    let file = fs::File::open(&at).map_err(|_| wrong())?;
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, 20), &mut head)
+        .map_err(|_| wrong())?;
+    match crate::inspect::elf_arch(&head) {
+        Some(arch) if arch == cpu => Ok(Some(path.to_owned())),
+        _ => Err(format!("{NO_BACKEND}'s CPU ({cpu}): {path} is not one")),
+    }
+}
+
 pub(crate) fn object(path: &Path) -> Result<Map<String, Value>, String> {
     let file = path.file_name().unwrap_or_default().to_string_lossy();
     let bytes = fs::read(path).map_err(|e| format!("{file}: {e}"))?;
@@ -183,6 +240,7 @@ mod tests {
                 load_type: 1,
                 debug: true,
                 passive: false,
+                backend: None,
                 flags: json!(["root", "debug"]),
                 author: json!("a"),
                 api_version: json!(1),
@@ -195,6 +253,107 @@ mod tests {
         );
         assert_eq!(find(&dir, "New").as_deref(), Some("new"));
         assert_eq!(find(&dir, "new"), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// The first 20 bytes of an ELF program for `machine` (62: x86_64, 183: aarch64).
+    fn elf(machine: u16) -> Vec<u8> {
+        let mut head = vec![0x7f, b'E', b'L', b'F', 2, 1];
+        head.resize(18, 0);
+        head.extend(machine.to_le_bytes());
+        head
+    }
+
+    #[test]
+    fn a_rust_backend_is_a_program_for_this_cpu_in_the_plugins_folder() {
+        let dir = temp_dir("backend");
+        let (here, other) = match std::env::consts::ARCH {
+            "aarch64" => ("aarch64", "x86_64"),
+            _ => ("x86_64", "aarch64"),
+        };
+        let manifest = |backend: &str, more: &str| {
+            format!(
+                r#"{{"name": "R", "author": "a", "flags": [], "decky_reloaded": {{"backend": {backend}{more}}}}}"#
+            )
+        };
+        let write = |folder: &str, manifest: &str, program: &[u8]| {
+            put(&dir, folder, &[("plugin.json", manifest)]);
+            fs::create_dir_all(dir.join(folder).join("bin")).unwrap();
+            fs::write(dir.join(folder).join("bin/b"), program).unwrap();
+        };
+        let ok = manifest(&format!(r#"{{"{here}": "bin/b", "{other}": "bin/o"}}"#), "");
+        write("ok", &ok, &elf(if here == "x86_64" { 62 } else { 183 }));
+        let plugin = read(&dir, "ok").unwrap();
+        assert_eq!(
+            (plugin.backend.as_deref(), plugin.passive),
+            (Some("bin/b"), false)
+        );
+
+        let wrong_cpu = elf(if here == "x86_64" { 183 } else { 62 });
+        for (folder, backend, more, program) in [
+            (
+                "other-cpu",
+                format!(r#"{{"{other}": "bin/b"}}"#),
+                "",
+                elf(62),
+            ),
+            (
+                "outside",
+                format!(r#"{{"{here}": "../ok/bin/b"}}"#),
+                "",
+                elf(62),
+            ),
+            (
+                "absolute",
+                format!(r#"{{"{here}": "/bin/b"}}"#),
+                "",
+                elf(62),
+            ),
+            (
+                "not-elf",
+                format!(r#"{{"{here}": "bin/b"}}"#),
+                "",
+                b"#!/bin/sh\n".to_vec(),
+            ),
+            (
+                "elf-elsewhere",
+                format!(r#"{{"{here}": "bin/b"}}"#),
+                "",
+                wrong_cpu.clone(),
+            ),
+            (
+                "newer",
+                format!(r#"{{"{here}": "bin/b"}}"#),
+                r#", "protocol": 2"#,
+                elf(62),
+            ),
+        ] {
+            write(folder, &manifest(&backend, more), &program);
+            assert!(read(&dir, folder).is_err(), "{folder}");
+        }
+        #[cfg(unix)]
+        {
+            write(
+                "link",
+                &manifest(&format!(r#"{{"{here}": "bin/l"}}"#), ""),
+                &[],
+            );
+            std::os::unix::fs::symlink(dir.join("ok/bin/b"), dir.join("link/bin/l")).unwrap();
+            assert!(read(&dir, "link").is_err());
+        }
+        // a Python plugin's decky_reloaded block is not read at all
+        put(
+            &dir,
+            "python",
+            &[
+                (
+                    "plugin.json",
+                    r#"{"name": "P", "author": "a", "flags": [], "decky_reloaded": {"protocol": 9}}"#,
+                ),
+                ("main.py", ""),
+            ],
+        );
+        assert_eq!(read(&dir, "python").unwrap().backend, None);
         let _ = fs::remove_dir_all(&dir);
     }
 

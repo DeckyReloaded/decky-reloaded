@@ -1,0 +1,52 @@
+# Features
+
+Everything Decky Loader does, DeckyReloaded does the same way. On top of that:
+
+## Where plugins come from
+
+- **Sources** (Settings → Sources): DeckyHub and Decky Extended are on by default; Decky Loader's store can be turned on.
+  Add any plugin list or a GitHub repository, and put the lists in the order you prefer. DeckyReloaded keeps no list of its
+  own.
+- **Store:** all plugins of your sources in one list, each shown once, with search, sorting and categories.
+- **Install from a file or an address** (Settings → Sources), also without developer mode.
+
+## Before you install
+
+The install window shows where the file is from, what the author says the plugin uses (hardware, network, games) and
+changes on the device, other plugins that change the same, and whether it wants full access (root). Downloads are checked
+against their checksum. Plugins on the block list of harmful plugins are refused.
+
+## Plugins that misbehave
+
+- A plugin whose backend crashes is started again, a few times, then stopped with a note in the plugin list.
+- If Steam's interface crashes, a **crash screen** names the plugin it suspects and lets you turn it off, uninstall it or
+  go back to its previous version, without leaving Game Mode.
+- After 3 crashes in a row, DeckyReloaded starts in **safe mode** with all plugins off, so you can find the one at fault.
+- A plugin's panel that fails to load shows an error instead of breaking the Quick Access menu.
+- A plugin that uses a lot of memory is reported.
+- **Turn all off / Turn all on** (Settings → Plugins) to look for the plugin behind a problem.
+
+## Updates
+
+- Updates come from the source with the newest version, and only from the same author; a version from another author
+  is offered separately.
+- **Back to the previous version:** after an update, the old version and its settings are kept; the plugin's menu puts
+  them back.
+- A plugin you turned off stays off after an update. Updates of a plugin can be frozen from its menu.
+- **What's new** for an update, from the author's release notes.
+
+## Settings and data
+
+- **Backup and restore** (Settings → General): DeckyReloaded's settings, your plugins and their settings in one file in
+  `~/drl-backups`. Restoring on another device installs the missing plugins.
+- **Uninstall** can also delete the plugin's settings, data and logs, and the files it declared elsewhere.
+- **Problem report** (Settings → General): versions, plugins and logs in one file, nothing sent.
+- **Usage:** how much memory and disk DeckyReloaded and its plugins take, optionally above the plugin list.
+- **Log** of each plugin, readable and copyable from its menu.
+
+## Other
+
+- **Connect to GitHub** (optional): 5000 checks an hour instead of 60, read-only access to public data.
+- Steam's stable and beta client both work.
+- The panel in 24 languages.
+- No telemetry: DeckyReloaded sends nothing about you or your device.

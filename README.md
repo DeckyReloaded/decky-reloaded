@@ -67,6 +67,7 @@ When the panel does not start, `bash decky-reloaded.sh report` saves a problem r
 
 ## Help
 
+- The [wiki](https://github.com/DeckyReloaded/decky-reloaded/wiki): installation, features, FAQ, guides for plugin authors.
 - Something does not work: [When something does not work](docs/troubleshooting.md), then an issue with the problem report.
 - Questions and ideas: [GitHub Discussions](https://github.com/DeckyReloaded/decky-reloaded/discussions).
 - A security problem: [SECURITY.md](SECURITY.md).

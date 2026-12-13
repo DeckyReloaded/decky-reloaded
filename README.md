@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo-light.svg" alt="DeckyReloaded" width="96">
+  </picture>
+</p>
+
 # DeckyReloaded
 
 A plugin loader for the Steam Deck and other SteamOS / Gamescope handhelds. It runs every
@@ -15,6 +22,18 @@ A plugin loader for the Steam Deck and other SteamOS / Gamescope handhelds. It r
   other list or GitHub repository); DeckyReloaded keeps no plugin list of its own.
 - **Safety from the loader:** permissions shown before install, checked downloads, a block list.
 - **Handhelds:** SteamOS, Bazzite, CachyOS Handheld and Armada, on x86_64 and ARM64.
+
+## Supported
+
+| | |
+|---|---|
+| Systems | SteamOS and Armada (tested on a Legion Go 2 and an AYN Odin 3); Bazzite and CachyOS Handheld (installer tested) |
+| Processors | x86_64 and ARM64 (aarch64) |
+| Steam | Stable and Beta client |
+| Channels | Stable and Beta ([how a beta becomes stable](docs/releases.md)) |
+| Plugins | every Decky Loader plugin; plugins with a backend in Rust ([for plugin authors](docs/for-plugin-authors.md)) |
+
+Not supported: Windows, and desktop Linux without Steam's Game Mode.
 
 ## Installation
 
@@ -46,6 +65,14 @@ version.
 When the panel does not start, `bash decky-reloaded.sh report` saves a problem report in `~/homebrew/logs`. With
 `install --version TAG` the installer puts a chosen release in place, also an older one.
 
+## Help
+
+- Something does not work: [When something does not work](docs/troubleshooting.md), then an issue with the problem report.
+- Questions and ideas: [GitHub Discussions](https://github.com/DeckyReloaded/decky-reloaded/discussions).
+- A security problem: [SECURITY.md](SECURITY.md).
+- Making plugins: [for plugin authors](docs/for-plugin-authors.md).
+- How the project is run: [GOVERNANCE.md](GOVERNANCE.md).
+
 ## Development
 
 - Plugin contract kept by this loader: [docs/compat/CONTRACT.md](docs/compat/CONTRACT.md).
@@ -54,6 +81,30 @@ When the panel does not start, `bash decky-reloaded.sh report` saves a problem r
 - Installer tests: `python3.14 -W error -m unittest discover -s tests/installer`.
 - Rust core (`crates/`): `cargo fmt --all --check`,
   `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo deny check`.
+
+## AI disclaimer
+
+This project was built with substantial help from AI coding assistants. Most of the code,
+tests and documentation were written by AI agents (Anthropic's Claude Code) working under my direction:
+I defined what each feature should do, made the design and safety decisions, reviewed the
+results and chose what was released.
+
+The AI was used to:
+
+- port Decky Loader's backend to a Rust core and keep its Python plugin host compatible;
+- build the automated test suites (about 300 tests for the Rust core, the plugin host, the installer and the panel,
+  plus a contract test that compares every result with unchanged Decky Loader);
+- audit the code for bugs, security issues and wasted work, with every finding checked by
+  independent review passes and, where possible, reproduced before it was fixed;
+- check how hundreds of real plugins load and translate the panel, and write this documentation.
+
+Nothing here is untested AI output. I tested DeckyReloaded on a Lenovo Legion Go 2 with SteamOS and an
+AYN Odin 3 with Armada, with my own plugins and those from the plugin lists. Features were
+held back until they behaved correctly on the real devices, and behaving exactly like Decky Loader for every plugin,
+signed releases and a way back to Decky Loader that leaves it untouched were kept as hard requirements.
+
+Even so, DeckyReloaded runs as root and installs and runs plugins written by other people on your device. It is
+provided as is, without warranty (see [License](#license)); use it at your own risk.
 
 ## Credits
 

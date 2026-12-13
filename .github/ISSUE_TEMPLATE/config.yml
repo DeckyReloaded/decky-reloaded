@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Steam Deck Homebrew Discord Server
-    url: https://decky.xyz/discord
-    about: Please ask and answer questions here.
+  - name: Questions and ideas
+    url: https://github.com/DeckyReloaded/decky-reloaded/discussions
+    about: Ask and discuss here.
+  - name: A security problem
+    url: https://github.com/DeckyReloaded/decky-reloaded/security/advisories/new
+    about: Report it privately, not as an issue.

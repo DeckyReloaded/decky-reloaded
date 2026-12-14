@@ -104,6 +104,23 @@ Each piece is shown on the Legion before its commit:
 - Every row can be reached with the D-pad, the last one too. Text in English and Polish.
 - The full compatibility test of the end of stage 1c covers the panels of plugins.
 
+## When a Steam update changes what the panel relies on
+
+A missing piece of Steam is logged in Steam's console and costs only what needs it (`src/utils/steam-guards.ts`, tests in
+`tests/steam-guards.test.ts`). With Steam as expected nothing differs from before.
+
+- Start: without `App.BFinishedInitBeforeLogin`/`BFinishedInitStageOne` the panel goes on after 30 s, when they never say
+  done after 5 min. Without Steam's JSX runtime `SP_JSX` is built on `React.createElement`. No answer at `/auth/token`,
+  no React, or a `@decky/ui` that throws while it loads: the panel stops with the reason in the console. Once started it
+  calls `drl/panel_ready` (core: [steam.md](steam.md)); without that the core logs it.
+- Plugins load even when `findSP` does not find Steam's window within 120 s. Steam's window is restarted only when the
+  window found before really closed, not when `findSP` merely stops finding it.
+- Without `Route` no pages are added to Steam's router (an undefined one would crash all of Steam's interface); without the
+  second route list the first is still handled. Without the Quick Access tabs array the menu stays Steam's own.
+- Toasts: a failing patch of Steam's toast renderer, or no `NotificationStore`, costs only toasts. A failing toast after
+  a plugin was turned off no longer leaves Steam's view empty. `lookups.json` cannot add ways for `toast-classes`
+  (a pair of class tables, not one found thing).
+
 ## Decisions (2026-12-11)
 
 1. "Reinstall" goes into the menu `...`.

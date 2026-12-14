@@ -47,6 +47,7 @@ import { getVersionInfo } from './updater';
 import { installProblems } from './utils/install-problems';
 import { getPluginDisplayName } from './utils/pluginHelpers';
 import { getSetting, setSetting } from './utils/settings';
+import { spWindowDied, waitFor } from './utils/steam-guards';
 import TranslationHelper, { TranslationClass } from './utils/TranslationHelper';
 
 const StorePage = lazy(() => import('./components/store/Store'));
@@ -68,6 +69,9 @@ type listenerMap = Map<string, Set<(...args: any) => any>>;
 interface DeckyRequestInit extends RequestInit {
   excludedHeaders: string[];
 }
+
+// Steam's gamepad window comes up within seconds of the loader; this is only for a findSP that no longer matches
+const SP_WAIT_MS = 120_000;
 
 const callPluginMethod = DeckyBackend.callable<[pluginName: string, method: string, ...args: any], any>(
   'loader/call_plugin_method',
@@ -214,19 +218,26 @@ class PluginLoader extends Logger {
       .then(() => this.checkPluginUpdates());
   }
 
-  private checkForSP(): boolean {
+  private checkForSP(): Window | undefined {
     try {
-      return !!findSP();
+      return findSP();
     } catch (e) {
       this.warn('Error checking for SP tab', e);
-      return false;
+      return undefined;
     }
   }
 
+  /** SP was there and is gone. findSP alone can stop matching after a Steam update, so its window must have closed. */
+  private spDied(sp: Window | undefined): boolean {
+    const now = this.checkForSP();
+    if (sp && !now && !spWindowDied(sp, now)) this.warn('SP no longer found, but its window is still open');
+    return spWindowDied(sp, now);
+  }
+
   private async runCrashChecker() {
-    const spExists = this.checkForSP();
+    const sp = this.checkForSP();
     await sleep(5000);
-    if (spExists && !this.checkForSP()) {
+    if (this.spDied(sp)) {
       // SP died after plugin loaded. Give up and let the loader's crash loop detection handle it.
       this.error('SP died during startup. Restarting webhelper.');
       await this.restartWebhelper();
@@ -249,12 +260,9 @@ class PluginLoader extends Logger {
           registration.unregister();
         })),
     );
-    if (uiMode == EUIMode.GamePad) {
-      // wait for SP window to exist before loading plugins
-      while (!findSP()) {
-        await sleep(100);
-      }
-    }
+    // wait for SP window to exist before loading plugins; if findSP stopped matching, load them anyway
+    if (uiMode == EUIMode.GamePad && !(await waitFor(findSP, SP_WAIT_MS, sleep)))
+      this.error(`SP not found in ${SP_WAIT_MS / 1000} s, loading plugins anyway`);
     this.runCrashChecker();
     const careful = await DeckyBackend.call<[], boolean>('drl/careful').catch(() => false);
     const plugins = await this.getPluginsFromBackend();
@@ -295,11 +303,11 @@ class PluginLoader extends Logger {
   // Steam's window closed again soon after the last time. The core hears which plugin is loading, so it can say which one
   // was when that happens once more.
   private async importAlone(name: string, version: string, loadType: PluginLoadType) {
-    const spExists = this.checkForSP();
+    const sp = this.checkForSP();
     await this.loadingPlugin(name);
     await this.importPlugin(name, version, loadType, false).catch((e) => this.error(`Could not load ${name}`, e));
     await sleep(1000);
-    if (spExists && !this.checkForSP()) {
+    if (this.spDied(sp)) {
       this.error(`SP died after loading ${name}. Restarting webhelper.`);
       await this.restartWebhelper();
       await sleep(60000); // the next plugin would be taken for the one at fault
@@ -683,7 +691,7 @@ class PluginLoader extends Logger {
     timeoutMS: number | undefined,
     wanted: () => boolean,
   ) {
-    let spExists = this.checkForSP();
+    const sp = this.checkForSP();
     const timeoutException = new Error(
       `${name} failed to load within ${timeoutMS ? `${timeoutMS / 1000} second` : ''} time limit`,
     );
@@ -805,7 +813,7 @@ class PluginLoader extends Logger {
       if (timeout !== undefined) clearTimeout(timeout);
     }
 
-    if (spExists && !this.checkForSP()) {
+    if (this.spDied(sp)) {
       // SP died after plugin loaded. Give up and let the loader's crash loop detection handle it.
       this.error('SP died after loading plugin. Restarting webhelper.');
       await this.restartWebhelper();

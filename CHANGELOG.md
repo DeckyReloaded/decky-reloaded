@@ -2,7 +2,30 @@
 
 All notable changes to DeckyReloaded, newest first.
 
-## [Unreleased]
+## [1.0.0] - YYYY-MM-DD
+
+The first public version, released first as the beta 1.0.0-rc.1. DeckyReloaded is a plugin loader for SteamOS handhelds
+that runs Decky Loader plugins without changes, in Decky Loader's place. Decky Loader's own folder is kept untouched.
+
+**Install** in Desktop Mode, in a terminal:
+`curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/download/v1.0.0-rc.1/decky-reloaded.sh && bash decky-reloaded.sh install`
+
+**Going back to Decky Loader:** `bash decky-reloaded.sh uninstall`. Decky Loader comes back as it was; DeckyReloaded's
+plugins and settings wait in `~/homebrew-reloaded`.
+
+**Known limits**
+
+- Tested on a Lenovo Legion Go 2 (SteamOS, x86_64) and an AYN Odin 3 (Armada, ARM64), not yet on a Steam Deck. The
+  compatibility test with every plugin runs on x86_64; ARM64 is checked on the Odin 3 only.
+- Bazzite and CachyOS Handheld: the installer is tested, Steam's interface not yet.
+- On x86_64 a CPU with AVX2 and ADX is needed (Intel since Broadwell, AMD since Zen); the installer checks it first.
+- What differs from Decky Loader, and why:
+  [known differences](https://github.com/DeckyReloaded/decky-reloaded/blob/main/docs/compat/known-differences.md).
+
+**Reporting a problem:** save a report (Settings → General → **Save report**, or `bash decky-reloaded.sh report`) and
+attach it to an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues). Questions go to
+[Discussions](https://github.com/DeckyReloaded/decky-reloaded/discussions), security problems to a private report
+([SECURITY.md](https://github.com/DeckyReloaded/decky-reloaded/blob/main/SECURITY.md)).
 
 ### ✨ Added
 
@@ -21,8 +44,7 @@ All notable changes to DeckyReloaded, newest first.
   DeckyReloaded they need, and their files outside `~/homebrew`, which uninstalling deletes with their data. Python plugins
   get exactly Decky Loader's API, plus one optional field: their own source of updates (`decky_reloaded.updates`), so
   DeckyReloaded finds and installs their updates without an updater in the plugin. A plugin with no program for the device's processor, or one that needs a newer
-  DeckyReloaded, is refused in the install window. Events for them (a game starts or ends, sleep and wake-up) are not in
-  1.0.
+  DeckyReloaded, is refused in the install window.
 - For authors of such plugins: the `drl-plugin` library (MIT or Apache-2.0) with the `main.py` that runs the backend on Decky
   Loader, an example plugin, `scripts/build-rust-plugin.sh` (both processors, no C compiler) and a guide in `docs/plugins/rust.md`.
 - Backup and restore in General: DeckyReloaded's settings, the plugins with where they came from, and their settings in one

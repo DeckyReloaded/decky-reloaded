@@ -38,6 +38,10 @@ export interface Finder {
   findModule?: (f: (v: any) => boolean) => any;
 }
 
+// Lookups whose result is not one found thing (toast-classes is a pair of class tables): a way from data would give
+// them the wrong shape, so data cannot add ways for them.
+export const CODE_ONLY_LOOKUPS = ['toast-classes'];
+
 const isString = (v: unknown): v is string => typeof v == 'string' && v.length > 0 && v.length <= 1000;
 
 function checkMatcher(m: any, where: string): string | null {
@@ -81,6 +85,10 @@ export function parseLookups(data: any): { lookups: Lookups; errors: string[] } 
   for (const [id, ways] of Object.entries<any>(data.lookups)) {
     if (!Array.isArray(ways)) {
       errors.push(`${id}: not a list`);
+      continue;
+    }
+    if (CODE_ONLY_LOOKUPS.includes(id)) {
+      errors.push(`${id}: only the loader can find this`);
       continue;
     }
     ways.forEach((w, i) => {

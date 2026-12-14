@@ -90,6 +90,14 @@ test('invalid ways are dropped, valid ones kept', () => {
   assert.deepEqual(parseLookups({ format: 2, lookups: {} }).errors, ['not a format 1 lookups file']);
 });
 
+test('data cannot add ways for a lookup whose result is not one thing (toast-classes is a pair)', () => {
+  const way = { find: 'module', match: { keys: ['ShortTemplate'] } };
+  const { lookups, errors } = parseLookups(file({ 'toast-classes': [way], other: [way] }));
+  assert.equal(lookups['toast-classes'], undefined);
+  assert.equal(lookups.other.length, 1);
+  assert.deepEqual(errors, ['toast-classes: only the loader can find this']);
+});
+
 function memoryStorage(initial?: unknown) {
   const items = new Map<string, string>();
   if (initial) items.set(LOOKUPS_CACHE_KEY, JSON.stringify(initial));

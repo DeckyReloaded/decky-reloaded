@@ -65,7 +65,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: dist
+          sparse-checkout: |
+            dist
+            docs
 
       - name: Fetch package artifacts ⬇️
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -79,13 +81,14 @@ jobs:
           TAG: ${{ needs.create_tag.outputs.tag_name }}
         run: |
           ver="${TAG#v}"; ver="${ver%%-rc*}"
+          awk -v v="$ver" '$0 == "## [" v "]" || index($0, "## [" v "] ") == 1 {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > section.md
           {
             if [[ "$ver" == 0.* ]]; then
               echo "> **Early alpha.** Tested only on my own device. Going back to Decky Loader is one command:"
               echo "> \`curl -fsSLO https://github.com/${{ github.repository }}/releases/download/$TAG/decky-reloaded.sh && bash decky-reloaded.sh uninstall\`"
               echo
             fi
-            awk -v v="$ver" '$0 == "## [" v "]" || index($0, "## [" v "] ") == 1 {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md
+            cat section.md
           } > notes.md
           grep -q '^### ' notes.md || { echo "CHANGELOG.md has no section for $ver"; exit 1; }
           cat notes.md
@@ -98,9 +101,11 @@ jobs:
           tag="${{ needs.create_tag.outputs.tag_name }}"
           sed -i "s/^INSTALLER_RELEASE=\"\"$/INSTALLER_RELEASE=\"$tag\"/" files/decky-reloaded.sh
           grep -qx "INSTALLER_RELEASE=\"$tag\"" files/decky-reloaded.sh || { echo "::error::the installer has no INSTALLER_RELEASE line"; exit 1; }
-          # the README points at a beta's installer only until the first stable release (docs/releases.md)
-          if [ "${{ github.event.inputs.release }}" != prerelease ] && grep -q 'releases/download/v[^/]*/decky-reloaded.sh' README.md; then
-            echo "::error::README.md and docs/ still point at a beta's installer: switch them to releases/latest first"; exit 1
+          # these point at a beta's installer only until the first stable release (docs/releases.md); section.md is
+          # this version's part of CHANGELOG.md, the release notes
+          if [ "${{ github.event.inputs.release }}" != prerelease ]; then
+            pinned="$(grep -l 'releases/download/v[^/]*/decky-reloaded.sh' README.md section.md docs/troubleshooting.md docs/wiki/*.md || true)"
+            [ -z "$pinned" ] || { echo "::error::these still point at a beta's installer, switch them to releases/latest first:" $pinned; exit 1; }
           fi
           # a beta's launcher takes the installer of its own release: "latest" is only ever a stable one
           if [ "${{ github.event.inputs.release }}" = prerelease ]; then

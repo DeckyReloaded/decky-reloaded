@@ -20,7 +20,7 @@ loader do that.
 | Plugins without `root` | Partly | They run as `deck`; see the first row. |
 | Other local users and system services | No | The token, and every route that takes it, is answered only to root, the loader's own user and the Steam user (the user owning the connecting socket in `/proc/net/tcp`). |
 | Web pages in Steam's browser | No | Replies are readable only by `https://steamloopback.host`; requests with a `Host` other than an address or `localhost` are refused (DNS rebinding). |
-| Web pages in the desktop browser | No | The rescue page (`/rescue`) takes a form only from itself: exact `Host` and `Origin`, `Sec-Fetch-Site: same-origin` when sent, no CORS, a CSP without scripts, no frames ([design/rescue.md](design/rescue.md)). Files from plugins' `assets` and `data` are sent sandboxed, so a page saved there cannot use it. The shortcut opens the page only when root listens on the port. |
+| Web pages in the desktop browser | No | The rescue page (`/rescue`) takes a form only from itself: exact `Host` and `Origin`, `Sec-Fetch-Site: same-origin` when sent, no CORS, a CSP without scripts, no frames ([design/rescue.md](design/rescue.md)). Files from plugins' `assets` and `data` (also as `dist/assets/…`) are sent sandboxed, so a page saved there cannot use it. The shortcut opens the page only when root listens on the port. |
 | The local network | No | The server listens on `127.0.0.1`; even with `SERVER_HOST` changed, only connections from this device get the token. Exceptions the user turns on: remote debugging (forwards Steam's debugger to the network) and React DevTools (plain HTTP). Both give the network control over the device, and the panel says so. |
 | GitHub (`DeckyReloaded` organisation) | For data, not code | Loader releases are verified with an Ed25519 key kept offline. `lookups.json` and the block list are fetched over HTTPS without a signature and can only change which Steam objects the panel picks or turn plugins off. |
 | Plugin sources (stores, lists, GitHub releases) | Only for what the user installs | The install window shows what a plugin asks for (root, downloads, cleanup paths, update source) before anything is unpacked. A plugin sent over plain `http://` from another host needs a SHA-256. |
@@ -36,7 +36,8 @@ loader do that.
   100,000 files and 4 GiB. Every test run feeds the install window and the unpacking 2,000 damaged ZIPs
   (`damaged_zips_are_refused_not_followed` in `inspect.rs`).
 - Files served over HTTP never leave the folder named in the URL, except through a link to a file everyone may read or
-  the Steam user's own. Those from a plugin's `assets` and `data` come with `Content-Security-Policy: sandbox`.
+  the Steam user's own. Those from a plugin's `assets` and `data`, also asked for as `dist/assets/…`, come with
+  `Content-Security-Policy: sandbox`.
 - The version before is kept for the rescue page only after it ran, and only one change of the program's folders runs
   at a time (a lock shared by the core's update, its watcher and the installer).
 - Where updates of a plugin may come from (the origin the user agreed to) and a backup waiting for the next start are
@@ -56,7 +57,7 @@ loader do that.
   link to the real folder.
 - A plugin's frontend can do anything the panel can, including installing plugins.
 - A page that runs scripts from the loader's own address passes the rescue page's checks. Only the panel's files and the
-  plugins' `dist` folders are served there unsandboxed, and both come from what the user installed.
+  plugins' `dist` folders outside `dist/assets` are served there unsandboxed, and both come from what the user installed.
 - Plugins with `root` start in `~/homebrew/services`, a folder of the user's, as in Decky Loader.
 - Without an administrator password the installer sets `Decky!` for as long as it runs, as Decky Loader's does;
   programs of the user could use it meanwhile, and it stays if the device loses power during the install.

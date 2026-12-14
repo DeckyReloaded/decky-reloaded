@@ -41,8 +41,9 @@ enum Kind {
     Static,
     /// The whole plugin in one script.
     Bundle,
-    /// A plugin's `assets` or `data`, which may hold what it downloaded: a document from there runs sandboxed, in an
-    /// origin of its own, so it cannot use the rescue page (docs/design/rescue.md). Steam's imports ignore this.
+    /// A plugin's `assets` (also as `dist/assets`) or `data`, which may hold what it downloaded: a document from there
+    /// runs sandboxed, in an origin of its own, so it cannot use the rescue page (docs/design/rescue.md). Steam's imports
+    /// ignore this.
     Sandboxed,
 }
 
@@ -105,7 +106,12 @@ fn wanted(routes: &Routes, path: &str, headers: &HeaderMap) -> Option<Wanted> {
                 });
             }
             let (kind, path) = rest.split_once('/')?;
+            let path = decoded(path)?;
             let (folder, kind) = match kind {
+                // `dist/assets/…` is the same file as `assets/…`, so it is sent the same way
+                "dist" if below(Path::new(""), &path).is_some_and(|p| p.starts_with("assets")) => {
+                    (in_plugin.join("dist"), Kind::Sandboxed)
+                }
                 "dist" => (in_plugin.join("dist"), Kind::Normal),
                 "assets" => (in_plugin.join("dist/assets"), Kind::Sandboxed),
                 "data" => {
@@ -114,7 +120,6 @@ fn wanted(routes: &Routes, path: &str, headers: &HeaderMap) -> Option<Wanted> {
                 }
                 _ => return None,
             };
-            let path = decoded(path)?;
             Some(Wanted { folder, path, kind })
         }
         _ => None,

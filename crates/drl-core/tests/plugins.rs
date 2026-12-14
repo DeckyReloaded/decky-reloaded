@@ -1319,6 +1319,7 @@ async fn files_of_plugins_and_nothing_else() {
         ("panel/static/index.js", "panel"),
         ("data/a/x y.txt", "0123456789"),
         ("plugins/a/dist/index.js", "a\r\nb\rc\n"),
+        ("plugins/a/dist/assets/a.html", "<script>"),
         ("outside.txt", "secret"),
     ] {
         let file = core.dir.join(file);
@@ -1356,6 +1357,27 @@ async fn files_of_plugins_and_nothing_else() {
             answer.ends_with(&format!("\r\n\r\n{body}")),
             "{path}: {answer}"
         );
+    }
+    // every way to a plugin's `assets` or `data` is sandboxed, so a page there cannot use the rescue page
+    for (path, sandboxed) in [
+        ("/plugins/A/assets/a.html", true),
+        ("/plugins/A/dist/assets/a.html", true),
+        ("/plugins/A/dist/x/..%2fassets/a.html", true),
+        ("/plugins/A/dist/.//assets/a.html", true),
+        ("/plugins/A/data/x%20y.txt", true),
+        ("/plugins/A/dist/index.js", false),
+    ] {
+        let mut s = TcpStream::connect(core.addr).await.unwrap();
+        let request =
+            format!("GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+        s.write_all(request.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        s.read_to_string(&mut answer).await.unwrap();
+        assert!(answer.starts_with("HTTP/1.1 200 "), "{path}: {answer}");
+        let csp = answer
+            .to_lowercase()
+            .contains("content-security-policy: sandbox\r\n");
+        assert_eq!(csp, sandboxed, "{path}: {answer}");
     }
 }
 

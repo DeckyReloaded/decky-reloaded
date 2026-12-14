@@ -73,7 +73,7 @@ in the same browser.
 | Clickjacking (the page in a frame) | `Content-Security-Policy: default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`, plus `X-Frame-Options: DENY` |
 | Leaks | `Referrer-Policy: same-origin`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`; nothing secret in any URL |
 | A plugin name that holds HTML | escaped; the CSP also forbids every script |
-| A document from a plugin's `assets` or `data` (same origin) | `files.rs` sends those with `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`: a document opened from there gets an origin of its own, so its posts carry `Origin: null` and are refused |
+| A document from a plugin's `assets` or `data` (same origin), also reached as `dist/assets/…` | `files.rs` sends those with `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`: a document opened from there gets an origin of its own, so its posts carry `Origin: null` and are refused |
 | Another program on port 1337 while the core is down | the shortcut opens the page only when root listens on the port and the service runs (below) |
 | `Accept-Language` | only matched against the 25 language codes built into the program; the header never becomes a path |
 
@@ -91,8 +91,8 @@ send `Origin` on a `POST`. A secret would also bring problems of its own:
   what fails.
 
 **Known limit.** A page served from the same origin that runs scripts passes the `Origin` check. Since `assets` and
-`data` are sandboxed, that leaves the plugins' `dist` folders and the panel's own files, which come from installed
-plugins and from the loader. Plugins are trusted by being installed (security.md), so this adds no new trust.
+`data` are sandboxed (`assets` also when asked for as `dist/assets/…`), that leaves the rest of the plugins' `dist`
+folders and the panel's own files, which come from installed plugins and from the loader. Plugins are trusted by being installed (security.md), so this adds no new trust.
 
 **Root-only actions.** The core runs as root, so the browser (as `deck`) never needs root. Rollback and going back to
 Decky Loader stop the service itself, so they cannot run inside it: systemd would end them with it. The core starts them

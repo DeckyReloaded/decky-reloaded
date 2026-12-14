@@ -102,8 +102,14 @@ async def main():
         deadline = time.monotonic() + 240
         while time.monotonic() < deadline:
             await asyncio.sleep(2)
-            gone = not os.path.exists(f"/var/lib/decky-reloaded/{old_app}")
-            if gone and os.readlink("/var/lib/decky-reloaded/app") != old_app:
+            # once kept, the old version stays as the one to go back to (docs/design/rescue.md)
+            try:
+                with open("/var/lib/decky-reloaded/previous") as f:
+                    kept = f.read().strip() == old_app
+            except FileNotFoundError:
+                kept = False
+            done = kept or not os.path.exists(f"/var/lib/decky-reloaded/{old_app}")
+            if done and os.readlink("/var/lib/decky-reloaded/app") != old_app:
                 break
         else:
             sys.exit("the old version was not replaced in 4 minutes")

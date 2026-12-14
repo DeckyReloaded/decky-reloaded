@@ -6,7 +6,7 @@ environment and nothing more, so they cannot tell the two loaders apart.
 | Variable, in a backend in Rust | Example | Under Decky Loader (the `main.py` shim) |
 |---|---|---|
 | `DRL_VERSION` | `0.1.0` | not set |
-| `DRL_FEATURES` | `permissions,updates,resources,min_version,cleanup,events` | not set |
+| `DRL_FEATURES` | `permissions,updates,resources,min_version,cleanup` | not set |
 | `DRL_PLUGIN_PROTOCOL` | `1` | not set |
 | `DRL_PLUGIN_SOCKET` | the socket the backend serves | not set: the shim passes its own |
 
@@ -23,7 +23,6 @@ environment and nothing more, so they cannot tell the two loaders apart.
 | `permissions` | `decky_reloaded.permissions` in `plugin.json`: what the plugin uses, shown before it is installed |
 | `updates` | `decky_reloaded.updates` in `plugin.json`: its own source of updates ([plugin-updates.md](plugin-updates.md)) |
 | `resources`, `min_version`, `cleanup` | the fields of the same name in `decky_reloaded` ([install-window.md](install-window.md)) |
-| `events` | game start and end, sleep and wake-up ([events.md](events.md)) |
 
 ## Where it comes from
 

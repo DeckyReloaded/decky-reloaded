@@ -44,7 +44,7 @@ changes. Python plugins get nothing else from DeckyReloaded: the Decky Loader AP
 ## Plugins with a backend in Rust
 
 A plugin's backend can be a Rust program instead of `main.py`: it uses less memory and starts sooner, gets
-DeckyReloaded's own features (events such as a game starting or sleep, a restart of its backend, what it uses shown
+DeckyReloaded's own features (a restart of its backend, what it uses shown
 before install), and still runs on Decky Loader through a small `main.py`. Start here: [plugins/rust.md](plugins/rust.md),
 the `drl-plugin` library and the
 [plugin template](https://github.com/DeckyReloaded/rust-plugin-template).

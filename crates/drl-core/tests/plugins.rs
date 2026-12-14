@@ -303,27 +303,6 @@ impl Plugin {
         }
     }
 
-    /// The one line the core sends on a connection of its own, answered with `answer` after `after`.
-    async fn apart(&mut self, answer: &str, after: Duration) -> Value {
-        let (s, _) = timeout(Duration::from_secs(5), self.listener.accept())
-            .await
-            .unwrap()
-            .unwrap();
-        let (read, mut write) = s.into_split();
-        let line = BufReader::new(read)
-            .lines()
-            .next_line()
-            .await
-            .unwrap()
-            .unwrap();
-        let answer = format!("{answer}\n");
-        tokio::spawn(async move {
-            tokio::time::sleep(after).await;
-            let _ = write.write_all(answer.as_bytes()).await;
-        });
-        serde_json::from_str(&line).unwrap()
-    }
-
     async fn line(&mut self) -> String {
         timeout(Duration::from_secs(5), self.lines.next_line())
             .await
@@ -1695,39 +1674,16 @@ async fn a_plugin_says_what_it_changes_and_what_to_delete_with_it() {
 }
 
 #[tokio::test]
-async fn games_reach_every_rust_backend_and_nobody_waits_for_them() {
+async fn backends_get_no_events_of_deckyreloaded() {
     let mut core = Core::start("games").await;
     let mut front = core.frontend().await;
-    let (mut a, mut b) = (
-        core.rust_plugin("A", 1).await,
-        core.rust_plugin("B", 2).await,
-    );
-    let python = core.plugin("P", 3).await;
+    let rust = core.rust_plugin("A", 1).await;
+    let python = core.plugin("P", 2).await;
     front.route(1, "drl/game", json!([730, true])).await;
-    assert_eq!(
-        front.message().await,
-        json!({"type": 1, "id": 1, "result": null})
-    );
-    let slow = Duration::from_secs(60); // a plugin that takes its time holds up nothing
-    let told = [a.apart("{}", slow).await, b.apart("{}", slow).await];
-    for got in told {
-        assert_eq!(got, json!({"drl_event": "game_start", "args": [730]}));
+    // not in 1.0 (docs/design/events.md)
+    assert!(front.message().await["error"].is_object());
+    for plugin in [rust, python] {
+        let told = timeout(Duration::from_millis(300), plugin.listener.accept()).await;
+        assert!(told.is_err(), "a plugin was told");
     }
-    front.route(2, "drl/game", json!([730, false])).await;
-    assert_eq!(
-        front.message().await,
-        json!({"type": 1, "id": 2, "result": null})
-    );
-    assert_eq!(
-        a.apart("{}", Duration::ZERO).await["drl_event"],
-        "game_stop"
-    );
-    front.route(3, "drl/game", json!(["730", true])).await;
-    assert!(
-        front.message().await["error"].is_object(),
-        "an app id is a number"
-    );
-    // Python plugins get Decky's API only
-    let told = timeout(Duration::from_millis(300), python.listener.accept()).await;
-    assert!(told.is_err(), "a Python plugin was told");
 }

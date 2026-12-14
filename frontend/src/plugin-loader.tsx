@@ -83,8 +83,6 @@ class PluginLoader extends Logger {
   private deckyState: DeckyState = new DeckyState();
   // stores a map of plugin names to all their event listeners
   private pluginEventListeners: Map<string, listenerMap> = new Map();
-  // Steam's notifications of games, ended in `deinit`
-  private gameWatch?: { unregister(): void };
 
   public frozenPluginsService = new FrozenPluginService(this.deckyState);
   public hiddenPluginsService = new HiddenPluginsService(this.deckyState);
@@ -118,7 +116,6 @@ class PluginLoader extends Logger {
     DeckyBackend.addEventListener(`loader/plugin_event`, this.pluginEventListener);
     DeckyBackend.addEventListener('drl/plugin_memory', this.notifyMemory.bind(this));
     DeckyBackend.addEventListener('drl/plugins_blocked', this.notifyBlocked.bind(this));
-    startFeature('Game events', () => this.watchGames());
 
     startFeature('Quick Access tab', () => this.tabsHook.init());
     // The VR dashboard bar exists only in ES modules Steam builds
@@ -599,17 +596,6 @@ class PluginLoader extends Logger {
     this.vrDashboardBarHook.deinit();
     this.toaster.deinit();
     this.errorBoundaryHook.deinit();
-    this.gameWatch?.unregister();
-  }
-
-  /** Starts and ends of games, for backends in Rust (docs/design/events.md). */
-  private watchGames() {
-    // shortcut: Steam gives 0 for a non-Steam game, so plugins get 0 too; when a plugin needs the shortcut's id
-    this.gameWatch = SteamClient.GameSessions.RegisterForAppLifetimeNotifications((game) => {
-      DeckyBackend.call<[number, boolean]>('drl/game', game.unAppID, game.bRunning).catch((e) =>
-        this.error('Could not tell the plugins about a game', e),
-      );
-    });
   }
 
   // `version`: a disabled plugin was updated and stays disabled

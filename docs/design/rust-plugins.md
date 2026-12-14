@@ -1,10 +1,10 @@
 # Plugins with a backend in Rust
 
-Status: stage 2d. Done: the loader's side (reading, checking, running, events, restart; Python plugins back to Decky's
+Status: stage 2d. Done: the loader's side (reading, checking, running, restart; Python plugins back to Decky's
 API), the `drl-plugin` library with its `main.py` shim (`crates/drl-plugin`), the example (`examples/rust-plugin`), the
 build script, the contract test on both loaders, runs on the Legion (x86_64) and the Odin (aarch64): install, calls,
-events, restart, `root`, an arm64-only plugin, update and going back with settings, uninstall, the refusals for another CPU and for a newer protocol, suspend and resume
-(both reach the binary and the panel; suspend waits 0.4 s for the plugin on the Odin) (measurements: `2026-12-13-legion-2d.md`, `2026-12-13-odin-2d.md`). The template repository
+restart, `root`, an arm64-only plugin, update and going back with settings, uninstall, the refusals for another CPU and for a newer protocol
+(measurements: `2026-12-13-legion-2d.md`, `2026-12-13-odin-2d.md`). The template repository
 (`DeckyReloaded/rust-plugin-template`) builds from scratch and its plugin works on the Legion. Not yet: the template's
 plugin on Decky Loader and on an `aarch64` device. For authors: [plugins/rust.md](../plugins/rust.md).
 
@@ -103,7 +103,7 @@ DeckyReloaded the shim costs nothing. Measured with `scripts/dev/measure-plugin.
 alone, 1.1 MiB, start 68 ms, calls 0.2 and 0.3 ms.
 
 DeckyReloaded's extras do not exist under the shim. The library says so (`drl_plugin::available()` is false) and every extra has a
-plain fallback (an event simply never comes).
+plain fallback.
 
 ## Protocol, version 1
 
@@ -115,7 +115,6 @@ One JSON object per line on the Unix socket the binary serves. The base is Decky
 | in | `{"id", "method", "args"}` (args a list, `api_version` 1) | `{"type": 1, "id", "res", "success"}` |
 | out | `{"type": 2, "event", "args"}` | none: an event for the panel |
 | in | `{"uninstall": true}`, maybe with `"confirm": true` | `{}` with `confirm`; the next stop runs the uninstall step after the unload step |
-| in, DeckyReloaded only | `{"drl_event", "args"}` | `{}` once handled |
 | in, the shim only | `{"lifecycle": "unload" \| "uninstall", "id"}` | a reply to `id` once the step ran |
 
 - Legacy calls (`api_version` 0, named arguments) are refused: Rust plugins start at `api_version` 1.
@@ -148,7 +147,7 @@ anything for Python.
 
 | Extra | What the plugin gets | What the user sees | Cost |
 |---|---|---|---|
-| Game start and end, sleep and wake-up, sleep waiting up to 3 s | callbacks in the backend | a fan curve or TDP restored before sleep | code exists (`sleep.rs`, `events.md`), moves to Rust plugins only |
+| Game start and end, sleep and wake-up | not in 1.0 (decided 2026-12-14) | | planned for later ([events.md](events.md)) |
 | Detection | `DRL_VERSION`, features | nothing | exists |
 | `resources`: declared hardware | a warning when two plugins declare the same | a line in the install window | exists |
 | `min_version` | a warning on an older loader | a line in the install window | exists |
@@ -176,6 +175,6 @@ every plugin).
 - The contract test has a real Rust plugin (`compat-rust`, built in CI): on DeckyReloaded natively, on unmodified Decky
   through the shim, user and root. Done.
 - Core and installer tests: the `backend` field, ELF and CPU checks, the missing-binary message.
-- Legion (x86_64) and Odin (aarch64) with the example plugin: install, call, event, update, go back, uninstall.
+- Legion (x86_64) and Odin (aarch64) with the example plugin: install, call, update, go back, uninstall.
 - Measured before and after on the Legion: start, the loader's PSS, calls.
 - Full test (plan §3.3) without regressions for Python plugins after the extras are withdrawn.

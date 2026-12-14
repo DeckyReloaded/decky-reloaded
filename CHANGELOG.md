@@ -16,13 +16,13 @@ All notable changes to DeckyReloaded, newest first.
 - Going back to Decky Loader lists the plugins it does not have, or has in an older version.
 - Plugins with a backend in Rust (`decky_reloaded.backend` in `plugin.json`, a program for each processor): DeckyReloaded runs
   the program without Python, supervised like any plugin; the same plugin runs on Decky Loader through a small `main.py`. Only
-  these plugins get DeckyReloaded's own features: events (a game starts or ends, sleep and wake-up; sleep waits up to 3 s),
-  its version and features, a restart of their own backend, and in `decky_reloaded` what they use, what they change on the
+  these plugins get DeckyReloaded's own features: its version and features, a restart of their own backend, and in `decky_reloaded` what they use, what they change on the
   device (the install window warns when another plugin changes the same), their own source of updates, the oldest
   DeckyReloaded they need, and their files outside `~/homebrew`, which uninstalling deletes with their data. Python plugins
   get exactly Decky Loader's API, plus one optional field: their own source of updates (`decky_reloaded.updates`), so
   DeckyReloaded finds and installs their updates without an updater in the plugin. A plugin with no program for the device's processor, or one that needs a newer
-  DeckyReloaded, is refused in the install window.
+  DeckyReloaded, is refused in the install window. Events for them (a game starts or ends, sleep and wake-up) are not in
+  1.0.
 - For authors of such plugins: the `drl-plugin` library (MIT or Apache-2.0) with the `main.py` that runs the backend on Decky
   Loader, an example plugin, `scripts/build-rust-plugin.sh` (both processors, no C compiler) and a guide in `docs/plugins/rust.md`.
 - Backup and restore in General: DeckyReloaded's settings, the plugins with where they came from, and their settings in one

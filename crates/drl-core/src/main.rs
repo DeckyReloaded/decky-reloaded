@@ -73,8 +73,6 @@ async fn main() -> ExitCode {
     routes.check_for_updates_regularly();
     routes.check_blocklist_regularly();
     routes.steam().keep_panel();
-    #[cfg(unix)]
-    drl_core::sleep::watch(routes.manager());
     let mut cmd = Command::new(program);
     cmd.args(program_args).kill_on_drop(true);
     cmd.env_remove("DRL_PLUGINS_PATH"); // the core's own: plugins see `~/homebrew/plugins`, as in Decky

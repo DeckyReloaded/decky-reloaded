@@ -1,5 +1,8 @@
 # Events for plugins
 
+**Not in 1.0, planned for later** (decided 2026-12-14): no plugin gets these events at launch. The code was removed in one commit (the `drl/game` route, `sleep.rs`, `tell_all`, `Event` and
+`on_event` in `drl-plugin`, the `events` feature); bringing it back starts from that commit. The design below is what it was.
+
 DeckyReloaded tells backends in Rust when a game starts or ends and when the device goes to sleep or wakes up
 ([rust-plugins.md](rust-plugins.md)). Python plugins get Decky Loader's API only, so none of these; under Decky Loader a
 Rust plugin gets none either and does what it would do without them. The feature's name is `events`

@@ -64,7 +64,7 @@ drl-plugin = "0.1"
 `src/main.rs`:
 
 ```rust
-use drl_plugin::{Event, Plugin, Settings, emit, info, json};
+use drl_plugin::{Plugin, Settings, emit, info, json};
 
 fn main() {
     Plugin::new()
@@ -72,11 +72,6 @@ fn main() {
             Ok(json!(args[0].as_i64().unwrap_or(0) + args[1].as_i64().unwrap_or(0)))
         })
         .on_main(|| async { info!("started") })
-        .on_event(|event| async move {
-            if event == Event::Suspend {
-                // the device waits for this, up to 3 s for all plugins together
-            }
-        })
         .on_unload(|| async { info!("stopping") })
         .run()
 }
@@ -102,8 +97,6 @@ plugin's own folder at the start, not in `.on_unload` or `.on_uninstall`: an upd
 
 Only on DeckyReloaded (on Decky Loader they never happen, so plan for that):
 
-- `.on_event`: a game starts or ends (`Event::GameStart(app id)`, `GameStop`), the device goes to sleep or wakes up
-  (`Suspend`, `Resume`). Sleep waits for the plugins up to 3 s altogether.
 - `drl_plugin::available()`, `version()`, `features()`: whether it runs on DeckyReloaded, and what that one offers.
 - `drl_plugin::restart()`: ends the backend so it is started again at once, not counted as a crash. The shim does the
   same on Decky Loader. A second restart within 10 s counts as a crash.

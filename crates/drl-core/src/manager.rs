@@ -27,12 +27,9 @@ use crate::system::Task;
 /// A loader that runs this long with its plugins has not failed to start.
 const WORKS_AFTER: Duration = Duration::from_secs(60);
 const GONE: &str = "the Python host is gone";
-/// How long a plugin may take with `_drl_game_start` or `_drl_game_stop` before nobody waits for it any more.
 /// The exit code a backend in Rust ends with to be started again at once (`EX_TEMPFAIL`).
 pub const RESTART_CODE: i64 = 75;
 const RESTART_AGAIN: Duration = Duration::from_secs(10);
-#[cfg(unix)]
-const GAME_WAIT: Duration = Duration::from_secs(30);
 
 type Pending = HashMap<u64, oneshot::Sender<Result<(), String>>>;
 type Job = Pin<Box<dyn Future<Output = ()> + Send>>;
@@ -254,16 +251,6 @@ impl Manager {
                 Some(Ok(Value::Null))
             }
             ("drl/safe_mode", []) => Some(Ok(self.safe_mode.value())),
-            // from the panel, which hears it from Steam (docs/design/events.md); the plugins' answers are not waited for
-            ("drl/game", [Value::Number(appid), Value::Bool(running)]) => {
-                let event = if *running { "game_start" } else { "game_stop" };
-                let (processes, args) = (self.processes.clone(), json!([appid]));
-                #[cfg(unix)]
-                tokio::spawn(async move { processes.tell_all(event, args, GAME_WAIT).await });
-                #[cfg(not(unix))]
-                let _ = (processes, args, event);
-                Some(Ok(Value::Null))
-            }
             ("drl/about", []) => {
                 let identity = self.identity()?;
                 let version = identity.version.trim_start_matches('v');

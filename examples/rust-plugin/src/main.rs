@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use drl_plugin::{Event, Plugin, Settings, emit, info, json};
+use drl_plugin::{Plugin, Settings, emit, info, json};
 
 fn plugin() -> Plugin {
     let counted = Rc::new(RefCell::new(Settings::open("settings")));
@@ -37,17 +37,6 @@ fn plugin() -> Plugin {
         })
         .method("restart", |_| async { drl_plugin::restart() })
         .on_main(|| async { info!("started") })
-        .on_event(|event| async move {
-            info!("event {event:?}");
-            let (name, args) = match event {
-                Event::GameStart(app) => ("game_start", vec![json!(app)]),
-                Event::GameStop(app) => ("game_stop", vec![json!(app)]),
-                Event::Suspend => ("suspend", vec![]),
-                Event::Resume => ("resume", vec![]),
-                _ => return,
-            };
-            emit(name, args); // the panel hears of it too
-        })
         .on_unload(|| async { info!("stopping") })
         .on_uninstall(|| async { info!("uninstalled") })
 }

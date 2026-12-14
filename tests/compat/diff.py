@@ -1,5 +1,5 @@
 """Differential test: a plugin's backend in Python and its port to Rust get the same steps in the same sandbox, and must
-answer, send events, write files and run programs alike (2f design, reports/2026-12-13-2f-projekt.md §2.4).
+answer, send events, write files and run programs alike (docs/design/rust-plugins.md).
 
     python diff.py <case.json> --python <plugin folder> --rust <backend binary> [--out report.json] [--keep]
 

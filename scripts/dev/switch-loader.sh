@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # On a test device with DeckyReloaded installed by dist/decky-reloaded.sh: switch to Decky Loader and back, to run a
-# plugin on both (2f, reports/2026-12-13-2f-projekt.md §2.4). Run as root from the folder with decky-reloaded.sh:
+# plugin on both. Run as root from the folder with decky-reloaded.sh:
 #
 #   SUDO_USER=deck bash switch-loader.sh decky                 Decky Loader with its own ~/homebrew
 #   SUDO_USER=deck bash switch-loader.sh drl <release folder>  DeckyReloaded again, from the packs in that folder
 #
 # Refuses while a game runs. Waits until the loader serves its port. The OLED's Magic Black overlay goes back to off
-# with every loader start: restore it right after (DeckyKit magic_black restore).
+# with every loader start: turn it back on right after.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 [ "$(id -u)" = 0 ] || { echo "run as root"; exit 1; }

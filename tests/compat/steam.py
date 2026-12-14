@@ -112,6 +112,9 @@ class FakeSteam:
         await asyncio.sleep(0.3)
 
     async def event(self, method: str) -> None:
+        # a loader may be between its page connections (Decky as released reconnects now and then): wait for the next one
+        if self.main is None:
+            await self.until(lambda: self.main is not None)
         assert self.main is not None
         await self.main.send_json({"method": method, "params": {}})
 

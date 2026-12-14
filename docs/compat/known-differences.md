@@ -41,6 +41,23 @@ These are left out of the comparison because DeckyReloaded does them differently
   ([for plugin authors](../for-plugin-authors.md)).
 - **`@decky/ui` follows the Steam client:** 4.16 on stable Steam, 5.x on beta Steam. A 5.x-only finder such as `findVar`
   gives an empty result on stable Steam instead of an error.
+- **Calls that need Steam's tabs end.** Decky Loader waits for ever. DeckyReloaded waits for Steam's browser at most
+  30 s, for a connection to a tab at most 10 s and for a tab's answer at most 30 s (not for a script whose promise the
+  caller waits for); then `execute_in_tab` answers `success: false` with the reason and the other calls fail with
+  `SteamError`. `execute_in_tab` in a tab that does not exist answers the same way at once
+  ([design](../design/steam.md)).
+- **A frozen Steam window is restarted.** When the panel's window does not answer for 60 s, DeckyReloaded restarts it
+  and counts a crash. On Decky Loader Steam stays frozen.
+- **A plugin's `assets` and `data` are sent sandboxed**: `/plugins/<name>/assets/…` (also as `dist/assets/…`) and
+  `/plugins/<name>/data/…` come with `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`. An HTML
+  page from there runs without scripts and in an origin of its own, and a file whose type is not known from its name is
+  not run as a script. Steam's own imports of scripts and styles are not affected
+  ([design](../design/rescue.md)).
+- **Files never leave the folder a URL names.** Decky Loader answers paths such as `/plugins/<name>/data//etc/shadow`.
+- **The rescue page**, `/rescue` and `/rescue/style.css`, exists only on DeckyReloaded
+  ([design](../design/rescue.md)).
+- **Private Network Access preflights get an answer.** Where a preflight from Steam's window is allowed, DeckyReloaded
+  also answers `Access-Control-Allow-Private-Network: true`; Decky Loader never does.
 
 ## What the tests do not cover
 

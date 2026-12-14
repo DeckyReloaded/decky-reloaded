@@ -15,19 +15,13 @@ declare global {
   }
 }
 
-interface SteamAppInitialization {
-  BFinishedInitBeforeLogin?: () => boolean;
-  BFinishedInitStageOne?: () => boolean;
-}
-
 interface ModuleFinder {
   findModule: (filter: (m: any) => boolean) => any;
 }
 
-const isSteamAppInitialized = () => {
-  const app = window.App as unknown as SteamAppInitialization | undefined;
-  return app?.BFinishedInitBeforeLogin?.() ?? app?.BFinishedInitStageOne?.() ?? false;
-};
+// Without drl/panel_ready (start.tsx) the core logs that the panel did not start; the reason is in Steam's console.
+const bootFailed = (reason: string, e?: unknown) =>
+  console.error(`[Decky:Boot] ${reason}, the panel does not start`, ...(e === undefined ? [] : [e]));
 
 async function setupEsmModules(ws: import('./wsrouter').WSRouter): Promise<ModuleFinder> {
   let moduleId = 0;
@@ -74,19 +68,27 @@ async function setupEsmModules(ws: import('./wsrouter').WSRouter): Promise<Modul
   console.debug('[Decky:Boot] Frontend init');
 
   console.debug('[Decky:Boot] Authenticating with Decky backend...');
-  window.deckyAuthToken = await fetch('http://127.0.0.1:1337/auth/token').then((r) => r.text());
+  try {
+    window.deckyAuthToken = await fetch('http://127.0.0.1:1337/auth/token').then((r) => r.text());
+  } catch (e) {
+    return bootFailed('No answer from the loader at 127.0.0.1:1337', e);
+  }
   console.debug('[Decky:Boot] Connecting to Decky backend...');
   const ws = (window.DeckyBackend = new (await import('./wsrouter')).WSRouter());
   await ws.connect();
+  const guards = await import('./utils/steam-guards');
 
   console.time('[Decky:Boot] Waiting for SteamApp init stage 1 to finish...');
-
-  while (!isSteamAppInitialized()) {
-    // about once a frame: a zero timeout spins while Steam is still loading. Can't use DFL sleep here.
-    await new Promise((r) => setTimeout(r, 16));
-  }
-
+  // Can't use DFL sleep here
+  const appState = await guards.waitForSteamApp(
+    () => window.App,
+    (ms) => new Promise((r) => setTimeout(r, ms)),
+  );
   console.timeEnd('[Decky:Boot] Waiting for SteamApp init stage 1 to finish...');
+  if (appState == 'no-methods')
+    console.error('[Decky:Boot] Steam has no App.BFinishedInitBeforeLogin or BFinishedInitStageOne, going on anyway');
+  else if (appState == 'still-starting')
+    console.error('[Decky:Boot] Steam has not finished starting after 5 minutes, going on anyway');
 
   const esm = (await import('./steam-ui')).isEsmSteam();
   console.debug(`[Decky:Boot] Steam UI build: ${esm ? 'ES modules' : 'webpack'}`);
@@ -100,26 +102,31 @@ async function setupEsmModules(ws: import('./wsrouter').WSRouter): Promise<Modul
       finder.findModule((m) => m.createPortal && m.createRoot) ||
       finder.findModule((m) => m.createPortal && m.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE);
 
+    if (!window.SP_REACT) return bootFailed("React not found in Steam's modules");
+    if (!window.SP_REACTDOM) console.error("[Decky:Boot] ReactDOM not found in Steam's modules");
+
     console.debug('[Decky:Boot] Setting up JSX internals...');
     const jsxModule = finder.findModule((m) => (m.jsx && m.jsxs) || (m.jsx && Object.keys(m).length == 1));
-    if (jsxModule?.jsxs) {
-      window.SP_JSX = jsxModule;
-    } else {
-      window.SP_JSX = {
-        jsx: jsxModule.jsx,
-        jsxs: jsxModule.jsx,
-        Fragment: window.SP_REACT.Fragment,
-      };
-    }
+    if (!jsxModule) console.error("[Decky:Boot] JSX runtime not found in Steam's modules, using React.createElement");
+    window.SP_JSX = guards.jsxRuntimeOf(jsxModule, window.SP_REACT);
   }
   console.debug('[Decky:Boot] Setting up @decky/ui...');
   // The bare '@decky/ui' specifier is mapped to window.DFL, so the full packages are imported by path.
-  window.DFL = esm
-    ? await import('@decky/ui-esm/dist/index')
-    : (await import('./dfl-stable')).withScopeFinders(
-        await import('@decky/ui/dist/index'),
-        await import('@decky/ui-esm/dist/module-system'),
-      );
+  // A Steam module that @decky/ui needs while it loads can be missing after a Steam update.
+  try {
+    window.DFL = esm
+      ? await import('@decky/ui-esm/dist/index')
+      : (await import('./dfl-stable')).withScopeFinders(
+          await import('@decky/ui/dist/index'),
+          await import('@decky/ui-esm/dist/module-system'),
+        );
+  } catch (e) {
+    return bootFailed('@decky/ui could not load on this Steam build', e);
+  }
   console.debug('[Decky:Boot] Starting Decky!');
-  await import('./start');
+  try {
+    await import('./start');
+  } catch (e) {
+    bootFailed('The loader could not load', e);
+  }
 })();

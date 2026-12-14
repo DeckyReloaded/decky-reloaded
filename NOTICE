@@ -16,6 +16,8 @@ Decky Loader
   https://github.com/SteamDeckHomebrew/decky-frontend-lib
   Copyright (C) the SteamDeckHomebrew team and contributors
   License: GNU Lesser General Public License v2.1
+  Modified builds are kept in frontend/vendor/ (each tarball keeps its LICENSE); their source is
+  https://github.com/DeckyReloaded/decky-frontend-lib (branch main for 5.x, v4 for 4.16.x).
 
 Steam Deck UI Inject, the original idea of the plugin loader
   https://github.com/marios8543/steamdeck-ui-inject

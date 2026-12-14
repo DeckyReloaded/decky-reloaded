@@ -47,8 +47,8 @@
     }
   },
   "dependencies": {
-    "@decky/ui": "^4.16.4",
-    "@decky/ui-esm": "npm:@decky/ui@^5.0.4",
+    "@decky/ui": "file:vendor/decky-ui-4.16.4-drl.1.tgz",
+    "@decky/ui-esm": "file:vendor/decky-ui-5.0.4-drl.1.tgz",
     "compare-versions": "^6.1.1",
     "filesize": "^10.1.2",
     "i18next": "^25.6.0",

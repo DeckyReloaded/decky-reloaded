@@ -180,8 +180,8 @@ fn preflight(path: &str, headers: &HeaderMap, origin: Option<&HeaderValue>) -> R
         return plain(StatusCode::NOT_FOUND, "404: Not Found");
     }
     let method = headers.get(header::ACCESS_CONTROL_REQUEST_METHOD);
-    let (Some(origin), Some(method)) = (origin.filter(|o| *o == requests::STEAM_ORIGIN), method)
-    else {
+    let steam = crate::steam::known().origin.as_str();
+    let (Some(origin), Some(method)) = (origin.filter(|o| *o == steam), method) else {
         return plain(StatusCode::FORBIDDEN, "CORS preflight request failed");
     };
     let mut response = Response::new(full(Default::default()));

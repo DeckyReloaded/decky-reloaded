@@ -60,12 +60,15 @@ pages may not: other origins cannot read the answers, and a request whose `Host`
 | `drl/save_report`, `drl/save_full_report`: the crash screen's report and the one with logs from the settings, as files (new API) | `report.rs` | [design/crash-screen.md](design/crash-screen.md), [design/report.md](design/report.md) |
 | `drl/backup`, `drl/backups`, `drl/read_backup`, `drl/restore`: a backup in one file, restored at the next start before the plugins (new API) | `backup.rs` | [design/backup.md](design/backup.md) |
 | `updater/*`, the check every 6 hours, going back when a new version does not start, `drl/failed_update` (new API), only signed releases | `updater.rs`, `signature.rs` | the whole program is replaced at once: [design/installer.md](design/installer.md) |
-| Steam's window (CDP): loading the panel, `execute_in_tab`, CSS, tab ids, module scopes, React DevTools | `steam.rs` | [design/steam.md](design/steam.md) |
+| Steam's window (CDP): loading the panel, `execute_in_tab`, CSS, tab ids, module scopes, React DevTools; `drl/panel_ready` (new API); what the core looks for in Steam (port, origin, the panel's tab) in `steam.json` | `steam.rs`, `steam.json` | timeouts instead of waiting for ever, another tab of Steam's page when the usual one is missing: [design/steam.md](design/steam.md) |
 | Files of the panel and of plugins: `/frontend`, `/static`, `/locales`, `/plugins/*` | `files.rs` | a request cannot leave the folder it names, unlike in Decky; links can, but not to files only root may read: [design/steam.md](design/steam.md) |
 | `/fetch`, `utilities/http_request` | `requests.rs`, `net.rs` | HTTPS with `rustls` and `graviola`: [design/installer.md](design/installer.md). Needs a CPU with AVX2 and ADX |
 | Remote debugging, SSH, `utilities/restart_webhelper`, `close_cef_socket` | `system.rs` | only with systemd |
 | `utilities/_call_legacy_utility`, `POST /methods/*` | `legacy.rs`, `routes.rs` | old utilities with named arguments |
 | Process group handling of the host | `main.rs` | |
+
+How the panel finds things in Steam's interface, with the ways of `lookups.json` from `DeckyReloaded/steam-watch`, is in the
+panel too (`frontend/src/steam-ui.ts`, `steam-lookups.ts`); the core does not read that file: [design/steam.md](design/steam.md).
 
 The plugin lists, and which of them a plugin is updated from, are in the panel (`frontend/src/sources/`):
 [design/sources.md](design/sources.md).

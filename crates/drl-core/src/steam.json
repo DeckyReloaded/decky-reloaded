@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "cdp_port": 8080,
+  "origin": "https://steamloopback.host",
+  "panel_titles": [
+    "SharedJSContext",
+    "Steam Shared Context presented by Valve™",
+    "Steam",
+    "SP"
+  ],
+  "panel_urls": [
+    "https://steamloopback.host/routes/",
+    "https://steamloopback.host/index.html"
+  ]
+}

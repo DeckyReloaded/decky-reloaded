@@ -3,7 +3,8 @@
 
 use std::collections::HashMap;
 use std::hash::{BuildHasher, RandomState};
-use std::sync::{Arc, Mutex};
+use std::path::Path;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt, StreamExt};
@@ -24,14 +25,11 @@ use crate::routes::RouteError;
 use crate::system::{Task, run};
 use crate::ws;
 
-/// Where Steam's browser answers, with `-cef-enable-debugging`.
-const ADDRESS: &str = "localhost:8080";
-const SHARED_CONTEXT: [&str; 4] = [
-    "SharedJSContext",
-    "Steam Shared Context presented by Valve™",
-    "Steam",
-    "SP",
-];
+/// What the core knows of Steam's browser: where it answers (opened by `.cef-enable-remote-debugging`), the origin of its
+/// page and the tab the panel goes into. A copy of `steam.json` in the service's working folder may change it
+/// (docs/design/steam.md, "What the core looks for").
+const BUNDLED: &str = include_str!("steam.json");
+const OVERRIDE: &str = "steam.json";
 /// Steam's window ending again within this time is one more crash in a row.
 const CRASH_LOOP: Duration = Duration::from_secs(60);
 /// How long the panel may take for each plugin when it loads them one by one: a second of waiting and the loading.
@@ -45,6 +43,111 @@ const CRASHES_BEFORE_GIVING_UP: u32 = 4;
 const ASK_EVERY: Duration = Duration::from_secs(5);
 const HANGS_AFTER: Duration = Duration::from_secs(60);
 const DEVTOOLS_PORT: u16 = 8097;
+/// How long a call of the panel or a plugin waits for Steam's browser to list its tabs; Decky waits for ever.
+const PATIENCE: Duration = Duration::from_secs(30);
+/// How long connecting to a tab, and a question to it, may take; not a script the caller waits for.
+const OPEN_LIMIT: Duration = Duration::from_secs(10);
+const ASK_LIMIT: Duration = Duration::from_secs(30);
+/// Steam answering without the panel's tab for this long is logged again and again at most this often, and another tab
+/// of Steam's page with Steam's interface is tried.
+const NO_TAB_AFTER: Duration = Duration::from_secs(30);
+const NO_TAB_LOG_EVERY: Duration = Duration::from_secs(10 * 60);
+/// The panel says it started (`drl/panel_ready`) within this time of being put in, or it is logged.
+const PANEL_STARTS_IN: Duration = Duration::from_secs(60);
+
+pub(crate) struct Known {
+    port: u16,
+    pub(crate) origin: String,
+    titles: Vec<String>,
+    urls: Vec<String>,
+}
+
+/// The bundled table, with what the override changes if the result is valid.
+pub(crate) fn known() -> &'static Known {
+    static KNOWN: OnceLock<Known> = OnceLock::new();
+    KNOWN.get_or_init(|| {
+        let bundled: Value = serde_json::from_str(BUNDLED).expect("the bundled steam.json is JSON");
+        let changed = read_override(Path::new(OVERRIDE));
+        let known = changed.map(|changed| Known::merged(&bundled, &changed));
+        match known {
+            Some(Ok(known)) => {
+                eprintln!("core: what the core knows of Steam comes from {OVERRIDE}");
+                known
+            }
+            Some(Err(e)) => {
+                eprintln!("core: {OVERRIDE} is ignored: {e}");
+                Known::parse(&bundled).expect("the bundled steam.json is valid")
+            }
+            None => Known::parse(&bundled).expect("the bundled steam.json is valid"),
+        }
+    })
+}
+
+/// `None`: there is none, or one anybody but the service's own user could have written.
+fn read_override(path: &Path) -> Option<Value> {
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    let refuse = |why: &str| {
+        eprintln!("core: {OVERRIDE} is ignored: {why}");
+        None
+    };
+    if !meta.is_file() || meta.len() > 64 * 1024 {
+        return refuse("not a small file");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if meta.uid() != nix::unistd::geteuid().as_raw() || meta.mode() & 0o022 != 0 {
+            return refuse("others than the service's user may change it");
+        }
+    }
+    let text = std::fs::read_to_string(path).ok()?;
+    match serde_json::from_str::<Value>(&text) {
+        Ok(value) if value.is_object() => Some(value),
+        _ => refuse("not a JSON object"),
+    }
+}
+
+impl Known {
+    fn merged(bundled: &Value, changed: &Value) -> Result<Self, String> {
+        let mut merged = bundled.clone();
+        for (key, value) in changed.as_object().into_iter().flatten() {
+            merged[key] = value.clone();
+        }
+        Self::parse(&merged)
+    }
+
+    fn parse(data: &Value) -> Result<Self, String> {
+        if data["format"] != 1 {
+            return Err("not format 1".into());
+        }
+        let port = data["cdp_port"]
+            .as_u64()
+            .and_then(|p| u16::try_from(p).ok());
+        let port = port.filter(|p| *p > 0).ok_or("cdp_port is not a port")?;
+        let origin = data["origin"].as_str().unwrap_or_default();
+        let host = origin.strip_prefix("https://").unwrap_or_default();
+        let plain = |c: char| c.is_ascii_alphanumeric() || ".-:".contains(c);
+        if host.is_empty() || !host.chars().all(plain) {
+            return Err("origin is not https://<host>".into());
+        }
+        let texts = |key: &str, valid: &dyn Fn(&str) -> bool| -> Result<Vec<String>, String> {
+            let all = data[key].as_array().filter(|all| !all.is_empty());
+            let all = all.ok_or(format!("{key} is not a list"))?;
+            let texts = all.iter().filter_map(Value::as_str).filter(|t| valid(t));
+            let texts: Vec<String> = texts.map(str::to_owned).collect();
+            match texts.len() == all.len() {
+                true => Ok(texts),
+                false => Err(format!("{key} has a wrong entry")),
+            }
+        };
+        Ok(Self {
+            port,
+            origin: origin.to_owned(),
+            titles: texts("panel_titles", &|t| !t.is_empty())?,
+            urls: texts("panel_urls", &|u| u.starts_with("https://"))?,
+        })
+    }
+}
 
 #[derive(Clone, Debug)]
 struct Tab {
@@ -57,12 +160,12 @@ struct Tab {
 impl Tab {
     /// The one the panel lives in.
     fn is_steam(&self) -> bool {
-        let pages = [
-            "https://steamloopback.host/routes/",
-            "https://steamloopback.host/index.html",
-        ];
-        pages.iter().any(|page| self.url.contains(page))
-            && SHARED_CONTEXT.contains(&self.title.as_str())
+        let known = known();
+        known
+            .urls
+            .iter()
+            .any(|page| self.url.contains(page.as_str()))
+            && known.titles.contains(&self.title)
     }
 
     /// An empty leftover. Closing anything else tends to crash Steam.
@@ -70,7 +173,7 @@ impl Tab {
         let empty = ["about:blank", "data:text/html,%3Cbody%3E%3C%2Fbody%3E"];
         let big_picture = ["Valve Steam Gamepad/default", "Valve%20Steam%20Gamepad"];
         self.title.is_empty()
-            || !SHARED_CONTEXT.contains(&self.title.as_str())
+            || !known().titles.contains(&self.title)
                 && empty.iter().any(|url| self.url.contains(url))
                 && !big_picture.iter().any(|url| self.url.contains(url))
     }
@@ -83,15 +186,17 @@ pub struct Steam {
     /// The connection to the panel's tab, while there is one.
     main: Arc<Mutex<Option<Session>>>,
     devtools: Arc<Mutex<Option<AbortHandle>>>,
+    health: Arc<Mutex<Health>>,
 }
 
 impl Steam {
     pub(crate) fn new(manager: Manager) -> Self {
         Self {
-            address: ADDRESS.into(),
+            address: format!("localhost:{}", known().port).into(),
             manager,
             main: Arc::default(),
             devtools: Arc::default(),
+            health: Arc::default(),
         }
     }
 
@@ -201,15 +306,24 @@ impl Steam {
 
     // ---- tabs ----
 
-    /// Waits for Steam.
+    /// Waits for Steam, at most `PATIENCE`.
     async fn tabs(&self) -> Result<Vec<Tab>, String> {
-        loop {
-            let asked = tokio::time::timeout(Duration::from_secs(3), list(&self.address)).await;
-            match asked {
-                Ok(Ok(tabs)) => return tabs,
-                _ => tokio::time::sleep(Duration::from_secs(1)).await,
+        let waiting = async {
+            loop {
+                match self.list().await {
+                    Some(tabs) => return tabs,
+                    None => tokio::time::sleep(Duration::from_secs(1)).await,
+                }
             }
-        }
+        };
+        let waited = tokio::time::timeout(PATIENCE, waiting).await;
+        waited.map_err(|_| format!("Steam's browser did not answer in {PATIENCE:?}"))?
+    }
+
+    /// `None`: Steam does not answer (yet).
+    async fn list(&self) -> Option<Result<Vec<Tab>, String>> {
+        let asked = tokio::time::timeout(Duration::from_secs(3), list(&self.address)).await;
+        asked.ok()?.ok()
     }
 
     async fn tab(&self, title: &str) -> Result<Tab, String> {
@@ -243,13 +357,11 @@ impl Steam {
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
             let mut crashes = Crashes::default();
+            let mut missing = Missing::default();
             loop {
-                let tab = match me.steam_tab().await {
-                    Ok(tab) => tab,
-                    Err(_) => {
-                        tokio::time::sleep(Duration::from_secs(1)).await;
-                        continue;
-                    }
+                let Some(tab) = me.panel_tab(&mut missing).await else {
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                    continue;
                 };
                 let ended = match Session::open(&tab.socket).await {
                     Ok((session, events)) => {
@@ -266,6 +378,7 @@ impl Steam {
                     }
                 };
                 *lock(&me.main) = None;
+                lock(&me.health).injected_at = None;
                 let since = match ended {
                     Ended::Restarted => continue,
                     Ended::Closed => Instant::now(),
@@ -291,6 +404,63 @@ impl Steam {
                 }
             }
         });
+    }
+
+    /// `None`: not yet. Steam answering without it for a while is logged, then another tab of Steam's page is tried.
+    async fn panel_tab(&self, missing: &mut Missing) -> Option<Tab> {
+        let Some(Ok(tabs)) = self.list().await else {
+            missing.since = None; // Steam is not there (yet): a different case
+            return None;
+        };
+        if let Some(tab) = tabs.iter().find(|tab| tab.is_steam()) {
+            if missing.logged.is_some() {
+                eprintln!("core: Steam's window is back: {:?}", tab.title);
+            }
+            *missing = Missing::default();
+            return Some(tab.clone());
+        }
+        let now = Instant::now();
+        let since = *missing.since.get_or_insert(now);
+        if now.duration_since(since) < NO_TAB_AFTER {
+            return None;
+        }
+        if missing.logged.is_none() {
+            lock(&self.health).no_tab += 1;
+        }
+        if missing
+            .logged
+            .is_none_or(|at| now.duration_since(at) >= NO_TAB_LOG_EVERY)
+        {
+            missing.logged = Some(now);
+            let seen: Vec<String> = tabs
+                .iter()
+                .map(|t| format!("{:?} {}", t.title, t.url))
+                .collect();
+            eprintln!(
+                "core: Steam answers, but none of its tabs is the one for the panel: {}",
+                seen.join(", ")
+            );
+        }
+        let tab = other_steam_tab(&tabs).await?;
+        let found = format!("{:?} {}", tab.title, tab.url);
+        eprintln!("core: putting the panel into {found} instead");
+        lock(&self.health).other_tab = Some(found);
+        Some(tab)
+    }
+
+    /// How Steam's window was since the start, for the report.
+    pub(crate) fn health(&self) -> String {
+        lock(&self.health).summary()
+    }
+
+    /// The panel says it started.
+    pub(crate) fn panel_ready(&self) {
+        lock(&self.health).ready_at = Some(Instant::now());
+    }
+
+    /// Steam's window asked for the panel's script.
+    pub fn script_fetched(&self) {
+        lock(&self.health).fetched_at = Some(Instant::now());
     }
 
     /// Until the connection to Steam's window ends.
@@ -338,7 +508,31 @@ impl Steam {
         let script = if gives_up { "fallback.js" } else { "index.js" };
         eprintln!("core: loading the panel into Steam ({script})");
         let code = panel_script(script, &version.unwrap_or_default());
-        session.send("Runtime.evaluate", evaluation(&code, false));
+        let ran = session.request("Runtime.evaluate", evaluation(&code, false));
+        let injected = lock(&self.health).injected();
+        let me = self.clone();
+        tokio::spawn(async move {
+            // the import itself runs later: whether it worked shows in the panel saying it started
+            match tokio::time::timeout(ASK_LIMIT, ran).await {
+                Ok(Ok(result)) if result.get("exceptionDetails").is_some() => {
+                    eprintln!(
+                        "core: the panel's script failed in Steam: {}",
+                        thrown(&result)
+                    )
+                }
+                Ok(Ok(_)) => {}
+                Ok(Err(e)) => eprintln!("core: Steam did not run the panel's script: {e}"),
+                Err(_) => eprintln!("core: Steam did not run the panel's script in {ASK_LIMIT:?}"),
+            }
+            if gives_up {
+                return;
+            }
+            tokio::time::sleep(PANEL_STARTS_IN.saturating_sub(injected.1.elapsed())).await;
+            let reason = lock(&me.health).not_started(injected.0);
+            if let Some(reason) = reason {
+                eprintln!("core: the panel did not start in Steam: {reason}");
+            }
+        });
         !gives_up
     }
 
@@ -418,6 +612,72 @@ enum Ended {
     GaveUp,
 }
 
+/// Since Steam answers without the panel's tab, and when that was logged last.
+#[derive(Default)]
+struct Missing {
+    since: Option<Instant>,
+    logged: Option<Instant>,
+}
+
+/// What the problem report tells of Steam's window.
+#[derive(Default)]
+struct Health {
+    /// How often the panel was put in, the last time while that connection lasts.
+    injected: u64,
+    injected_at: Option<Instant>,
+    fetched_at: Option<Instant>,
+    ready_at: Option<Instant>,
+    no_tab: u32,
+    other_tab: Option<String>,
+    not_started: u32,
+}
+
+impl Health {
+    fn injected(&mut self) -> (u64, Instant) {
+        let now = Instant::now();
+        self.injected += 1;
+        self.injected_at = Some(now);
+        (self.injected, now)
+    }
+
+    /// Why the panel put in as `injected` has not started. `None`: it did, or that window is gone.
+    fn not_started(&mut self, injected: u64) -> Option<&'static str> {
+        let at = self.injected_at.filter(|_| injected == self.injected)?;
+        if self.ready_at.is_some_and(|ready| ready >= at) {
+            return None;
+        }
+        self.not_started += 1;
+        Some(match self.fetched_at {
+            Some(fetched) if fetched >= at => {
+                "Steam loaded its script, which did not say it started (the error is in Steam's console)"
+            }
+            _ => "Steam did not load its script: the import was blocked or failed",
+        })
+    }
+
+    fn summary(&self) -> String {
+        let panel = match (self.injected_at, self.ready_at) {
+            (None, _) => "not in Steam now",
+            (Some(at), Some(ready)) if ready >= at => "started",
+            (Some(_), _) => "not started",
+        };
+        let mut text = format!("panel {panel}, put in {} times", self.injected);
+        if self.not_started > 0 {
+            text += &format!(", did not start {} times", self.not_started);
+        }
+        if self.no_tab > 0 {
+            text += &format!(
+                ", Steam answered without the panel's tab {} times",
+                self.no_tab
+            );
+        }
+        if let Some(tab) = &self.other_tab {
+            text += &format!(", panel put into {tab}");
+        }
+        text
+    }
+}
+
 #[derive(Default)]
 struct Crashes {
     last: Option<Instant>,
@@ -455,6 +715,40 @@ fn panel_script(file: &str, version: &str) -> String {
          else{{window.deckyHasLoaded = true;(async()=>{{try{{await import('http://localhost:1337/frontend/{file}\
          ?v={version}')}}catch(e){{console.error(e)}};}})();}}}}catch(e){{console.error(e)}}"
     )
+}
+
+fn thrown(result: &Value) -> String {
+    let details = &result["exceptionDetails"];
+    let text = details["exception"]["description"].as_str();
+    text.or(details["text"].as_str()).unwrap_or("?").to_owned()
+}
+
+/// A tab of Steam's own page with Steam's interface in it, those on the panel's usual pages first.
+async fn other_steam_tab(tabs: &[Tab]) -> Option<Tab> {
+    let known = known();
+    let page = format!("{}/", known.origin);
+    let usual = |tab: &&Tab| known.urls.iter().any(|url| tab.url.contains(url.as_str()));
+    let mut found: Vec<&Tab> = tabs
+        .iter()
+        .filter(|tab| tab.url.starts_with(&page))
+        .collect();
+    found.sort_by_key(|tab| !usual(tab));
+    for tab in found {
+        let Ok((session, _)) = Session::open(&tab.socket).await else {
+            continue;
+        };
+        let asked = session.ask(
+            "Runtime.evaluate",
+            evaluation("typeof SteamClient === 'object'", false),
+        );
+        let answer = tokio::time::timeout(Duration::from_secs(3), asked).await;
+        if let Ok(Ok(answer)) = answer
+            && answer["result"]["value"] == true
+        {
+            return Some(tab.clone());
+        }
+    }
+    None
 }
 
 /// The form of a UUID, as plugins get from Decky. It only has to be new in its tab.
@@ -510,7 +804,8 @@ impl Session {
             .strip_prefix("ws://")
             .and_then(|rest| Some(rest.split_at(rest.find('/')?)))
             .ok_or("the tab cannot be debugged now")?; // another debugger has it
-        let mut socket = ws::connect(address, path).await?;
+        let connecting = tokio::time::timeout(OPEN_LIMIT, ws::connect(address, path)).await;
+        let mut socket = connecting.map_err(|_| "Steam's window did not answer")??;
         let (commands, mut to_send) =
             mpsc::unbounded_channel::<(Value, Option<oneshot::Sender<Value>>)>();
         let (events, received) = mpsc::unbounded_channel();
@@ -557,15 +852,35 @@ impl Session {
         let _ = self.commands.send((command, None));
     }
 
+    /// At most `ASK_LIMIT`, except for a script whose promise the caller waits for.
     async fn ask(&self, method: &str, params: Value) -> Result<Value, String> {
-        let (tx, answer) = oneshot::channel();
+        let waits = params["awaitPromise"] == true;
+        let answer = self.request(method, params);
+        match waits {
+            true => answer.await,
+            false => tokio::time::timeout(ASK_LIMIT, answer)
+                .await
+                .map_err(|_| format!("{method}: Steam's window did not answer in {ASK_LIMIT:?}"))?,
+        }
+    }
+
+    /// Sent now, the answer whenever it comes.
+    fn request(
+        &self,
+        method: &str,
+        params: Value,
+    ) -> impl Future<Output = Result<Value, String>> + Send + 'static + use<> {
+        let (tx, answer) = oneshot::channel::<Value>();
         let command = json!({"method": method, "params": params});
         let _ = self.commands.send((command, Some(tx)));
-        let answer = answer.await;
-        let mut answer = answer.map_err(|_| "the connection to Steam's window ended")?;
-        match answer.get_mut("result") {
-            Some(result) => Ok(result.take()),
-            None => Err(format!("{method}: {}", answer["error"]["message"])),
+        let method = method.to_owned();
+        async move {
+            let answer = answer.await;
+            let mut answer = answer.map_err(|_| "the connection to Steam's window ended")?;
+            match answer.get_mut("result") {
+                Some(result) => Ok(result.take()),
+                None => Err(format!("{method}: {}", answer["error"]["message"])),
+            }
         }
     }
 
@@ -574,7 +889,7 @@ impl Session {
     async fn hangs(&self, every: Duration, limit: Duration) -> Instant {
         loop {
             let asked = Instant::now();
-            let answer = self.ask("Runtime.evaluate", evaluation("'still there?'", false));
+            let answer = self.request("Runtime.evaluate", evaluation("'still there?'", false));
             if tokio::time::timeout(limit, answer).await.is_err() {
                 return asked;
             }
@@ -731,6 +1046,112 @@ mod tests {
         assert!(!tab("SP", "about:blank").is_leftover());
         let big_picture = "about:blank?browserviewpopup=1&name=Valve%20Steam%20Gamepad";
         assert!(!tab("Steam Big Picture", big_picture).is_leftover());
+    }
+
+    #[test]
+    fn what_the_core_knows_of_steam() {
+        let bundled: Value = serde_json::from_str(BUNDLED).unwrap();
+        let known = Known::parse(&bundled).unwrap();
+        assert_eq!(
+            (known.port, known.origin.as_str()),
+            (8080, "https://steamloopback.host")
+        );
+        assert_eq!(known.titles.len(), 4);
+        let changed = Known::merged(
+            &bundled,
+            &json!({"cdp_port": 8081, "panel_titles": ["New"]}),
+        )
+        .unwrap();
+        assert_eq!(
+            (changed.port, changed.titles.as_slice()),
+            (8081, ["New".to_owned()].as_slice())
+        );
+        assert_eq!(changed.urls, known.urls);
+        for wrong in [
+            json!({"format": 2}),
+            json!({"cdp_port": 0}),
+            json!({"cdp_port": 70000}),
+            json!({"origin": "http://steamloopback.host"}),
+            json!({"origin": "https://evil.example/path"}),
+            json!({"origin": "*"}),
+            json!({"panel_titles": []}),
+            json!({"panel_titles": ["SP", 1]}),
+            json!({"panel_urls": ["about:blank"]}),
+        ] {
+            assert!(Known::merged(&bundled, &wrong).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn whether_the_panel_started() {
+        let mut health = Health::default();
+        let (first, _) = health.injected();
+        health.ready_at = Some(Instant::now());
+        assert_eq!(health.not_started(first), None);
+        assert!(
+            health
+                .summary()
+                .starts_with("panel started, put in 1 times")
+        );
+        let (second, _) = health.injected();
+        assert_eq!(health.not_started(first), None, "put in again since");
+        assert!(
+            health
+                .not_started(second)
+                .unwrap()
+                .contains("did not load its script")
+        );
+        health.fetched_at = Some(Instant::now());
+        assert!(
+            health
+                .not_started(second)
+                .unwrap()
+                .contains("loaded its script")
+        );
+        health.injected_at = None; // the window is gone
+        assert_eq!(health.not_started(second), None);
+        assert!(
+            health.summary().contains("did not start 2 times"),
+            "{}",
+            health.summary()
+        );
+    }
+
+    #[tokio::test]
+    async fn another_tab_with_steams_interface() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                tokio::spawn(async move {
+                    let mut page = tokio_tungstenite::accept_async(stream).await.unwrap();
+                    while let Some(Ok(Message::Text(text))) = page.next().await {
+                        let asked: Value = serde_json::from_str(&text).unwrap();
+                        let answer =
+                            json!({"id": asked["id"], "result": {"result": {"value": true}}});
+                        page.send(Message::text(answer.to_string())).await.unwrap();
+                    }
+                });
+            }
+        });
+        let tab = |title: &str, url: &str, path: &str| Tab {
+            title: title.into(),
+            id: String::new(),
+            url: url.into(),
+            socket: format!("ws://{address}{path}"),
+        };
+        // the first that answers, of the panel's usual pages first; not one of another page
+        let tabs = [
+            tab("x", "about:blank", "/blank"),
+            tab("Other", "https://steamloopback.host/other", "/other"),
+            tab(
+                "Renamed",
+                "https://steamloopback.host/routes/library",
+                "/main",
+            ),
+        ];
+        assert_eq!(other_steam_tab(&tabs).await.unwrap().title, "Renamed");
+        assert!(other_steam_tab(&tabs[..1]).await.is_none());
     }
 
     #[test]

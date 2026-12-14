@@ -133,6 +133,9 @@ async fn answer(
         let accepted = ws::accept(req, routes);
         return Ok(accepted.unwrap_or_else(|| plain(StatusCode::BAD_REQUEST, "Bad Request")));
     }
+    if req.uri().path() == "/frontend/index.js" {
+        routes.steam().script_fetched();
+    }
     if let Some(resp) = files::answer(&routes, &req).await {
         return Ok(resp);
     }

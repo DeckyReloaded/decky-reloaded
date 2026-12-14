@@ -18,8 +18,6 @@ use crate::routes::RouteError;
 use crate::{Body, plain, strip_hop_by_hop};
 
 const TOTAL: Duration = Duration::from_secs(5 * 60);
-/// The only origin Decky lets read replies (`main.py`).
-pub(crate) const STEAM_ORIGIN: &str = "https://steamloopback.host";
 
 /// What the host tells in its `hello`.
 #[derive(Clone)]
@@ -164,7 +162,8 @@ pub(crate) fn allow_steam(headers: &mut HeaderMap, origin: Option<HeaderValue>) 
     headers.remove(header::ACCESS_CONTROL_ALLOW_ORIGIN);
     headers.remove(header::ACCESS_CONTROL_ALLOW_CREDENTIALS);
     headers.remove(header::ACCESS_CONTROL_EXPOSE_HEADERS);
-    let Some(origin) = origin.filter(|o| o == STEAM_ORIGIN) else {
+    // the only origin Decky lets read replies (`main.py`)
+    let Some(origin) = origin.filter(|o| o == crate::steam::known().origin.as_str()) else {
         return;
     };
     let names = headers.keys().map(HeaderName::as_str);

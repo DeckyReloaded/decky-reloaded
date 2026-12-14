@@ -131,7 +131,13 @@ impl Routes {
                 let plugins = self.manager.call("loader/get_plugins", &[]);
                 let plugins = plugins.and_then(Result::ok).unwrap_or_default();
                 let logs = self.manager.home().join("logs");
-                let (time, text) = (time.clone(), text.clone());
+                let text = match kind {
+                    report::Kind::Full => {
+                        format!("{text}\n\nSteam's window: {}", self.steam.health())
+                    }
+                    report::Kind::Crash => text.clone(),
+                };
+                let time = time.clone();
                 return Some(blocking(move || {
                     let saved = report::save(&logs, kind, &time, &text, &plugins);
                     let path = saved.map_err(RouteError::io)?;
@@ -299,6 +305,11 @@ impl Routes {
                 Some(Ok(Value::Null))
             }
             ("drl/plugin_states", []) => Some(Ok(self.manager.states.all())),
+            // the panel's contract: docs/design/steam.md, "The panel says it started"
+            ("drl/panel_ready", []) => {
+                self.steam.panel_ready();
+                Some(Ok(Value::Null))
+            }
             ("utilities/get_user_info", []) => {
                 let user = host_user::name()?;
                 let home = host_user::home(&user)?;

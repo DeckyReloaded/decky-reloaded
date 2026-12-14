@@ -316,31 +316,38 @@ unpack() {  # packed file, folder
     rm -f "$1"
 }
 
+# File $1 (a pattern) of the program's packed file, which is not unpacked yet.
+from_program() { tar -xzOf "$DRL_DIR/program.tar.gz" --wildcards --no-wildcards-match-slash "$1" 2>/dev/null; }
+
 # Unpacks the program, and its Python unless that is there already. `$1` (for a release) or `$2`, `$3` (a local file and its
-# checksum) say where that comes from.
+# checksum) say where that comes from. Everything is downloaded and checked first: the kept version (`previous`) goes only
+# right before unpacking, so a failed download or check leaves it, as the loader's own update does.
 prepare_new() {
-    local python used dir
-    rm -f "$DRL_DIR/previous"  # the kept version goes only now, when a new one is here: a failed download leaves it
+    local python used dir fetched=false
+    python="$(from_program '*/python')" && [ -n "$python" ] || fail_new "this is no build of DeckyReloaded."
+    if [ "$1" = release ]; then  # the signed checksums name no version: an old signed build under a new tag is refused here
+        local packed
+        packed="$(from_program '*/backend/decky_loader-*.dist-info/METADATA' | sed -n 's/^Version: //p' | head -1)" || true
+        [ "$packed" = "${TAG#v}" ] || fail_new "release $TAG holds version ${packed:-unknown}, nothing was changed."
+    fi
+    if [ ! -d "$PYTHONS/$python" ]; then
+        fetched=true
+        if [ "$1" = release ]; then
+            fetch_asset "$python-$CPU.tar.gz" "$DRL_DIR/python.tar.gz"
+        else
+            [ "$(basename "${2:-}")" = "$python-$CPU.tar.gz" ] && [ -f "$2" ] \
+                || fail_new "--python-file with $python-$CPU.tar.gz is needed."
+            cp -f "$2" "$DRL_DIR/python.tar.gz"
+            check_sha "$DRL_DIR/python.tar.gz" "${3:-}"
+        fi
+    fi
+    rm -f "$DRL_DIR/previous"
     unpack "$DRL_DIR/program.tar.gz" "$DRL_DIR/$NEW"
-    python="$(cat "$DRL_DIR/$NEW/python")" || fail_new "this is no build of DeckyReloaded."
     used="$(cat "$APP/python" 2>/dev/null || true)"
     for dir in "$PYTHONS"/*; do  # the kept version's
         [ ! -d "$dir" ] || [ "${dir##*/}" = "$used" ] || [ "${dir##*/}" = "$python" ] || rm -rf "$dir"
     done
-    if [ "$1" = release ]; then  # the signed checksums name no version: an old signed build under a new tag is refused here
-        local packed
-        packed="$(sed -n 's/^Version: //p' "$DRL_DIR/$NEW"/backend/decky_loader-*.dist-info/METADATA 2>/dev/null | head -1)" || true
-        [ "$packed" = "${TAG#v}" ] || fail_new "release $TAG holds version ${packed:-unknown}, nothing was changed."
-    fi
-    [ ! -d "$PYTHONS/$python" ] || return 0
-    if [ "$1" = release ]; then
-        fetch_asset "$python-$CPU.tar.gz" "$DRL_DIR/python.tar.gz"
-    else
-        [ "$(basename "${2:-}")" = "$python-$CPU.tar.gz" ] && [ -f "$2" ] \
-            || fail_new "--python-file with $python-$CPU.tar.gz is needed."
-        cp -f "$2" "$DRL_DIR/python.tar.gz"
-        check_sha "$DRL_DIR/python.tar.gz" "${3:-}"
-    fi
+    [ "$fetched" = true ] || return 0
     unpack "$DRL_DIR/python.tar.gz" "$PYTHONS/$python.new"
     mv "$PYTHONS/$python.new" "$PYTHONS/$python"
 }
@@ -548,6 +555,7 @@ cmd_install() {
     [ -n "$SYSROOT" ] || { chown root:root "$DRL_DIR" "$PYTHONS"; chmod 755 "$DRL_DIR" "$PYTHONS"; }
     slot_lock
     find_slots
+    (check_switch_to_drl) || { drop_new; exit 1; }
 
     if [ -n "$file" ]; then
         [ -f "$file" ] || die "$file not found."
@@ -572,7 +580,6 @@ cmd_install() {
         fetch_asset "decky-reloaded-$CPU.tar.gz" "$DRL_DIR/program.tar.gz"
         prepare_new release
     fi
-    (check_switch_to_drl) || { drop_new; exit 1; }
 
     # Remember once whether Decky Loader was in use, so going back restores exactly that.
     if [ ! -f "$DRL_DIR/decky-was-enabled" ]; then

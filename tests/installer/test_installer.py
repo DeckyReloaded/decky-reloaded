@@ -901,6 +901,14 @@ exit 0''',
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-a"))
         self.assertEqual((self.drl_dir / "app-a/drl-core").read_bytes(), b"one")
+        # so does a new Python that is missing or wrong: it is checked before anything is unpacked
+        self.build(b"three", "python-3", "3.0.0", rescue=True)
+        for python in ([], ["--python-file", str(self.python), "--python-sha256", "0" * 64]):
+            r = self.run_script("install", "--file", str(self.program), *python)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-a"))
+            self.assertEqual((self.drl_dir / "app-a/drl-core").read_bytes(), b"one")
+            self.assertEqual(self.pythons(), ["python-1", "python-2"])
         self.install(b"three", "python-3", "3.0.0")
         self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-b"))
         self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"three")

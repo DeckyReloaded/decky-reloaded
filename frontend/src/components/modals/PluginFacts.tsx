@@ -159,7 +159,11 @@ const PluginFacts: FC<PluginFactsProps> = ({ info, outside }) => {
       {info.same_folder && (
         <FactLine icon={<FaExchangeAlt />} color={WARNING}>
           <div role="alert">
-            {t('PluginFacts.same_folder', { name: info.same_folder.name, version: info.same_folder.version ?? '' })}
+            {info.same_folder.name === null
+              ? t('PluginFacts.same_folder_unknown')
+              : info.same_folder.version
+                ? t('PluginFacts.same_folder', info.same_folder)
+                : t('PluginFacts.same_folder_no_version', { name: info.same_folder.name })}
           </div>
         </FactLine>
       )}

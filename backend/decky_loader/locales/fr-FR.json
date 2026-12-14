@@ -566,7 +566,9 @@
         "updates_from": "Mises à jour depuis : {{place}}",
         "uses": "Utilise : {{list}}",
         "uses_unknown": "L'auteur n'a pas indiqué ce que le plugin utilise",
-        "same_folder": "Remplace un autre plugin, {{name}} {{version}}, qui utilise le même dossier."
+        "same_folder": "Remplace un autre plugin, {{name}} {{version}}, qui utilise le même dossier.",
+        "same_folder_no_version": "Remplace un autre plugin, {{name}}, qui utilise le même dossier.",
+        "same_folder_unknown": "Remplace un autre plugin qui utilise le même dossier."
     },
     "PluginSource": {
         "author_changes": "L'auteur change",

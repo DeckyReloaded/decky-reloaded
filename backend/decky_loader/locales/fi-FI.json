@@ -551,7 +551,9 @@
         "updates_from": "Päivitykset täältä: {{place}}",
         "uses": "Käyttää: {{list}}",
         "uses_unknown": "Tekijä ei kertonut, mitä laajennus käyttää",
-        "same_folder": "Korvaa toisen laajennuksen, {{name}} {{version}}, joka käyttää samaa kansiota."
+        "same_folder": "Korvaa toisen laajennuksen, {{name}} {{version}}, joka käyttää samaa kansiota.",
+        "same_folder_no_version": "Korvaa toisen laajennuksen, {{name}}, joka käyttää samaa kansiota.",
+        "same_folder_unknown": "Korvaa toisen laajennuksen, joka käyttää samaa kansiota."
     },
     "PluginSource": {
         "author_changes": "Tekijä vaihtuu",

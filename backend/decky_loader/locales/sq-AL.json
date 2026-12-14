@@ -508,7 +508,9 @@
         "updates_from": "Përditësime nga: {{place}}",
         "uses": "Përdor: {{list}}",
         "uses_unknown": "Autori nuk tha çfarë përdor shtesa",
-        "same_folder": "Zëvendëson një shtesë tjetër, {{name}} {{version}}, që përdor të njëjtën dosje."
+        "same_folder": "Zëvendëson një shtesë tjetër, {{name}} {{version}}, që përdor të njëjtën dosje.",
+        "same_folder_no_version": "Zëvendëson një shtesë tjetër, {{name}}, që përdor të njëjtën dosje.",
+        "same_folder_unknown": "Zëvendëson një shtesë tjetër që përdor të njëjtën dosje."
     },
     "PluginListLabel": {
         "disabled": "Shtesa është e çaktivizuar",

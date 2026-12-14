@@ -114,6 +114,20 @@ pub fn find(dir: &Path, name: &str) -> Option<String> {
     })
 }
 
+/// What is in `<dir>/<folder>`, read as leniently as `find`: None when nothing is there, otherwise the `name` its
+/// plugin.json and the `version` its package.json give, each None or null when it cannot be read.
+pub fn occupant(dir: &Path, folder: &str) -> Option<(Option<String>, Value)> {
+    let root = dir.join(folder);
+    fs::symlink_metadata(&root).ok()?;
+    if fs::read_dir(&root).is_ok_and(|mut entries| entries.next().is_none()) {
+        return None; // an empty folder
+    }
+    let field = |file: &str, key: &str| object(&root.join(file)).ok()?.remove(key);
+    let name = field("plugin.json", "name").and_then(|n| n.as_str().map(str::to_owned));
+    let version = field("package.json", "version").filter(Value::is_string);
+    Some((name, version.unwrap_or(Value::Null)))
+}
+
 pub(crate) fn folders(dir: &Path) -> Vec<String> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
@@ -253,6 +267,40 @@ mod tests {
         );
         assert_eq!(find(&dir, "New").as_deref(), Some("new"));
         assert_eq!(find(&dir, "new"), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn occupant_is_read_leniently() {
+        let dir = temp_dir("occupant");
+        // no author or flags, and a package.json without a version: `read` refuses both
+        put(
+            &dir,
+            "broken",
+            &[
+                ("plugin.json", r#"{"name": "Broken"}"#),
+                ("package.json", "{}"),
+            ],
+        );
+        put(
+            &dir,
+            "versioned",
+            &[
+                ("plugin.json", "{"),
+                ("package.json", r#"{"version": "2.0"}"#),
+            ],
+        );
+        put(&dir, "junk", &[("x", "")]);
+        fs::create_dir_all(dir.join("empty")).unwrap();
+        assert!(read(&dir, "broken").is_err());
+        assert_eq!(
+            occupant(&dir, "broken"),
+            Some((Some("Broken".into()), Value::Null))
+        );
+        assert_eq!(occupant(&dir, "versioned"), Some((None, json!("2.0"))));
+        assert_eq!(occupant(&dir, "junk"), Some((None, Value::Null)));
+        assert_eq!(occupant(&dir, "empty"), None);
+        assert_eq!(occupant(&dir, "missing"), None);
         let _ = fs::remove_dir_all(&dir);
     }
 

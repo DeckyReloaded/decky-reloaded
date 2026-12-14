@@ -52,7 +52,7 @@ A list, one entry per plugin:
 | `name`, `version`, `author` | from the file, not from the list |
 | `artifact`, `source` | as in part 1 |
 | `installed` | `version`, `root`, `permissions` and `updates` (the address the user agreed to) of the plugin it replaces, or null |
-| `same_folder` | `name` and `version` of another installed plugin in the folder this one unpacks into, which the install replaces, or null |
+| `same_folder` | `name` and `version` of what is in the folder this one unpacks into, when it is not an older version of the same plugin: the install replaces it. Read leniently, so a plugin that does not load is named too; either is null when it cannot be read. Null when the folder is missing or empty |
 | `folder` | the folder it unpacks into |
 | `root`, `backend` | the `root` flag; whether it has a `main.py` |
 | `arch`, `fits`, `device` | of its programs; whether one of them runs on this device; the device's |
@@ -102,7 +102,7 @@ window has the grey line about what it uses.
 - In stage 1 this is information. Enforcing it, for plugins without root that declare it, comes after the public release.
 - `resources`: what on the device it changes (`tdp`, `fan`, `brightness`, `rgb`, `launch_options`; others are shown as written).
   The window says `Changes: TDP, fan` and warns `TDP is also changed by <plugins>` for each one another installed plugin names
-  (`shared`). Only a warning, never a refusal; a plugin that does not declare it gets none.
+  (`shared`), leaving out the plugin it replaces in the same folder. Only a warning, never a refusal; a plugin that does not declare it gets none.
   A plugin that names any also has the permission `hardware`, so it need not say that twice.
 - `min_version`: the oldest DeckyReloaded it is made for. An older one gets a warning (`needs`), never a refusal.
 - `cleanup`: its files outside `~/homebrew`, deleted with its data ([uninstall-and-broken.md](uninstall-and-broken.md)).
@@ -124,7 +124,7 @@ One component for a new plugin, an update, a ZIP and several plugins. Lines appe
 | `Downloads 3 more files from github.com` | `remote_binary` |
 | `The author changes`, `The source changes` (part 1) | it takes the place of another author's plugin, or of one from a ZIP |
 | `Takes the place of CSS Loader 2.1.3 (DeckyHub)` | a ZIP or URL over an installed plugin |
-| `Takes the place of another plugin, Brightness Bar 1.2.0, which uses the same folder.` | a plugin with another name that unpacks into an installed plugin's folder (Decky 3.3.1 fails halfway there, decky-loader#993) |
+| `Takes the place of another plugin, Brightness Bar 1.2.0, which uses the same folder.` | a plugin with another name that unpacks into an installed plugin's folder (Decky 3.3.1 fails halfway there, decky-loader#993); without a version `…another plugin, Brightness Bar, which…`, without a readable name `Takes the place of another plugin that uses the same folder.` |
 
 **Root has its own window** after "Install": `<name> gets full access`, what that means in one sentence, `Install` and
 `Cancel`, with the focus on `Cancel`. It opens when a plugin gets root **for the first time**: a new one, or an update that did not have

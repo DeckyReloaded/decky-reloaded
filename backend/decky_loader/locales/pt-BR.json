@@ -566,7 +566,9 @@
         "updates_from": "Atualiza de: {{place}}",
         "uses": "Usa: {{list}}",
         "uses_unknown": "O autor não informou o que o plugin usa",
-        "same_folder": "Substitui outro plugin, {{name}} {{version}}, que usa a mesma pasta."
+        "same_folder": "Substitui outro plugin, {{name}} {{version}}, que usa a mesma pasta.",
+        "same_folder_no_version": "Substitui outro plugin, {{name}}, que usa a mesma pasta.",
+        "same_folder_unknown": "Substitui outro plugin que usa a mesma pasta."
     },
     "PluginSource": {
         "author_changes": "O autor muda",

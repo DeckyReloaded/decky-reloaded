@@ -449,8 +449,8 @@ impl Installer {
                 let Ok(other) = installed::read(&plugins, &folder) else {
                     continue;
                 };
-                if found["name"] == other.name.as_str() {
-                    continue; // the version it replaces
+                if found["name"] == other.name.as_str() || found["folder"] == folder.as_str() {
+                    continue; // the version it replaces, or the plugin it replaces in the same folder
                 }
                 let theirs = declared(&plugins.join(&folder))
                     .ok()
@@ -555,13 +555,14 @@ impl Installer {
                 })
             });
             // another plugin in the folder it unpacks into, which the install replaces (put_in_place)
+            // read leniently: a broken or unloadable plugin there is replaced all the same
             let other = found["folder"]
                 .as_str()
-                .and_then(|folder| installed::read(&plugins, folder).ok())
-                .filter(|other| found["name"] != other.name.as_str());
+                .and_then(|folder| installed::occupant(&plugins, folder))
+                .filter(|(name, _)| name.as_deref() != found["name"].as_str());
             found["same_folder"] = other.map_or(
                 Value::Null,
-                |other| json!({"name": other.name, "version": other.version}),
+                |(name, version)| json!({"name": name, "version": version}),
             );
             me.compare(&mut found);
             found["checksum"] = checksum.into();

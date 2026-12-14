@@ -282,7 +282,9 @@
         "updates_from": "Aktualizacje z: {{place}}",
         "uses": "Korzysta z: {{list}}",
         "uses_unknown": "Autor nie podał, z czego plugin korzysta",
-        "same_folder": "Zastąpi inny plugin, {{name}} {{version}}, który używa tego samego folderu."
+        "same_folder": "Zastąpi inny plugin, {{name}} {{version}}, który używa tego samego folderu.",
+        "same_folder_no_version": "Zastąpi inny plugin, {{name}}, który używa tego samego folderu.",
+        "same_folder_unknown": "Zastąpi inny plugin, który używa tego samego folderu."
     },
     "PluginInstallModal": {
         "disabled": "Plugin pozostanie wyłączony po instalacji",

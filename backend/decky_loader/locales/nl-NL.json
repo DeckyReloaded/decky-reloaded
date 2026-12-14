@@ -551,7 +551,9 @@
         "updates_from": "Updates van: {{place}}",
         "uses": "Gebruikt: {{list}}",
         "uses_unknown": "De auteur heeft niet gezegd wat de plug-in gebruikt",
-        "same_folder": "Vervangt een andere plug-in, {{name}} {{version}}, die dezelfde map gebruikt."
+        "same_folder": "Vervangt een andere plug-in, {{name}} {{version}}, die dezelfde map gebruikt.",
+        "same_folder_no_version": "Vervangt een andere plug-in, {{name}}, die dezelfde map gebruikt.",
+        "same_folder_unknown": "Vervangt een andere plug-in die dezelfde map gebruikt."
     },
     "PluginSource": {
         "author_changes": "De auteur verandert",

@@ -480,7 +480,9 @@
         "updates_from": "التحديثات من: {{place}}",
         "uses": "تستخدم: {{list}}",
         "uses_unknown": "لم يذكر المطوّر ما تستخدمه الإضافة",
-        "same_folder": "ستحل محل إضافة أخرى، {{name}} {{version}}، تستخدم المجلد نفسه."
+        "same_folder": "ستحل محل إضافة أخرى، {{name}} {{version}}، تستخدم المجلد نفسه.",
+        "same_folder_no_version": "ستحل محل إضافة أخرى، {{name}}، تستخدم المجلد نفسه.",
+        "same_folder_unknown": "ستحل محل إضافة أخرى تستخدم المجلد نفسه."
     },
     "PluginSource": {
         "author_changes": "المطوّر يتغيّر",

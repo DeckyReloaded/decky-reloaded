@@ -260,7 +260,9 @@
         "updates_from": "Updates from: {{place}}",
         "uses": "Uses: {{list}}",
         "uses_unknown": "The author did not say what the plugin uses",
-        "same_folder": "Takes the place of another plugin, {{name}} {{version}}, which uses the same folder."
+        "same_folder": "Takes the place of another plugin, {{name}} {{version}}, which uses the same folder.",
+        "same_folder_no_version": "Takes the place of another plugin, {{name}}, which uses the same folder.",
+        "same_folder_unknown": "Takes the place of another plugin that uses the same folder."
     },
     "PluginInstallModal": {
         "disabled": "The plugin stays disabled after installation",

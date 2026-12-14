@@ -536,7 +536,9 @@
         "updates_from": "更新来自：{{place}}",
         "uses": "会用到：{{list}}",
         "uses_unknown": "作者没有说明此插件会用到什么",
-        "same_folder": "将取代使用同一文件夹的另一个插件 {{name}} {{version}}。"
+        "same_folder": "将取代使用同一文件夹的另一个插件 {{name}} {{version}}。",
+        "same_folder_no_version": "将取代使用同一文件夹的另一个插件 {{name}}。",
+        "same_folder_unknown": "将取代使用同一文件夹的另一个插件。"
     },
     "PluginSource": {
         "author_changes": "作者变更",

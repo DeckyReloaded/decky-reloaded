@@ -1257,6 +1257,41 @@ async fn installs_updates_and_uninstalls() {
     page.until_answer(79).await;
     assert_eq!(core.folders(), ["looked", "new-one"]);
 
+    // a plugin there that does not load is named all the same, and a folder with no plugin.json still warns
+    let broken = core.dir.join("plugins/broken");
+    std::fs::create_dir_all(&broken).unwrap();
+    for (case, plugin, warned) in [
+        (
+            80,
+            Some(r#"{"name": "Broken"}"#),
+            json!({"name": "Broken", "version": null}),
+        ),
+        (82, None, json!({"name": null, "version": null})),
+    ] {
+        let _ = std::fs::remove_file(broken.join("plugin.json"));
+        std::fs::write(broken.join("leftover"), "").unwrap();
+        if let Some(plugin) = plugin {
+            std::fs::write(broken.join("plugin.json"), plugin).unwrap();
+        }
+        let zip = zip_of(&core.dir, "Other", "broken", "1.0");
+        page.route(
+            case,
+            "utilities/install_plugin",
+            json!([zip, "Other", "1.0"]),
+        )
+        .await;
+        let id = page.message().await["args"][2].clone();
+        page.until_answer(case).await;
+        page.route(case + 1, "drl/check_install", json!([id])).await;
+        let found = page.until_answer(case + 1).await.1["result"][0].clone();
+        assert_eq!(found["same_folder"], warned, "{found}");
+        page.route(case + 100, "utilities/cancel_plugin_install", json!([id]))
+            .await;
+        page.until_answer(case + 100).await;
+    }
+    std::fs::remove_dir_all(&broken).unwrap();
+    assert_eq!(core.folders(), ["looked", "new-one"]);
+
     // an unknown plugin and an unknown request
     page.route(60, "utilities/uninstall_plugin", json!(["Off"]))
         .await;
@@ -1627,6 +1662,24 @@ async fn a_plugin_says_what_it_changes_and_what_to_delete_with_it() {
     page.route(6, "drl/plugin_data", json!(["Tidy"])).await;
     assert_eq!(page.until_answer(6).await.1["result"], Value::Null);
     std::fs::remove_dir_all(&parked).unwrap();
+
+    // a plugin that unpacks into Other's folder replaces it: only Tidy shares a resource with it
+    let more = format!(
+        r#", "decky_reloaded": {{{}, "resources": ["tdp"]}}"#,
+        backend()
+    );
+    let zip = zip_with(&core.dir, "Third", "other", "1.0", &more);
+    page.route(20, "utilities/install_plugin", json!([zip, "Third", "1.0"]))
+        .await;
+    let id = page.message().await["args"][2].clone();
+    page.until_answer(20).await;
+    page.route(21, "drl/check_install", json!([id])).await;
+    let found = page.until_answer(21).await.1["result"][0].clone();
+    assert_eq!(found["same_folder"]["name"], "Other", "{found}");
+    assert_eq!(found["shared"], json!({"tdp": ["Tidy"]}));
+    page.route(22, "utilities/cancel_plugin_install", json!([id]))
+        .await;
+    page.until_answer(22).await;
 
     #[cfg(unix)]
     {

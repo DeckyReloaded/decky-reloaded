@@ -551,7 +551,9 @@
         "updates_from": "Uppdateringar från: {{place}}",
         "uses": "Använder: {{list}}",
         "uses_unknown": "Upphovspersonen har inte angett vad insticksmodulen använder",
-        "same_folder": "Ersätter en annan insticksmodul, {{name}} {{version}}, som använder samma mapp."
+        "same_folder": "Ersätter en annan insticksmodul, {{name}} {{version}}, som använder samma mapp.",
+        "same_folder_no_version": "Ersätter en annan insticksmodul, {{name}}, som använder samma mapp.",
+        "same_folder_unknown": "Ersätter en annan insticksmodul som använder samma mapp."
     },
     "PluginSource": {
         "author_changes": "Upphovspersonen byts",

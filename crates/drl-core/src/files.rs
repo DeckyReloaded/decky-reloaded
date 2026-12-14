@@ -41,6 +41,9 @@ enum Kind {
     Static,
     /// The whole plugin in one script.
     Bundle,
+    /// A plugin's `assets` or `data`, which may hold what it downloaded: a document from there runs sandboxed, in an
+    /// origin of its own, so it cannot use the rescue page (docs/design/rescue.md). Steam's imports ignore this.
+    Sandboxed,
 }
 
 /// `None`: no such file here, `refusals.rs` answers.
@@ -61,6 +64,17 @@ pub(crate) async fn answer<B>(routes: &Routes, request: &Request<B>) -> Option<R
     }
     if kind != Kind::Static {
         allow_steam(response.headers_mut(), origin);
+    }
+    if kind == Kind::Sandboxed {
+        let out = response.headers_mut();
+        out.insert(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static("sandbox"),
+        );
+        out.insert(
+            header::X_CONTENT_TYPE_OPTIONS,
+            HeaderValue::from_static("nosniff"),
+        );
     }
     Some(response)
 }
@@ -91,18 +105,17 @@ fn wanted(routes: &Routes, path: &str, headers: &HeaderMap) -> Option<Wanted> {
                 });
             }
             let (kind, path) = rest.split_once('/')?;
-            let folder = match kind {
-                "dist" => in_plugin.join("dist"),
-                "assets" => in_plugin.join("dist/assets"),
-                "data" => routes.manager().home().join("data").join(&folder),
+            let (folder, kind) = match kind {
+                "dist" => (in_plugin.join("dist"), Kind::Normal),
+                "assets" => (in_plugin.join("dist/assets"), Kind::Sandboxed),
+                "data" => {
+                    let data = routes.manager().home().join("data").join(&folder);
+                    (data, Kind::Sandboxed)
+                }
                 _ => return None,
             };
             let path = decoded(path)?;
-            Some(Wanted {
-                folder,
-                path,
-                kind: Kind::Normal,
-            })
+            Some(Wanted { folder, path, kind })
         }
         _ => None,
     }

@@ -176,19 +176,24 @@ class ErrorBoundaryHook extends Logger {
         this.error(`Could not turn off ${plugin}`, e);
         return;
       }
-      DeckyPluginLoader.toaster.toast({
-        title: (
-          <TranslationHelper
-            transClass={TranslationClass.PLUGIN_LOADER}
-            transText="plugin_auto_disabled.title"
-            i18nArgs={{ name: plugin }}
-          />
-        ),
-        body: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="plugin_auto_disabled.desc" />,
-        logo: <DeckyToastLogo />,
-        icon: <FaExclamationTriangle />,
-        onClick: () => Navigation.Navigate('/decky/settings/plugins'),
-      });
+      // the boundary resets once this returns, so a failing toast must not throw out of here
+      try {
+        DeckyPluginLoader.toaster.toast({
+          title: (
+            <TranslationHelper
+              transClass={TranslationClass.PLUGIN_LOADER}
+              transText="plugin_auto_disabled.title"
+              i18nArgs={{ name: plugin }}
+            />
+          ),
+          body: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="plugin_auto_disabled.desc" />,
+          logo: <DeckyToastLogo />,
+          icon: <FaExclamationTriangle />,
+          onClick: () => Navigation.Navigate('/decky/settings/plugins'),
+        });
+      } catch (e) {
+        this.error('Could not show the toast', e);
+      }
     } else {
       this.warn(`${plugin} crashed Steam's interface, retrying`);
     }

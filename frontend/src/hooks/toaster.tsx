@@ -13,6 +13,7 @@ import PluginBoundary from '../components/PluginBoundary';
 import Toast from '../components/Toast';
 import Logger from '../logger';
 import { findInSteam } from '../steam-ui';
+import { nextNotificationId } from '../utils/steam-guards';
 
 declare global {
   interface Window {
@@ -34,18 +35,28 @@ class Toaster extends Logger {
       () => findModuleExport((e) => e?.toString?.()?.includes(`controller:"notification",method:`)),
     ]);
     if (!ValveToastRenderer) return;
-    // TODO find a way to undo this if possible?
-    const patchedRenderer = injectFCTrampoline(ValveToastRenderer);
-    this.toastPatch = replacePatch(patchedRenderer, 'component', (args: any[]) => {
-      if (args?.[0]?.group?.decky || args?.[0]?.group?.notifications?.[0]?.decky) {
-        return args[0].group.notifications.map((notification: any) => (
-          <PluginBoundary quiet>
-            <Toast toast={notification.data} newIndicator={notification.bNewIndicator} location={args?.[0]?.location} />
-          </PluginBoundary>
-        ));
-      }
-      return callOriginal;
-    });
+    // a throw here would stop the whole loader; without the patch only toasts are not drawn
+    try {
+      // TODO find a way to undo this if possible?
+      const patchedRenderer = injectFCTrampoline(ValveToastRenderer);
+      this.toastPatch = replacePatch(patchedRenderer, 'component', (args: any[]) => {
+        if (args?.[0]?.group?.decky || args?.[0]?.group?.notifications?.[0]?.decky) {
+          return args[0].group.notifications.map((notification: any) => (
+            <PluginBoundary quiet>
+              <Toast
+                toast={notification.data}
+                newIndicator={notification.bNewIndicator}
+                location={args?.[0]?.location}
+              />
+            </PluginBoundary>
+          ));
+        }
+        return callOriginal;
+      });
+    } catch (e) {
+      this.error('Toasts are unavailable on this Steam build', e);
+      return;
+    }
 
     this.log('Initialized');
   }
@@ -66,7 +77,7 @@ class Toaster extends Logger {
       }
     */
     let toastData = {
-      nNotificationID: window.NotificationStore.m_nNextTestNotificationID++,
+      nNotificationID: nextNotificationId(window.NotificationStore),
       bNewIndicator: toast.showNewIndicator,
       rtCreated: Date.now(),
       eType: toast.eType || 31,

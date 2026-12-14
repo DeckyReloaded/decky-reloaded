@@ -73,7 +73,9 @@ Decky ignores the `decky_reloaded` block and imports `main.py`. The shim:
   `{"uninstall": true}`, so the binary runs the uninstall step even if Decky kills the shim during the unload step. Then,
   on `_unload` and `_uninstall`: sends `{"lifecycle": "unload"}` or `"uninstall"` and waits for the step, up to 4 s (Decky
   kills after 5). The program ends when the shim's process does: its connection closes. A step it began still ends then,
-  and the uninstall step runs if it was asked for, all within 10 s of the close (`FINISH` in the library);
+  and the uninstall step runs if it was asked for, all within 10 s of the close (`FINISH` in the library). On its way
+  out the program removes the socket and the shim's `drl-plugin-*` folder in `/tmp` it was made in (a loader's own
+  folder stays);
 - starts the program again when it exits with 75 (`restart()`), as DeckyReloaded does; any other exit is logged and later
   calls fail;
 - patches Decky's socket reader to wait at EOF instead of spinning (SteamDeckHomebrew/decky-loader#975, open), else

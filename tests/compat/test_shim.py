@@ -130,6 +130,7 @@ class Shim(unittest.TestCase):
             # the backend outlives the shim, ends the unload step it began and runs the uninstall step
             steps = await self.wait_steps(["main", "unload", "uninstall"])
             self.assertTrue(await self.wait_backends_gone(), "then it ends")
+            self.assertFalse(os.path.exists(os.path.dirname(p._socket)), "and removes the socket's folder")
             return steps
 
         self.assertEqual(asyncio.run(run()), ["main", "unload", "uninstall"])

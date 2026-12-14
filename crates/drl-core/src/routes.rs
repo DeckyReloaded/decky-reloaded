@@ -273,6 +273,10 @@ impl Routes {
         tokio::spawn(blocklist.check_regularly(self.client.clone()));
     }
 
+    pub(crate) fn updater(&self) -> &Updater {
+        &self.updater
+    }
+
     pub fn steam(&self) -> &Steam {
         &self.steam
     }

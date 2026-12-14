@@ -581,7 +581,8 @@
         "plugin": "O sırada yüklenen: {{name}}.",
         "no_plugin": "Suçluyu bulmak için ayarlardan tek tek açın.",
         "all_but": "{{name}} dışındakilerin hepsini aç",
-        "all": "Hepsini aç"
+        "all": "Hepsini aç",
+        "user": "Güvenli modu kurtarma sayfasında açtınız, bu yüzden eklentileriniz kapalı."
     },
     "SourcesSettings": {
         "add_button": "Ekle",
@@ -654,5 +655,41 @@
         "5secreload": "5 saniye içinde yenilenecek",
         "disabling": "React DevTools devre dışı bırakılıyor",
         "enabling": "React DevTools etkinleştiriliyor"
+    },
+    "Rescue": {
+        "title": "DeckyReloaded kurtarma",
+        "intro": "Eklentileri kapatın, önceki sürüme geçin veya Steam arayüzü olmadan Decky Loader'a dönün. Eklentiler hemen değişir; Steam yeniden başladığında Steam arayüzü bunu devralır (Oyun Moduna dönmek bunu yapar).",
+        "version": "Sürüm {{version}}",
+        "panel_started": "Panel Steam'de başladı.",
+        "panel_not_started": "Panel Steam'de başlamadı.",
+        "panel_not_in_steam": "Panel şu anda Steam'de değil.",
+        "plugins": "Eklentiler",
+        "not_ready": "Eklentiler hâlâ başlıyor, bu yüzden henüz açılıp kapatılamazlar. Bu sayfayı birazdan yeniden yükleyin.",
+        "no_plugins": "Yüklü eklenti yok.",
+        "turn_on": "Aç",
+        "turn_off": "Kapat",
+        "all_off": "Hepsini kapat",
+        "all_on": "Hepsini aç",
+        "safe_on": "Güvenli modu aç",
+        "safe_off": "Güvenli modu kapat",
+        "loader": "DeckyReloaded",
+        "switch": "{{version}} sürümüne geç",
+        "switch_none": "Geçilecek başka bir sürüm saklanmıyor. Şu an kullanılan sürüm bir sonraki güncellemeden sonra saklanır.",
+        "no_systemd": "DeckyReloaded burada systemd olmadan çalışıyor, bu yüzden bu sayfa sürüm değiştiremez ve Decky Loader'a dönemez.",
+        "busy": "Bir güncelleme yükleniyor. Birkaç dakika sonra tekrar deneyin; hiçbir şey değiştirilmedi.",
+        "parked": "~/homebrew-reloaded zaten var. Önce onu taşıyın; hiçbir şey değiştirilmedi.",
+        "decky": "Decky Loader'a dön",
+        "report": "Sorun raporu kaydet",
+        "report_saved": "Rapor kaydedildi: {{file}}. Eklentilerinizin günlüklerini içerir: başkasına vermeden önce gözden geçirin.",
+        "done": "Tamam: {{action}}.",
+        "failed": "Bu işe yaramadı. Ayrıntılar sorun raporunda.",
+        "confirm_switch": "DeckyReloaded {{version}} sürümüyle yeniden başlar. Şu an kullanılan sürüm saklanır, böylece aynı şekilde geri geçebilirsiniz. {{version}} sürümü başlamazsa şu anki sürüm kendiliğinden geri gelir.",
+        "confirm_decky": "DeckyReloaded durur ve Decky Loader, DeckyReloaded'ı yüklemeden önceki gibi kendi eklentileri ve ayarlarıyla başlar. DeckyReloaded'ın eklentileri ve ayarları sonraki bir yükleme için ~/homebrew-reloaded içinde bekler. Bu sayfanın kısayolu kaldırılır.",
+        "no_decky": "Decky Loader yüklü değil. Devam ederseniz hiçbir yükleyici kalmaz; Decky Loader'ı decky.xyz adresinden yeniden yükleyebilirsiniz.",
+        "cancel": "İptal",
+        "switching": "Sürüm değiştiriliyor. Bu sayfa 20 saniye sonra yeniden yüklenir; geri gelmezse yaklaşık iki dakika sonra elle yeniden yükleyin.",
+        "to_decky": "Decky Loader'a dönülüyor. DeckyReloaded şimdi duruyor, bu yüzden bu sayfa geri gelmeyecek. Decky Loader'ı kullanmak için Oyun Moduna dönün.",
+        "update_failed": "{{version}} sürümü başlamadı, bu yüzden ondan önceki sürüm yeniden çalışıyor.",
+        "rescue_failed": "Son geçiş tamamlanmadı. Günlüğü: journalctl -u decky-reloaded-rescue"
     }
 }

@@ -37,6 +37,12 @@ attach it to an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues).
 - `decky-reloaded.sh report` saves a problem report like the panel's when the panel or the loader does not start; the
   installer's menu has it too. `install --version TAG` installs a chosen release, also an older one.
 - Going back to Decky Loader lists the plugins it does not have, or has in an older version.
+- A rescue page for when the panel does not show in Steam: in Desktop Mode, the shortcut "DeckyReloaded – rescue" (on
+  the desktop and in the application menu) opens a page in the browser that turns plugins and safe mode on and off,
+  switches to the version of DeckyReloaded you had before, goes back to Decky Loader and saves a problem report. It
+  works offline; without a browser it shows the installer's menu instead.
+- The version of DeckyReloaded you had before stays on the device after an update, so going back to it needs no
+  network: on the rescue page, in the installer's menu, or `decky-reloaded.sh rollback`.
 - Plugins with a backend in Rust (`decky_reloaded.backend` in `plugin.json`, a program for each processor): DeckyReloaded runs
   the program without Python, supervised like any plugin; the same plugin runs on Decky Loader through a small `main.py`. Only
   these plugins get DeckyReloaded's own features: its version and features, a restart of their own backend, and in `decky_reloaded` what they use, what they change on the

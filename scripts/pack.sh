@@ -69,7 +69,11 @@ compile "$W/$NAME/lib/python3.14" /opt/decky-reloaded
 A=$W/app
 mkdir -p "$A/backend"
 install -m 755 "$CORE" "$A/drl-core"
-cp dist/decky-reloaded.service LICENSE NOTICE dist/THIRD-PARTY.txt "$A/"
+cp dist/decky-reloaded.service dist/decky-reloaded-rescue.desktop LICENSE NOTICE dist/THIRD-PARTY.txt "$A/"
+# the installer this version switches back and goes back to Decky Loader with, also offline (docs/design/rescue.md); as
+# released, so its menu still takes a newer installer when one is out
+sed "s/^INSTALLER_RELEASE=\"\"$/INSTALLER_RELEASE=\"v$VERSION\"/" dist/decky-reloaded.sh > "$A/decky-reloaded.sh"
+grep -qxF "INSTALLER_RELEASE=\"v$VERSION\"" "$A/decky-reloaded.sh" || { echo "the installer has no INSTALLER_RELEASE line"; exit 1; }
 cp backend/drl_host.py "$A/backend/"
 tar -c -C backend --exclude=__pycache__ --exclude='*.map' decky_loader | tar -x -C "$A/backend"
 mkdir "$A/backend/decky_loader-$VERSION.dist-info"

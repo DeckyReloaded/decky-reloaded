@@ -586,7 +586,8 @@
         "plugin": "Silloin latautumassa: {{name}}.",
         "no_plugin": "Löydät syyllisen ottamalla ne käyttöön yksi kerrallaan asetuksissa.",
         "all_but": "Ota kaikki käyttöön paitsi {{name}}",
-        "all": "Ota kaikki käyttöön"
+        "all": "Ota kaikki käyttöön",
+        "user": "Otit vikasietotilan käyttöön pelastussivulla, joten laajennuksesi ovat pois päältä."
     },
     "SourcesSettings": {
         "add_button": "Lisää",
@@ -654,5 +655,41 @@
         "failed": "Palaaminen ei onnistunut: {{reason}}",
         "menu": "Takaisin versioon {{version}}",
         "title": "{{name}}: palataanko versioon {{version}}?"
+    },
+    "Rescue": {
+        "title": "DeckyReloaded-pelastus",
+        "intro": "Poista laajennuksia käytöstä, vaihda edelliseen versioon tai palaa Decky Loaderiin ilman Steamin käyttöliittymää. Laajennukset muuttuvat heti; Steamin käyttöliittymä ottaa muutokset käyttöön, kun Steam käynnistyy uudelleen (paluu pelitilaan tekee sen).",
+        "version": "Versio {{version}}",
+        "panel_started": "Paneeli käynnistyi Steamissa.",
+        "panel_not_started": "Paneeli ei käynnistynyt Steamissa.",
+        "panel_not_in_steam": "Paneeli ei ole nyt Steamissa.",
+        "plugins": "Laajennukset",
+        "not_ready": "Laajennukset käynnistyvät vielä, joten niitä ei voi vielä ottaa käyttöön tai poistaa käytöstä. Lataa tämä sivu uudelleen hetken päästä.",
+        "no_plugins": "Laajennuksia ei ole asennettu.",
+        "turn_on": "Ota käyttöön",
+        "turn_off": "Poista käytöstä",
+        "all_off": "Poista kaikki käytöstä",
+        "all_on": "Ota kaikki käyttöön",
+        "safe_on": "Ota vikasietotila käyttöön",
+        "safe_off": "Poista vikasietotila käytöstä",
+        "loader": "DeckyReloaded",
+        "switch": "Vaihda versioon {{version}}",
+        "switch_none": "Toista versiota ei ole tallessa. Nyt käytössä oleva versio jää talteen seuraavan päivityksen jälkeen.",
+        "no_systemd": "DeckyReloaded toimii täällä ilman systemd:tä, joten tämä sivu ei voi vaihtaa versiota eikä palata Decky Loaderiin.",
+        "busy": "Päivitystä asennetaan. Yritä uudelleen muutaman minuutin päästä; mitään ei muutettu.",
+        "parked": "~/homebrew-reloaded on jo olemassa. Siirrä se ensin pois; mitään ei muutettu.",
+        "decky": "Palaa Decky Loaderiin",
+        "report": "Tallenna ongelmaraportti",
+        "report_saved": "Raportti tallennettu: {{file}}. Se sisältää laajennustesi lokit: käy se läpi ennen kuin annat sen eteenpäin.",
+        "done": "Valmis: {{action}}.",
+        "failed": "Se ei onnistunut. Tiedot löytyvät ongelmaraportista.",
+        "confirm_switch": "DeckyReloaded käynnistyy uudelleen versiolla {{version}}. Nyt käytössä oleva versio jää talteen, joten voit vaihtaa takaisin samalla tavalla. Jos versio {{version}} ei käynnisty, nykyinen palaa itsestään.",
+        "confirm_decky": "DeckyReloaded pysähtyy, ja Decky Loader käynnistyy omilla laajennuksillaan ja asetuksillaan, kuten ennen DeckyReloadedin asentamista. DeckyReloadedin laajennukset ja asetukset odottavat kansiossa ~/homebrew-reloaded myöhempää asennusta. Pikakuvake tälle sivulle poistetaan.",
+        "no_decky": "Decky Loaderia ei ole asennettu. Jos jatkat, latainta ei jää lainkaan; voit asentaa Decky Loaderin uudelleen osoitteesta decky.xyz.",
+        "cancel": "Peruuta",
+        "switching": "Versiota vaihdetaan. Tämä sivu latautuu uudelleen 20 sekunnin kuluttua; jos se ei palaa, lataa se itse uudelleen noin kahden minuutin päästä.",
+        "to_decky": "Palataan Decky Loaderiin. DeckyReloaded pysähtyy nyt, joten tämä sivu ei palaa. Palaa pelitilaan käyttääksesi Decky Loaderia.",
+        "update_failed": "Versio {{version}} ei käynnistynyt, joten sitä edeltävä versio on taas käytössä.",
+        "rescue_failed": "Viimeisin vaihto ei valmistunut. Sen loki: journalctl -u decky-reloaded-rescue"
     }
 }

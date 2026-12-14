@@ -528,7 +528,8 @@
         "plugin": "Ostatnio ładował się: {{name}}.",
         "no_plugin": "Żeby znaleźć winny plugin, włączaj je po kolei w ustawieniach.",
         "all_but": "Włącz wszystkie oprócz: {{name}}",
-        "all": "Włącz wszystkie"
+        "all": "Włącz wszystkie",
+        "user": "Tryb awaryjny włączono na stronie ratunkowej, więc pluginy są wyłączone."
     },
     "SettingsIndex": {
         "developer_title": "Deweloper",
@@ -686,5 +687,41 @@
         "failed": "Nie udało się wrócić: {{reason}}",
         "menu": "Wróć do {{version}}",
         "title": "{{name}}: wrócić do {{version}}?"
+    },
+    "Rescue": {
+        "title": "DeckyReloaded – ratunek",
+        "intro": "Wyłącz pluginy, przełącz na poprzednią wersję albo wróć do Decky Loadera, bez interfejsu Steama. Pluginy zmieniają się od razu; interfejs Steama przejmie to, gdy Steam uruchomi się ponownie (robi to powrót do trybu gry).",
+        "version": "Wersja {{version}}",
+        "panel_started": "Panel uruchomił się w Steamie.",
+        "panel_not_started": "Panel nie uruchomił się w Steamie.",
+        "panel_not_in_steam": "Panelu nie ma teraz w Steamie.",
+        "plugins": "Pluginy",
+        "not_ready": "Pluginy jeszcze się uruchamiają, więc nie można ich jeszcze włączać ani wyłączać. Odśwież tę stronę za chwilę.",
+        "no_plugins": "Nie ma zainstalowanych pluginów.",
+        "turn_on": "Włącz",
+        "turn_off": "Wyłącz",
+        "all_off": "Wyłącz wszystkie",
+        "all_on": "Włącz wszystkie",
+        "safe_on": "Włącz tryb awaryjny",
+        "safe_off": "Wyłącz tryb awaryjny",
+        "loader": "DeckyReloaded",
+        "switch": "Przełącz na wersję {{version}}",
+        "switch_none": "Nie ma zachowanej innej wersji. Używana teraz wersja zostanie zachowana po następnej aktualizacji.",
+        "no_systemd": "DeckyReloaded działa tu bez systemd, więc ta strona nie może przełączać wersji ani wrócić do Decky Loadera.",
+        "busy": "Trwa instalacja aktualizacji. Spróbuj za kilka minut; nic nie zostało zmienione.",
+        "parked": "~/homebrew-reloaded już istnieje. Najpierw go przenieś; nic nie zostało zmienione.",
+        "decky": "Wróć do Decky Loadera",
+        "report": "Zapisz raport o problemie",
+        "report_saved": "Raport zapisany: {{file}}. Zawiera logi pluginów: przejrzyj go, zanim go komuś przekażesz.",
+        "done": "Gotowe: {{action}}.",
+        "failed": "To się nie udało. Szczegóły będą w raporcie o problemie.",
+        "confirm_switch": "DeckyReloaded uruchomi się ponownie w wersji {{version}}. Używana teraz wersja zostanie zachowana, więc możesz wrócić do niej w ten sam sposób. Jeśli wersja {{version}} się nie uruchomi, obecna wróci sama.",
+        "confirm_decky": "DeckyReloaded się zatrzyma, a Decky Loader uruchomi się z własnymi pluginami i ustawieniami, jak przed instalacją DeckyReloaded. Pluginy i ustawienia DeckyReloaded poczekają w ~/homebrew-reloaded na kolejną instalację. Skrót do tej strony zostanie usunięty.",
+        "no_decky": "Decky Loader nie jest zainstalowany. Jeśli przejdziesz dalej, nie zostanie żaden loader; Decky Loadera możesz zainstalować ponownie ze strony decky.xyz.",
+        "cancel": "Anuluj",
+        "switching": "Przełączanie wersji. Ta strona odświeży się za 20 sekund; jeśli nie wróci, odśwież ją ręcznie za około dwie minuty.",
+        "to_decky": "Powrót do Decky Loadera. DeckyReloaded zatrzymuje się teraz, więc ta strona już nie wróci. Wróć do trybu gry, aby używać Decky Loadera.",
+        "update_failed": "Wersja {{version}} się nie uruchomiła, więc działa znowu wersja sprzed niej.",
+        "rescue_failed": "Ostatnie przełączenie się nie skończyło. Jego log: journalctl -u decky-reloaded-rescue"
     }
 }

@@ -586,7 +586,8 @@
         "plugin": "Inläst då: {{name}}.",
         "no_plugin": "Slå på dem en i taget i inställningarna för att hitta den som orsakar felet.",
         "all_but": "Slå på alla utom {{name}}",
-        "all": "Slå på alla"
+        "all": "Slå på alla",
+        "user": "Du slog på säkert läge på räddningssidan, så dina insticksmoduler är avstängda."
     },
     "SourcesSettings": {
         "add_button": "Lägg till",
@@ -654,5 +655,41 @@
         "failed": "Det gick inte att gå tillbaka: {{reason}}",
         "menu": "Tillbaka till {{version}}",
         "title": "{{name}}: tillbaka till {{version}}?"
+    },
+    "Rescue": {
+        "title": "DeckyReloaded – räddning",
+        "intro": "Stäng av insticksmoduler, byt till föregående version eller gå tillbaka till Decky Loader, utan Steams gränssnitt. Insticksmodulerna ändras direkt; Steams gränssnitt tar över det när Steam startar igen (att gå tillbaka till spelläget gör det).",
+        "version": "Version {{version}}",
+        "panel_started": "Panelen startade i Steam.",
+        "panel_not_started": "Panelen startade inte i Steam.",
+        "panel_not_in_steam": "Panelen finns inte i Steam just nu.",
+        "plugins": "Insticksmoduler",
+        "not_ready": "Insticksmodulerna startar fortfarande, så de kan inte slås på eller av ännu. Läs in sidan igen om en stund.",
+        "no_plugins": "Inga insticksmoduler är installerade.",
+        "turn_on": "Slå på",
+        "turn_off": "Stäng av",
+        "all_off": "Stäng av alla",
+        "all_on": "Slå på alla",
+        "safe_on": "Slå på säkert läge",
+        "safe_off": "Stäng av säkert läge",
+        "loader": "DeckyReloaded",
+        "switch": "Byt till version {{version}}",
+        "switch_none": "Ingen annan version är sparad att byta till. Versionen som används nu sparas efter nästa uppdatering.",
+        "no_systemd": "DeckyReloaded körs här utan systemd, så den här sidan kan inte byta version eller gå tillbaka till Decky Loader.",
+        "busy": "En uppdatering installeras. Försök igen om några minuter; inget ändrades.",
+        "parked": "~/homebrew-reloaded finns redan. Flytta den först; inget ändrades.",
+        "decky": "Tillbaka till Decky Loader",
+        "report": "Spara en problemrapport",
+        "report_saved": "Rapporten sparades: {{file}}. Den innehåller loggarna från dina insticksmoduler: läs igenom den innan du delar den.",
+        "done": "Klart: {{action}}.",
+        "failed": "Det fungerade inte. Detaljerna finns i problemrapporten.",
+        "confirm_switch": "DeckyReloaded startar om med version {{version}}. Versionen som används nu sparas, så du kan byta tillbaka på samma sätt. Om version {{version}} inte startar kommer den nuvarande tillbaka av sig själv.",
+        "confirm_decky": "DeckyReloaded stängs av och Decky Loader startar med sina egna insticksmoduler och inställningar, som innan du installerade DeckyReloaded. DeckyReloadeds insticksmoduler och inställningar väntar i ~/homebrew-reloaded på en senare installation. Genvägen till den här sidan tas bort.",
+        "no_decky": "Decky Loader är inte installerat. Om du fortsätter finns ingen loader kvar; du kan installera Decky Loader igen från decky.xyz.",
+        "cancel": "Avbryt",
+        "switching": "Byter version. Sidan läses in igen om 20 sekunder; om den inte kommer tillbaka, läs in den själv om ungefär två minuter.",
+        "to_decky": "Tillbaka till Decky Loader. DeckyReloaded stängs av nu, så den här sidan kommer inte tillbaka. Gå tillbaka till spelläget för att använda Decky Loader.",
+        "update_failed": "Version {{version}} startade inte, så versionen före den körs igen.",
+        "rescue_failed": "Det senaste bytet blev inte klart. Dess logg: journalctl -u decky-reloaded-rescue"
     }
 }

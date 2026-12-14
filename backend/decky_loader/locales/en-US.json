@@ -498,7 +498,8 @@
         "plugin": "Loading at the time: {{name}}.",
         "no_plugin": "To find the one at fault, turn them on one by one in the settings.",
         "all_but": "Turn on all except {{name}}",
-        "all": "Turn on all"
+        "all": "Turn on all",
+        "user": "You turned on safe mode on the rescue page, so your plugins are off."
     },
     "SettingsIndex": {
         "developer_title": "Developer",
@@ -654,5 +655,41 @@
         "failed": "Could not go back: {{reason}}",
         "menu": "Back to {{version}}",
         "title": "{{name}}: back to {{version}}?"
+    },
+    "Rescue": {
+        "title": "DeckyReloaded rescue",
+        "intro": "Turn plugins off, switch to the version before or go back to Decky Loader, without Steam's interface. Plugins change at once; Steam's interface takes that over when Steam starts again (going back to Game Mode does that).",
+        "version": "Version {{version}}",
+        "panel_started": "The panel started in Steam.",
+        "panel_not_started": "The panel did not start in Steam.",
+        "panel_not_in_steam": "The panel is not in Steam now.",
+        "plugins": "Plugins",
+        "not_ready": "The plugins are still starting, so they cannot be turned on or off yet. Load this page again in a moment.",
+        "no_plugins": "No plugins are installed.",
+        "turn_on": "Turn on",
+        "turn_off": "Turn off",
+        "all_off": "Turn all off",
+        "all_on": "Turn all on",
+        "safe_on": "Turn on safe mode",
+        "safe_off": "Turn off safe mode",
+        "loader": "DeckyReloaded",
+        "switch": "Switch to version {{version}}",
+        "switch_none": "No other version is kept to switch to. The version in use now is kept after the next update.",
+        "no_systemd": "DeckyReloaded runs without systemd here, so this page cannot switch versions or go back to Decky Loader.",
+        "busy": "An update is being installed. Try again in a few minutes; nothing was changed.",
+        "parked": "~/homebrew-reloaded already exists. Move it away first; nothing was changed.",
+        "decky": "Go back to Decky Loader",
+        "report": "Save a problem report",
+        "report_saved": "Report saved: {{file}}. It has your plugins' logs: look through it before you pass it on.",
+        "done": "Done: {{action}}.",
+        "failed": "That did not work. Save a problem report for the details.",
+        "confirm_switch": "DeckyReloaded restarts with version {{version}}. The version in use now is kept, so you can switch back the same way. If version {{version}} does not start, the one in use now comes back by itself.",
+        "confirm_decky": "DeckyReloaded stops, and Decky Loader starts with its own plugins and settings, as before you installed DeckyReloaded. DeckyReloaded's plugins and settings wait in ~/homebrew-reloaded for a later install. The shortcut to this page is removed.",
+        "no_decky": "Decky Loader is not installed. If you go on, no loader is left; you can install Decky Loader again from decky.xyz.",
+        "cancel": "Cancel",
+        "switching": "Switching versions. This page loads again in 20 seconds; if it does not come back, load it again by hand in about two minutes.",
+        "to_decky": "Going back to Decky Loader. DeckyReloaded stops now, so this page does not come back. Return to Game Mode to use Decky Loader.",
+        "update_failed": "Version {{version}} did not start, so the version before it runs again.",
+        "rescue_failed": "The last switch did not finish. Its log: journalctl -u decky-reloaded-rescue"
     }
 }

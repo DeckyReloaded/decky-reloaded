@@ -25,6 +25,7 @@ mod previous;
 mod refusals;
 mod report;
 pub mod requests;
+pub mod rescue;
 pub mod routes;
 pub mod safe_mode;
 pub mod signature;
@@ -96,7 +97,7 @@ pub async fn serve(listener: TcpListener, routes: routes::Routes) -> Infallible 
         let routes = routes.clone();
         tokio::spawn(async move {
             let trusted = peer::may_have_token(peer, port);
-            let service = service_fn(move |req| answer(routes.clone(), req, trusted));
+            let service = service_fn(move |req| answer(routes.clone(), req, trusted, port));
             // a timeout: nothing was asked on the connection for a while
             if let Err(e) = http1::Builder::new()
                 .timer(TokioTimer::new())
@@ -117,6 +118,7 @@ async fn answer(
     routes: Arc<routes::Routes>,
     req: Request<Incoming>,
     trusted: bool,
+    port: u16,
 ) -> Result<Response<Body>, Infallible> {
     if !is_local(req.headers().get(header::HOST)) {
         return Ok(plain(StatusCode::FORBIDDEN, "Forbidden"));
@@ -125,6 +127,10 @@ async fn answer(
         // the plugins' files, as anyone may have them in Decky; nothing that takes or gives the token
         let files = files::answer(&routes, &req).await;
         return Ok(files.unwrap_or_else(|| plain(StatusCode::FORBIDDEN, "Forbidden")));
+    }
+    let path = req.uri().path();
+    if path == "/rescue" || path.starts_with("/rescue/") {
+        return Ok(rescue::answer(&routes, req, port).await);
     }
     if req.uri().path() == "/ws" && req.headers().contains_key(header::UPGRADE) {
         if !routes.may_connect(req.uri().query()) {

@@ -133,3 +133,119 @@ async fn only_this_device_gets_the_token() {
         }
     }
 }
+
+/// Sends `request` as it is and reads the whole answer.
+async fn raw(core: SocketAddr, request: &str) -> String {
+    let mut s = TcpStream::connect(core).await.unwrap();
+    s.write_all(request.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    s.read_to_string(&mut answer).await.unwrap();
+    answer
+}
+
+/// A web page in the same browser must not use the rescue page (docs/design/rescue.md, "Security").
+#[tokio::test]
+async fn the_rescue_page_only_for_its_own_forms() {
+    let (core, _) = start("rescue").await;
+    let port = core.port();
+    let get =
+        |host: String| format!("GET /rescue HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+    let page = raw(core, &get(format!("127.0.0.1:{port}"))).await;
+    assert!(page.starts_with("HTTP/1.1 200 "), "{page}");
+    let head = page.split("\r\n\r\n").next().unwrap().to_lowercase();
+    for header in [
+        "content-security-policy: default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+        "x-frame-options: deny",
+        // with no-referrer a browser sends the page's own posts as `Origin: null`, and every button would be refused
+        "referrer-policy: same-origin",
+        "cache-control: no-store",
+        "x-content-type-options: nosniff",
+        "content-type: text/html; charset=utf-8",
+    ] {
+        assert!(head.contains(header), "{header}: {head}");
+    }
+    assert!(!head.contains("access-control"), "{head}");
+    assert!(
+        page.contains("<form method=\"post\" action=\"/rescue\">"),
+        "{page}"
+    );
+    let style = raw(
+        core,
+        &get(format!("localhost:{port}")).replace("/rescue ", "/rescue/style.css "),
+    )
+    .await;
+    assert!(
+        style.starts_with("HTTP/1.1 200 ") && style.contains("text/css"),
+        "{style}"
+    );
+
+    // another name for this device, or another loopback address
+    for host in [
+        "evil.example:1337".to_owned(),
+        format!("127.0.0.2:{port}"),
+        "127.0.0.1".into(),
+    ] {
+        let refused = raw(core, &get(host.clone())).await;
+        assert!(refused.starts_with("HTTP/1.1 403 "), "{host}: {refused}");
+    }
+    // other methods, also a CORS preflight, as an address Decky does not have
+    for method in ["OPTIONS", "PUT", "HEAD"] {
+        let request = format!(
+            "{method} /rescue HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://evil.example\r\n\
+             Access-Control-Request-Method: POST\r\nConnection: close\r\n\r\n"
+        );
+        let answer = raw(core, &request).await;
+        assert!(answer.starts_with("HTTP/1.1 404 "), "{method}: {answer}");
+        assert!(
+            !answer.to_lowercase().contains("access-control"),
+            "{method}: {answer}"
+        );
+    }
+    let body = "do=all_off";
+    let post = |more: &str, kind: &str| {
+        format!(
+            "POST /rescue HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n{more}Content-Type: {kind}\r\n\
+             Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+    };
+    let form = "application/x-www-form-urlencoded";
+    let own = format!("Origin: http://127.0.0.1:{port}\r\n");
+    for (more, kind) in [
+        (String::new(), form),
+        ("Origin: null\r\n".into(), form),
+        ("Origin: https://evil.example\r\n".into(), form),
+        (format!("Origin: http://127.0.0.1:{}\r\n", port + 1), form),
+        (format!("{own}Sec-Fetch-Site: cross-site\r\n"), form),
+        (own.clone(), "text/plain"),
+    ] {
+        let answer = raw(core, &post(&more, kind)).await;
+        assert!(
+            answer.starts_with("HTTP/1.1 403 "),
+            "{more} {kind}: {answer}"
+        );
+    }
+    // its own form, answered so that loading the page again does not repeat it
+    let answer = raw(
+        core,
+        &post(&format!("{own}Sec-Fetch-Site: same-origin\r\n"), form),
+    )
+    .await;
+    assert!(answer.starts_with("HTTP/1.1 303 "), "{answer}");
+    assert!(
+        answer.contains("location: /rescue?done=all_off"),
+        "{answer}"
+    );
+    let too_long = format!(
+        "POST /rescue HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n{own}Content-Type: {form}\r\nContent-Length: 5000\r\n\
+         Connection: close\r\n\r\n{}",
+        "a".repeat(5000)
+    );
+    assert!(raw(core, &too_long).await.starts_with("HTTP/1.1 400 "));
+    // without systemd there is no switching
+    let answer = raw(core, &post(&own, form).replace("do=all_off", "do=decky&x")).await;
+    assert!(
+        answer.contains("location: /rescue?failed=no_systemd"),
+        "{answer}"
+    );
+}

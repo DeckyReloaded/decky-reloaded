@@ -4,9 +4,11 @@
 #   decky-reloaded.sh install [--beta | --version TAG]   TAG: a release, also an older one to go back to
 #   decky-reloaded.sh install --file PATH --python-file PATH [--sha256 HASH] [--python-sha256 HASH]   local build
 #   decky-reloaded.sh uninstall [--keep-files]   go back to Decky Loader
+#   decky-reloaded.sh rollback                   switch to the version kept before (offline)
 #   decky-reloaded.sh status
 #   decky-reloaded.sh report                     a problem report, when the panel or the loader does not start
 #   decky-reloaded.sh menu                       interactive (used by the desktop launcher)
+#   decky-reloaded.sh rescue                     the rescue page in the browser, else the menu (its shortcut)
 #
 # One-line install:  curl -fsSL <release>/decky-reloaded.sh | sudo bash -s -- install
 #
@@ -40,6 +42,10 @@ PYTHONS="$SYSROOT/opt/decky-reloaded"
 # file names it too.
 BESIDE="$SYSROOT/home/.decky-reloaded"
 PLUGINS_DIR="$BESIDE/plugins"
+# The rescue page and its shortcut (docs/design/rescue.md).
+SHORTCUT=decky-reloaded-rescue.desktop
+PROC_NET_TCP=/proc/net/tcp
+[ -z "$SYSROOT" ] || PROC_NET_TCP="${DRL_PROC_NET_TCP:-/proc/net/tcp}"  # tests only
 
 find_pythons() {
     [ -d "$PYTHONS" ] || mkdir -p "$PYTHONS" 2>/dev/null || PYTHONS="$SYSROOT/var/opt/decky-reloaded"
@@ -238,26 +244,67 @@ use_slot() {
 back_to_previous() {
     "$SYSTEMCTL" stop "$UNIT" >/dev/null 2>&1 || true
     use_slot "$OLD"
-    mv -f "$DRL_DIR/$UNIT.prev" "$UNIT_DIR/$UNIT"
+    [ ! -f "$DRL_DIR/$UNIT.prev" ] || mv -f "$DRL_DIR/$UNIT.prev" "$UNIT_DIR/$UNIT"
     "$SYSTEMCTL" reset-failed "$UNIT" >/dev/null 2>&1 || true
     "$SYSTEMCTL" daemon-reload
     "$SYSTEMCTL" start "$UNIT" >/dev/null 2>&1 || true
+    rm -rf "${DRL_DIR:?}/$NEW" "$DRL_DIR/previous"  # only a version that ran is kept
     remove_unused
     healthy
 }
 
-# Leaves only the version in use and its Python.
+# Leaves the version in use and its Python, and the other version with its Python as `previous` when it can switch back
+# by itself, also offline: it has decky-reloaded.sh (docs/design/rescue.md).
 remove_unused() {
-    local used python dir
+    local used other python kept="" dir
     used="$(readlink "$APP")"
     python="$(cat "$APP/python")"
+    other=app-a; [ "$used" != app-a ] || other=app-b
     rm -f "$DRL_DIR/$UNIT.prev"
-    for dir in app-a app-b; do [ "$dir" = "$used" ] || rm -rf "${DRL_DIR:?}/$dir"; done
-    for dir in "$PYTHONS"/*; do [ "${dir##*/}" = "$python" ] || rm -rf "$dir"; done
+    if [ -f "$DRL_DIR/$other/decky-reloaded.sh" ] && kept="$(cat "$DRL_DIR/$other/python" 2>/dev/null)" && [ -n "$kept" ]; then
+        echo "$other" >"$DRL_DIR/previous"
+    else
+        kept=""
+        rm -rf "${DRL_DIR:?}/$other" "$DRL_DIR/previous"
+    fi
+    for dir in "$PYTHONS"/*; do
+        [ "${dir##*/}" = "$python" ] || [ "${dir##*/}" = "$kept" ] || rm -rf "$dir"
+    done
+}
+
+# The version in folder $1, as scripts/pack.sh wrote it.
+version_in() {
+    sed -n 's/^Version: //p' "$1"/backend/decky_loader-*.dist-info/METADATA 2>/dev/null | head -1 || true
+}
+
+# The version kept to switch to, when it is whole (empty: none).
+kept_version() {
+    local slot python version
+    slot="$(cat "$DRL_DIR/previous" 2>/dev/null || true)"
+    { [ "$slot" = app-a ] || [ "$slot" = app-b ]; } && [ "$slot" != "$(readlink "$APP" 2>/dev/null)" ] \
+        && [ -f "$DRL_DIR/$slot/decky-reloaded.sh" ] && python="$(cat "$DRL_DIR/$slot/python" 2>/dev/null)" \
+        && [ -n "$python" ] && [ -d "$PYTHONS/$python" ] || return 0
+    version="$(version_in "$DRL_DIR/$slot")"
+    echo "${version:-?}"
+}
+
+# One change of the versions' folders at a time: the loader's own update holds the same lock until its watcher runs, and
+# the watcher until it has decided (crates/drl-core/src/updater.rs, `lock_slots`). Nothing installed: nothing to wait for.
+slot_lock() {
+    [ -z "${SLOT_LOCKED:-}" ] && [ -L "$APP" ] || return 0
+    exec 9>"$DRL_DIR/.slots.lock"
+    if ! flock -n 9 || "$SYSTEMCTL" is-active --quiet decky-reloaded-update 2>/dev/null; then
+        die "DeckyReloaded is installing an update right now. Try again in a few minutes; nothing was changed."
+    fi
+    SLOT_LOCKED=1
 }
 
 fail_new() { drop_new; die "$@"; }
-drop_new() { rm -rf "${DRL_DIR:?}/$NEW" "$DRL_DIR"/*.tar.gz "$PYTHONS"/*.new; }
+# The new version's folder is the kept one until `previous` is gone: then it is the new version's.
+drop_new() {
+    [ -f "$DRL_DIR/previous" ] || rm -rf "${DRL_DIR:?}/$NEW"
+    rm -rf "$DRL_DIR"/*.tar.gz "$PYTHONS"/*.new
+}
 
 unpack() {  # packed file, folder
     rm -rf "$2"
@@ -269,9 +316,14 @@ unpack() {  # packed file, folder
 # Unpacks the program, and its Python unless that is there already. `$1` (for a release) or `$2`, `$3` (a local file and its
 # checksum) say where that comes from.
 prepare_new() {
-    local python
+    local python used dir
+    rm -f "$DRL_DIR/previous"  # the kept version goes only now, when a new one is here: a failed download leaves it
     unpack "$DRL_DIR/program.tar.gz" "$DRL_DIR/$NEW"
     python="$(cat "$DRL_DIR/$NEW/python")" || fail_new "this is no build of DeckyReloaded."
+    used="$(cat "$APP/python" 2>/dev/null || true)"
+    for dir in "$PYTHONS"/*; do  # the kept version's
+        [ ! -d "$dir" ] || [ "${dir##*/}" = "$used" ] || [ "${dir##*/}" = "$python" ] || rm -rf "$dir"
+    done
     if [ "$1" = release ]; then  # the signed checksums name no version: an old signed build under a new tag is refused here
         local packed
         packed="$(sed -n 's/^Version: //p' "$DRL_DIR/$NEW"/backend/decky_loader-*.dist-info/METADATA 2>/dev/null | head -1)" || true
@@ -491,6 +543,7 @@ cmd_install() {
     find_cpu
     mkdir -p "$DRL_DIR" "$PYTHONS"
     [ -n "$SYSROOT" ] || { chown root:root "$DRL_DIR" "$PYTHONS"; chmod 755 "$DRL_DIR" "$PYTHONS"; }
+    slot_lock
     find_slots
 
     if [ -n "$file" ]; then
@@ -574,6 +627,7 @@ cmd_install() {
         exit 1
     fi
     remove_unused
+    write_shortcuts
     say "DeckyReloaded $tag is running."
     [ -d "$PARK_DECKY" ] && say "Decky Loader's folder is kept unchanged in $PARK_DECKY."
     true
@@ -586,6 +640,7 @@ cmd_uninstall() {
     if [ -f "$MARKER" ] && [ -e "$PARK_DRL" ]; then
         die "$PARK_DRL already exists. Move it away and run this again; nothing was changed."
     fi
+    slot_lock
     tell_what_decky_lacks
     say "Stopping DeckyReloaded"
     "$SYSTEMCTL" disable --now "$UNIT" >/dev/null 2>&1 || true
@@ -598,6 +653,7 @@ cmd_uninstall() {
         cp -f "$DRL_DIR/trusted.json" "$HOMEBREW/settings/.drl-trusted.json" || true
     fi
     switch_to_decky
+    remove_shortcuts  # also with --keep-files: DeckyReloaded is no longer the loader
     start_decky_if_it_was_on
     if [ "$keep" = false ]; then
         rm -rf "$DRL_DIR" "$PYTHONS"
@@ -720,12 +776,17 @@ cmd_report() {
 }
 
 cmd_menu() {
-    local choice
+    local choice kept
     if [ -f "$UNIT_DIR/$UNIT" ]; then
-        printf '1) Update DeckyReloaded\n2) Update to the latest beta\n3) Go back to Decky Loader\n4) Save a problem report\n5) Cancel\n'
+        kept="$(kept_version)"
+        printf '1) Update DeckyReloaded\n2) Update to the latest beta\n3) Go back to Decky Loader\n4) Save a problem report\n'
+        [ -z "$kept" ] || printf '5) Switch to version %s (works offline)\n' "$kept"
+        printf '%s) Cancel\n' "$([ -z "$kept" ] && echo 5 || echo 6)"
         read -rp 'Choose: ' choice
         case "$choice" in
-            1) cmd_install ;; 2) cmd_install --beta ;; 3) cmd_uninstall ;; 4) cmd_report ;; *) exit 0 ;;
+            1) cmd_install ;; 2) cmd_install --beta ;; 3) cmd_uninstall ;; 4) cmd_report ;;
+            5) [ -n "$kept" ] && cmd_rollback || exit 0 ;;
+            *) exit 0 ;;
         esac
     else
         printf '1) Install DeckyReloaded\n2) Install the latest beta\n3) Cancel\n'
@@ -736,14 +797,101 @@ cmd_menu() {
     fi
 }
 
+# Switches to the version kept before (docs/design/rescue.md), offline. The version left is kept in its place, so a second
+# switch goes forward again. A version that does not start is dropped, and the one before runs again.
+cmd_rollback() {
+    local version keep_unit=false
+    resolve_user
+    slot_lock
+    find_slots
+    version="$(kept_version)"
+    [ -n "$version" ] && [ "$(cat "$DRL_DIR/previous")" = "$NEW" ] \
+        || die "no other version is kept to switch to; nothing was changed."
+    # a service file of the user's own stays, as the loader's own updates leave it
+    grep -q '^Environment=KEEP_SYSTEMD_SERVICE=1' "$UNIT_DIR/$UNIT" 2>/dev/null && keep_unit=true
+    say "Switching to DeckyReloaded $version"
+    "$SYSTEMCTL" stop "$UNIT" >/dev/null 2>&1 || true
+    [ "$keep_unit" = true ] || cp -f "$UNIT_DIR/$UNIT" "$DRL_DIR/$UNIT.prev"
+    use_slot "$NEW"
+    [ "$keep_unit" = true ] || write_unit
+    "$SYSTEMCTL" daemon-reload
+    "$SYSTEMCTL" start "$UNIT" >/dev/null 2>&1 || true
+    if healthy; then
+        remove_unused
+        say "DeckyReloaded $version is running. The version before is kept: switching again goes back to it."
+        return 0
+    fi
+    echo "$version" >"$DRL_DIR/.update-failed"  # the panel tells about it at its next start
+    if back_to_previous; then
+        die "DeckyReloaded $version did not start. The version before is running again."
+    fi
+    die "DeckyReloaded $version did not start, and the version before does not either. Install it again: install"
+}
+
+# The shortcut to the rescue page: from the desktop or the application menu, also offline.
+shortcut_places() {
+    local desktop
+    printf '%s\n' "$USER_HOME/.local/share/applications"
+    desktop="$(as_user env HOME="$USER_HOME" xdg-user-dir DESKTOP 2>/dev/null || true)"
+    [ -n "$desktop" ] && [ "$desktop" != "$USER_HOME" ] || desktop="$USER_HOME/Desktop"
+    [ ! -d "$desktop" ] || printf '%s\n' "$desktop"
+}
+
+# Written as the user, so a link put there cannot lead root's write elsewhere.
+write_shortcuts() {
+    local dir
+    [ -f "$APP/$SHORTCUT" ] && [ -f "$APP/decky-reloaded.sh" ] || { remove_shortcuts; return 0; }
+    while IFS= read -r dir; do
+        as_user mkdir -p "$dir" && as_user install -m 755 "$APP/$SHORTCUT" "$dir/$SHORTCUT" \
+            || say "Could not put the rescue shortcut into $dir."
+    done < <(shortcut_places)
+}
+
+remove_shortcuts() {
+    local dir
+    while IFS= read -r dir; do rm -f "$dir/$SHORTCUT"; done < <(shortcut_places)
+}
+
+# Does the loader itself answer on its port? Root listens there and its service runs: while it is down, another program
+# could take the port and show a page of its own.
+loader_answers() {
+    "$SYSTEMCTL" is-active --quiet "$UNIT" || return 1
+    awk -v at="0100007F:$(printf '%04X' "$PORT")" 'NR > 1 && $2 == at && $4 == "0A" && $8 == 0 { found = 1 }
+        END { exit !found }' "$PROC_NET_TCP" 2>/dev/null || return 1
+    curl -fs --max-time 3 -o /dev/null "http://127.0.0.1:$PORT/rescue"
+}
+
+# What the shortcut runs, as the user: the rescue page in the default browser, else the menu in this terminal.
+cmd_rescue() {
+    local url="http://127.0.0.1:$PORT/rescue" browser
+    browser="$(xdg-settings get default-web-browser 2>/dev/null || true)"
+    [ -n "$browser" ] || browser="$(xdg-mime query default x-scheme-handler/http 2>/dev/null || true)"
+    if [ -z "$browser" ]; then
+        say "No web browser is installed. Install Firefox or Chrome from Discover to use the rescue page ($url)."
+    elif ! loader_answers; then
+        say "DeckyReloaded does not answer, so the rescue page cannot open."
+    else
+        say "Opening the rescue page: $url"
+        # its own session: the browser stays when this terminal closes
+        setsid -f xdg-open "$url" >/dev/null 2>&1 </dev/null && return 0
+        say "Could not open the browser."
+    fi
+    say "The menu instead:"
+    bash "$0" menu || true
+    read -rp "Press Enter to close. " _ || true
+}
+
 main() {
     local cmd="${1:-}"
     [ $# -gt 0 ] && shift
     case "$cmd" in
         install|uninstall|menu) become_root "$cmd" "$@"; update_myself "$cmd" "$@"; find_pythons; "cmd_$cmd" "$@" ;;
+        # never replaced by a downloaded installer: it works offline, with this version's own
+        rollback) become_root "$cmd" "$@"; find_pythons; cmd_rollback ;;
+        rescue) cmd_rescue ;;
         status) cmd_status ;;
         report) cmd_report ;;
-        *) sed -n '2,8p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 2 ;;
+        *) sed -n '2,11p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 2 ;;
     esac
 }
 

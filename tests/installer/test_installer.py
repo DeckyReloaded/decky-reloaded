@@ -13,6 +13,7 @@ import shutil
 import socket
 import subprocess
 import tarfile
+import fcntl
 import tempfile
 import threading
 import time
@@ -22,6 +23,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "dist" / "decky-reloaded.sh"
 DRL, DECKY = "decky-reloaded.service", "plugin_loader.service"
+SHORTCUT = "decky-reloaded-rescue.desktop"
 
 STUB = """#!/usr/bin/env bash
 # systemctl stub: state in $STUB_STATE/{enabled,active}/<unit>, calls in $STUB_STATE/calls
@@ -47,7 +49,7 @@ class Token(http.server.BaseHTTPRequestHandler):
     works = staticmethod(lambda: True)
 
     def do_GET(self):
-        self.send_response(200 if self.path == "/auth/token" and type(self).works() else 503)
+        self.send_response(200 if self.path in ("/auth/token", "/rescue") and type(self).works() else 503)
         self.end_headers()
         self.wfile.write(b"token")
 
@@ -66,11 +68,15 @@ def packed(files: dict[str, bytes]) -> bytes:
     return out.getvalue()
 
 
-def program(core: bytes, python="python-1", version="0.1.0") -> bytes:
-    """A build as scripts/pack.sh makes it, packed as `version` (fake_github's tag is v0.1.0)."""
+def program(core: bytes, python="python-1", version="0.1.0", rescue=False) -> bytes:
+    """A build as scripts/pack.sh makes it, packed as `version` (fake_github's tag is v0.1.0); with `rescue` it has the
+    installer and the shortcut, as every build since the rescue page."""
     meta = f"backend/decky_loader-{version}.dist-info/METADATA"
-    return packed({"drl-core": core, "python": f"{python}\n".encode(), DRL: (REPO / "dist" / DRL).read_bytes(),
-                   meta: f"Metadata-Version: 2.1\nName: decky_loader\nVersion: {version}\n".encode()})
+    files = {"drl-core": core, "python": f"{python}\n".encode(), DRL: (REPO / "dist" / DRL).read_bytes(),
+             meta: f"Metadata-Version: 2.1\nName: decky_loader\nVersion: {version}\n".encode()}
+    if rescue:
+        files |= {"decky-reloaded.sh": SCRIPT.read_bytes(), SHORTCUT: (REPO / "dist" / SHORTCUT).read_bytes()}
+    return packed(files)
 
 
 def free_port() -> int:
@@ -110,9 +116,9 @@ class InstallerTest(unittest.TestCase):
             self.server.server_close()
         subprocess.run(["rm", "-rf", str(self.tmp)], check=False)
 
-    def build(self, core, python="python-1"):
+    def build(self, core, python="python-1", version="0.1.0", rescue=False):
         self.program = self.tmp / "decky-reloaded-x86_64.tar.gz"
-        self.program.write_bytes(program(core, python))
+        self.program.write_bytes(program(core, python, version, rescue))
         self.python = self.tmp / f"{python}-x86_64.tar.gz"
         self.python.write_bytes(packed({"bin/python3.14": python.encode()}))
 
@@ -512,7 +518,7 @@ esac
         self.assertEqual(self.unit_state(DRL), (True, True))
         self.assertEqual(self.unit_state(DECKY), (False, False))
         self.assertEqual(sorted(p.name for p in self.drl_dir.iterdir()),
-                         ["app", "app-a", "decky-was-enabled", DECKY + ".decky"])
+                         [".slots.lock", "app", "app-a", "decky-was-enabled", DECKY + ".decky"])
         self.assertEqual(self.pythons(), ["python-1"])
 
     def test_update_replaces_the_version_and_its_python(self):
@@ -870,3 +876,172 @@ exit 0''',
 
 if __name__ == "__main__":
     unittest.main()
+
+    # ---- docs/design/rescue.md: the version kept before, switching to it, and the shortcut to the rescue page ----
+
+    def install(self, core, python="python-1", version="0.1.0"):
+        self.build(core, python, version, rescue=True)
+        self.local = ["--file", str(self.program), "--python-file", str(self.python)]
+        r = self.run_script("install", *self.local)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def slots(self):
+        return sorted(p.name for p in self.drl_dir.glob("app*")), (self.drl_dir / "previous").read_text().strip() \
+            if (self.drl_dir / "previous").exists() else None
+
+    def two_versions(self):
+        self.serve_token()
+        self.install(b"one", "python-1", "1.0.0")
+        self.install(b"two", "python-2", "2.0.0")
+
+    def test_the_version_before_is_kept_and_goes_when_a_new_one_is_unpacked(self):
+        self.two_versions()
+        self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-a"))
+        self.assertEqual(os.readlink(self.drl_dir / "app"), "app-b")
+        self.assertEqual(self.pythons(), ["python-1", "python-2"])
+        # a broken download leaves it
+        r = self.run_script("install", *self.local, "--sha256", "0" * 64)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-a"))
+        self.assertEqual((self.drl_dir / "app-a/drl-core").read_bytes(), b"one")
+        self.install(b"three", "python-3", "3.0.0")
+        self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-b"))
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"three")
+        self.assertEqual(self.pythons(), ["python-2", "python-3"])
+        # a version without the installer cannot switch back, so it is not kept after the next one
+        self.build(b"four", "python-3")
+        self.assertEqual(self.run_script("install", "--file", str(self.program), "--python-file", str(self.python))
+                         .returncode, 0)
+        self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-a"))
+        self.install(b"five", "python-3")
+        self.assertEqual(self.slots(), (["app", "app-a"], None))
+        self.assertEqual(self.pythons(), ["python-3"])
+
+    def test_rollback_switches_and_keeps_the_other(self):
+        self.two_versions()
+        unit = self.root / "etc/systemd/system" / DRL
+        unit.write_text(unit.read_text() + "# written by version 2\n")
+        r = self.run_script("rollback")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Switching to DeckyReloaded 1.0.0", r.stdout)
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"one")
+        self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-b"))
+        self.assertNotIn("# written by version 2", unit.read_text())  # the version's own
+        self.assertFalse((self.drl_dir / f"{DRL}.prev").exists())
+        self.assertEqual(self.unit_state(DRL), (True, True))
+        # and forward again
+        self.assertEqual(self.run_script("rollback").returncode, 0)
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"two")
+        self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-a"))
+
+    def test_a_kept_version_that_does_not_start_is_dropped(self):
+        self.two_versions()
+        unit = self.root / "etc/systemd/system" / DRL
+        unit.write_text(unit.read_text() + "# written by version 2\n")
+        Token.works = lambda: (self.drl_dir / "app/drl-core").read_bytes() != b"one"
+        try:
+            r = self.run_script("rollback")
+        finally:
+            Token.works = lambda: True
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("1.0.0 did not start. The version before is running again.", r.stderr)
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"two")
+        self.assertIn("# written by version 2", unit.read_text())
+        self.assertEqual(self.slots(), (["app", "app-b"], None))
+        self.assertEqual(self.pythons(), ["python-2"])
+        self.assertEqual((self.drl_dir / ".update-failed").read_text().strip(), "1.0.0")
+
+    def test_rollback_changes_nothing_when_it_cannot_be_done(self):
+        self.serve_token()
+        self.install(b"one")
+        r = self.run_script("rollback")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no other version is kept", r.stderr)
+        self.install(b"two", "python-2", "2.0.0")
+        before = self.slots()
+        # the loader's own update holds the lock, or its watcher runs
+        with open(self.drl_dir / ".slots.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            r = self.run_script("rollback")
+        self.assertIn("installing an update right now", r.stderr)
+        (self.state / "active" / "decky-reloaded-update").touch()
+        for args in (["rollback"], ["install", *self.local], ["uninstall"]):
+            r = self.run_script(*args)
+            self.assertIn("installing an update right now", r.stderr, args)
+        self.assertEqual(self.slots(), before)
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"two")
+
+    def test_rollback_keeps_the_users_own_service_file(self):
+        self.two_versions()
+        unit = self.root / "etc/systemd/system" / DRL
+        own = "[Service]\nEnvironment=KEEP_SYSTEMD_SERVICE=1\nExecStart=mine\n"
+        unit.write_text(own)
+        r = self.run_script("rollback")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"one")
+        self.assertEqual(unit.read_text(), own)
+
+    def shortcuts(self):
+        places = [self.home / ".local/share/applications" / SHORTCUT, self.home / "Desktop" / SHORTCUT]
+        return [p for p in places if p.exists()]
+
+    def test_install_writes_the_shortcut_and_uninstall_removes_it(self):
+        self.serve_token()
+        self.install(b"one")
+        self.assertEqual(self.shortcuts(), [self.home / ".local/share/applications" / SHORTCUT])
+        (self.home / "Desktop").mkdir()
+        self.install(b"two")
+        self.assertEqual(len(self.shortcuts()), 2)
+        for shortcut in self.shortcuts():
+            self.assertEqual(shortcut.stat().st_mode & 0o777, 0o755)
+            self.assertIn("Exec=bash /var/lib/decky-reloaded/app/decky-reloaded.sh rescue\n", shortcut.read_text())
+        self.assertEqual(self.run_script("uninstall", "--keep-files").returncode, 0)
+        self.assertEqual(self.shortcuts(), [])
+
+    def rescue(self, uid, browser="firefox.desktop"):
+        """`rescue` as the shortcut runs it, with the loader's port owned by `uid` (in /proc/net/tcp's form)."""
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir(exist_ok=True)
+        opened = self.tmp / "opened"
+        for name, text in [("xdg-settings", f"echo {browser}"), ("xdg-mime", f"echo {browser}"),
+                           ("xdg-open", f'echo "$@" > {opened}')]:
+            (bin_dir / name).write_text(f"#!/bin/sh\n{text}\n")
+            (bin_dir / name).chmod(0o755)
+        tcp = self.tmp / "tcp"
+        tcp.write_text("  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+                       f"   0: 0100007F:{self.port:04X} 00000000:0000 0A 00000000:00000000 00:00000000 00000000"
+                       f"  {uid}        0 1 1 0 100 0 0 10 0\n")
+        env = {**self.env, "PATH": f"{bin_dir}:{os.environ['PATH']}", "DRL_PROC_NET_TCP": str(tcp)}
+        r = subprocess.run(["bash", str(SCRIPT), "rescue"], env=env, capture_output=True, text=True, timeout=60,
+                           stdin=subprocess.DEVNULL)
+        for _ in range(50):  # setsid -f does not wait
+            if opened.exists():
+                break
+            time.sleep(0.05)
+        return r, opened.read_text() if opened.exists() else None
+
+    def test_rescue_opens_the_page_only_from_the_loader(self):
+        self.serve_token()
+        self.install(b"one")
+        r, opened = self.rescue(0)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(opened, f"http://127.0.0.1:{self.port}/rescue\n")
+        self.assertNotIn("menu instead", r.stdout)
+        (self.tmp / "opened").unlink()
+        # another user's program on the port, the service not running, no browser: the menu in the terminal
+        for uid, active, browser in [(1000, True, "firefox.desktop"), (0, False, "firefox.desktop"), (0, True, "")]:
+            with self.subTest(uid=uid, active=active, browser=browser):
+                (self.state / "active" / DRL).unlink(missing_ok=True)
+                if active:
+                    (self.state / "active" / DRL).touch()
+                r, opened = self.rescue(uid, browser)
+                self.assertIsNone(opened)
+                self.assertIn("The menu instead:", r.stdout)
+                self.assertIn("1) Update DeckyReloaded", r.stdout)
+                (self.tmp / "opened").unlink(missing_ok=True)
+        self.assertIn("No web browser is installed", r.stdout)
+
+    def test_the_menu_offers_the_kept_version(self):
+        self.two_versions()
+        r = self.run_script("menu")
+        self.assertIn("5) Switch to version 1.0.0 (works offline)\n6) Cancel", r.stdout)

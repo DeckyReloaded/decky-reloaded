@@ -1,6 +1,7 @@
 # Going back to Decky Loader
 
-In Desktop Mode, in a terminal:
+In Desktop Mode, open **DeckyReloaded – rescue** (on the desktop or in the application menu) and press **Go back to
+Decky Loader**. Or in a terminal:
 
 ```sh
 curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/download/v1.0.0-rc.1/decky-reloaded.sh && bash decky-reloaded.sh uninstall

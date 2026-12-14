@@ -586,7 +586,8 @@
         "plugin": "Toen geladen: {{name}}.",
         "no_plugin": "Schakel ze in de instellingen één voor één in om de boosdoener te vinden.",
         "all_but": "Alles inschakelen behalve {{name}}",
-        "all": "Alles inschakelen"
+        "all": "Alles inschakelen",
+        "user": "Je hebt de veilige modus aangezet op de reddingspagina, dus je plug-ins staan uit."
     },
     "SourcesSettings": {
         "add_button": "Toevoegen",
@@ -654,5 +655,41 @@
         "failed": "Teruggaan is niet gelukt: {{reason}}",
         "menu": "Terug naar {{version}}",
         "title": "{{name}}: terug naar {{version}}?"
+    },
+    "Rescue": {
+        "title": "DeckyReloaded-redding",
+        "intro": "Zet plug-ins uit, schakel over naar de vorige versie of ga terug naar Decky Loader, zonder de interface van Steam. Plug-ins veranderen meteen; de interface van Steam neemt dat over wanneer Steam opnieuw start (teruggaan naar de gamemodus doet dat).",
+        "version": "Versie {{version}}",
+        "panel_started": "Het paneel is in Steam gestart.",
+        "panel_not_started": "Het paneel is niet in Steam gestart.",
+        "panel_not_in_steam": "Het paneel is nu niet in Steam.",
+        "plugins": "Plug-ins",
+        "not_ready": "De plug-ins starten nog, dus ze kunnen nog niet aan- of uitgezet worden. Laad deze pagina zo opnieuw.",
+        "no_plugins": "Er zijn geen plug-ins geïnstalleerd.",
+        "turn_on": "Aanzetten",
+        "turn_off": "Uitzetten",
+        "all_off": "Alles uitzetten",
+        "all_on": "Alles aanzetten",
+        "safe_on": "Veilige modus aanzetten",
+        "safe_off": "Veilige modus uitzetten",
+        "loader": "DeckyReloaded",
+        "switch": "Overschakelen naar versie {{version}}",
+        "switch_none": "Er is geen andere versie bewaard om naar over te schakelen. De versie die nu in gebruik is, wordt na de volgende update bewaard.",
+        "no_systemd": "DeckyReloaded draait hier zonder systemd, dus deze pagina kan geen versie wisselen en niet terug naar Decky Loader.",
+        "busy": "Er wordt een update geïnstalleerd. Probeer het over een paar minuten opnieuw; er is niets veranderd.",
+        "parked": "~/homebrew-reloaded bestaat al. Verplaats het eerst; er is niets veranderd.",
+        "decky": "Terug naar Decky Loader",
+        "report": "Probleemrapport opslaan",
+        "report_saved": "Rapport opgeslagen: {{file}}. Het bevat de logs van je plug-ins: lees het door voordat je het deelt.",
+        "done": "Klaar: {{action}}.",
+        "failed": "Dat is niet gelukt. De details staan in het probleemrapport.",
+        "confirm_switch": "DeckyReloaded start opnieuw met versie {{version}}. De versie die nu in gebruik is, wordt bewaard, dus je kunt op dezelfde manier terugschakelen. Als versie {{version}} niet start, komt de huidige vanzelf terug.",
+        "confirm_decky": "DeckyReloaded stopt en Decky Loader start met zijn eigen plug-ins en instellingen, zoals voordat je DeckyReloaded installeerde. De plug-ins en instellingen van DeckyReloaded wachten in ~/homebrew-reloaded op een latere installatie. De snelkoppeling naar deze pagina wordt verwijderd.",
+        "no_decky": "Decky Loader is niet geïnstalleerd. Als je doorgaat, blijft er geen loader over; je kunt Decky Loader opnieuw installeren via decky.xyz.",
+        "cancel": "Annuleren",
+        "switching": "Versie wordt gewisseld. Deze pagina laadt over 20 seconden opnieuw; als ze niet terugkomt, laad haar dan over ongeveer twee minuten zelf opnieuw.",
+        "to_decky": "Terug naar Decky Loader. DeckyReloaded stopt nu, dus deze pagina komt niet terug. Ga terug naar de gamemodus om Decky Loader te gebruiken.",
+        "update_failed": "Versie {{version}} is niet gestart, dus de versie daarvoor draait weer.",
+        "rescue_failed": "De laatste wissel is niet afgerond. Het log: journalctl -u decky-reloaded-rescue"
     }
 }

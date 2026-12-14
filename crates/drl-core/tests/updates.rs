@@ -103,6 +103,8 @@ struct Loader {
     front: WebSocketStream<TcpStream>,
     calls: i64,
     place: Place,
+    /// Where the core answers.
+    addr: SocketAddr,
     /// Signs releases; its public key is the place's release key.
     signer: Ed25519SigningKey,
     /// Keeps the channel open.
@@ -144,7 +146,7 @@ impl Loader {
             let log = dir.join(format!("{name}.log"));
             let script = format!(
                 "#!/bin/sh
-[ \"$1\" = is-failed ] && exit 1
+case \"$1\" in is-failed|is-active) exit 1 ;; esac
 printf '%s\n' \"$@\" >> {}
 ",
                 log.display()
@@ -206,6 +208,7 @@ printf '%s\n' \"$@\" >> {}
             front: WebSocketStream::from_raw_socket(s, Role::Client, None).await,
             calls: 0,
             place,
+            addr,
             signer,
             _host: host,
         }
@@ -319,8 +322,18 @@ printf '%s\n' \"$@\" >> {}
     async fn watch(&self) {
         let [asked] = self.read(["systemd-run.log"]);
         let args: Vec<String> = asked.lines().map(str::to_owned).collect();
-        let start = args.iter().position(|a| a == "--watch-update").unwrap();
-        assert_eq!(Path::new(&args[start - 1]), self.dir.join("app-a/drl-core"));
+        let start = args.iter().rposition(|a| a == "--watch-update").unwrap();
+        // the version before watches: the one `app` does not lead to
+        let new = std::fs::read_link(self.dir.join("app")).unwrap();
+        let old = if new == Path::new("app-a") {
+            "app-b"
+        } else {
+            "app-a"
+        };
+        assert_eq!(
+            Path::new(&args[start - 1]),
+            self.dir.join(old).join("drl-core")
+        );
         watch(&args[start + 1..]).await.unwrap();
     }
 }
@@ -682,4 +695,143 @@ async fn the_connection_to_github_can_be_cancelled() {
     assert_eq!(answer["result"], true, "{answer}");
     let (_, answer) = me.call("drl/github_releases", json!(["../x", null])).await;
     assert!(answer.get("error").is_some(), "{answer}");
+}
+
+impl Loader {
+    /// Version v1 can switch back by itself (scripts/pack.sh puts the installer into a release).
+    fn can_switch_back(&self) {
+        std::fs::write(self.dir.join("app/decky-reloaded.sh"), "installer").unwrap();
+    }
+
+    fn previous(&self) -> String {
+        std::fs::read_to_string(self.dir.join("previous")).unwrap_or_default()
+    }
+
+    async fn update(&mut self) {
+        self.call("updater/check_for_updates", json!([])).await;
+        let (_, answer) = self.call("updater/do_update", json!([])).await;
+        assert!(answer.get("error").is_none(), "{answer}");
+    }
+
+    /// A form of the rescue page sent: the answer.
+    async fn rescue(&self, body: &str) -> String {
+        let port = self.addr.port();
+        let mut s = TcpStream::connect(self.addr).await.unwrap();
+        let request = format!(
+            "POST /rescue HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://localhost:{port}\r\n\
+             Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        s.write_all(request.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        s.read_to_string(&mut answer).await.unwrap();
+        answer
+    }
+}
+
+/// docs/design/rescue.md, "Keeping the version before".
+#[tokio::test]
+async fn keeps_the_version_before_to_switch_back_to() {
+    let mut me = with_release("kept", "core v2", "python-2").await;
+    me.can_switch_back();
+    me.update().await;
+    me.watch().await;
+    assert_eq!(me.installed()[0], "core v2");
+    assert_eq!(me.left(), "app app-a app-b python-1 python-2");
+    assert_eq!(me.previous(), "app-a");
+    assert!(!me.place.on_trial()); // its starts count for safe mode
+
+    // the kept one goes only when the next version is unpacked; that one cannot switch back, so nothing is kept after it
+    me.release(&["v3"], "core v3", "python-3");
+    me.github
+        .lock()
+        .unwrap()
+        .remove(&format!("/files/decky-reloaded-{CPU}.tar.gz"));
+    me.call("updater/check_for_updates", json!([])).await;
+    let (_, answer) = me.call("updater/do_update", json!([])).await;
+    assert!(answer.get("error").is_some(), "{answer}");
+    assert_eq!(me.previous(), "app-a");
+    assert_eq!(me.left(), "app app-a app-b python-1 python-2");
+    me.release(&["v3"], "core v3", "python-3");
+    me.update().await;
+    assert_eq!(me.installed()[0], "core v3");
+    assert_eq!(me.previous(), "");
+    assert_eq!(
+        me.left(),
+        "app app-a app-b decky-reloaded.service.prev python-2 python-3"
+    );
+    me.watch().await;
+    assert_eq!(me.left(), "app app-a python-3");
+}
+
+#[tokio::test]
+async fn a_failed_version_is_never_kept() {
+    let mut me = with_release("not-kept", "broken", "python-2").await;
+    me.can_switch_back();
+    me.update().await;
+    me.watch().await;
+    assert_eq!(me.installed(), V1);
+    assert_eq!(me.left(), ONLY_V1);
+    assert_eq!(me.previous(), "");
+}
+
+#[tokio::test]
+async fn the_rescue_page_switches_to_the_kept_version() {
+    let mut me = with_release("switch", "core v2", "python-2").await;
+    let answer = me.rescue("do=rollback").await;
+    assert!(
+        answer.contains("location: /rescue?failed=none\r\n"),
+        "{answer}"
+    );
+    me.can_switch_back();
+    std::fs::create_dir_all(me.dir.join("app/backend/decky_loader-1.dist-info")).unwrap();
+    let meta = "Metadata-Version: 2.1\nName: decky_loader\nVersion: 1\n";
+    std::fs::write(
+        me.dir.join("app/backend/decky_loader-1.dist-info/METADATA"),
+        meta,
+    )
+    .unwrap();
+    me.update().await;
+    me.watch().await;
+
+    // asked first, and refused while anything else changes the versions
+    let answer = me.rescue("do=rollback").await;
+    assert!(
+        answer.starts_with("HTTP/1.1 200 ") && answer.contains("value=\"1\""),
+        "{answer}"
+    );
+    assert!(answer.contains("Switch to version 1"), "{answer}");
+    let file = std::fs::File::create(me.dir.join(".slots.lock")).unwrap();
+    let held = nix::fcntl::Flock::lock(file, nix::fcntl::FlockArg::LockExclusiveNonblock).unwrap();
+    let answer = me.rescue("do=rollback&sure=1").await;
+    assert!(
+        answer.contains("location: /rescue?failed=busy\r\n"),
+        "{answer}"
+    );
+    drop(held);
+    assert_eq!(me.read(["systemd-run.log"])[0].matches("rescue").count(), 0);
+
+    let answer = me.rescue("do=rollback&sure=1").await;
+    assert!(
+        answer.contains("http-equiv=\"refresh\" content=\"20;url=/rescue\""),
+        "{answer}"
+    );
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let [asked] = me.read(["systemd-run.log"]);
+    let script = me.dir.join("app/decky-reloaded.sh");
+    let expected = "--unit=decky-reloaded-rescue\n--description=DeckyReloaded rescue\n--setenv=DRL_INSTALLER_UPDATED=1\n";
+    assert!(asked.contains(expected), "{asked}");
+    assert!(
+        asked.ends_with(&format!("/bin/bash\n{}\nrollback\n", script.display())),
+        "{asked}"
+    );
+
+    let answer = me.rescue("do=decky").await;
+    assert!(
+        answer.contains("Go back to Decky Loader") && answer.contains("value=\"1\""),
+        "{answer}"
+    );
+    me.rescue("do=decky&sure=1").await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert!(me.read(["systemd-run.log"])[0].ends_with("\nuninstall\n"));
 }

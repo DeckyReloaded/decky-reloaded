@@ -607,7 +607,8 @@
         "plugin": "In caricamento in quel momento: {{name}}.",
         "no_plugin": "Per trovare quello difettoso, abilitali uno alla volta nelle impostazioni.",
         "all_but": "Abilita tutti tranne {{name}}",
-        "all": "Abilita tutti"
+        "all": "Abilita tutti",
+        "user": "Hai attivato la modalità provvisoria nella pagina di soccorso, quindi i tuoi plugin sono disattivati."
     },
     "SourcesSettings": {
         "add_button": "Aggiungi",
@@ -670,5 +671,41 @@
         "failed": "Impossibile tornare indietro: {{reason}}",
         "menu": "Torna alla {{version}}",
         "title": "{{name}}: tornare alla {{version}}?"
+    },
+    "Rescue": {
+        "title": "Soccorso DeckyReloaded",
+        "intro": "Disattiva i plugin, passa alla versione precedente o torna a Decky Loader, senza l'interfaccia di Steam. I plugin cambiano subito; l'interfaccia di Steam lo recepisce al prossimo avvio di Steam (tornare alla modalità Gioco lo fa).",
+        "version": "Versione {{version}}",
+        "panel_started": "Il pannello si è avviato in Steam.",
+        "panel_not_started": "Il pannello non si è avviato in Steam.",
+        "panel_not_in_steam": "Il pannello ora non è in Steam.",
+        "plugins": "Plugin",
+        "not_ready": "I plugin si stanno ancora avviando, quindi non si possono ancora attivare o disattivare. Ricarica questa pagina tra un momento.",
+        "no_plugins": "Nessun plugin installato.",
+        "turn_on": "Attiva",
+        "turn_off": "Disattiva",
+        "all_off": "Disattiva tutti",
+        "all_on": "Attiva tutti",
+        "safe_on": "Attiva la modalità provvisoria",
+        "safe_off": "Disattiva la modalità provvisoria",
+        "loader": "DeckyReloaded",
+        "switch": "Passa alla versione {{version}}",
+        "switch_none": "Non è conservata un'altra versione a cui passare. La versione in uso ora verrà conservata dopo il prossimo aggiornamento.",
+        "no_systemd": "Qui DeckyReloaded funziona senza systemd, quindi questa pagina non può cambiare versione né tornare a Decky Loader.",
+        "busy": "È in corso l'installazione di un aggiornamento. Riprova tra qualche minuto; non è stato cambiato nulla.",
+        "parked": "~/homebrew-reloaded esiste già. Spostalo prima; non è stato cambiato nulla.",
+        "decky": "Torna a Decky Loader",
+        "report": "Salva una segnalazione del problema",
+        "report_saved": "Segnalazione salvata: {{file}}. Contiene i log dei tuoi plugin: controllala prima di condividerla.",
+        "done": "Fatto: {{action}}.",
+        "failed": "Non ha funzionato. I dettagli sono nella segnalazione del problema.",
+        "confirm_switch": "DeckyReloaded si riavvia con la versione {{version}}. La versione in uso ora viene conservata, quindi puoi tornarci allo stesso modo. Se la versione {{version}} non si avvia, quella attuale torna da sola.",
+        "confirm_decky": "DeckyReloaded si ferma e Decky Loader si avvia con i propri plugin e impostazioni, come prima dell'installazione di DeckyReloaded. I plugin e le impostazioni di DeckyReloaded restano in ~/homebrew-reloaded per una prossima installazione. Il collegamento a questa pagina viene rimosso.",
+        "no_decky": "Decky Loader non è installato. Se continui, non resta alcun loader; puoi reinstallare Decky Loader da decky.xyz.",
+        "cancel": "Annulla",
+        "switching": "Cambio di versione in corso. Questa pagina si ricarica tra 20 secondi; se non torna, ricaricala a mano tra circa due minuti.",
+        "to_decky": "Ritorno a Decky Loader. DeckyReloaded si ferma ora, quindi questa pagina non tornerà. Torna alla modalità Gioco per usare Decky Loader.",
+        "update_failed": "La versione {{version}} non si è avviata, quindi è di nuovo in funzione la versione precedente.",
+        "rescue_failed": "L'ultimo cambio non è terminato. Il suo log: journalctl -u decky-reloaded-rescue"
     }
 }

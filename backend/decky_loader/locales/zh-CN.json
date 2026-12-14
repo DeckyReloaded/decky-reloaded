@@ -571,7 +571,8 @@
         "plugin": "当时正在加载：{{name}}。",
         "no_plugin": "要找出出问题的插件，请在设置中逐个开启。",
         "all_but": "开启除 {{name}} 以外的全部插件",
-        "all": "全部开启"
+        "all": "全部开启",
+        "user": "你在救援页面开启了安全模式，所以你的插件已关闭。"
     },
     "SourcesSettings": {
         "add_button": "添加",
@@ -638,5 +639,41 @@
         "failed": "无法回退：{{reason}}",
         "menu": "回到 {{version}}",
         "title": "{{name}}：回到 {{version}}？"
+    },
+    "Rescue": {
+        "title": "DeckyReloaded 救援",
+        "intro": "无需 Steam 界面即可关闭插件、切换到上一个版本或回到 Decky Loader。插件会立即改变；Steam 再次启动时 Steam 界面会接管这些改变（返回游戏模式就会启动）。",
+        "version": "版本 {{version}}",
+        "panel_started": "面板已在 Steam 中启动。",
+        "panel_not_started": "面板没有在 Steam 中启动。",
+        "panel_not_in_steam": "面板现在不在 Steam 中。",
+        "plugins": "插件",
+        "not_ready": "插件仍在启动，暂时还不能开启或关闭。请稍后重新加载此页面。",
+        "no_plugins": "没有安装插件。",
+        "turn_on": "开启",
+        "turn_off": "关闭",
+        "all_off": "全部关闭",
+        "all_on": "全部开启",
+        "safe_on": "开启安全模式",
+        "safe_off": "关闭安全模式",
+        "loader": "DeckyReloaded",
+        "switch": "切换到版本 {{version}}",
+        "switch_none": "没有保留可切换的其他版本。现在使用的版本会在下次更新后保留。",
+        "no_systemd": "此处的 DeckyReloaded 没有在 systemd 下运行，所以此页面无法切换版本，也无法回到 Decky Loader。",
+        "busy": "正在安装更新。请几分钟后再试；没有做任何更改。",
+        "parked": "~/homebrew-reloaded 已存在。请先把它移走；没有做任何更改。",
+        "decky": "回到 Decky Loader",
+        "report": "保存问题报告",
+        "report_saved": "报告已保存：{{file}}。其中包含你的插件日志：转交给他人前请先检查。",
+        "done": "完成：{{action}}。",
+        "failed": "操作失败。详情请见问题报告。",
+        "confirm_switch": "DeckyReloaded 将以版本 {{version}} 重新启动。现在使用的版本会被保留，所以你可以用同样的方式切换回来。如果版本 {{version}} 无法启动，当前版本会自动恢复。",
+        "confirm_decky": "DeckyReloaded 将停止，Decky Loader 会带着它自己的插件和设置启动，与安装 DeckyReloaded 之前一样。DeckyReloaded 的插件和设置会保留在 ~/homebrew-reloaded，供以后安装使用。此页面的快捷方式会被删除。",
+        "no_decky": "Decky Loader 未安装。如果继续，将不再有任何加载器；你可以从 decky.xyz 重新安装 Decky Loader。",
+        "cancel": "取消",
+        "switching": "正在切换版本。此页面将在 20 秒后重新加载；如果没有恢复，请在大约两分钟后手动重新加载。",
+        "to_decky": "正在回到 Decky Loader。DeckyReloaded 现在停止，所以此页面不会再回来。请返回游戏模式使用 Decky Loader。",
+        "update_failed": "版本 {{version}} 没有启动，所以它之前的版本再次运行。",
+        "rescue_failed": "上次切换没有完成。其日志：journalctl -u decky-reloaded-rescue"
     }
 }

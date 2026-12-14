@@ -46,7 +46,15 @@ pub fn pythons() -> PathBuf {
     }
 }
 /// The version that did not start, until the panel has said so.
-const FAILED: &str = ".update-failed";
+pub(crate) const FAILED: &str = ".update-failed";
+/// Names the folder with the version kept to switch back to (docs/design/rescue.md).
+const PREVIOUS: &str = "previous";
+/// A version that has it can switch back by itself, also offline: only such a version is kept.
+const SCRIPT: &str = "decky-reloaded.sh";
+/// Held by whatever changes the folders of the versions: the core's update until its watcher runs, the watcher until it
+/// has decided, and the installer (dist/decky-reloaded.sh, `slot_lock`).
+#[cfg_attr(not(unix), allow(dead_code))]
+const SLOTS_LOCK: &str = ".slots.lock";
 /// More than the watcher takes to decide about a new version.
 const TRIAL: Duration = Duration::from_secs(10 * 60);
 const FIRST_CHECK: Duration = Duration::from_secs(30);
@@ -122,7 +130,40 @@ impl Place {
     pub fn on_trial(&self) -> bool {
         let switched = fs::symlink_metadata(self.file(APP)).and_then(|link| link.modified());
         let age = switched.map(|at| at.elapsed().unwrap_or_default());
-        age.is_ok_and(|age| age < TRIAL) && SLOTS.iter().all(|slot| self.file(slot).is_dir())
+        age.is_ok_and(|age| age < TRIAL)
+            && SLOTS.iter().all(|slot| self.file(slot).is_dir())
+            && !self.file(PREVIOUS).exists() // a kept version is not one to go back to by itself
+    }
+
+    /// The version kept to switch back to, when it is whole: its version (`?`: unknown).
+    pub(crate) fn kept(&self) -> Option<String> {
+        let slot = fs::read_to_string(self.file(PREVIOUS)).ok()?;
+        let slot = SLOTS.into_iter().find(|s| *s == slot.trim())?;
+        let python = fs::read_to_string(self.file(slot).join(PYTHON)).ok()?;
+        let whole =
+            self.file(slot).join(SCRIPT).is_file() && self.pythons.join(python.trim()).is_dir();
+        whole.then(|| packed_version(&self.file(slot)).unwrap_or_else(|| "?".into()))
+    }
+
+    /// `None`: another change of the versions' folders is under way. `wait`: until it is over.
+    pub(crate) fn lock_slots(&self, wait: bool) -> Option<SlotsLock> {
+        #[cfg(unix)]
+        {
+            use nix::fcntl::{Flock, FlockArg};
+            let mut options = fs::OpenOptions::new();
+            options.create(true).truncate(false).write(true);
+            let file = options.open(self.file(SLOTS_LOCK)).ok()?;
+            let how = match wait {
+                true => FlockArg::LockExclusive,
+                false => FlockArg::LockExclusiveNonblock,
+            };
+            Flock::lock(file, how).ok()
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = wait;
+            Some(SlotsLock)
+        }
     }
 
     /// The service file of the version before, until the new one works.
@@ -134,6 +175,11 @@ impl Place {
         run(&self.systemctl, args).await.map(drop)
     }
 }
+
+#[cfg(unix)]
+pub(crate) type SlotsLock = nix::fcntl::Flock<fs::File>;
+#[cfg(not(unix))]
+pub(crate) struct SlotsLock;
 
 /// What is known about versions, and whether one is being installed.
 #[derive(Default)]
@@ -186,6 +232,15 @@ impl Updater {
                 tokio::time::sleep(CHECK_EVERY).await;
             }
         });
+    }
+
+    /// Where the loader is installed; `None`: the core cannot change its versions (no systemd).
+    pub(crate) fn place(&self) -> Option<Arc<Place>> {
+        self.place.clone()
+    }
+
+    pub(crate) fn is_updating(&self) -> bool {
+        lock(&self.state).updating
     }
 
     /// What the loader itself takes on the disk; empty: it was not installed.
@@ -332,6 +387,9 @@ impl Updater {
             return Err("an update is already running".into());
         }
         let done = async {
+            let _slots = place.lock_slots(false).ok_or(
+                "DeckyReloaded is being changed by its installer or the rescue page, try again in a few minutes",
+            )?;
             let build = match args {
                 [pr, Value::String(commit)] => {
                     self.testing_build(client, identity, place, pr, commit)
@@ -646,8 +704,10 @@ fn from_zip(zip: &[u8], name: &str) -> Result<Vec<u8>, String> {
 // ---- replacing ----
 
 async fn put_in_place(place: &Arc<Place>, build: Build) -> Result<(), String> {
-    let [_, new] = place.slots();
+    let [used, new] = place.slots();
     let result = async {
+        // the version kept goes only now, when a whole new one is here: a failed download leaves it
+        let _ = fs::remove_file(place.file(PREVIOUS));
         unpack(place, place.file(new), &build.app).await?;
         // The signed checksums do not name a version: an old signed build under a new tag would be taken for it
         if !build.version.starts_with("PR-") {
@@ -662,6 +722,13 @@ async fn put_in_place(place: &Arc<Place>, build: Build) -> Result<(), String> {
         }
         let python = fs::read_to_string(place.file(new).join(PYTHON));
         let python = python.map_err(|e| format!("the new version names no Python: {e}"))?;
+        let used_python = fs::read_to_string(place.file(used).join(PYTHON)).unwrap_or_default();
+        let needed = [used_python.trim(), python.trim()];
+        for entry in fs::read_dir(&place.pythons).into_iter().flatten().flatten() {
+            if !needed.iter().any(|name| entry.file_name() == *name) {
+                let _ = fs::remove_dir_all(entry.path()); // the kept version's
+            }
+        }
         let python = place.pythons.join(python.trim());
         if let Some((name, packed)) = &build.python
             && name.strip_suffix(&packed_for()) == python.file_name().and_then(|n| n.to_str())
@@ -785,20 +852,35 @@ fn put_back(place: &Place) -> io::Result<()> {
     use_slot(place, old)?;
     let _ = fs::remove_dir_all(place.file(new)); // first: the disk may be full
     put_unit_back(place)?;
-    clean_up(place);
+    clean_up(place, false);
     Ok(())
 }
 
-/// Removes everything but the version in use: the one before, and Pythons nobody needs.
-fn clean_up(place: &Place) {
+/// Removes what is not needed. With `keep` the other version stays as `previous`, to switch back to, when it can do
+/// that itself (docs/design/rescue.md); only a version that ran is kept, so never after a failure.
+fn clean_up(place: &Place, keep: bool) {
     let [used, other] = place.slots();
     let Ok(python) = fs::read_to_string(place.file(used).join(PYTHON)) else {
         return;
     };
     let _ = fs::remove_file(place.old_unit());
-    let _ = fs::remove_dir_all(place.file(other));
+    let other_python = fs::read_to_string(place.file(other).join(PYTHON)).ok();
+    let other_python = other_python.filter(|_| keep && place.file(other).join(SCRIPT).is_file());
+    let kept = other_python.is_some() && fs::write(place.file(PREVIOUS), other).is_ok();
+    if !kept {
+        let _ = fs::remove_file(place.file(PREVIOUS));
+        let _ = fs::remove_dir_all(place.file(other));
+    }
+    let needed = [
+        Some(python.trim()),
+        other_python.as_deref().map(str::trim).filter(|_| kept),
+    ];
     for entry in fs::read_dir(&place.pythons).into_iter().flatten().flatten() {
-        if entry.file_name() != python.trim() {
+        if !needed
+            .iter()
+            .flatten()
+            .any(|name| entry.file_name() == *name)
+        {
             let _ = fs::remove_dir_all(entry.path());
         }
     }
@@ -877,9 +959,11 @@ pub async fn watch(args: &[String]) -> Result<(), String> {
     if let Err(e) = &restarted {
         eprintln!("core: {e}");
     }
+    // the core that started this held it until it stopped; nothing else takes it while this unit runs
+    let _slots = place.lock_slots(true);
     if restarted.is_ok() && starts(&place).await {
         eprintln!("core: {version} works");
-        clean_up(&place);
+        clean_up(&place, true);
         return Ok(());
     }
     eprintln!("core: {version} does not start, going back to the version before");

@@ -64,6 +64,9 @@ async fn main() -> ExitCode {
     };
 
     let place = drl_core::updater::Place::from_env(&public);
+    if let Some(place) = &place {
+        drl_core::rescue::write_shortcut_once(&place.dir);
+    }
     let copy = place.as_ref().map(|place| place.dir.join("blocked.json"));
     let blocklist = std::env::var("DRL_BLOCKLIST_TEST_URL");
     let blocklist = blocklist.unwrap_or_else(|_| drl_core::blocklist::ADDRESS.into());

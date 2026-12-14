@@ -601,7 +601,8 @@
         "plugin": "Se încărca atunci: {{name}}.",
         "no_plugin": "Ca să-l găsiți pe cel vinovat, activați-le pe rând în setări.",
         "all_but": "Activați toate, în afară de {{name}}",
-        "all": "Activați toate"
+        "all": "Activați toate",
+        "user": "Ați activat modul sigur pe pagina de salvare, deci pluginurile dumneavoastră sunt dezactivate."
     },
     "SourcesSettings": {
         "add_button": "Adăugați",
@@ -670,5 +671,41 @@
         "failed": "Nu s-a putut reveni: {{reason}}",
         "menu": "Înapoi la {{version}}",
         "title": "{{name}}: înapoi la {{version}}?"
+    },
+    "Rescue": {
+        "title": "Salvare DeckyReloaded",
+        "intro": "Dezactivați pluginuri, treceți la versiunea anterioară sau reveniți la Decky Loader, fără interfața Steam. Pluginurile se schimbă imediat; interfața Steam preia asta când Steam pornește din nou (revenirea în modul Joc face asta).",
+        "version": "Versiunea {{version}}",
+        "panel_started": "Panoul a pornit în Steam.",
+        "panel_not_started": "Panoul nu a pornit în Steam.",
+        "panel_not_in_steam": "Panoul nu este acum în Steam.",
+        "plugins": "Pluginuri",
+        "not_ready": "Pluginurile încă pornesc, deci nu pot fi activate sau dezactivate încă. Reîncărcați pagina peste câteva clipe.",
+        "no_plugins": "Nu este instalat niciun plugin.",
+        "turn_on": "Activați",
+        "turn_off": "Dezactivați",
+        "all_off": "Dezactivați toate",
+        "all_on": "Activați toate",
+        "safe_on": "Activați modul sigur",
+        "safe_off": "Dezactivați modul sigur",
+        "loader": "DeckyReloaded",
+        "switch": "Treceți la versiunea {{version}}",
+        "switch_none": "Nu este păstrată nicio altă versiune la care să treceți. Versiunea folosită acum va fi păstrată după următoarea actualizare.",
+        "no_systemd": "Aici DeckyReloaded rulează fără systemd, deci această pagină nu poate schimba versiunea și nici reveni la Decky Loader.",
+        "busy": "Se instalează o actualizare. Încercați din nou peste câteva minute; nu s-a schimbat nimic.",
+        "parked": "~/homebrew-reloaded există deja. Mutați-l mai întâi; nu s-a schimbat nimic.",
+        "decky": "Reveniți la Decky Loader",
+        "report": "Salvați un raport de problemă",
+        "report_saved": "Raport salvat: {{file}}. Conține jurnalele pluginurilor: citiți-l înainte să-l trimiteți altcuiva.",
+        "done": "Gata: {{action}}.",
+        "failed": "Nu a funcționat. Detaliile sunt în raportul de problemă.",
+        "confirm_switch": "DeckyReloaded repornește cu versiunea {{version}}. Versiunea folosită acum este păstrată, deci puteți reveni la ea în același fel. Dacă versiunea {{version}} nu pornește, cea actuală revine singură.",
+        "confirm_decky": "DeckyReloaded se oprește, iar Decky Loader pornește cu propriile pluginuri și setări, ca înainte de instalarea DeckyReloaded. Pluginurile și setările DeckyReloaded așteaptă în ~/homebrew-reloaded o instalare ulterioară. Scurtătura către această pagină este eliminată.",
+        "no_decky": "Decky Loader nu este instalat. Dacă continuați, nu rămâne niciun loader; puteți reinstala Decky Loader de pe decky.xyz.",
+        "cancel": "Anulați",
+        "switching": "Se schimbă versiunea. Această pagină se reîncarcă în 20 de secunde; dacă nu revine, reîncărcați-o manual în aproximativ două minute.",
+        "to_decky": "Revenire la Decky Loader. DeckyReloaded se oprește acum, deci această pagină nu va reveni. Reveniți în modul Joc pentru a folosi Decky Loader.",
+        "update_failed": "Versiunea {{version}} nu a pornit, deci rulează din nou versiunea dinaintea ei.",
+        "rescue_failed": "Ultima schimbare nu s-a încheiat. Jurnalul ei: journalctl -u decky-reloaded-rescue"
     }
 }

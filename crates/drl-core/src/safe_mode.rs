@@ -32,7 +32,7 @@ struct State {
 }
 
 struct Mode {
-    /// What failed: `steam` or `loader`.
+    /// Why: `steam` or `loader` failed, or the `user` turned it on (the rescue page).
     reason: String,
     /// The plugin that was loading then, if known.
     plugin: Option<String>,
@@ -122,13 +122,13 @@ impl SafeMode {
         }
     }
 
-    /// Steam failed; `false`: there is nothing to hold back, or no safe mode.
-    pub(crate) fn hold(&self, running: &[String]) -> bool {
+    /// Holds `running` back for `reason`; `false`: there is nothing to hold back, or no safe mode.
+    pub(crate) fn hold(&self, reason: &str, running: &[String]) -> bool {
         let mut state = lock(&self.0);
         if state.dir.is_none() || running.is_empty() {
             return false;
         }
-        state.hold("steam", running.to_vec());
+        state.hold(reason, running.to_vec());
         true
     }
 
@@ -232,14 +232,14 @@ mod tests {
         let dir = dir("one");
         let safe = start(&dir);
         safe.set_loading(Some("B"));
-        assert!(!safe.hold(&[]));
-        assert!(safe.hold(&["A".into(), "B".into()]));
+        assert!(!safe.hold("steam", &[]));
+        assert!(safe.hold("steam", &["A".into(), "B".into()]));
         assert_eq!(safe.value(), json!({"reason": "steam", "plugin": "B"}));
         assert!(!safe.release("A") && !safe.release("other"));
         let safe = start(&dir);
         assert!(!safe.holds("A") && safe.holds("B"));
         // it fails again with A on
-        assert!(safe.hold(&["A".into()]));
+        assert!(safe.hold("steam", &["A".into()]));
         assert!(safe.holds("A") && safe.holds("B"));
         assert!(!safe.release("A") && safe.release("B"));
         assert!(start(&dir).value().is_null());
@@ -251,7 +251,7 @@ mod tests {
         let safe = SafeMode::default();
         safe.allow(dir.clone(), true);
         (0..5).for_each(|_| safe.count_start());
-        assert!(safe.hold(&["A".into()]));
+        assert!(safe.hold("steam", &["A".into()]));
         assert!(!dir.join(STARTS).exists());
         assert!(start(&dir).holds("A"));
     }
@@ -260,7 +260,7 @@ mod tests {
     fn without_an_installed_loader_there_is_none() {
         let safe = SafeMode::default();
         safe.count_start();
-        assert!(!safe.hold(&["A".into()]));
+        assert!(!safe.hold("steam", &["A".into()]));
         assert!(safe.value().is_null());
     }
 }

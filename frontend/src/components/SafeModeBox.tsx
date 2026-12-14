@@ -4,9 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { FaExclamationTriangle } from 'react-icons/fa';
 
 interface SafeMode {
-  reason: 'steam' | 'loader';
+  reason: 'steam' | 'loader' | 'user';
   plugin: string | null;
 }
+
+// `user`: turned on on the rescue page (docs/design/rescue.md); anything unknown reads as `loader`
+const REASONS = { steam: 'SafeMode.steam', loader: 'SafeMode.loader', user: 'SafeMode.user' } as const;
 
 // Shown at the top of the plugin list while the core holds the plugins back (docs/design/plugin-host.md, "Safe mode").
 const SafeModeBox: FC = () => {
@@ -52,8 +55,8 @@ const SafeModeBox: FC = () => {
           <div>
             <div style={{ color: '#fff' }}>{t('SafeMode.title')}</div>
             <div style={{ fontSize: '0.8rem', opacity: 0.8 }}>
-              {t(mode.reason === 'steam' ? 'SafeMode.steam' : 'SafeMode.loader')}{' '}
-              {name ? t('SafeMode.plugin', { name }) : t('SafeMode.no_plugin')}
+              {t(REASONS[mode.reason] ?? REASONS.loader)}{' '}
+              {name ? t('SafeMode.plugin', { name }) : mode.reason !== 'user' && t('SafeMode.no_plugin')}
             </div>
           </div>
         </div>

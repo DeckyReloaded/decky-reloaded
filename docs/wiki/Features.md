@@ -25,6 +25,9 @@ against their checksum. Plugins on the block list of harmful plugins are refused
 - A plugin's panel that fails to load shows an error instead of breaking the Quick Access menu.
 - A plugin that uses a lot of memory is reported.
 - **Turn all off / Turn all on** (Settings → Plugins) to look for the plugin behind a problem.
+- **Rescue page** for when the panel does not show: in Desktop Mode the shortcut **DeckyReloaded – rescue** opens a
+  page in the browser that turns plugins and safe mode on and off, switches to the version of DeckyReloaded you had
+  before, goes back to Decky Loader and saves a report, also offline.
 
 ## Updates
 

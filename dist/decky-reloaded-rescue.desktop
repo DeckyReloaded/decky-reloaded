@@ -1,0 +1,9 @@
+#!/usr/bin/env xdg-open
+[Desktop Entry]
+Name=DeckyReloaded – rescue
+Comment=Turn plugins off, switch version or go back to Decky Loader
+Exec=bash /var/lib/decky-reloaded/app/decky-reloaded.sh rescue
+Icon=help-browser
+Terminal=true
+Type=Application
+Categories=System;

@@ -397,7 +397,7 @@ impl Steam {
                 let in_a_row = crashes.one_more(since, Instant::now(), plugins);
                 me.manager.safe_mode.set_careful(in_a_row > 0);
                 if in_a_row == CRASHES_BEFORE_FALLBACK {
-                    me.manager.enter_safe_mode().await;
+                    me.manager.enter_safe_mode("steam").await;
                 }
                 if in_a_row > CRASHES_BEFORE_GIVING_UP {
                     return stop_loader().await;
@@ -451,6 +451,13 @@ impl Steam {
     /// How Steam's window was since the start, for the report.
     pub(crate) fn health(&self) -> String {
         lock(&self.health).summary()
+    }
+
+    /// Whether the panel put into Steam last has started; `None`: it is not in Steam now.
+    pub(crate) fn panel_started(&self) -> Option<bool> {
+        let health = lock(&self.health);
+        let at = health.injected_at?;
+        Some(health.ready_at.is_some_and(|ready| ready >= at))
     }
 
     /// The panel says it started.

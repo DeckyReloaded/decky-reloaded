@@ -358,6 +358,15 @@ impl Manager {
         state.list.iter().map(|(p, _)| p.clone()).collect()
     }
 
+    /// Every plugin found so far, also before all are started: name, version, and whether it is off.
+    pub(crate) fn listed(&self) -> Vec<(String, String, bool)> {
+        let state = lock(&self.state);
+        let version = |p: &Plugin| p.version.as_str().unwrap_or_default().to_owned();
+        let list = state.list.iter();
+        list.map(|(p, off)| (p.name.clone(), version(p), *off))
+            .collect()
+    }
+
     /// The plugins the panel loads.
     pub(crate) fn turned_on(&self) -> Vec<String> {
         let state = lock(&self.state);
@@ -468,12 +477,13 @@ impl Manager {
         }
     }
 
-    /// Steam failed again and again: ends every plugin and holds it back.
-    pub async fn enter_safe_mode(&self) {
+    /// Ends every plugin and holds it back: Steam failed again and again (`steam`), or the user asked (`user`).
+    pub async fn enter_safe_mode(&self, reason: &str) {
         let running = self.turned_on();
-        if !self.safe_mode.hold(&running) {
+        if !self.safe_mode.hold(reason, &running) {
             return;
         }
+        self.event("drl/safe_mode", json!([self.safe_mode.value()]));
         eprintln!("core: safe mode, the plugins are held back until the user turns them on");
         let mut ended = vec![];
         for name in running {
@@ -500,7 +510,7 @@ impl Manager {
     }
 
     /// Turns on what safe mode held back; `except`: this one is disabled instead.
-    fn leave_safe_mode(&self, except: Option<&str>) -> Result<(), RouteError> {
+    pub(crate) fn leave_safe_mode(&self, except: Option<&str>) -> Result<(), RouteError> {
         if let Some(name) = except.filter(|name| !self.is_disabled(name)) {
             settings_result(self.settings(|s| {
                 let mut disabled = disabled_plugins(s);

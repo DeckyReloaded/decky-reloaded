@@ -19,6 +19,23 @@ Both save the file in `~/homebrew/logs`. Attach it to an issue.
 
 ## The panel is missing from the Quick Access menu
 
+Switch to Desktop Mode and open **DeckyReloaded – rescue**, on the desktop or in the application menu. It opens a page
+in your web browser, without Steam and without the network, that:
+
+- says whether the panel started in Steam;
+- turns plugins off and on, one by one or all at once, and turns safe mode on and off;
+- switches to the version of DeckyReloaded you had before (kept after each update, also offline);
+- goes back to Decky Loader;
+- saves a problem report.
+
+Plugin changes act at once; Steam's interface takes them over when you go back to Game Mode. SteamOS has no web browser
+of its own: install Firefox or Chrome from Discover. Without a browser, or when DeckyReloaded does not answer, the
+shortcut shows the installer's menu in a terminal instead, with the same version switch and the way back to Decky
+Loader. If the shortcut is gone, `bash /var/lib/decky-reloaded/app/decky-reloaded.sh rescue` does the same, or open
+<http://127.0.0.1:1337/rescue> in the browser.
+
+Also:
+
 1. `bash decky-reloaded.sh status` says whether DeckyReloaded runs, and whether Decky Loader runs instead.
 2. If it is not running, restart it: `sudo systemctl restart decky-reloaded`, then switch to Game Mode again.
 3. Still nothing: save a report (`bash decky-reloaded.sh report`) and open an issue.
@@ -55,7 +72,11 @@ install it there.
 
 ## A previous version of DeckyReloaded
 
-`bash decky-reloaded.sh install --version TAG` installs that release (its signature is checked as usual). If a new
+After an update the version before stays on the device. The rescue page's **Switch to version X**, or
+`bash decky-reloaded.sh rollback`, puts it back without the network; switching again goes forward. A version that does
+not start is dropped and the one in use comes back by itself.
+
+`bash decky-reloaded.sh install --version TAG` installs any release (its signature is checked as usual). If a new
 version does not start, the installer puts the previous one back by itself.
 
 ## Still stuck

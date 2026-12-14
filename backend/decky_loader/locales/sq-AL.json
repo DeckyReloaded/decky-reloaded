@@ -558,7 +558,8 @@
         "plugin": "Po ngarkohej: {{name}}.",
         "no_plugin": "Për të gjetur fajtorin, ndiz shtesat një nga një te cilësimet.",
         "all_but": "Ndiz të gjitha përveç {{name}}",
-        "all": "Ndiz të gjitha"
+        "all": "Ndiz të gjitha",
+        "user": "E ndeze modalitetin e sigurt në faqen e shpëtimit, ndaj shtesat e tua janë fikur."
     },
     "SourcesSettings": {
         "add_button": "Shto",
@@ -654,5 +655,41 @@
         "failed": "Kthimi nuk u bë dot: {{reason}}",
         "menu": "Kthehu te {{version}}",
         "title": "{{name}}: të kthehet te {{version}}?"
+    },
+    "Rescue": {
+        "title": "Shpëtimi i DeckyReloaded",
+        "intro": "Fik shtesat, kalo te versioni i mëparshëm ose kthehu te Decky Loader, pa ndërfaqen e Steam. Shtesat ndryshojnë menjëherë; ndërfaqja e Steam e merr këtë kur Steam niset përsëri (kthimi në modalitetin e lojës e bën këtë).",
+        "version": "Versioni {{version}}",
+        "panel_started": "Paneli u nis në Steam.",
+        "panel_not_started": "Paneli nuk u nis në Steam.",
+        "panel_not_in_steam": "Paneli nuk është tani në Steam.",
+        "plugins": "Shtesat",
+        "not_ready": "Shtesat ende po nisen, ndaj nuk mund të ndizen apo fiken ende. Ringarko këtë faqe pas pak.",
+        "no_plugins": "Nuk ka shtesa të instaluara.",
+        "turn_on": "Ndiz",
+        "turn_off": "Fik",
+        "all_off": "Fik të gjitha",
+        "all_on": "Ndiz të gjitha",
+        "safe_on": "Ndiz modalitetin e sigurt",
+        "safe_off": "Fik modalitetin e sigurt",
+        "loader": "DeckyReloaded",
+        "switch": "Kalo te versioni {{version}}",
+        "switch_none": "Nuk ruhet asnjë version tjetër për të kaluar. Versioni që përdoret tani do të ruhet pas përditësimit të ardhshëm.",
+        "no_systemd": "Këtu DeckyReloaded punon pa systemd, ndaj kjo faqe nuk mund të ndërrojë versionin dhe as të kthehet te Decky Loader.",
+        "busy": "Po instalohet një përditësim. Provo sërish pas disa minutash; asgjë nuk u ndryshua.",
+        "parked": "~/homebrew-reloaded ekziston tashmë. Zhvendose më parë; asgjë nuk u ndryshua.",
+        "decky": "Kthehu te Decky Loader",
+        "report": "Ruaj një raport problemi",
+        "report_saved": "Raporti u ruajt: {{file}}. Ka regjistrat e shtesave të tua: shqyrtoje para se ta japësh.",
+        "done": "U bë: {{action}}.",
+        "failed": "Kjo nuk funksionoi. Hollësitë janë në raportin e problemit.",
+        "confirm_switch": "DeckyReloaded riniset me versionin {{version}}. Versioni që përdoret tani ruhet, ndaj mund të kthehesh tek ai në të njëjtën mënyrë. Nëse versioni {{version}} nuk niset, ai aktual kthehet vetë.",
+        "confirm_decky": "DeckyReloaded ndalet dhe Decky Loader niset me shtesat dhe cilësimet e veta, si para se të instaloje DeckyReloaded. Shtesat dhe cilësimet e DeckyReloaded presin në ~/homebrew-reloaded për një instalim të mëvonshëm. Shkurtorja për këtë faqe hiqet.",
+        "no_decky": "Decky Loader nuk është i instaluar. Nëse vazhdon, nuk mbetet asnjë loader; Decky Loader mund ta instalosh sërish nga decky.xyz.",
+        "cancel": "Anulo",
+        "switching": "Po ndërrohet versioni. Kjo faqe ringarkohet pas 20 sekondash; nëse nuk kthehet, ringarkoje vetë pas rreth dy minutash.",
+        "to_decky": "Po kthehemi te Decky Loader. DeckyReloaded ndalet tani, ndaj kjo faqe nuk kthehet. Kthehu në modalitetin e lojës për të përdorur Decky Loader.",
+        "update_failed": "Versioni {{version}} nuk u nis, ndaj punon sërish versioni para tij.",
+        "rescue_failed": "Ndërrimi i fundit nuk përfundoi. Regjistri i tij: journalctl -u decky-reloaded-rescue"
     }
 }

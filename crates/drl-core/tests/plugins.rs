@@ -781,15 +781,17 @@ async fn safe_mode_holds_plugins_back_until_they_are_turned_on() {
     front.route(3, "drl/loading_plugin", json!(["B"])).await;
     assert_eq!(front.message().await, null(3));
     let manager = core.manager.clone();
-    let entered = tokio::spawn(async move { manager.enter_safe_mode().await });
+    let entered = tokio::spawn(async move { manager.enter_safe_mode("steam").await });
     for _ in 0..3 {
         let stop = core.asked().await;
         assert_eq!(stop["type"], "stop");
         core.done(&stop).await;
     }
     entered.await.unwrap();
-    front.route(4, "drl/safe_mode", json!([])).await;
     let mode = json!({"reason": "steam", "plugin": "B"});
+    let told = json!({"type": 5, "event": "drl/safe_mode", "args": [mode]});
+    assert_eq!(front.message().await, told);
+    front.route(4, "drl/safe_mode", json!([])).await;
     assert_eq!(front.message().await["result"], mode);
     let all_off = json!([["A", true], ["B", true], ["C", true], ["D", true]]);
     let mut plugins = front.plugins(5).await;
@@ -826,12 +828,13 @@ async fn safe_mode_holds_plugins_back_until_they_are_turned_on() {
 
     // the one at fault was turned on by hand before
     let manager = core.manager.clone();
-    let entered = tokio::spawn(async move { manager.enter_safe_mode().await });
+    let entered = tokio::spawn(async move { manager.enter_safe_mode("steam").await });
     for _ in 0..2 {
         let stop = core.asked().await;
         core.done(&stop).await;
     }
     entered.await.unwrap();
+    assert_eq!(front.message().await["event"], "drl/safe_mode");
     front
         .route(8, "utilities/enable_plugin", json!(["A"]))
         .await;
@@ -1686,4 +1689,143 @@ async fn backends_get_no_events_of_deckyreloaded() {
         let told = timeout(Duration::from_millis(300), plugin.listener.accept()).await;
         assert!(told.is_err(), "a plugin was told");
     }
+}
+
+/// The rescue page with `request` sent as it is: its whole answer.
+async fn rescue(core: SocketAddr, method: &str, more: &str, body: &str) -> String {
+    let port = core.port();
+    let mut s = TcpStream::connect(core).await.unwrap();
+    let request = format!(
+        "{method} /rescue{more} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\n\
+         Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    s.write_all(request.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    s.read_to_string(&mut answer).await.unwrap();
+    answer
+}
+
+/// docs/design/rescue.md: the same as the panel's switches, without Steam.
+#[tokio::test]
+async fn the_rescue_page_turns_plugins_off_and_on() {
+    let mut core = Core::with_plugins("rescue", &["A", "<b>"]).await;
+    core.manager.safe_mode.allow(core.dir.clone(), false);
+    let addr = core.addr;
+    let post = |body: &'static str| tokio::spawn(rescue(addr, "POST", "", body));
+    let page = rescue(addr, "GET", "", "").await;
+    assert!(
+        page.contains("&lt;b&gt;") && !page.contains("<b>"),
+        "{page}"
+    );
+    assert!(page.contains("<html lang=\"en-US\" dir=\"ltr\">"), "{page}");
+
+    let answer = post("do=off&plugin=A");
+    let stop = core.asked_to_stop("A").await;
+    core.done(&stop).await;
+    assert!(
+        answer
+            .await
+            .unwrap()
+            .contains("location: /rescue?done=off\r\n")
+    );
+    assert_eq!(core.disabled(), json!(["A"]));
+    let page = rescue(addr, "GET", "?done=off", "").await;
+    assert!(page.contains("class=\"result done\""), "{page}");
+    let answer = post("do=on&plugin=A");
+    let start = core.asked_to_start("A").await;
+    core.done(&start).await;
+    assert!(answer.await.unwrap().contains("?done=on\r\n"));
+    assert_eq!(core.disabled(), json!([]));
+    let answer = post("do=off&plugin=nobody").await.unwrap();
+    assert!(answer.contains("?failed=failed\r\n"), "{answer}");
+
+    let answer = post("do=all_off");
+    for _ in 0..2 {
+        let stop = core.asked().await;
+        assert_eq!(stop["type"], "stop");
+        core.done(&stop).await;
+    }
+    assert!(answer.await.unwrap().contains("?done=all_off\r\n"));
+    let answer = post("do=all_on");
+    for _ in 0..2 {
+        let start = core.asked().await;
+        assert_eq!(start["type"], "start");
+        core.done(&start).await;
+    }
+    assert!(answer.await.unwrap().contains("?done=all_on\r\n"));
+    assert_eq!(core.disabled(), json!([]));
+
+    let answer = post("do=safe_on");
+    for _ in 0..2 {
+        let stop = core.asked().await;
+        core.done(&stop).await;
+    }
+    assert!(answer.await.unwrap().contains("?done=safe_on\r\n"));
+    let mode = core
+        .manager
+        .call("drl/safe_mode", &[])
+        .unwrap()
+        .ok()
+        .unwrap();
+    assert_eq!(mode, json!({"reason": "user", "plugin": null}));
+    let page = rescue(addr, "GET", "", "").await;
+    assert!(
+        page.contains("You turned on safe mode on the rescue page"),
+        "{page}"
+    );
+    let answer = post("do=safe_off");
+    for _ in 0..2 {
+        let start = core.asked().await;
+        core.done(&start).await;
+    }
+    assert!(answer.await.unwrap().contains("?done=safe_off\r\n"));
+    assert_eq!(
+        core.manager
+            .call("drl/safe_mode", &[])
+            .unwrap()
+            .ok()
+            .unwrap(),
+        Value::Null
+    );
+
+    std::fs::create_dir_all(core.dir.join("logs")).unwrap();
+    let answer = post("do=report").await.unwrap();
+    assert!(answer.contains("?done=report\r\n"), "{answer}");
+    let page = rescue(addr, "GET", "?done=report", "").await;
+    assert!(
+        page.contains(&format!("{}/logs/report-", core.dir.display())),
+        "{page}"
+    );
+    let names = std::fs::read_dir(core.dir.join("logs")).unwrap().flatten();
+    let reports = names.filter(|e| e.file_name().to_string_lossy().starts_with("report-"));
+    assert_eq!(reports.count(), 1);
+
+    // in the browser's language, English where a text is missing; never a path from the request
+    let locales = core.dir.join("panel/locales");
+    std::fs::create_dir_all(&locales).unwrap();
+    std::fs::write(
+        locales.join("pl-PL.json"),
+        r#"{"Rescue": {"title": "Ratunek"}}"#,
+    )
+    .unwrap();
+    let polish = |asked: &'static str| async move {
+        let mut s = TcpStream::connect(addr).await.unwrap();
+        let request = format!(
+            "GET /rescue HTTP/1.1\r\nHost: localhost:{}\r\nAccept-Language: {asked}\r\nConnection: close\r\n\r\n",
+            addr.port()
+        );
+        s.write_all(request.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        s.read_to_string(&mut answer).await.unwrap();
+        answer
+    };
+    let page = polish("pl,en;q=0.5").await;
+    assert!(
+        page.contains("lang=\"pl-PL\"") && page.contains("<h1>Ratunek</h1>"),
+        "{page}"
+    );
+    assert!(page.contains("Turn off"), "{page}");
+    let page = polish("../../panel/locales/pl-PL").await;
+    assert!(page.contains("lang=\"en-US\""), "{page}");
 }

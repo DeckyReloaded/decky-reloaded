@@ -571,7 +571,8 @@
         "plugin": "そのとき読み込み中: {{name}}",
         "no_plugin": "原因を見つけるには、設定で1つずつオンにしてください。",
         "all_but": "{{name}}以外をすべてオンにする",
-        "all": "すべてオンにする"
+        "all": "すべてオンにする",
+        "user": "救済ページでセーフモードをオンにしたため、プラグインはオフになっています。"
     },
     "SourcesSettings": {
         "add_button": "追加",
@@ -638,5 +639,41 @@
         "failed": "戻せませんでした: {{reason}}",
         "menu": "{{version}}に戻す",
         "title": "{{name}}を{{version}}に戻しますか?"
+    },
+    "Rescue": {
+        "title": "DeckyReloaded 救済ページ",
+        "intro": "Steamのインターフェースを使わずに、プラグインをオフにしたり、前のバージョンに切り替えたり、Decky Loaderに戻したりできます。プラグインはすぐに変わり、Steamが再び起動するとSteamのインターフェースに反映されます（ゲームモードに戻ると起動します）。",
+        "version": "バージョン {{version}}",
+        "panel_started": "パネルはSteamで起動しました。",
+        "panel_not_started": "パネルはSteamで起動しませんでした。",
+        "panel_not_in_steam": "パネルは今Steamにありません。",
+        "plugins": "プラグイン",
+        "not_ready": "プラグインはまだ起動中のため、オン・オフはまだできません。少ししてからこのページを再読み込みしてください。",
+        "no_plugins": "インストールされているプラグインはありません。",
+        "turn_on": "オンにする",
+        "turn_off": "オフにする",
+        "all_off": "すべてオフにする",
+        "all_on": "すべてオンにする",
+        "safe_on": "セーフモードをオンにする",
+        "safe_off": "セーフモードをオフにする",
+        "loader": "DeckyReloaded",
+        "switch": "バージョン {{version}} に切り替える",
+        "switch_none": "切り替え先のバージョンは保存されていません。今使っているバージョンは次のアップデートの後に保存されます。",
+        "no_systemd": "ここではDeckyReloadedがsystemdなしで動いているため、このページではバージョンの切り替えもDecky Loaderへの切り戻しもできません。",
+        "busy": "アップデートをインストール中です。数分後にもう一度お試しください。何も変更されていません。",
+        "parked": "~/homebrew-reloaded がすでにあります。先に移動してください。何も変更されていません。",
+        "decky": "Decky Loaderに戻す",
+        "report": "問題レポートを保存",
+        "report_saved": "レポートを保存しました: {{file}}。プラグインのログが含まれます。人に渡す前に目を通してください。",
+        "done": "完了: {{action}}。",
+        "failed": "うまくいきませんでした。詳細は問題レポートにあります。",
+        "confirm_switch": "DeckyReloadedはバージョン {{version}} で再起動します。今使っているバージョンは保存されるので、同じ方法で戻せます。バージョン {{version}} が起動しない場合、今のバージョンが自動で戻ります。",
+        "confirm_decky": "DeckyReloadedが停止し、Decky LoaderがDeckyReloadedをインストールする前と同じく、自身のプラグインと設定で起動します。DeckyReloadedのプラグインと設定は、後でまたインストールするときのために ~/homebrew-reloaded に残ります。このページへのショートカットは削除されます。",
+        "no_decky": "Decky Loaderはインストールされていません。続けるとローダーがなくなります。Decky Loaderは decky.xyz から再インストールできます。",
+        "cancel": "キャンセル",
+        "switching": "バージョンを切り替えています。このページは20秒後に再読み込みされます。戻らない場合は、約2分後に手動で再読み込みしてください。",
+        "to_decky": "Decky Loaderに戻しています。DeckyReloadedは今停止するため、このページは戻りません。Decky Loaderを使うにはゲームモードに戻ってください。",
+        "update_failed": "バージョン {{version}} が起動しなかったため、その前のバージョンが再び動いています。",
+        "rescue_failed": "前回の切り替えが完了しませんでした。ログ: journalctl -u decky-reloaded-rescue"
     }
 }

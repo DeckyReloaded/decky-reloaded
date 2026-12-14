@@ -208,6 +208,11 @@ Besides `install`, `uninstall` and `status`, `dist/decky-reloaded.sh` has (tests
 - `uninstall` first lists the plugins that Decky Loader's parked folder does not have, or has in an older version (by
   name from `plugin.json`, version from `package.json`, `sort -V`). They stay in `~/homebrew-reloaded`; Decky Loader's
   folder is not changed. The plugin files are read as the user, never as root.
+- `rollback`: switches to the version kept before, offline; `rescue`: what the shortcut "DeckyReloaded – rescue" runs.
+  `install` writes that shortcut, `uninstall` removes it. All in [rescue.md](rescue.md).
+- `install`, `rollback` and `uninstall` hold the lock `/var/lib/decky-reloaded/.slots.lock`, which the core's update
+  and its watcher hold too, and refuse while the watcher runs ([rescue.md](rescue.md), "One change of the slots at a
+  time").
 
 ### Going back by itself
 
@@ -215,7 +220,8 @@ The new version cannot be trusted to watch itself, so the old core does it from 
 `systemd-run --unit=decky-reloaded-update /var/lib/decky-reloaded/app-a/drl-core --watch-update …` (or `app-b`).
 
 1. It restarts the service and asks it for `/auth/token` once a second.
-2. Ten answers in a row: the version works, and the one before is removed.
+2. Ten answers in a row: the version works. The one before is kept as `previous` when it can switch back by itself
+   (it has `decky-reloaded.sh`), else removed ([rescue.md](rescue.md), "Keeping the version before").
 3. systemd gave up on the service, or there were no ten answers in a row within about 90 s: it stops the service, puts
    the link and the unit back, writes the version to `.update-failed` and starts the old one. An error on the way is logged, the
    start is tried all the same.

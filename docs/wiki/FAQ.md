@@ -1,8 +1,10 @@
 # FAQ
 
 **Do my Decky Loader plugins work?**
-Yes, without changes. Every release is compared with unchanged Decky Loader on every plugin of the plugin lists. If one
-works on Decky Loader and not here, please open an issue.
+Yes, without changes. Every plugin of the plugin lists is checked against unchanged Decky Loader before 1.0.0-rc.1 and
+every stable release; what differs, and why, is in
+[known differences](https://github.com/DeckyReloaded/decky-reloaded/blob/main/docs/compat/known-differences.md). If a
+plugin works on Decky Loader and not here, please open an issue.
 
 **Can I go back to Decky Loader?**
 Yes, at any time, and Decky Loader comes back as it was: [Going back to Decky Loader](Going-back-to-Decky-Loader).
@@ -25,5 +27,5 @@ No. It sends nothing about you or your device. It goes online only to fetch plug
 their release notes, its own updates, fixes for new Steam versions and the block list of harmful plugins.
 
 **Was it made with AI?**
-Yes, with substantial help from AI coding assistants, tested on real devices. See the
-[AI disclaimer](https://github.com/DeckyReloaded/decky-reloaded#ai-disclaimer).
+Yes, most of the code was written by AI. See the
+[AI disclosure](https://github.com/DeckyReloaded/decky-reloaded#ai-disclosure).

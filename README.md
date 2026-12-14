@@ -20,14 +20,14 @@ install it. Going back to Decky Loader is one command.
 
 </div>
 
-> Status: in development, not released yet. An independent fork of Decky Loader, not affiliated with SteamDeckHomebrew
-> or Valve.
+> Status: 1.0.0-rc.1, the first public beta: a test version for people who want to try it and report problems. An
+> independent fork of Decky Loader, not affiliated with SteamDeckHomebrew or Valve.
 
 ## Features
 
 | | What it does |
 |---|---|
-| **[Your plugins, unchanged](docs/wiki/FAQ.md)** | Every Decky Loader plugin, its settings and folders work as they are; every release is compared with unchanged Decky Loader on every plugin of the plugin lists |
+| **[Your plugins, unchanged](docs/wiki/FAQ.md)** | Every Decky Loader plugin, its settings and folders work as they are; checked against unchanged Decky Loader with every plugin of the plugin lists before 1.0.0-rc.1 and every stable release, and with the plugin contract on every change |
 | **[Sources and store](docs/wiki/Features.md#where-plugins-come-from)** | DeckyHub and Decky Extended by default, Decky Loader's store when you turn it on, any list or GitHub repository; each plugin shown once |
 | **[Install window](docs/wiki/Features.md#before-you-install)** | Where the file is from, what the plugin uses and changes, who else changes the same, whether it wants root; checked downloads and a block list |
 | **[Crash protection](docs/wiki/Features.md#plugins-that-misbehave)** | Crashed plugins restart; a crash screen names the plugin that broke Steam's interface; safe mode after 3 crashes |
@@ -56,7 +56,7 @@ Not checked yet: a Steam Deck itself, and Steam's interface on Bazzite and Cachy
 | **Armada** (ARM64) | ✅ tested on an AYN Odin 3 |
 | **Bazzite, CachyOS Handheld** | ⚠️ installer tested, Steam's interface not yet |
 | **Steam client** | ✅ Stable and Beta |
-| **Decky Loader plugins** | ✅ all, compared with Decky Loader 3.3.1 |
+| **Decky Loader plugins** | ✅ all, compared with Decky Loader 3.3.1; [known differences](docs/compat/known-differences.md) |
 | **Windows, Linux without Game Mode** | ❌ not supported |
 
 More about other systems: [the installer on other systems](docs/design/other-systems.md).
@@ -108,7 +108,8 @@ with the problem report (Settings → General → **Save report**). Questions:
 - [Wiki](docs/wiki/Home.md): installation, features, FAQ, going back to Decky Loader
 - [For plugin authors](docs/for-plugin-authors.md) and [plugins in Rust](docs/plugins/rust.md)
 - [Security and the threat model](docs/security.md), [how a beta becomes stable](docs/releases.md)
-- [Architecture](docs/ARCHITECTURE.md), [the plugin contract](docs/compat/CONTRACT.md), [changelog](CHANGELOG.md)
+- [Architecture](docs/ARCHITECTURE.md), [the plugin contract](docs/compat/CONTRACT.md),
+  [known differences from Decky Loader](docs/compat/known-differences.md), [changelog](CHANGELOG.md)
 - [Building and testing](docs/development.md), [how the project is run](GOVERNANCE.md)
 
 ## AI disclosure

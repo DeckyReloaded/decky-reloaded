@@ -8,7 +8,7 @@ use drl_plugin::{Plugin, emit, json};
 
 /// One line in `lifecycle.log` of the plugin's settings folder, as `compat_probe.lifecycle` writes it.
 fn lifecycle(event: &str) {
-    let dir = drl_plugin::settings_dir();
+    let dir = drl_plugin::settings_dir().unwrap_or_default();
     let _ = std::fs::create_dir_all(&dir);
     let file = std::fs::OpenOptions::new()
         .create(true)

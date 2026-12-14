@@ -7,11 +7,16 @@ use drl_plugin::{Map, Plugin, Value, emit, json};
 const SYS: &str = "/sys/class/net/value";
 
 fn note(name: &str) {
-    let _ = std::fs::write(drl_plugin::runtime_dir().join(name), format!("{name}\n"));
+    let _ = std::fs::write(
+        drl_plugin::runtime_dir().unwrap_or_default().join(name),
+        format!("{name}\n"),
+    );
 }
 
 fn save(key: &str, value: Value) -> Result<Value, String> {
-    let path = drl_plugin::settings_dir().join("settings.json");
+    let path = drl_plugin::settings_dir()
+        .unwrap_or_default()
+        .join("settings.json");
     let text = std::fs::read(&path).map_err(|e| e.to_string())?;
     let mut settings: Map<String, Value> =
         serde_json::from_slice(&text).map_err(|e| e.to_string())?;

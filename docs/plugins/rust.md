@@ -58,7 +58,7 @@ name = "backend"
 path = "src/main.rs"
 
 [dependencies]
-drl-plugin = "0.1"
+drl-plugin = "0.1.0-rc.1"
 ```
 
 `src/main.rs`:
@@ -82,8 +82,8 @@ fn main() {
 | a method the panel calls | `async def add(self, a, b)` | `.method("add", \|args\| async move { … })`; an `Err(text)` is the exception the panel gets |
 | start, migration, stop, uninstall | `_main`, `_migration`, `_unload`, `_uninstall` | `.on_main`, `.on_migration`, `.on_unload`, `.on_uninstall` |
 | an event for the panel | `await decky.emit("name", *args)` | `emit("name", vec![…])` |
-| the log | `decky.logger.info(…)` | `info!`, `warn!`, `error!`: the same file, named and rotated as Decky does |
-| folders | `decky.DECKY_PLUGIN_SETTINGS_DIR` … | `settings_dir()`, `runtime_dir()`, `log_dir()`, `plugin_dir()`, `user_home()`, `homebrew_dir()` |
+| the log | `decky.logger.info(…)` | `info!`, `warn!`, `error!` (or `log(Level::Info, text)`): the same file, named and rotated as Decky does |
+| folders | `decky.DECKY_PLUGIN_SETTINGS_DIR` … | `settings_dir()`, `runtime_dir()`, `log_dir()`, `plugin_dir()`, `user_home()`, `homebrew_dir()`: `Option<PathBuf>`, `None` outside a loader (the plugin's tests) |
 | settings | `SettingsManager` | `Settings::open("name")`: the same file and format, so settings carry over from a Python version; a write never leaves half a file |
 
 The uninstall step also runs when the plugin is updated or goes back to an earlier version, on both loaders: an update

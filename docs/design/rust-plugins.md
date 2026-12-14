@@ -129,8 +129,8 @@ One JSON object per line on the Unix socket the binary serves. The base is Decky
 
 ## The library
 
-The crate `drl-plugin`, from the measurement's prototype of the same name rewritten as a public API; on crates.io with the
-1.0 release (everything stays private until then). Licence MIT OR Apache-2.0, so any plugin may link it. It gives:
+The crate `drl-plugin`, from the measurement's prototype of the same name rewritten as a public API; published on crates.io
+with DeckyReloaded 1.0.0-rc.1. Licence MIT OR Apache-2.0, so any plugin may link it. It gives:
 
 - Decky's minimum: methods for the panel, `emit`, a logger writing the plugin's log like `decky.logger` (name, rotation,
   format), the folders (`settings`, `runtime`, `log`, `plugin`, homes), `main` / `unload` / `uninstall` / `migration`

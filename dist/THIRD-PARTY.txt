@@ -12234,7 +12234,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-@decky/ui 5.0.4-drl.1 (LGPL-2.1)
+@decky/ui 5.0.4-drl.2 (LGPL-2.1)
 ------------------------------------------------------------------------------
 GNU LESSER GENERAL PUBLIC LICENSE
                        Version 2.1, February 1999

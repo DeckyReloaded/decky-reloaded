@@ -12,8 +12,8 @@ importers:
         specifier: file:vendor/decky-ui-4.16.4-drl.1.tgz
         version: file:vendor/decky-ui-4.16.4-drl.1.tgz
       '@decky/ui-esm':
-        specifier: file:vendor/decky-ui-5.0.4-drl.1.tgz
-        version: '@decky/ui@file:vendor/decky-ui-5.0.4-drl.1.tgz'
+        specifier: file:vendor/decky-ui-5.0.4-drl.2.tgz
+        version: '@decky/ui@file:vendor/decky-ui-5.0.4-drl.2.tgz'
       compare-versions:
         specifier: ^6.1.1
         version: 6.1.1
@@ -216,9 +216,9 @@ packages:
     resolution: {integrity: sha512-yLceSvpIaRNdw8CMGeIAyB6Lr/4TEkKP4fsdgSSRVxyzogsFNmvialXO8h2q5ve6WSjIgN3zaZrvePcUPDnnGw==, tarball: file:vendor/decky-ui-4.16.4-drl.1.tgz}
     version: 4.16.4-drl.1
 
-  '@decky/ui@file:vendor/decky-ui-5.0.4-drl.1.tgz':
-    resolution: {integrity: sha512-ovMVVUlRqMEAwE4V+uLJl9KNxAoDeNchwdTpWZMkQZf/dmXqHo22jqczd2ccf1RkXroFcSvXyNqvCN9gRGH7hA==, tarball: file:vendor/decky-ui-5.0.4-drl.1.tgz}
-    version: 5.0.4-drl.1
+  '@decky/ui@file:vendor/decky-ui-5.0.4-drl.2.tgz':
+    resolution: {integrity: sha512-XehI7GGPf0k+dtJZLB2NcuRTY+iGkhh03+1w/uqaL3fUDruua6kStG33qOzLquCrmPD8QAuAwCFonRbSExNVxA==, tarball: file:vendor/decky-ui-5.0.4-drl.2.tgz}
+    version: 5.0.4-drl.2
 
   '@isaacs/cliui@8.0.2':
     resolution: {integrity: sha512-O8jcjabXaleOG9DQ0+ARXWZBTfnP4WNAqzuiJK7ll44AmxGKv/J2M4TPjxjY3znBCfvBXFzucm1twdyFybFqEA==}
@@ -1624,7 +1624,7 @@ snapshots:
 
   '@decky/ui@file:vendor/decky-ui-4.16.4-drl.1.tgz': {}
 
-  '@decky/ui@file:vendor/decky-ui-5.0.4-drl.1.tgz': {}
+  '@decky/ui@file:vendor/decky-ui-5.0.4-drl.2.tgz': {}
 
   '@isaacs/cliui@8.0.2':
     dependencies:

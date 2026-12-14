@@ -18,12 +18,14 @@ kept in `frontend/vendor/` and named in `frontend/package.json` as `file:vendor/
 | Package | Fork branch | Upstream base | Used for |
 |---|---|---|---|
 | `@decky/ui` `4.16.4-drl.1` | `v4` | tag `v4.16.4` | stable Steam |
-| `@decky/ui-esm` `5.0.4-drl.1` (package `@decky/ui`) | `main` | tag `v5.0.4` | beta Steam (ES modules) |
+| `@decky/ui-esm` `5.0.4-drl.2` (package `@decky/ui`) | `main` | tag `v5.0.4` | beta Steam (ES modules) |
 
 The fork changes only how the library survives a Steam update; exported names and types stay those of upstream:
 lookups that ran at import time and threw on a missing Steam module give `undefined` with a console warning, and on
 5.x the class tables fall back to the newest one when `CLSTAMP` is missing or older, and are repaired at runtime from
-Steam's live class modules (`src/utils/classData/runtime.ts`).
+Steam's live class modules (`src/utils/classData/runtime.ts`). A hash is replaced only when it is in neither a live
+class module nor the live style sheets, and only from a module that has most of the table's names; a hash that exists
+live is never overwritten.
 
 Rebuild after a change in the fork: raise the `-drl.N` suffix in the fork's `package.json`, then (`pnpm` 10, in
 `decky-frontend-lib/`):

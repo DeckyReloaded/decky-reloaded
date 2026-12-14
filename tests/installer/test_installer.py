@@ -874,9 +874,6 @@ exit 0''',
         self.assertFalse("plugin_loader" in source, "updater.rs names the Decky Loader service")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     # ---- docs/design/rescue.md: the version kept before, switching to it, and the shortcut to the rescue page ----
 
     def install(self, core, python="python-1", version="0.1.0"):
@@ -998,20 +995,38 @@ if __name__ == "__main__":
         self.assertEqual(self.run_script("uninstall", "--keep-files").returncode, 0)
         self.assertEqual(self.shortcuts(), [])
 
-    def rescue(self, uid, browser="firefox.desktop"):
-        """`rescue` as the shortcut runs it, with the loader's port owned by `uid` (in /proc/net/tcp's form)."""
+    def rescue(self, uid, browser="firefox.desktop", stub=False, flatpaks=(), native=""):
+        """`rescue` as the shortcut runs it, with the loader's port owned by `uid` (in /proc/net/tcp's form). The default
+        `browser` is a real one, or with `stub` SteamOS' "Install Firefox"; `flatpaks` are installed Flatpak apps, by
+        their id and whether they are browsers; `native` is a browser program on PATH."""
         bin_dir = self.tmp / "bin"
         bin_dir.mkdir(exist_ok=True)
+        apps = self.tmp / "share" / "applications"
+        apps.mkdir(parents=True, exist_ok=True)
         opened = self.tmp / "opened"
-        for name, text in [("xdg-settings", f"echo {browser}"), ("xdg-mime", f"echo {browser}"),
-                           ("xdg-open", f'echo "$@" > {opened}')]:
+        ids = "\\n".join(app for app, _ in flatpaks)
+        stubs = [("xdg-settings", f"echo {browser}"), ("xdg-mime", f"echo {browser}"),
+                 ("xdg-open", f'echo "$@" > {opened}'),
+                 ("flatpak", f'[ "$1" = list ] && printf "{ids}\\n" || echo "flatpak $@" > {opened}')]
+        if native:
+            stubs.append((native, f'echo "{native} $@" > {opened}'))
+        for name, text in stubs:
             (bin_dir / name).write_text(f"#!/bin/sh\n{text}\n")
             (bin_dir / name).chmod(0o755)
+        if browser:
+            run = "sh -c 'xdg-open appstream://org.mozilla.firefox' %U" if stub else "/usr/bin/firefox %u"
+            (apps / browser).write_text(f"[Desktop Entry]\nName=Firefox\nExec={run}\n"
+                                        "Categories=Network;WebBrowser;\n[Desktop Action new]\nExec=xdg-open x\n")
+        for app, is_browser in flatpaks:
+            kind = "Network;WebBrowser;" if is_browser else "AudioVideo;Audio;"
+            (apps / f"{app}.desktop").write_text(f"[Desktop Entry]\nExec=/usr/bin/flatpak run {app}\nCategories={kind}\n")
         tcp = self.tmp / "tcp"
         tcp.write_text("  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
                        f"   0: 0100007F:{self.port:04X} 00000000:0000 0A 00000000:00000000 00:00000000 00000000"
                        f"  {uid}        0 1 1 0 100 0 0 10 0\n")
-        env = {**self.env, "PATH": f"{bin_dir}:{os.environ['PATH']}", "DRL_PROC_NET_TCP": str(tcp)}
+        env = {**self.env, "PATH": f"{bin_dir}:{os.environ['PATH']}", "DRL_PROC_NET_TCP": str(tcp),
+               "HOME": str(self.tmp), "XDG_DATA_HOME": str(self.tmp / "share"),
+               "XDG_DATA_DIRS": str(self.tmp / "none"), "DRL_NATIVE_BROWSERS": native}
         r = subprocess.run(["bash", str(SCRIPT), "rescue"], env=env, capture_output=True, text=True, timeout=60,
                            stdin=subprocess.DEVNULL)
         for _ in range(50):  # setsid -f does not wait
@@ -1041,7 +1056,29 @@ if __name__ == "__main__":
                 (self.tmp / "opened").unlink(missing_ok=True)
         self.assertIn("No web browser is installed", r.stdout)
 
+    def test_rescue_skips_steamos_install_firefox(self):
+        self.serve_token()
+        self.install(b"one")
+        url = f"http://127.0.0.1:{self.port}/rescue"
+        # the default is a stub that opens Discover; Spotify is no browser
+        for flatpaks, native, expected in [
+            ((), "", None),
+            ((("com.spotify.Client", False), ("com.vivaldi.Vivaldi", True)), "", f"flatpak run com.vivaldi.Vivaldi {url}\n"),
+            ((("com.spotify.Client", False),), "chromium", f"chromium {url}\n"),
+        ]:
+            with self.subTest(flatpaks=flatpaks, native=native):
+                (self.tmp / "opened").unlink(missing_ok=True)
+                for app in (self.tmp / "share" / "applications").glob("*"):
+                    app.unlink()
+                r, opened = self.rescue(0, "org.mozilla.firefox.desktop", stub=True, flatpaks=flatpaks, native=native)
+                self.assertEqual(opened, expected, r.stdout)
+                self.assertEqual(expected is None, "No web browser is installed" in r.stdout, r.stdout)
+
     def test_the_menu_offers_the_kept_version(self):
         self.two_versions()
         r = self.run_script("menu")
         self.assertIn("5) Switch to version 1.0.0 (works offline)\n6) Cancel", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

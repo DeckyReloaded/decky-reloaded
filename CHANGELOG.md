@@ -40,7 +40,8 @@ attach it to an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues).
 - A rescue page for when the panel does not show in Steam: in Desktop Mode, the shortcut "DeckyReloaded – rescue" (on
   the desktop and in the application menu) opens a page in the browser that turns plugins and safe mode on and off,
   switches to the version of DeckyReloaded you had before, goes back to Decky Loader and saves a problem report. It
-  works offline; without a browser it shows the installer's menu instead.
+  works offline; it finds a Flatpak browser such as Vivaldi also when SteamOS' "Install Firefox" is the default, and
+  without a browser it shows the installer's menu instead.
 - The version of DeckyReloaded you had before stays on the device after an update, so going back to it needs no
   network: on the rescue page, in the installer's menu, or `decky-reloaded.sh rollback`.
 - Plugins with a backend in Rust (`decky_reloaded.backend` in `plugin.json`, a program for each processor): DeckyReloaded runs

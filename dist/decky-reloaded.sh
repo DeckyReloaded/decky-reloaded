@@ -44,6 +44,9 @@ BESIDE="$SYSROOT/home/.decky-reloaded"
 PLUGINS_DIR="$BESIDE/plugins"
 # The rescue page and its shortcut (docs/design/rescue.md).
 SHORTCUT=decky-reloaded-rescue.desktop
+# Browsers not from Flatpak, for the rescue page when the default one is none.
+NATIVE_BROWSERS="firefox chromium google-chrome-stable brave vivaldi-stable microsoft-edge-stable"
+[ -z "$SYSROOT" ] || NATIVE_BROWSERS="${DRL_NATIVE_BROWSERS-$NATIVE_BROWSERS}"  # tests only
 PROC_NET_TCP=/proc/net/tcp
 [ -z "$SYSROOT" ] || PROC_NET_TCP="${DRL_PROC_NET_TCP:-/proc/net/tcp}"  # tests only
 
@@ -861,11 +864,45 @@ loader_answers() {
     curl -fs --max-time 3 -o /dev/null "http://127.0.0.1:$PORT/rescue"
 }
 
-# What the shortcut runs, as the user: the rescue page in the default browser, else the menu in this terminal.
+# The file of the application entry $1 (e.g. firefox.desktop), where xdg-open looks for it.
+desktop_file() {
+    local dir dirs
+    IFS=: read -ra dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:$HOME/.local/share/flatpak/exports/share:$SYSROOT/var/lib/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+    for dir in "${dirs[@]}"; do
+        [ ! -f "$dir/applications/$1" ] || { echo "$dir/applications/$1"; return 0; }
+    done
+    return 1
+}
+
+# How to open a page in a browser: `xdg-open`, `flatpak run <id>` or a program; nothing (and 1) with no browser. The
+# default entry counts only when it starts something itself: SteamOS sets steamdeck-kde-presets' "Install Firefox" as the
+# default, whose command hands the link on with xdg-open to appstream://, which opens Discover. Its name is translated
+# and its package is one of many that could do this; handing on to xdg-open or appstream is what no browser does.
+find_browser() {
+    local name file run id
+    name="$(xdg-settings get default-web-browser 2>/dev/null || true)"
+    [ -n "$name" ] || name="$(xdg-mime query default x-scheme-handler/http 2>/dev/null || true)"
+    if [ -n "$name" ] && file="$(desktop_file "$name")"; then
+        run="$(sed -n '/^\[Desktop Entry\]/,/^\[Desktop Action/s/^Exec=//p' "$file" | head -1)"
+        case "$run" in
+            ""|*xdg-open*|*appstream:*) ;;
+            *) echo xdg-open; return 0 ;;
+        esac
+    fi
+    while IFS= read -r id; do
+        file="$(desktop_file "$id.desktop")" && grep -qE '^Categories=(.*;)?WebBrowser(;|$)' "$file" \
+            && { echo "flatpak run $id"; return 0; }
+    done < <(flatpak list --app --columns=application 2>/dev/null || true)
+    for name in $NATIVE_BROWSERS; do
+        ! command -v "$name" >/dev/null || { echo "$name"; return 0; }
+    done
+    return 1
+}
+
+# What the shortcut runs, as the user: the rescue page in a browser, else the menu in this terminal.
 cmd_rescue() {
-    local url="http://127.0.0.1:$PORT/rescue" browser
-    browser="$(xdg-settings get default-web-browser 2>/dev/null || true)"
-    [ -n "$browser" ] || browser="$(xdg-mime query default x-scheme-handler/http 2>/dev/null || true)"
+    local url="http://127.0.0.1:$PORT/rescue" browser=""
+    browser="$(find_browser)" || true
     if [ -z "$browser" ]; then
         say "No web browser is installed. Install Firefox or Chrome from Discover to use the rescue page ($url)."
     elif ! loader_answers; then
@@ -873,7 +910,8 @@ cmd_rescue() {
     else
         say "Opening the rescue page: $url"
         # its own session: the browser stays when this terminal closes
-        setsid -f xdg-open "$url" >/dev/null 2>&1 </dev/null && return 0
+        # shellcheck disable=SC2086  # a command and its arguments, none with spaces
+        setsid -f $browser "$url" >/dev/null 2>&1 </dev/null && return 0
         say "Could not open the browser."
     fi
     say "The menu instead:"

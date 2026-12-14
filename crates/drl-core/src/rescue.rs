@@ -671,9 +671,12 @@ async fn report(routes: &Routes) -> Option<String> {
     let identity = routes.identity();
     let version = identity.map(|i| i.version).unwrap_or_default();
     let time = now().await;
+    let safe_mode = match manager.safe_mode.value() {
+        Value::Null => "off".to_string(),
+        on => format!("on, {on}"),
+    };
     let text = format!(
-        "DeckyReloaded problem report from the rescue page, {time}\nVersion: {version}\nSafe mode: {}\n\nSteam's window: {}",
-        manager.safe_mode.value(),
+        "DeckyReloaded problem report from the rescue page, {time}\nVersion: {version}\nSafe mode: {safe_mode}\n\nSteam's window: {}",
         routes.steam().health(),
     );
     let plugins: Vec<Value> = (manager.listed().into_iter())

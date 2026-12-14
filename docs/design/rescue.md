@@ -248,15 +248,22 @@ Terminal=true
 
 **`decky-reloaded.sh rescue`** needs no root:
 
-1. If no browser is set for `http` (`xdg-settings get default-web-browser`, else `xdg-mime query default
-   x-scheme-handler/http`), it says to install Firefox or Chrome from Discover, and goes on with the menu. SteamOS
-   ships no browser, and `xdg-open` with none may open a dialog or do nothing instead of failing.
+1. It looks for a browser. The default one for `http` (`xdg-settings get default-web-browser`, else `xdg-mime query
+   default x-scheme-handler/http`) counts only when its `.desktop` file is found where `xdg-open` looks, and the
+   `Exec` of its `[Desktop Entry]` neither calls `xdg-open` nor names `appstream:`. SteamOS sets
+   `org.mozilla.firefox.desktop` from `steamdeck-kde-presets` as the default: it is "Install Firefox" and only opens
+   Discover. Its name is translated and the package is one of many that could ship such an entry; handing the link on
+   to `xdg-open` or to the software center is what no browser does. Else the first installed Flatpak
+   (`flatpak list --app`) whose exported `.desktop` file is in the category `WebBrowser`, run as
+   `flatpak run <id> <url>`; else `firefox`, `chromium`, `google-chrome-stable`, `brave`, `vivaldi-stable` or
+   `microsoft-edge-stable` on `PATH`. With none it says to install Firefox or Chrome from Discover, and goes on with
+   the menu: `xdg-open` with no browser may open a dialog or do nothing instead of failing.
 2. It opens the page only when the loader itself answers: `systemctl is-active decky-reloaded`, a listening socket on
    `127.0.0.1:<port>` owned by uid 0 in `/proc/net/tcp`, and `curl` gets `/rescue`. While the core is down, another
    user's program could take port 1337 and show a page of its own.
-3. Then `setsid -f xdg-open http://127.0.0.1:1337/rescue`: the browser runs in a session of its own and stays when the
-   terminal closes. `xdg-open` picks the default browser, also a Flatpak one through the portal. A Flatpak browser
-   shares the network and runs as the user, so the peer check lets it in.
+3. Then `setsid -f` with the browser found and `http://127.0.0.1:1337/rescue`: the browser runs in a session of its
+   own and stays when the terminal closes. A Flatpak browser shares the network and runs as the user, so the peer
+   check lets it in.
 4. Otherwise it says why and runs the menu, which asks for sudo as it does today and offers update, back to Decky
    Loader, report and "Switch to version X". Rollback and going back to Decky Loader work offline from there too. The
    terminal then waits for Enter before it closes.
@@ -268,7 +275,7 @@ Terminal=true
   `Access-Control-*`; a `POST` without `Origin`, with `null`, another origin or port, `Sec-Fetch-Site: cross-site` or
   another content type is refused; a body over 4 KiB is refused; no systemd refuses switching.
 - **Rust, `tests/plugins.rs`** (`the_rescue_page_turns_plugins_off_and_on`): off, on, all off, all on, safe mode on
-  (`{"reason": "user"}`) and off, the report, a plugin named `<b>` escaped, Polish from `Accept-Language` with English
+  (`{"reason": "user"}`) and off, the report (`Safe mode: off`), a plugin named `<b>` escaped, Polish from `Accept-Language` with English
   for a missing key, and a path in `Accept-Language` ignored.
 - **Rust, `tests/updates.rs`**: a version that can switch back is kept as `previous` and `on_trial` is false; a failed
   download leaves it; the next update replaces it; a version without the script is not kept; a failed version is never
@@ -282,7 +289,8 @@ Terminal=true
   a kept version, while the lock is held or while `decky-reloaded-update` is active changes nothing (also `install` and
   `uninstall`); `rollback` leaves a unit with `KEEP_SYSTEMD_SERVICE=1`; `install` writes the shortcuts (the desktop
   one only with a Desktop folder), mode 0755, and `uninstall` removes them; `rescue` opens the page only when root
-  owns the port and the service runs, and with a browser, else the menu; the menu offers the kept version.
+  owns the port and the service runs, and with a browser, else the menu; with SteamOS' "Install Firefox" as the
+  default it takes an installed Flatpak browser (not another Flatpak app), else one on `PATH`, else the menu; the menu offers the kept version.
 - **Frontend**: the locales test covers the new keys.
 - **Contract**: `compat.sh` stays `IDENTICAL`. `/rescue` is a path of DRL only; the sandbox headers on `assets` and
   `data` are not among the headers the contract compares.

@@ -1798,8 +1798,12 @@ async fn the_rescue_page_turns_plugins_off_and_on() {
         "{page}"
     );
     let names = std::fs::read_dir(core.dir.join("logs")).unwrap().flatten();
-    let reports = names.filter(|e| e.file_name().to_string_lossy().starts_with("report-"));
-    assert_eq!(reports.count(), 1);
+    let reports: Vec<_> = names
+        .filter(|e| e.file_name().to_string_lossy().starts_with("report-"))
+        .collect();
+    assert_eq!(reports.len(), 1);
+    let saved = std::fs::read_to_string(reports[0].path()).unwrap();
+    assert!(saved.contains("\nSafe mode: off\n"), "{saved}");
 
     // in the browser's language, English where a text is missing; never a path from the request
     let locales = core.dir.join("panel/locales");

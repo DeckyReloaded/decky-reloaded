@@ -4,7 +4,9 @@
 //! - the file is created empty when missing and read on open;
 //! - an unreadable file gives empty settings; other than in Decky, the next write keeps it as `<name>.json.broken`;
 //! - every `set` rewrites the whole file like Python's `json.dump(indent=4, ensure_ascii=False)`, byte for byte,
-//!   keeping key order.
+//!   keeping key order;
+//! - a write keeps the file's owner and mode, as Decky's write in place does: the core runs as root, the file is the
+//!   user's.
 
 use std::fs;
 use std::io::{self, Write};
@@ -103,6 +105,15 @@ impl Settings {
         let tmp = self.path.with_extension("json.tmp");
         let _ = fs::remove_file(&tmp); // the folder is the user's, who could have put a link there
         let mut file = fs::File::create_new(&tmp)?;
+        // Decky writes in place: the file keeps its owner (the user's, mostly) and mode, also when root writes it
+        if let Ok(meta) = fs::metadata(&self.path) {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt;
+                let _ = std::os::unix::fs::fchown(&file, Some(meta.uid()), Some(meta.gid())); // only root can give it away
+            }
+            file.set_permissions(meta.permissions())?;
+        }
         file.write_all(&to_python_json(&Value::Object(self.values.clone())))?;
         file.sync_all()?;
         fs::rename(&tmp, &self.path)
@@ -209,6 +220,20 @@ fn python_float_repr(v: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_write_keeps_the_files_mode() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("drl-settings-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let mut settings = Settings::open(&dir, "loader").unwrap();
+        fs::set_permissions(settings.path(), fs::Permissions::from_mode(0o600)).unwrap();
+        settings.set("a", Value::from(1)).unwrap();
+        let mode = fs::metadata(settings.path()).unwrap().permissions().mode();
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(mode & 0o777, 0o600);
+    }
 
     #[test]
     fn float_repr_matches_python() {

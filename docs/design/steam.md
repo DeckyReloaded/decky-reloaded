@@ -39,6 +39,10 @@ Status: done (`files.rs`, `steam.rs`, `ws.rs`).
   for (`execute_in_tab` with `run_async`). Then `execute_in_tab` answers `success: false` with the reason and the others
   fail with `SteamError`, as for a missing tab. The contract test has no case where Steam does not answer, so nothing
   recorded changes.
+- Steam's window may send `Access-Control-Request-Private-Network: true` in a preflight (Chromium's Private Network
+  Access, for a page that reaches this device). The core answers `Access-Control-Allow-Private-Network: true` only where
+  it already allows the preflight: Steam's origin and the paths of Decky's. Decky never sends it; the contract test does
+  not ask for it. The `Host` check against DNS rebinding is unchanged.
 
 ### What the core looks for
 

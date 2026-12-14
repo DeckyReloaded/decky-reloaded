@@ -195,5 +195,47 @@ fn preflight(path: &str, headers: &HeaderMap, origin: Option<&HeaderValue>) -> R
     if let Some(names) = headers.get(header::ACCESS_CONTROL_REQUEST_HEADERS) {
         out.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, names.clone());
     }
+    // Chromium's Private Network Access asks before a page reaches this device; Decky never says yes
+    let private = headers.get("access-control-request-private-network");
+    if private.is_some_and(|asked| asked == "true") {
+        let yes = HeaderValue::from_static("true");
+        out.insert("access-control-allow-private-network", yes);
+    }
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn private_network_access_only_for_steam() {
+        let ask = |origin: &'static str, private: bool| {
+            let mut headers = HeaderMap::new();
+            headers.insert(header::ORIGIN, HeaderValue::from_static(origin));
+            headers.insert(
+                header::ACCESS_CONTROL_REQUEST_METHOD,
+                HeaderValue::from_static("GET"),
+            );
+            if private {
+                let yes = HeaderValue::from_static("true");
+                headers.insert("access-control-request-private-network", yes);
+            }
+            preflight("/frontend/index.js", &headers, headers.get(header::ORIGIN))
+        };
+        let allowed = |response: &Response<Body>| {
+            response
+                .headers()
+                .get("access-control-allow-private-network")
+                .cloned()
+        };
+        let steam = ask("https://steamloopback.host", true);
+        assert_eq!(steam.status(), StatusCode::OK);
+        assert_eq!(allowed(&steam).unwrap(), "true");
+        // as before for everything else
+        assert_eq!(allowed(&ask("https://steamloopback.host", false)), None);
+        let other = ask("https://example.com", true);
+        assert_eq!(other.status(), StatusCode::FORBIDDEN);
+        assert_eq!(allowed(&other), None);
+    }
 }

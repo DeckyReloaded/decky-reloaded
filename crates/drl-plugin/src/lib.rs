@@ -28,7 +28,8 @@
 //!   the shim's connection closes; a step it started still ends then, within 10 s.
 //!
 //! One backend of a plugin runs at a time: a new one waits for the lock of the one before (`/run/drl-plugin/<name>.lock`
-//! as root, else in the runtime folder) before its migration step. With `DRL_PLUGIN_LOG` (the shim) it logs to that file.
+//! as root, else in the runtime folder) before its migration step; a stop, or its parent (the shim) ending, meanwhile ends
+//! it before any step. With `DRL_PLUGIN_LOG` (the shim) it logs to that file.
 
 #![warn(missing_docs)]
 #![cfg_attr(not(unix), allow(dead_code))] // nothing serves the socket there
@@ -262,8 +263,25 @@ async fn serve(plugin: Plugin) -> i32 {
         error!("cannot wait for the loader's signals");
         return 1;
     };
-    // calls wait in the socket's queue meanwhile
-    let instance = single_instance().await;
+    // calls wait in the socket's queue meanwhile; a stop meanwhile ends it before any step ran
+    let parent = std::os::unix::process::parent_id();
+    let orphaned = async {
+        // under Decky Loader the shim is the parent: a shim that is gone never reads this backend's answers
+        while std::os::unix::process::parent_id() == parent {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+    };
+    let waited = tokio::select! {
+        instance = single_instance() => Some(instance),
+        _ = term.recv() => None,
+        _ = int.recv() => None,
+        () = orphaned => None,
+    };
+    let Some(instance) = waited else {
+        info!("stopped while waiting for the earlier backend");
+        remove_socket(Path::new(&path));
+        return 0;
+    };
     once(&plugin.migration).await;
     let main = plugin.main.clone();
     tokio::task::spawn_local(async move { once(&main).await });

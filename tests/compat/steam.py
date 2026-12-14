@@ -24,7 +24,13 @@ class FakeSteam:
         }
         self.has_panel = True  # as after a restart of the loader: the old panel is still there
         self.asked: list[list[Any]] = []
-        self.main: web.WebSocketResponse | None = None  # the loader's lasting connection: it enabled the page's events
+        # the loader's lasting connections, which enabled the page's events; Decky as released may have a second copy of
+        # itself connect and go again while the first stays
+        self.pages: list[web.WebSocketResponse] = []
+
+    @property
+    def main(self) -> web.WebSocketResponse | None:
+        return self.pages[-1] if self.pages else None
 
     async def start(self) -> None:
         app = web.Application()
@@ -45,8 +51,8 @@ class FakeSteam:
         async for msg in ws:
             command = json.loads(msg.data)
             method, params = command["method"], command.get("params") or {}
-            if method == "Page.enable":
-                self.main = ws
+            if method == "Page.enable" and ws not in self.pages:
+                self.pages.append(ws)
             result = self.answer(id, method, params)
             # DeckyReloaded looks for a window that hangs, and lets go of the objects of a module scope (CONTRACT.md §5.3)
             if params.get("expression") != "'still there?'" and method != "Runtime.releaseObjectGroup":
@@ -55,9 +61,10 @@ class FakeSteam:
                 del self.tabs[id]
                 break
             await ws.send_json({"id": command["id"], "result": result})
-        if ws is self.main:
-            self.main = None
-            self.has_panel = False  # Steam's window has started again
+        if ws in self.pages:
+            self.pages.remove(ws)
+            if not self.pages:
+                self.has_panel = False  # Steam's window has started again
         return ws
 
     def answer(self, id: str, method: str, params: dict[str, Any]) -> dict[str, Any]:

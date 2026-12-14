@@ -5,11 +5,14 @@ Without it the tests are skipped, unless DRL_REQUIRE_RUST_BACKEND is set (CI and
 """
 
 import asyncio
+import fcntl
 import importlib.util
 import json
 import os
 import platform
 import shutil
+import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -191,6 +194,25 @@ class Shim(unittest.TestCase):
         asyncio.run(run())
         self.assertIn("failed on purpose", self.log.read_text())
         self.assertFalse((self.tmp / "logs").exists(), "no second log file")
+
+
+    def test_a_backend_waiting_for_the_lock_ends_when_stopped_or_left_alone(self):
+        """A stop, or a shim that is gone (Decky as released sometimes starts twice), ends a backend still waiting for
+        the earlier one, before any step."""
+        self.lock.parent.mkdir(mode=0o700, exist_ok=True)
+        program = self.plugin / "bin" / f"backend-{platform.machine()}"
+        program.chmod(0o755)
+        env = {**os.environ, "DRL_PLUGIN_SOCKET": str(self.tmp / "waiting.sock")}
+        with open(self.lock, "a") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            stopped = subprocess.Popen([program], env=env)
+            time.sleep(0.5)
+            stopped.send_signal(signal.SIGTERM)
+            self.assertEqual(stopped.wait(5), 0, "a stop ends it")
+            subprocess.run(["sh", "-c", '"$0" & sleep 0.5', program], env=env, check=True)  # the parent goes
+            self.assertTrue(asyncio.run(self.wait_backends_gone(5)), "a backend nobody reads ends")
+        self.assertEqual(self.steps(), [], "neither ran a step")
+        self.assertFalse((self.tmp / "waiting.sock").exists())
 
 
 if __name__ == "__main__":

@@ -96,11 +96,11 @@ new one (an update, a reload) waits until the one before it has ended, so its st
 without running any step. Read files from the
 plugin's own folder at the start, not in `.on_unload` or `.on_uninstall`: an update may already have removed them.
 
-Only on DeckyReloaded (on Decky Loader they never happen, so plan for that):
+`drl_plugin::restart()` ends the backend so it is started again at once, not counted as a crash, on both loaders (on
+Decky Loader the shim starts it again). A second restart within 10 s counts as a crash.
 
-- `drl_plugin::available()`, `version()`, `features()`: whether it runs on DeckyReloaded, and what that one offers.
-- `drl_plugin::restart()`: ends the backend so it is started again at once, not counted as a crash. The shim does the
-  same on Decky Loader. A second restart within 10 s counts as a crash.
+`drl_plugin::available()`, `version()` and `features()` say whether the plugin runs on DeckyReloaded and what that one
+offers; on Decky Loader they give `false`, `None` and an empty list. A plugin works the same on both loaders.
 
 Everything runs on one thread, so a method may hold `Rc` and `RefCell` (see `examples/rust-plugin`). A method that
 panics answers its call with an error; the others go on.

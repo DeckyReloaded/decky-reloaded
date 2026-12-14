@@ -119,6 +119,12 @@ copy_homebrew() {  # copy
         rm "$1/$dir"
         cp -aH --reflink=auto "$HOMEBREW/$dir" "$1/$dir" || return 1
     done
+    # Decky Loader's update channel is about its own releases: DeckyReloaded takes one from the version it installs
+    local settings="$1/settings/loader.json"
+    if [ -f "$settings" ] && [ ! -L "$settings" ] && command -v jq >/dev/null; then
+        jq 'del(.branch)' "$settings" >"$settings.drl" && cat "$settings.drl" >"$settings"
+        rm -f "$settings.drl"
+    fi
     as_user touch "$1/${MARKER##*/}"
 }
 
@@ -281,10 +287,19 @@ prepare_new() {
     mv "$PYTHONS/$python.new" "$PYTHONS/$python"
 }
 
+# The highest release in GitHub's list on stdin, not the last published: a stable one, or of any kind when $1 is true.
+newest_release() {
+    jq -c --argjson pre "$1" \
+        '[.[] | select(.draft | not) | select($pre or ((.prerelease | not) and (.tag_name | test("-(pre|rc)") | not)))
+          | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-(pre|rc\\.?)[0-9]+)?$"))]
+          | max_by(.tag_name | ltrimstr("v") | capture("^(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)(-(pre|rc\\.?)(?<p>[0-9]+))?")
+                   | [.a, .b, .c, (.p // "1e18")] | map(tonumber)) // empty'
+}
+
 # Sets RELEASE (JSON) and TAG to release $2 (`--version`), or else to the highest stable version (or highest of any
-# kind with --beta), not the last published.
+# kind with --beta). Before the first stable release the highest beta, said plainly.
 find_release() {
-    local prerelease="$1" wanted="${2:-}" json
+    local prerelease="$1" wanted="${2:-}" json only_beta=false
     command -v jq >/dev/null || die "jq is required."
     # the token goes to curl on stdin, not among its arguments, which every process can read
     json="$(printf '%s\n' "${GITHUB_TOKEN:+Authorization: Bearer $GITHUB_TOKEN}" \
@@ -294,14 +309,16 @@ find_release() {
         RELEASE="$(jq -c --arg t "v${wanted#v}" '[.[] | select(.draft | not) | select(.tag_name == $t)][0] // empty' <<<"$json")"
         [ -n "$RELEASE" ] || die "release v${wanted#v} not found in $REPO."
     else
-        RELEASE="$(jq -c --argjson pre "$prerelease" \
-            '[.[] | select(.draft | not) | select($pre or ((.prerelease | not) and (.tag_name | test("-(pre|rc)") | not)))
-              | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-(pre|rc\\.?)[0-9]+)?$"))]
-              | max_by(.tag_name | ltrimstr("v") | capture("^(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)(-(pre|rc\\.?)(?<p>[0-9]+))?")
-                       | [.a, .b, .c, (.p // "1e18")] | map(tonumber)) // empty' <<<"$json")"
-        [ -n "$RELEASE" ] || die "no release found in $REPO.$([ "$prerelease" = true ] || echo " There may be only betas yet: use the beta option (install --beta).")"
+        RELEASE="$(newest_release "$prerelease" <<<"$json")"
+        if [ -z "$RELEASE" ] && [ "$prerelease" = false ]; then
+            RELEASE="$(newest_release true <<<"$json")"
+            only_beta=true
+        fi
+        [ -n "$RELEASE" ] || die "no release found in $REPO."
     fi
     TAG="$(jq -r .tag_name <<<"$RELEASE")"
+    [ "$only_beta" = false ] \
+        || say "There is no stable release yet. $TAG is a beta: a test version, which may have problems."
     check_signature
 }
 

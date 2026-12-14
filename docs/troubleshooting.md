@@ -4,7 +4,7 @@ Most commands here run in Desktop Mode, in a terminal (Konsole on SteamOS), in t
 `decky-reloaded.sh`. If you no longer have it:
 
 ```sh
-curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/latest/download/decky-reloaded.sh
+curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/download/v1.0.0-rc.1/decky-reloaded.sh
 ```
 
 ## First: a problem report

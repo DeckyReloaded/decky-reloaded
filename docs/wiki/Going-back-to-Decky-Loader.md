@@ -3,7 +3,7 @@
 In Desktop Mode, in a terminal:
 
 ```sh
-curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/latest/download/decky-reloaded.sh && bash decky-reloaded.sh uninstall
+curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/download/v1.0.0-rc.1/decky-reloaded.sh && bash decky-reloaded.sh uninstall
 ```
 
 - Decky Loader comes back exactly as it was before you installed DeckyReloaded: its plugins, settings and version.

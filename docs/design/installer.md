@@ -182,7 +182,10 @@ Besides `install`, `uninstall` and `status`, `dist/decky-reloaded.sh` has (tests
   which is what lets it offer the temporary password, and it needs its own file for that.
 - The stable channel takes no release whose tag is a candidate (`-rc.N`, `-preN`), even one not marked as a prerelease;
   the Release workflow refuses both mix-ups. Without `--version`, when the newest of the channel is older than the
-  installed version (a beta, then stable), it says it goes back and asks first.
+  installed version (a beta, then stable), it says it goes back and asks first. While there is no stable release at all,
+  `install` takes the newest beta and says that it is a test version.
+- The first copy of Decky Loader's `~/homebrew` leaves out `branch` from `settings/loader.json`: Decky's channel is about
+  Decky's releases, so the core picks the channel from the version it runs (a beta: Beta), as it does without Decky.
 - `~/homebrew` as a mount point is refused before anything stops: it cannot be moved aside for Decky Loader. Ctrl+C or a
   closed window while `~/homebrew` is copied brings Decky Loader back as it was.
 - A `GITHUB_TOKEN` goes to `curl` on stdin, not among its arguments.

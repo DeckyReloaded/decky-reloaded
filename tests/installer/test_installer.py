@@ -287,6 +287,30 @@ esac
                 self.assertIn(f"Downloading DeckyReloaded {tag}\n", r.stdout + r.stderr)
 
     @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_before_the_first_stable_release_the_newest_beta(self):
+        self.serve_token()
+        good = {"decky-reloaded-x86_64.tar.gz": program(b"core", version="1.0.0-rc.2"),
+                "python-1-x86_64.tar.gz": self.python.read_bytes()}
+        self.fake_github(good, tags=("v1.0.0-rc.2", "v1.0.0-rc.1"))
+        r = self.run_script("install")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("There is no stable release yet. v1.0.0-rc.2 is a beta", r.stdout)
+        self.assertIn("Downloading DeckyReloaded v1.0.0-rc.2\n", r.stdout)
+        self.fake_github(good, tags=())
+        r = self.run_script("install")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no release found", r.stderr)
+
+    @unittest.skipUnless(shutil.which("jq"), "the channel is left out with jq, as on SteamOS")
+    def test_deckys_update_channel_stays_with_decky(self):
+        self.install_decky()
+        self.serve_token()
+        (self.hb / "settings/loader.json").write_text(json.dumps({"branch": 0, "disabled_plugins": ["Off"]}))
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        self.assertEqual(json.loads((self.hb / "settings/loader.json").read_text()), {"disabled_plugins": ["Off"]})
+        self.assertEqual(json.loads((self.park("decky") / "settings/loader.json").read_text())["branch"], 0)
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
     def test_a_chosen_version_also_an_older_one(self):
         self.serve_token()
         for wanted, tag in [("1.0.0-rc.2", "v1.0.0-rc.2"), ("v1.0.0", "v1.0.0")]:

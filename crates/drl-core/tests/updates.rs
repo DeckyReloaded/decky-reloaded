@@ -609,6 +609,20 @@ async fn the_highest_version_wins_not_the_last_published() {
 }
 
 #[tokio::test]
+async fn before_the_first_stable_release_stable_offers_nothing_and_beta_the_newest() {
+    let mut me = Loader::start("only-betas").await;
+    me.release(&["v1.0.0-rc.2", "v1.0.0-rc.1"], "x", "python-1");
+    for (branch, newest) in [(0, Value::Null), (1, json!("v1.0.0-rc.2"))] {
+        std::fs::create_dir_all(me.dir.join("settings")).unwrap();
+        let settings = json!({"branch": branch}).to_string();
+        std::fs::write(me.dir.join("settings/loader.json"), settings).unwrap();
+        let (_, answer) = me.call("updater/check_for_updates", json!([])).await;
+        assert_eq!(answer["result"]["remote"]["tag_name"], newest, "{answer}");
+        assert_eq!(answer["result"]["older"], false, "{answer}");
+    }
+}
+
+#[tokio::test]
 async fn installs_the_build_of_a_pull_request() {
     let mut me = Loader::start("testing").await;
     let pulls = json!([{"number": 7, "title": "Fix", "html_url": "u", "head": {"sha": COMMIT}}]);

@@ -66,12 +66,13 @@ More about other systems: [the installer on other systems](docs/design/other-sys
 In Desktop Mode, open a terminal (Konsole on SteamOS) and run:
 
 ```sh
-curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/latest/download/decky-reloaded.sh && bash decky-reloaded.sh install
+curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/download/v1.0.0-rc.1/decky-reloaded.sh && bash decky-reloaded.sh install
 ```
 
-Go back to Game Mode: DeckyReloaded is in the Quick Access menu. If you have no admin password yet, the installer offers a
-temporary one and removes it when it is done. On KDE Plasma you can instead open `decky-reloaded-installer.desktop` from
-the latest release.
+Until 1.0.0 every release is a beta, a test version: the installer takes the newest one and says so. Go back to Game
+Mode: DeckyReloaded is in the Quick Access menu. If you have no admin password yet, the installer offers a temporary one
+and removes it when it is done. On KDE Plasma you can instead open `decky-reloaded-installer.desktop` from the
+[newest release](https://github.com/DeckyReloaded/decky-reloaded/releases).
 
 **Coming from Decky Loader:** your plugins and settings come along, and Decky Loader's folder is kept untouched as
 `~/homebrew-decky`.

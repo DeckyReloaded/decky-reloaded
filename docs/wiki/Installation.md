@@ -6,15 +6,17 @@
 2. Run:
 
    ```sh
-   curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/latest/download/decky-reloaded.sh && bash decky-reloaded.sh install
+   curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/download/v1.0.0-rc.1/decky-reloaded.sh && bash decky-reloaded.sh install
    ```
 
 3. Go back to Game Mode. DeckyReloaded is in the Quick Access menu (the plug icon).
 
+Until 1.0.0 every release is a beta, a test version: the installer takes the newest one and says so.
+
 If you have no admin (sudo) password yet, the installer offers to set a temporary one and removes it when it is done.
 
 On KDE Plasma you can instead download `decky-reloaded-installer.desktop` from the
-[latest release](https://github.com/DeckyReloaded/decky-reloaded/releases/latest) and open it. GNOME's Files does not run
+[newest release](https://github.com/DeckyReloaded/decky-reloaded/releases) and open it. GNOME's Files does not run
 downloaded launchers: use the command above there.
 
 ## Coming from Decky Loader

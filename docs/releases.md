@@ -24,3 +24,11 @@ A version is released as stable only when all of these hold:
 `MAJOR.MINOR.PATCH`; a beta is `MAJOR.MINOR.PATCH-rc.N`, and the stable release is the last beta with the `-rc.N`
 removed, from the same code. The stable channel never takes an `-rc` release. Every release is signed
 ([installer](design/installer.md#signed-releases)). 1.x keeps everything Decky Loader plugins use.
+
+## Until the first stable release
+
+README.md, docs/wiki/Installation.md, docs/wiki/Going-back-to-Decky-Loader.md and docs/troubleshooting.md link the
+installer of `v1.0.0-rc.1`: `releases/latest` finds only stable releases. That installer runs the installer of the
+newest release in place of itself ([installer](design/installer.md#the-installer-script)), so the link stays good. For
+1.0.0, switch those links to `releases/latest/download/decky-reloaded.sh`; the Release workflow refuses a stable
+release while README.md still links a beta's installer.

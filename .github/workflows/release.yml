@@ -94,6 +94,14 @@ jobs:
         if: github.event.inputs.release != 'none'
         run: |
           cp dist/decky-reloaded.sh dist/decky-reloaded-installer.desktop files/
+          # the installer knows its release, so an older one takes a newer release's in its place
+          tag="${{ needs.create_tag.outputs.tag_name }}"
+          sed -i "s/^INSTALLER_RELEASE=\"\"$/INSTALLER_RELEASE=\"$tag\"/" files/decky-reloaded.sh
+          grep -qx "INSTALLER_RELEASE=\"$tag\"" files/decky-reloaded.sh || { echo "::error::the installer has no INSTALLER_RELEASE line"; exit 1; }
+          # the README points at a beta's installer only until the first stable release (docs/releases.md)
+          if [ "${{ github.event.inputs.release }}" != prerelease ] && grep -q 'releases/download/v[^/]*/decky-reloaded.sh' README.md; then
+            echo "::error::README.md and docs/ still point at a beta's installer: switch them to releases/latest first"; exit 1
+          fi
           # a beta's launcher takes the installer of its own release: "latest" is only ever a stable one
           if [ "${{ github.event.inputs.release }}" = prerelease ]; then
             sed -i "s#/releases/latest/download/#/releases/download/${{ needs.create_tag.outputs.tag_name }}/#" files/decky-reloaded-installer.desktop

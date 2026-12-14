@@ -18,6 +18,9 @@
 set -euo pipefail
 
 REPO="${DRL_REPO:-DeckyReloaded/decky-reloaded}"
+# The release this copy comes from, set by the Release workflow; empty in a copy from the repository, which never
+# replaces itself with a release's (update_myself).
+INSTALLER_RELEASE=""
 SYSROOT="${DRL_SYSROOT:-}"  # tests only: prefix for system paths, skips ownership and SELinux changes
 SYSTEMCTL="${DRL_SYSTEMCTL:-systemctl}"
 PORT="${DRL_PORT:-1337}"
@@ -296,50 +299,116 @@ newest_release() {
                    | [.a, .b, .c, (.p // "1e18")] | map(tonumber)) // empty'
 }
 
+# Sets RELEASES to GitHub's list of releases, once; on failure says why in FAILED, in plain words.
+get_releases() {
+    [ -z "${RELEASES:-}" ] || return 0
+    local headers answer status left reset
+    headers="$(mktemp)"
+    # the token goes to curl on stdin, not among its arguments, which every process can read
+    if ! answer="$(printf '%s\n' "${GITHUB_TOKEN:+Authorization: Bearer $GITHUB_TOKEN}" \
+        | curl -sSL --max-time 30 -H @- -D "$headers" -w '\n%{http_code}' \
+            "https://api.github.com/repos/$REPO/releases?per_page=100" 2>/dev/null)"; then
+        rm -f "$headers"
+        FAILED="could not reach GitHub: there is no network connection, or GitHub does not answer."
+        return 1
+    fi
+    status="$(tail -n 1 <<<"$answer")"
+    left="$(tr -d '\r' <"$headers" | sed -n 's/^x-ratelimit-remaining: *//Ip' | tail -1)"
+    reset="$(tr -d '\r' <"$headers" | sed -n 's/^x-ratelimit-reset: *//Ip' | tail -1)"
+    rm -f "$headers"
+    if [ "$status" = 200 ]; then
+        RELEASES="$(sed '$d' <<<"$answer")"
+        return 0
+    elif [ "$status" = 429 ] || { [ "$status" = 403 ] && [ "$left" = 0 ]; }; then
+        reset="$( [[ "$reset" =~ ^[0-9]+$ ]] && date -d "@$reset" '+%H:%M' 2>/dev/null || true)"
+        FAILED="GitHub takes no more requests from this network for now (a limit for everyone without a GitHub login). Try again ${reset:+after }${reset:-in an hour}."
+    else
+        FAILED="GitHub answered with error $status, so the releases could not be read."
+    fi
+    return 1
+}
+
+# Sets RELEASE (JSON) and TAG from RELEASES: release $2, or else the highest stable version (of any kind when $1 is true);
+# before the first stable release the highest beta, and then ONLY_BETA=true. Fails when there is none.
+pick_release() {
+    local prerelease="$1" wanted="${2:-}"
+    ONLY_BETA=false
+    if [ -n "$wanted" ]; then
+        RELEASE="$(jq -c --arg t "v${wanted#v}" '[.[] | select(.draft | not) | select(.tag_name == $t)][0] // empty' <<<"$RELEASES")"
+    else
+        RELEASE="$(newest_release "$prerelease" <<<"$RELEASES")"
+        if [ -z "$RELEASE" ] && [ "$prerelease" = false ]; then
+            RELEASE="$(newest_release true <<<"$RELEASES")"
+            ONLY_BETA=true
+        fi
+    fi
+    [ -n "$RELEASE" ] || return 1
+    TAG="$(jq -r .tag_name <<<"$RELEASE")"
+}
+
 # Sets RELEASE (JSON) and TAG to release $2 (`--version`), or else to the highest stable version (or highest of any
 # kind with --beta). Before the first stable release the highest beta, said plainly.
 find_release() {
-    local prerelease="$1" wanted="${2:-}" json only_beta=false
+    local prerelease="$1" wanted="${2:-}"
     command -v jq >/dev/null || die "jq is required."
-    # the token goes to curl on stdin, not among its arguments, which every process can read
-    json="$(printf '%s\n' "${GITHUB_TOKEN:+Authorization: Bearer $GITHUB_TOKEN}" \
-        | curl -fsSL --max-time 30 -H @- "https://api.github.com/repos/$REPO/releases?per_page=100")" \
-        || die "could not reach GitHub."
-    if [ -n "$wanted" ]; then
-        RELEASE="$(jq -c --arg t "v${wanted#v}" '[.[] | select(.draft | not) | select(.tag_name == $t)][0] // empty' <<<"$json")"
-        [ -n "$RELEASE" ] || die "release v${wanted#v} not found in $REPO."
-    else
-        RELEASE="$(newest_release "$prerelease" <<<"$json")"
-        if [ -z "$RELEASE" ] && [ "$prerelease" = false ]; then
-            RELEASE="$(newest_release true <<<"$json")"
-            only_beta=true
-        fi
-        [ -n "$RELEASE" ] || die "no release found in $REPO."
+    get_releases || die "$FAILED"
+    if ! pick_release "$prerelease" "$wanted"; then
+        [ -z "$wanted" ] || die "release v${wanted#v} not found in $REPO."
+        die "no release found in $REPO."
     fi
-    TAG="$(jq -r .tag_name <<<"$RELEASE")"
-    [ "$only_beta" = false ] \
+    [ "$ONLY_BETA" = false ] \
         || say "There is no stable release yet. $TAG is a beta: a test version, which may have problems."
-    check_signature
+    signed_sums || die "$FAILED"
 }
 
-# Sets SUMS to the release's SHA256SUMS when it is signed with RELEASE_KEY; otherwise nothing is installed.
-check_signature() {
-    local name url files="$DRL_DIR/signed"
-    command -v openssl >/dev/null || die "openssl is required."
-    rm -rf "$files" && mkdir -p "$files"
+# Sets SUMS to RELEASE's SHA256SUMS when it is signed with RELEASE_KEY; otherwise says why in FAILED.
+signed_sums() {
+    local name url files ok=true
+    command -v openssl >/dev/null || { FAILED="openssl is required."; return 1; }
+    files="$(mktemp -d)"
     for name in SHA256SUMS SHA256SUMS.sig; do
         url="$(jq -r --arg a "$name" '.assets[] | select(.name == $a) | .browser_download_url' <<<"$RELEASE")"
-        [ -n "$url" ] || { rm -rf "$files"; die "release $TAG is not signed: it has no $name."; }
-        curl -fsSL --max-time 30 -o "$files/$name" "$url" || { rm -rf "$files"; die "download of $name failed."; }
+        [ -n "$url" ] || { FAILED="release $TAG is not signed: it has no $name."; ok=false; break; }
+        curl -fsSL --max-time 30 -o "$files/$name" "$url" || { FAILED="download of $name failed."; ok=false; break; }
     done
-    printf '%s\n' "$RELEASE_KEY" >"$files/key.pem"
-    if ! openssl pkeyutl -verify -pubin -inkey "$files/key.pem" -rawin -in "$files/SHA256SUMS" \
-        -sigfile "$files/SHA256SUMS.sig" >/dev/null 2>&1; then
-        rm -rf "$files"
-        die "release $TAG is not signed with DeckyReloaded's key, nothing was changed."
+    if [ "$ok" = true ]; then
+        printf '%s\n' "$RELEASE_KEY" >"$files/key.pem"
+        openssl pkeyutl -verify -pubin -inkey "$files/key.pem" -rawin -in "$files/SHA256SUMS" \
+            -sigfile "$files/SHA256SUMS.sig" >/dev/null 2>&1 && SUMS="$(cat "$files/SHA256SUMS")" \
+            || { FAILED="release $TAG is not signed with DeckyReloaded's key, nothing was changed."; ok=false; }
     fi
-    SUMS="$(cat "$files/SHA256SUMS")"
     rm -rf "$files"
+    [ "$ok" = true ]
+}
+
+# The installer of the release the command would use, when that release is newer than this copy's: it has the fixes
+# made since. It is checked like a release's files, runs in place of this copy with the same arguments, and does not do
+# this again. Before anything is changed; with --version or --file, offline, or without such a release, this copy goes on.
+update_myself() {
+    local prerelease=false arg sha url dir rc=0
+    [ -n "$INSTALLER_RELEASE" ] && [ -z "${DRL_INSTALLER_UPDATED:-}" ] && command -v jq >/dev/null || return 0
+    for arg in "$@"; do
+        case "$arg" in
+            --version | --file) return 0 ;;
+            --beta | --prerelease) prerelease=true ;;
+        esac
+    done
+    get_releases || { say "Could not look for a newer installer: $FAILED"; return 0; }
+    pick_release "$prerelease" && is_newer_release "$TAG" "$INSTALLER_RELEASE" || return 0
+    signed_sums || { say "The installer of $TAG is not used: $FAILED"; return 0; }
+    sha="$(awk '$2 == "decky-reloaded.sh" || $2 == "*decky-reloaded.sh" { print tolower($1); exit }' <<<"$SUMS")"
+    url="$(jq -r '.assets[] | select(.name == "decky-reloaded.sh") | .browser_download_url' <<<"$RELEASE")"
+    [[ "$sha" =~ ^[0-9a-f]{64}$ ]] && [ -n "$url" ] || return 0
+    dir="$(mktemp -d)"
+    if curl -fsSL --max-time 30 -o "$dir/decky-reloaded.sh" "$url" \
+        && [ "$(sha256sum "$dir/decky-reloaded.sh" | cut -d' ' -f1)" = "$sha" ]; then
+        say "Using the installer of $TAG, newer than this one ($INSTALLER_RELEASE)"
+        DRL_INSTALLER_UPDATED=1 bash "$dir/decky-reloaded.sh" "$@" || rc=$?
+        rm -rf "$dir"
+        exit "$rc"
+    fi
+    rm -rf "$dir"
+    say "Could not download the installer of $TAG; going on with this one."
 }
 
 # Is DeckyReloaded's version $1 newer than $2? Tags as find_release reads them; anything else (dev, local) is never newer.
@@ -437,11 +506,11 @@ cmd_install() {
         installed="$(sed -n 's/^Version: //p' "$DRL_DIR"/app/backend/decky_loader-*.dist-info/METADATA 2>/dev/null | head -1)" || true
         if [ -z "$version" ] && [ -n "$installed" ] && is_newer_release "$installed" "$tag"; then
             say "DeckyReloaded $installed is installed, newer than $tag: this goes back to $tag."
-            if [ -t 0 ]; then
-                local answer
-                read -rp "Go back to $tag? [y/N] " answer
-                case "$answer" in [yY]*) ;; *) say "Nothing was changed."; exit 0 ;; esac
-            fi
+            # without a terminal no one can be asked: going back takes a release named on purpose
+            [ -t 0 ] || die "nothing goes back without asking. To go back, run: install --version $tag"
+            local answer
+            read -rp "Go back to $tag? [y/N] " answer
+            case "$answer" in [yY]*) ;; *) say "Nothing was changed."; exit 0 ;; esac
         fi
         say "Downloading DeckyReloaded $tag"
         fetch_asset "decky-reloaded-$CPU.tar.gz" "$DRL_DIR/program.tar.gz"
@@ -671,7 +740,7 @@ main() {
     local cmd="${1:-}"
     [ $# -gt 0 ] && shift
     case "$cmd" in
-        install|uninstall|menu) become_root "$cmd" "$@"; find_pythons; "cmd_$cmd" "$@" ;;
+        install|uninstall|menu) become_root "$cmd" "$@"; update_myself "$cmd" "$@"; find_pythons; "cmd_$cmd" "$@" ;;
         status) cmd_status ;;
         report) cmd_report ;;
         *) sed -n '2,8p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 2 ;;

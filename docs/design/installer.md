@@ -154,7 +154,8 @@ exactly the release's files with GitHub's checksums, signs it, uploads the signa
 The core's updater and the installer refuse a release without the signature or with another key, and then take each
 file's checksum from the signed `SHA256SUMS` only. Builds of pull requests cannot be signed, so a release build of the
 core refuses them (tests still install them). A local `--file` install is the user's own choice and is not checked. Not
-covered: the installer script itself, fetched with `curl` from GitHub, and the key: a new key needs a new installer.
+covered: the first installer script, fetched with `curl` from GitHub, and the key: a new key needs a new installer. A
+newer installer that an older one takes in its place is checked like any file of a release (below).
 
 `SHA256SUMS` names no version, so an old signed build could be offered under a newer tag. Both check after unpacking that
 the version the build was packed as (`backend/decky_loader-<version>.dist-info/METADATA`, written by `scripts/pack.sh`)
@@ -188,7 +189,17 @@ Besides `install`, `uninstall` and `status`, `dist/decky-reloaded.sh` has (tests
   Decky's releases, so the core picks the channel from the version it runs (a beta: Beta), as it does without Decky.
 - `~/homebrew` as a mount point is refused before anything stops: it cannot be moved aside for Decky Loader. Ctrl+C or a
   closed window while `~/homebrew` is copied brings Decky Loader back as it was.
-- A `GITHUB_TOKEN` goes to `curl` on stdin, not among its arguments.
+- A `GITHUB_TOKEN` goes to `curl` on stdin, not among its arguments. It says which of these stopped it: no network,
+  GitHub's limit on requests without a login (403 with `x-ratelimit-remaining: 0`, or 429; with the time from
+  `x-ratelimit-reset`), or another HTTP error.
+- Without a terminal (piped, or run by another program) it never goes back to an older version by itself: going back
+  needs `--version TAG`.
+- The Release workflow writes the release's tag into the published copy (`INSTALLER_RELEASE`). Before `install`,
+  `uninstall` or `menu` changes anything, that copy looks for the release the command would use (the same channel
+  rules; `--beta` counts). When that release is newer and has a `decky-reloaded.sh` in its signed `SHA256SUMS`, it is
+  downloaded, checked, and run in place of this copy with the same arguments, with `DRL_INSTALLER_UPDATED=1` so it does
+  not look again. With `--version` or `--file`, offline, or when anything about it fails, this copy goes on. A copy from
+  the repository (no tag) never does this. So a link to the installer of an older release keeps working.
 
 - `install --version TAG`: that release, also an older one to go back to by hand; its signature is checked as for the
   newest. The channel setting is not changed.

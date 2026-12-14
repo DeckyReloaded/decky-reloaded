@@ -15,6 +15,7 @@ import subprocess
 import tarfile
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -140,7 +141,7 @@ class InstallerTest(unittest.TestCase):
 
     def run_script(self, *args):
         return subprocess.run(["bash", str(SCRIPT), *args], env=self.env, capture_output=True, text=True,
-                              timeout=60)
+                              timeout=60, stdin=subprocess.DEVNULL)  # no terminal, as a test runner may have one
 
     def unit_state(self, unit):
         return ((self.state / "enabled" / unit).exists(), (self.state / "active" / unit).exists())
@@ -248,12 +249,21 @@ class InstallerTest(unittest.TestCase):
         bin_dir = self.tmp / "bin"
         bin_dir.mkdir(exist_ok=True)
         real = "/usr/bin/curl"
+        # gh/offline: no network; gh/status and gh/headers: GitHub's answer to the list
         (bin_dir / "curl").write_text(f"""#!/usr/bin/env bash
-all=("$@"); out=""; url=""
-while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; -H|--max-time) shift ;; -*) ;; *) url="$1" ;; esac; shift; done
+all=("$@"); out=""; url=""; dump=/dev/null; write=""
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; -D) dump="$2"; shift ;; -w) write="$2"; shift ;;
+  -H|--max-time) shift ;; -*) ;; *) url="$1" ;; esac; shift; done
 case "$url" in
   http://127.0.0.1*) exec {real} "${{all[@]}}" ;;
-  */releases*) cat {gh}/releases.json ;;
+esac
+[ ! -e {gh}/offline ] || exit 6
+case "$url" in
+  */releases*)
+    status=$(cat {gh}/status 2>/dev/null || echo 200)
+    {{ echo "HTTP/2 $status"; cat {gh}/headers 2>/dev/null; }} > "$dump"
+    [ "$status" = 200 ] && cat {gh}/releases.json || echo '{{"message": "no"}}'
+    [ -z "$write" ] || printf '\\n%s' "$status" ;;
   *) cp "{gh}/files/${{url##*/}}" "$out" ;;
 esac
 """)
@@ -300,6 +310,91 @@ esac
         r = self.run_script("install")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("no release found", r.stderr)
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_github_problems_are_told_apart(self):
+        self.install_decky()
+        self.fake_github({"python-1-x86_64.tar.gz": self.python.read_bytes()})
+        gh = self.tmp / "gh"
+        reset = 4102444800
+        after = time.strftime("%H:%M", time.localtime(reset))
+        limited = f"x-ratelimit-remaining: 0\nx-ratelimit-reset: {reset}\n"
+        for offline, status, headers, message in [
+            (True, None, "", "no network connection"),
+            (False, "403", limited, f"no more requests from this network for now (a limit for everyone without a GitHub login). Try again after {after}."),
+            (False, "429", "", "Try again in an hour."),
+            (False, "403", "x-ratelimit-remaining: 12\n", "GitHub answered with error 403"),
+            (False, "404", "", "GitHub answered with error 404"),
+        ]:
+            with self.subTest(message):
+                for name in ("offline", "status", "headers"):
+                    (gh / name).unlink(missing_ok=True)
+                if offline:
+                    (gh / "offline").touch()
+                if status:
+                    (gh / "status").write_text(status)
+                    (gh / "headers").write_text(headers)
+                r = self.run_script("install")
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(message, r.stderr)
+                self.assertEqual(self.unit_state(DECKY), (True, True))
+                self.assert_nothing_left()
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_without_a_terminal_nothing_goes_back(self):
+        self.serve_token()
+        tags = ("v1.1.0-rc.1", "v1.0.0")
+        for version in ("1.1.0-rc.1", "1.0.0"):
+            self.fake_github({"decky-reloaded-x86_64.tar.gz": program(b"core", version=version),
+                              "python-1-x86_64.tar.gz": self.python.read_bytes()}, tags=tags)
+            if version != "1.0.0":
+                self.assertEqual(self.run_script("install", "--beta").returncode, 0)
+        r = self.run_script("install")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("nothing goes back without asking. To go back, run: install --version v1.0.0", r.stderr)
+        self.assertTrue(list(self.drl_dir.glob("app/backend/decky_loader-1.1.0-rc.1.dist-info")))
+        r = self.run_script("install", "--version", "v1.0.0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(list(self.drl_dir.glob("app/backend/decky_loader-1.0.0.dist-info")))
+
+    def stamped(self, tag):
+        """This installer as the Release workflow publishes it in release `tag`."""
+        text = SCRIPT.read_text()
+        self.assertIn('\nINSTALLER_RELEASE=""\n', text)
+        path = self.tmp / f"installer-{tag}.sh"
+        path.write_text(text.replace('\nINSTALLER_RELEASE=""\n', f'\nINSTALLER_RELEASE="{tag}"\n'))
+        return path
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_a_newer_release_brings_its_own_installer(self):
+        newer = b'#!/usr/bin/env bash\necho "newer installer: $DRL_INSTALLER_UPDATED $*"\n'
+        old = self.stamped("v1.0.0")
+
+        def run(*args, **env):
+            return subprocess.run(["bash", str(old), *args], env={**self.env, **env}, capture_output=True, text=True,
+                                  timeout=60, stdin=subprocess.DEVNULL)
+
+        tags = ("v1.0.1-rc.1", "v1.0.0")
+        self.fake_github({"decky-reloaded.sh": newer}, tags=tags)
+        r = run("install", "--beta")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Using the installer of v1.0.1-rc.1, newer than this one (v1.0.0)", r.stdout)
+        self.assertIn("newer installer: 1 install --beta\n", r.stdout)
+        # this copy goes on: stable has nothing newer, it ran once already, a release is chosen, a wrong checksum
+        for args, env in [(("uninstall", "--keep-files"), {}), (("uninstall",), {"DRL_INSTALLER_UPDATED": "1"}),
+                          (("install", "--beta", "--version", "v1.0.0"), {})]:
+            with self.subTest(args=args, env=env):
+                r = run(*args, **env)
+                self.assertNotIn("newer installer", r.stdout + r.stderr)
+        self.fake_github({"decky-reloaded.sh": newer}, {"decky-reloaded.sh": "1" * 64}, tags=tags)
+        r = run("uninstall", "--beta")
+        self.assertIn("Could not download the installer of v1.0.1-rc.1; going on with this one.", r.stdout)
+        self.assertNotIn("newer installer", r.stdout)
+        (self.tmp / "gh/offline").touch()
+        r = run("uninstall")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Could not look for a newer installer: could not reach GitHub", r.stdout)
+        self.assertIn("Done.", r.stdout)
 
     @unittest.skipUnless(shutil.which("jq"), "the channel is left out with jq, as on SteamOS")
     def test_deckys_update_channel_stays_with_decky(self):

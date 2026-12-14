@@ -554,6 +554,15 @@ impl Installer {
                     "updates": me.agreed_updates(&plugin.name, &dir),
                 })
             });
+            // another plugin in the folder it unpacks into, which the install replaces (put_in_place)
+            let other = found["folder"]
+                .as_str()
+                .and_then(|folder| installed::read(&plugins, folder).ok())
+                .filter(|other| found["name"] != other.name.as_str());
+            found["same_folder"] = other.map_or(
+                Value::Null,
+                |other| json!({"name": other.name, "version": other.version}),
+            );
             me.compare(&mut found);
             found["checksum"] = checksum.into();
             found["sha256"] = sum.into();

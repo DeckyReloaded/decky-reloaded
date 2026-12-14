@@ -580,7 +580,8 @@
         "updates_change": "Aktualizace budou přicházet z jiného místa: {{place}} (dříve: {{before}})",
         "updates_from": "Aktualizace z: {{place}}",
         "uses": "Používá: {{list}}",
-        "uses_unknown": "Autor neuvedl, co plugin používá"
+        "uses_unknown": "Autor neuvedl, co plugin používá",
+        "same_folder": "Nahradí jiný plugin, {{name}} {{version}}, který používá stejnou složku."
     },
     "PluginSource": {
         "author_changes": "Mění se autor",

@@ -550,7 +550,8 @@
         "updates_change": "Uppdateringar kommer från en annan plats: {{place}} (förut: {{before}})",
         "updates_from": "Uppdateringar från: {{place}}",
         "uses": "Använder: {{list}}",
-        "uses_unknown": "Upphovspersonen har inte angett vad insticksmodulen använder"
+        "uses_unknown": "Upphovspersonen har inte angett vad insticksmodulen använder",
+        "same_folder": "Ersätter en annan insticksmodul, {{name}} {{version}}, som använder samma mapp."
     },
     "PluginSource": {
         "author_changes": "Upphovspersonen byts",

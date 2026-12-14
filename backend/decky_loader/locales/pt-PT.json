@@ -565,7 +565,8 @@
         "updates_change": "As atualizações virão de outro sítio: {{place}} (antes: {{before}})",
         "updates_from": "Atualiza a partir de: {{place}}",
         "uses": "Usa: {{list}}",
-        "uses_unknown": "O autor não indicou o que o plugin usa"
+        "uses_unknown": "O autor não indicou o que o plugin usa",
+        "same_folder": "Substitui outro plugin, {{name}} {{version}}, que usa a mesma pasta."
     },
     "PluginSource": {
         "author_changes": "O autor muda",

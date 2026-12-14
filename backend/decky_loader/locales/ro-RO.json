@@ -565,7 +565,8 @@
         "updates_change": "Actualizările vor veni din altă parte: {{place}} (înainte: {{before}})",
         "updates_from": "Actualizări de la: {{place}}",
         "uses": "Folosește: {{list}}",
-        "uses_unknown": "Autorul nu a spus ce folosește pluginul"
+        "uses_unknown": "Autorul nu a spus ce folosește pluginul",
+        "same_folder": "Înlocuiește alt plugin, {{name}} {{version}}, care folosește același dosar."
     },
     "PluginSource": {
         "author_changes": "Autorul se schimbă",

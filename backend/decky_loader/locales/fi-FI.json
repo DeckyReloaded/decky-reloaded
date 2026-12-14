@@ -550,7 +550,8 @@
         "updates_change": "Päivitykset tulevat toisesta paikasta: {{place}} (ennen: {{before}})",
         "updates_from": "Päivitykset täältä: {{place}}",
         "uses": "Käyttää: {{list}}",
-        "uses_unknown": "Tekijä ei kertonut, mitä laajennus käyttää"
+        "uses_unknown": "Tekijä ei kertonut, mitä laajennus käyttää",
+        "same_folder": "Korvaa toisen laajennuksen, {{name}} {{version}}, joka käyttää samaa kansiota."
     },
     "PluginSource": {
         "author_changes": "Tekijä vaihtuu",

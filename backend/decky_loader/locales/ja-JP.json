@@ -535,7 +535,8 @@
         "updates_change": "アップデートの入手元が変わります: {{place}} (以前: {{before}})",
         "updates_from": "アップデートの入手元: {{place}}",
         "uses": "使用: {{list}}",
-        "uses_unknown": "作者はプラグインが何を使うかを示していません"
+        "uses_unknown": "作者はプラグインが何を使うかを示していません",
+        "same_folder": "同じフォルダーを使う別のプラグイン {{name}} {{version}} と置き換わります。"
     },
     "PluginSource": {
         "author_changes": "作者が変わります",

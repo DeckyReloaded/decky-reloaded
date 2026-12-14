@@ -535,7 +535,8 @@
         "updates_change": "更新将来自另一处：{{place}}（原来是：{{before}}）",
         "updates_from": "更新来自：{{place}}",
         "uses": "会用到：{{list}}",
-        "uses_unknown": "作者没有说明此插件会用到什么"
+        "uses_unknown": "作者没有说明此插件会用到什么",
+        "same_folder": "将取代使用同一文件夹的另一个插件 {{name}} {{version}}。"
     },
     "PluginSource": {
         "author_changes": "作者变更",

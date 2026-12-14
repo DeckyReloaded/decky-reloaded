@@ -535,7 +535,8 @@
         "updates_change": "更新將來自另一處：{{place}}（原本是：{{before}}）",
         "updates_from": "更新來自：{{place}}",
         "uses": "會用到：{{list}}",
-        "uses_unknown": "作者沒有說明此外掛程式會用到什麼"
+        "uses_unknown": "作者沒有說明此外掛程式會用到什麼",
+        "same_folder": "將取代使用同一資料夾的另一個外掛程式 {{name}} {{version}}。"
     },
     "PluginSource": {
         "author_changes": "作者變更",

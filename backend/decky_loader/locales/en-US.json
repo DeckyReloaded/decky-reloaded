@@ -259,7 +259,8 @@
         "updates_change": "Updates will come from another place: {{place}} (before: {{before}})",
         "updates_from": "Updates from: {{place}}",
         "uses": "Uses: {{list}}",
-        "uses_unknown": "The author did not say what the plugin uses"
+        "uses_unknown": "The author did not say what the plugin uses",
+        "same_folder": "Takes the place of another plugin, {{name}} {{version}}, which uses the same folder."
     },
     "PluginInstallModal": {
         "disabled": "The plugin stays disabled after installation",

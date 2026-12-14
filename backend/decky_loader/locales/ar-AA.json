@@ -479,7 +479,8 @@
         "updates_change": "ستأتي التحديثات من مكان آخر: {{place}} (كان: {{before}})",
         "updates_from": "التحديثات من: {{place}}",
         "uses": "تستخدم: {{list}}",
-        "uses_unknown": "لم يذكر المطوّر ما تستخدمه الإضافة"
+        "uses_unknown": "لم يذكر المطوّر ما تستخدمه الإضافة",
+        "same_folder": "ستحل محل إضافة أخرى، {{name}} {{version}}، تستخدم المجلد نفسه."
     },
     "PluginSource": {
         "author_changes": "المطوّر يتغيّر",

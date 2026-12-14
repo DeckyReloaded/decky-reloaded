@@ -74,6 +74,7 @@ All notable changes to DeckyReloaded, newest first.
   same name.
 - The install window looks into the file before it asks: what the plugin uses, whether it gets root, whether it fits the device's
   processor, what it downloads on top and which plugin it replaces. A file that cannot be installed says so there.
+- The install window warns when a plugin with another name unpacks into an installed plugin's folder and so replaces it.
 - A plugin that gets root for the first time has its own question.
 - An update that wants more than the installed version has a question of its own: new permissions, another address for updates, or no
   word any more about what the plugin uses. In "Update all" those plugins can be skipped, the others are updated.

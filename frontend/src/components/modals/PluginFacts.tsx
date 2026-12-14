@@ -156,6 +156,13 @@ const PluginFacts: FC<PluginFactsProps> = ({ info, outside }) => {
           {t('PluginFacts.downloads', { count: downloads.count, hosts: downloads.hosts.join(', ') })}
         </FactLine>
       )}
+      {info.same_folder && (
+        <FactLine icon={<FaExchangeAlt />} color={WARNING}>
+          <div role="alert">
+            {t('PluginFacts.same_folder', { name: info.same_folder.name, version: info.same_folder.version ?? '' })}
+          </div>
+        </FactLine>
+      )}
       {replaces ? (
         <FactLine icon={<FaExchangeAlt />} color={WARNING}>
           <div role="alert">

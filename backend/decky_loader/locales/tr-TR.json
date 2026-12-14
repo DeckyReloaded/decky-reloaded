@@ -539,7 +539,8 @@
         "updates_change": "Güncellemeler başka bir yerden gelecek: {{place}} (önceki: {{before}})",
         "updates_from": "Güncellemeler şuradan: {{place}}",
         "uses": "Kullandığı: {{list}}",
-        "uses_unknown": "Yapımcı eklentinin neleri kullandığını belirtmedi"
+        "uses_unknown": "Yapımcı eklentinin neleri kullandığını belirtmedi",
+        "same_folder": "Aynı klasörü kullanan başka bir eklentinin, {{name}} {{version}}, yerini alır."
     },
     "PluginSource": {
         "author_changes": "Yapımcı değişiyor",

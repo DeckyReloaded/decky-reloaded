@@ -338,6 +338,8 @@ export interface CheckedPlugin extends PluginInfo {
   installedFrom?: PluginOrigin;
   // Set when that one is from somewhere else: its repository, or the file it was installed from
   replaces?: { repo: string } | { artifact: string };
+  // Another installed plugin in the folder this one unpacks into: the install replaces it
+  same_folder?: { name: string; version: string | null } | null;
   error?: undefined;
 }
 

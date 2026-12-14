@@ -507,7 +507,8 @@
         "updates_change": "Përditësimet do të vijnë nga një vend tjetër: {{place}} (më parë: {{before}})",
         "updates_from": "Përditësime nga: {{place}}",
         "uses": "Përdor: {{list}}",
-        "uses_unknown": "Autori nuk tha çfarë përdor shtesa"
+        "uses_unknown": "Autori nuk tha çfarë përdor shtesa",
+        "same_folder": "Zëvendëson një shtesë tjetër, {{name}} {{version}}, që përdor të njëjtën dosje."
     },
     "PluginListLabel": {
         "disabled": "Shtesa është e çaktivizuar",

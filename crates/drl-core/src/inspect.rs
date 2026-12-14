@@ -39,6 +39,7 @@ pub(crate) fn inspect(
     let own = programs.iter().filter(|(top, _)| *top == folder);
     let mut found = facts(&dir, plugin, own.map(|(_, arch)| *arch).collect()).map_err(broken)?;
     found["downloads"] = json!({"count": downloads.len(), "hosts": hosts});
+    found["folder"] = folder.into();
     Ok(found)
 }
 
@@ -521,6 +522,7 @@ mod tests {
             "arch": ["aarch64", "x86_64"], "fits": true, "permissions": ["network", "later"], "updates": null,
             "min_version": null, "resources": null, "cleanup": [],
             "downloads": {"count": 2, "hosts": ["github.com"]}, "device": std::env::consts::ARCH,
+            "folder": "a",
         });
         assert_eq!(look(&zip, "A", "1.0"), Ok(expected.clone()));
         assert_eq!(look(&zip, "some-file", "dev"), Ok(expected));

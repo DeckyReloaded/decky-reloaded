@@ -1239,6 +1239,24 @@ async fn installs_updates_and_uninstalls() {
     page.route(76, "drl/check_install", json!([id])).await;
     assert_eq!(page.until_answer(76).await.1["result"], Value::Null);
 
+    // another plugin that unpacks into the folder of "Looked": the window names the one it replaces
+    let zip = zip_of(&core.dir, "Other", "looked", "1.0");
+    page.route(77, "utilities/install_plugin", json!([zip, "Other", "1.0"]))
+        .await;
+    let id = page.message().await["args"][2].clone();
+    page.until_answer(77).await;
+    page.route(78, "drl/check_install", json!([id])).await;
+    let found = page.until_answer(78).await.1["result"][0].clone();
+    assert_eq!(found["installed"], Value::Null, "{found}");
+    assert_eq!(
+        found["same_folder"],
+        json!({"name": "Looked", "version": "3.0"})
+    );
+    page.route(79, "utilities/cancel_plugin_install", json!([id]))
+        .await;
+    page.until_answer(79).await;
+    assert_eq!(core.folders(), ["looked", "new-one"]);
+
     // an unknown plugin and an unknown request
     page.route(60, "utilities/uninstall_plugin", json!(["Off"]))
         .await;

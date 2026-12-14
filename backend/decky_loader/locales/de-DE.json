@@ -550,7 +550,8 @@
         "updates_change": "Updates kommen künftig von einem anderen Ort: {{place}} (vorher: {{before}})",
         "updates_from": "Updates von: {{place}}",
         "uses": "Nutzt: {{list}}",
-        "uses_unknown": "Der Autor hat nicht gesagt, was das Plugin nutzt"
+        "uses_unknown": "Der Autor hat nicht gesagt, was das Plugin nutzt",
+        "same_folder": "Ersetzt ein anderes Plugin, {{name}} {{version}}, das denselben Ordner verwendet."
     },
     "PluginSource": {
         "author_changes": "Der Autor wechselt",

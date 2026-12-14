@@ -27,6 +27,7 @@ import {
 import PluginBoundary from '../components/PluginBoundary';
 import Logger from '../logger';
 import { findInSteam } from '../steam-ui';
+import { gamepadRouteLists } from '../utils/steam-guards';
 
 declare global {
   interface Window {
@@ -67,6 +68,8 @@ class RouterHook extends Logger {
       () => routerStackModule().find(isRoute),
       () => routerStackModule().find(isOldRoute),
     ]);
+    // An undefined Route rendered into Steam's router would crash all of Steam's interface
+    if (!this.Route) this.error('Without Route the store, settings and plugin pages are not added');
 
     this.modeChangeRegistration = SteamClient.UI.RegisterForUIModeChanged((mode: EUIMode) => {
       this.debug(`UI mode changed to ${mode}`);
@@ -237,15 +240,13 @@ class RouterHook extends Logger {
     // Used to store the new replicated routes we create to allow routes to be unpatched.
 
     const { routes, routePatches } = useDeckyRouterState();
-    // TODO make more redundant
-    if (!children?.props?.children?.[0]?.props?.children) {
+    const { main, ingame } = gamepadRouteLists(children); // ingame: /appoverlay and /apprunning
+    if (!main) {
       this.debug('routerWrapper wrong component?', children);
       return children;
     }
-    const mainRouteList = children.props.children[0].props.children;
-    const ingameRouteList = children.props.children[1].props.children; // /appoverlay and /apprunning
-    this.processList(mainRouteList, routes, routePatches, true);
-    this.processList(ingameRouteList, null, routePatches, false);
+    this.processList(main, this.Route ? routes : null, routePatches, true);
+    if (ingame) this.processList(ingame, null, routePatches, false);
 
     this.debug('Rerendered gamepadui routes list');
     return children;

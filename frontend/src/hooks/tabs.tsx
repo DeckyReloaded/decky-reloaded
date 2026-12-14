@@ -23,6 +23,7 @@ import PluginBoundary from '../components/PluginBoundary';
 import { QuickAccessVisibleStateProvider } from '../components/QuickAccessVisibleState';
 import Logger from '../logger';
 import { findInSteam } from '../steam-ui';
+import { qamTabsOf } from '../utils/steam-guards';
 
 declare global {
   interface Window {
@@ -37,6 +38,7 @@ class TabsHook extends Logger {
   private qamBrowserViewPatch?: Patch;
   private qamEmbeddedPatch?: Patch;
   private toReplace = new Map<QuickAccessTab | number, ReactNode>();
+  private tabsMissingLogged = false;
 
   constructor() {
     super('TabsHook');
@@ -124,7 +126,13 @@ class TabsHook extends Logger {
 
   private render({ children }: { children: any[] }) {
     const { tabs, patches, visible } = useDeckyQAMState();
-    const existingTabs = findInReactTree(children, (x) => x?.props?.tabs).props.tabs;
+    const existingTabs = qamTabsOf(findInReactTree(children, (x) => x?.props?.tabs));
+    if (!existingTabs) {
+      // a throw here would crash Steam's Quick Access menu; without the tabs array there is only no Decky tab
+      if (!this.tabsMissingLogged) this.error("Quick Access tabs not found in Steam's menu, no Decky tab");
+      this.tabsMissingLogged = true;
+      return children;
+    }
     let deckyTabAmount = existingTabs.reduce((prev: any, cur: any) => (cur.decky ? prev + 1 : prev), 0);
     for (const tabKey in existingTabs) {
       let tab = existingTabs[tabKey];

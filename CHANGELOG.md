@@ -208,6 +208,8 @@ attach it to an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues).
 - Going back works after `~/homebrew` was deleted, and turns Decky Loader on again after SteamOS was installed again.
 - The installer writes everything to the disk before it switches, so a power cut does not leave empty files.
 - After a switch of the update channel, a version of the other channel is no longer offered when GitHub does not answer.
+- On Armada, an update of the system no longer changes DeckyReloaded's update channel or puts Decky Loader into its folder, and
+  an update from the settings also brings the new service file.
 - A release holds `LICENSE`, `NOTICE` and the licenses of everything built into it.
 
 **Plugins**

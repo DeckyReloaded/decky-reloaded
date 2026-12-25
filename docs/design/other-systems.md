@@ -27,6 +27,18 @@ On Armada (AYN Odin 3, 20261211) `/` and with it `/opt` is composefs, read-only 
 because its `/var` is too small for two Pythons. The service file stays the same, so a core of an older version can still
 update to this one. The `.pyc` files keep `/opt/decky-reloaded` as their source path; only tracebacks show it.
 
+## Armada: its script for Decky Loader
+
+Seen on an AYN Odin 3 (Armada 20261224). Armada has a drop-in for `plugin_loader.service`, and systemd applies it to
+DeckyReloaded too, because that is our second name. It does two things:
+
+- It runs `armada-decky-loader apply` before each start. When `~/homebrew/services` has no Decky Loader, or an older one than the
+  system brings, the script writes its own there and sets `branch` in `loader.json`, which is our update channel. Our service
+  file points the script's `ARMADA_DECKY_BUNDLED` at a folder that does not exist, so it finds nothing to install.
+- It sets `KEEP_SYSTEMD_SERVICE=1`. The core reads that from our service file instead of the environment.
+
+`armada-decky-loader check`, after an update of Steam, runs on its own. It can restart DeckyReloaded once and changes nothing.
+
 ## Decky's installer while DeckyReloaded is in use
 
 `ujust setup-decky install` on Bazzite (and Decky's `install_release.sh` anywhere) replaces the link `plugin_loader.service` with

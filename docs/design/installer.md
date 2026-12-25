@@ -121,7 +121,8 @@ In `updater.rs`. Routes, answers and events stay those of `updater.py`. What is 
 | Testing builds of pull requests can be installed | not offered: they cannot be signed. `get_testing_versions` answers `[]`, `download_testing_version` an `UpdateError` |
 | A failed update is not in the log | logged, and answered with an error as now |
 
-Unchanged: the check every 6 hours (first after 30 s, off with `updateAutoCheck`), the SELinux label, `KEEP_SYSTEMD_SERVICE`,
+Unchanged: the check every 6 hours (first after 30 s, off with `updateAutoCheck`), the SELinux label, `KEEP_SYSTEMD_SERVICE` (read from our service
+file only, not from the environment: Armada sets it there for Decky Loader),
 mode 755, the restart without waiting for it.
 
 Channels (decided 2026-12-11): the setting `branch` is 0 Stable or 1 Beta (Decky's Prerelease: releases marked as

@@ -15,5 +15,8 @@ Environment=UNPRIVILEGED_PATH=${HOMEBREW_FOLDER}
 Environment=PRIVILEGED_PATH=${HOMEBREW_FOLDER}
 Environment=LOG_LEVEL=INFO
 Environment=DRL_PLUGINS_PATH=/home/.decky-reloaded/plugins
+# Armada runs its own script before the service of Decky Loader, also under our name: it would put that loader into our folder
+# and change the update channel. Without its bundled Decky Loader it changes nothing.
+Environment=ARMADA_DECKY_BUNDLED=/nonexistent
 [Install]
 WantedBy=multi-user.target

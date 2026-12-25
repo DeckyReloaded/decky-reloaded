@@ -103,12 +103,13 @@ impl Place {
         if !has_systemd() {
             return None;
         }
+        let unit = Path::new("/etc/systemd/system").join(UNIT);
         Some(Self {
             dir: std::env::current_dir().ok()?,
             pythons: pythons(),
-            unit: Path::new("/etc/systemd/system").join(UNIT),
+            keep_unit: keeps_own_unit(&unit),
+            unit,
             homebrew: var("UNPRIVILEGED_PATH")?,
-            keep_unit: var("KEEP_SYSTEMD_SERVICE").is_some_and(|v| v == "1"),
             systemctl: "systemctl".into(),
             systemd_run: "systemd-run".into(),
             address: address.to_owned(),
@@ -947,6 +948,15 @@ async fn unpack(place: &Place, dir: PathBuf, packed: &[u8]) -> Result<(), String
     done
 }
 
+/// Does the service file say that it is the user's own? The file and not the environment, like the installer: Armada sets
+/// the variable for Decky Loader's service, and our second name is the name of that one.
+fn keeps_own_unit(unit: &Path) -> bool {
+    fs::read_to_string(unit).is_ok_and(|text| {
+        text.lines()
+            .any(|line| line.starts_with("Environment=KEEP_SYSTEMD_SERVICE=1"))
+    })
+}
+
 /// Puts the version in `slot` in use, and its service file unless that is the user's own.
 fn replace(place: &Place, slot: &str) -> io::Result<()> {
     let old = place.old_unit();
@@ -1191,7 +1201,18 @@ pub(crate) fn channel(manager: &Manager, version: &str) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_older, packed_version, version_key};
+    use super::{is_older, keeps_own_unit, packed_version, version_key};
+
+    #[test]
+    fn only_the_service_file_says_that_it_is_the_users_own() {
+        let unit = std::env::temp_dir().join(format!("drl-own-unit-{}", std::process::id()));
+        assert!(!keeps_own_unit(&unit));
+        std::fs::write(&unit, include_str!("../../../dist/decky-reloaded.service")).unwrap();
+        assert!(!keeps_own_unit(&unit));
+        std::fs::write(&unit, "[Service]\nEnvironment=KEEP_SYSTEMD_SERVICE=1\n").unwrap();
+        assert!(keeps_own_unit(&unit));
+        std::fs::remove_file(&unit).unwrap();
+    }
 
     #[test]
     fn the_version_a_build_was_packed_as() {

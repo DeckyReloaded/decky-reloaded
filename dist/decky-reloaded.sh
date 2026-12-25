@@ -61,6 +61,9 @@ find_pythons() {
 # dist/release-key.pem.
 RELEASE_KEY='-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAGL6/1/tiM+cf6wzqKmf41NIn81G3gjr6Yfsfi9MY1hU=
+-----END PUBLIC KEY-----
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAGppd1xmgkLu9yQrLcij2YolPSmoYMmeEMfYQoQpaMuU=
 -----END PUBLIC KEY-----'
 # tests only, like SYSROOT: their own key
 [ -z "$SYSROOT" ] || [ -z "${DRL_TEST_RELEASE_KEY:-}" ] || RELEASE_KEY="$DRL_TEST_RELEASE_KEY"

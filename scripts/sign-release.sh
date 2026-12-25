@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Signs a draft release made by the Release workflow and publishes it. I run it on my own computer:
-#   scripts/sign-release.sh <tag, e.g. v1.0.0-rc.1> <private key file>
+#   scripts/sign-release.sh <tag, e.g. v1.0.0-pre.1> <private key file>
 # Needs gh (signed in) and openssl 3. The key never goes to GitHub: only SHA256SUMS.sig does.
 # A new key (once, kept offline): openssl genpkey -algorithm ed25519 -out drl-release.key
 #   and its public half in the repository: openssl pkey -in drl-release.key -pubout >> dist/release-key.pem

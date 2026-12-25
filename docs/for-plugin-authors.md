@@ -11,7 +11,7 @@ DeckyReloaded runs it the same way:
 - the same `@decky/api` calls and events in the panel, and the same globals (`window.DFL`, `DeckyPluginLoader`);
 - `flags: ["root"]` runs the backend as root, as on Decky Loader.
 
-Every plugin of the plugin lists is checked against unchanged Decky Loader before 1.0.0-rc.1 and before every stable
+Every plugin of the plugin lists is checked against unchanged Decky Loader before 1.0.0-pre.1 and before every stable
 release ([releases.md](releases.md)); what differs is in [known differences](compat/known-differences.md). If your plugin
 works on Decky Loader and not here, that is a bug in DeckyReloaded: please open an issue.
 

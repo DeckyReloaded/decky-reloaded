@@ -610,9 +610,9 @@ prepare_new() {
 # The highest release in GitHub's list on stdin, not the last published: a stable one, or of any kind when $1 is true.
 newest_release() {
     jq -c --argjson pre "$1" \
-        '[.[] | select(.draft | not) | select($pre or ((.prerelease | not) and (.tag_name | test("-(pre|rc)") | not)))
-          | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-(pre|rc\\.?)[0-9]+)?$"))]
-          | max_by(.tag_name | ltrimstr("v") | capture("^(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)(-(pre|rc\\.?)(?<p>[0-9]+))?")
+        '[.[] | select(.draft | not) | select($pre or ((.prerelease | not) and (.tag_name | test("-pre") | not)))
+          | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-pre\\.?[0-9]+)?$"))]
+          | max_by(.tag_name | ltrimstr("v") | capture("^(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)(-pre\\.?(?<p>[0-9]+))?")
                    | [.a, .b, .c, (.p // "1e18")] | map(tonumber)) // empty'
 }
 
@@ -745,7 +745,7 @@ update_myself() {
 # Is DeckyReloaded's version $1 newer than $2? Tags as find_release reads them; anything else (dev, local) is never newer.
 is_newer_release() {
     jq -en --arg a "$1" --arg b "$2" 'def k: ltrimstr("v")
-        | capture("^(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)(-(pre|rc\\.?)(?<p>[0-9]+))?$")
+        | capture("^(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)(-pre\\.?(?<p>[0-9]+))?$")
         | [.a, .b, .c, (.p // "1e18")] | map(tonumber); ($a | k) > ($b | k)' >/dev/null 2>&1
 }
 

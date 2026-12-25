@@ -4,11 +4,11 @@ All notable changes to DeckyReloaded, newest first.
 
 ## [1.0.0] - YYYY-MM-DD
 
-The first public version, released first as the beta 1.0.0-rc.1. DeckyReloaded is a plugin loader for SteamOS handhelds
+The first public version, released first as the beta 1.0.0-pre.1. DeckyReloaded is a plugin loader for SteamOS handhelds
 that runs Decky Loader plugins without changes, in Decky Loader's place. Decky Loader's own folder is kept untouched.
 
 **Install** in Desktop Mode, in a terminal:
-`curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/download/v1.0.0-rc.1/decky-reloaded.sh && bash decky-reloaded.sh install`
+`curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/download/v1.0.0-pre.1/decky-reloaded.sh && bash decky-reloaded.sh install`
 
 On KDE Plasma (SteamOS) you can instead open `decky-reloaded-installer.desktop` from the release: a window does the same.
 

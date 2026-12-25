@@ -15,7 +15,7 @@ from decky_loader import helpers  # noqa: E402
 
 class LoaderVersion(unittest.TestCase):
     def test_version_is_the_release_tag(self):
-        for packed, tag in [("1.0.0", "v1.0.0"), ("1.0.0-rc.1", "v1.0.0-rc.1"), ("1.0.0-rc.12", "v1.0.0-rc.12"),
+        for packed, tag in [("1.0.0", "v1.0.0"), ("1.0.0-pre.1", "v1.0.0-pre.1"), ("1.0.0-pre.12", "v1.0.0-pre.12"),
                             ("0.0.0", "dev")]:
             with self.subTest(packed), patch("importlib.metadata.version", return_value=packed):
                 self.assertEqual(helpers.get_loader_version(), tag)

@@ -50,7 +50,7 @@ name = "backend"
 path = "src/main.rs"
 
 [dependencies]
-drl-plugin = "0.1.0-rc.1"
+drl-plugin = "0.1.0-pre.1"
 ```
 
 `src/main.rs`:

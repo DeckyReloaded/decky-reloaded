@@ -1,6 +1,6 @@
 [package]
 name = "drl-plugin"
-version = "0.1.0-rc.1"
+version = "0.1.0-pre.1"
 description = "Backends in Rust for DeckyReloaded plugins, which also run on Decky Loader"
 edition.workspace = true
 # File::try_lock
@@ -11,7 +11,7 @@ documentation = "https://docs.rs/drl-plugin"
 readme = "README.md"
 keywords = ["decky", "steamos", "steam-deck", "plugin"]
 categories = ["api-bindings", "games"]
-# the only crate on crates.io; published with DeckyReloaded 1.0.0-rc.1
+# the only crate on crates.io; published with DeckyReloaded 1.0.0-pre.1
 publish = true
 
 # lower bounds: the versions it is tested with

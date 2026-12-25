@@ -306,12 +306,12 @@ esac
     @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
     def test_the_highest_version_wins_not_the_last_published(self):
         self.serve_token()
-        for args, tag in [((), "v1.0.1"), (("--beta",), "v1.1.0-rc.10")]:
+        for args, tag in [((), "v1.0.1"), (("--beta",), "v1.1.0-pre.10")]:
             with self.subTest(tag):
                 good = {"decky-reloaded-x86_64.tar.gz": program(b"core", version=tag[1:]),
                         "python-1-x86_64.tar.gz": self.python.read_bytes()}
                 # a fix for 1.0 published after the 1.1 betas
-                self.fake_github(good, tags=("v1.0.1", "v1.1.0-rc.2", "v1.1.0-rc.10", "v1.0.0", "nightly"))
+                self.fake_github(good, tags=("v1.0.1", "v1.1.0-pre.2", "v1.1.0-pre.10", "v1.0.0", "nightly"))
                 r = self.run_script("install", *args)
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertIn(f"Downloading DeckyReloaded {tag}\n", r.stdout + r.stderr)
@@ -319,13 +319,13 @@ esac
     @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
     def test_before_the_first_stable_release_the_newest_beta(self):
         self.serve_token()
-        good = {"decky-reloaded-x86_64.tar.gz": program(b"core", version="1.0.0-rc.2"),
+        good = {"decky-reloaded-x86_64.tar.gz": program(b"core", version="1.0.0-pre.2"),
                 "python-1-x86_64.tar.gz": self.python.read_bytes()}
-        self.fake_github(good, tags=("v1.0.0-rc.2", "v1.0.0-rc.1"))
+        self.fake_github(good, tags=("v1.0.0-pre.2", "v1.0.0-pre.1"))
         r = self.run_script("install")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("There is no stable release yet. v1.0.0-rc.2 is a beta", r.stdout)
-        self.assertIn("Downloading DeckyReloaded v1.0.0-rc.2\n", r.stdout)
+        self.assertIn("There is no stable release yet. v1.0.0-pre.2 is a beta", r.stdout)
+        self.assertIn("Downloading DeckyReloaded v1.0.0-pre.2\n", r.stdout)
         self.fake_github(good, tags=())
         r = self.run_script("install")
         self.assertNotEqual(r.returncode, 0)
@@ -368,16 +368,16 @@ esac
         def releases(version, *tags):
             self.fake_github({"decky-reloaded-x86_64.tar.gz": program(b"core", version=version),
                               "python-1-x86_64.tar.gz": python}, tags=tags)
-        releases("1.1.0-rc.1", "v1.1.0-rc.1", "v1.0.0")
+        releases("1.1.0-pre.1", "v1.1.0-pre.1", "v1.0.0")
         self.assertEqual(self.run_script("install", "--beta").returncode, 0)
         r = self.run_script("install")  # a beta gets the newest beta, here the same one
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("Downloading DeckyReloaded v1.1.0-rc.1\n", r.stdout)
+        self.assertIn("Downloading DeckyReloaded v1.1.0-pre.1\n", r.stdout)
         releases("1.0.0", "v1.0.0")
         r = self.run_script("install")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("there is nothing newer. To go back to v1.0.0, run: install --version v1.0.0", r.stdout)
-        self.assertTrue(list(self.drl_dir.glob("app/backend/decky_loader-1.1.0-rc.1.dist-info")))
+        self.assertTrue(list(self.drl_dir.glob("app/backend/decky_loader-1.1.0-pre.1.dist-info")))
         (self.state / "active" / DRL).unlink()
         self.assertEqual(self.run_script("install").returncode, 1)
         self.assertFalse((self.drl_dir / ".tried-for-steam").exists())
@@ -385,7 +385,7 @@ esac
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(list(self.drl_dir.glob("app/backend/decky_loader-1.0.0.dist-info")))
         # the version left does not come back by itself (crates/drl-core/src/updater.rs, `tried`)
-        self.assertEqual((self.drl_dir / ".tried-for-steam").read_text(), "1.1.0-rc.1\n")
+        self.assertEqual((self.drl_dir / ".tried-for-steam").read_text(), "1.1.0-pre.1\n")
 
     def stamped(self, tag):
         """This installer as the Release workflow publishes it in release `tag`."""
@@ -397,18 +397,18 @@ esac
 
     @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
     def test_a_newer_release_brings_its_own_installer(self):
-        newer = b'#!/usr/bin/env bash\nINSTALLER_RELEASE="v1.0.1-rc.1"\necho "newer installer: $DRL_INSTALLER_UPDATED $*"\n'
+        newer = b'#!/usr/bin/env bash\nINSTALLER_RELEASE="v1.0.1-pre.1"\necho "newer installer: $DRL_INSTALLER_UPDATED $*"\n'
         old = self.stamped("v1.0.0")
 
         def run(*args, **env):
             return subprocess.run(["bash", str(old), *args], env={**self.env, **env}, capture_output=True, text=True,
                                   timeout=60, stdin=subprocess.DEVNULL)
 
-        tags = ("v1.0.1-rc.1", "v1.0.0")
+        tags = ("v1.0.1-pre.1", "v1.0.0")
         self.fake_github({"decky-reloaded.sh": newer}, tags=tags)
         r = run("install", "--beta")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("Using the installer of v1.0.1-rc.1, newer than this one (v1.0.0)", r.stdout)
+        self.assertIn("Using the installer of v1.0.1-pre.1, newer than this one (v1.0.0)", r.stdout)
         self.assertIn("newer installer: 1 install --beta\n", r.stdout)
         # this copy goes on: stable has nothing newer, it ran once already, a release is chosen, a wrong checksum
         for args, env in [(("install",), {}), (("install", "--beta"), {"DRL_INSTALLER_UPDATED": "1"}),
@@ -417,10 +417,10 @@ esac
                 r = run(*args, **env)
                 self.assertNotIn("newer installer", r.stdout + r.stderr)
         # nor does it take a wrong checksum, or an old installer, signed at its time, under a newer tag
-        for script, digests in ((newer, {"decky-reloaded.sh": "1" * 64}), (newer.replace(b"v1.0.1-rc.1", b"v0.9.0"), None)):
+        for script, digests in ((newer, {"decky-reloaded.sh": "1" * 64}), (newer.replace(b"v1.0.1-pre.1", b"v0.9.0"), None)):
             self.fake_github({"decky-reloaded.sh": script}, digests, tags=tags)
             r = run("install", "--beta")
-            self.assertIn("Could not get the installer of v1.0.1-rc.1; going on with this one.", r.stdout)
+            self.assertIn("Could not get the installer of v1.0.1-pre.1; going on with this one.", r.stdout)
             self.assertNotIn("newer installer", r.stdout)
         (self.tmp / "gh/offline").touch()
         r = run("install", DRL_WINDOW="1")
@@ -444,11 +444,11 @@ esac
     @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
     def test_a_chosen_version_also_an_older_one(self):
         self.serve_token()
-        for wanted, tag in [("1.0.0-rc.2", "v1.0.0-rc.2"), ("v1.0.0", "v1.0.0")]:
+        for wanted, tag in [("1.0.0-pre.2", "v1.0.0-pre.2"), ("v1.0.0", "v1.0.0")]:
             with self.subTest(wanted):
                 good = {"decky-reloaded-x86_64.tar.gz": program(b"core", version=tag[1:]),
                         "python-1-x86_64.tar.gz": self.python.read_bytes()}
-                self.fake_github(good, tags=("v1.1.0", "v1.0.0-rc.2", "v1.0.0"))
+                self.fake_github(good, tags=("v1.1.0", "v1.0.0-pre.2", "v1.0.0"))
                 r = self.run_script("install", "--version", wanted)
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertIn(f"Downloading DeckyReloaded {tag}\n", r.stdout + r.stderr)
@@ -488,7 +488,7 @@ esac
                 "python-1-x86_64.tar.gz": self.python.read_bytes()}
         self.fake_github(good, tags=("v1.0.0",))
         releases = json.loads((self.tmp / "gh/releases.json").read_text())
-        releases.insert(0, {**releases[0], "tag_name": "v1.1.0-rc.1", "prerelease": False})  # published by mistake
+        releases.insert(0, {**releases[0], "tag_name": "v1.1.0-pre.1", "prerelease": False})  # published by mistake
         (self.tmp / "gh/releases.json").write_text(json.dumps(releases))
         self.serve_token()
         r = self.run_script("install")

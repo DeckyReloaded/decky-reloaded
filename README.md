@@ -34,14 +34,14 @@ you install it. Going back to Decky Loader takes a few clicks and no internet.
 > Back up your data and read the [installation guide](docs/GUIDE.md) first. The installer can take you back to Decky Loader,
 > with the plugins and settings you had there.
 
-> Status: 1.0.0-rc.1, the first public beta: a test version for people who want to try it and report problems. An
+> Status: 1.0.0-pre.1, the first public beta: a test version for people who want to try it and report problems. An
 > independent fork of Decky Loader, not affiliated with SteamDeckHomebrew or Valve.
 
 ## Features
 
 | | What it does |
 |---|---|
-| **[Your plugins, unchanged](docs/wiki/FAQ.md)** | Every Decky Loader plugin, its settings and folders work as they are; checked against unchanged Decky Loader, its newest stable release, with every plugin of the plugin lists before 1.0.0-rc.1 and every stable release, and with the plugin contract on every change |
+| **[Your plugins, unchanged](docs/wiki/FAQ.md)** | Every Decky Loader plugin, its settings and folders work as they are; checked against unchanged Decky Loader, its newest stable release, with every plugin of the plugin lists before 1.0.0-pre.1 and every stable release, and with the plugin contract on every change |
 | **[Sources and store](docs/wiki/Features.md#where-plugins-come-from)** | DeckyHub and Decky Extended by default, Decky Loader's store when you turn it on, any list or GitHub repository; each plugin shown once |
 | **[Install window](docs/wiki/Features.md#before-you-install)** | Where the file is from, whether it wants root and fits the device, what else it downloads and which plugin it replaces; checked downloads and a block list |
 | **[Crash protection](docs/wiki/Features.md#plugins-that-misbehave)** | Crashed plugins restart; a crash screen names the plugin that broke Steam's interface; safe mode after 3 crashes |
@@ -116,7 +116,7 @@ More about other systems: [the installer on other systems](docs/design/other-sys
 In Desktop Mode, open a terminal (Konsole on SteamOS) and run:
 
 ```sh
-curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/download/v1.0.0-rc.1/decky-reloaded.sh && bash decky-reloaded.sh install
+curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/download/v1.0.0-pre.1/decky-reloaded.sh && bash decky-reloaded.sh install
 ```
 
 Until 1.0.0 every release is a beta, a test version: the installer takes the newest one and says so. Go back to Game

@@ -5,7 +5,7 @@ newest stable Decky Loader, unchanged:
 
 - the **contract test** (`tests/compat`, small plugins made for it), on every change;
 - the **full compatibility test**: every plugin of the plugin lists, sandboxed, run the same way on both loaders
-  ([how it works and every run](../design/full-compat-test.md)), before 1.0.0-rc.1 and before every stable release.
+  ([how it works and every run](../design/full-compat-test.md)), before 1.0.0-pre.1 and before every stable release.
 
 Any difference that is not listed here is a bug in DeckyReloaded. If a plugin works on Decky Loader and not here, please
 open an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues).

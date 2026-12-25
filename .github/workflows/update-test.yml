@@ -1,7 +1,7 @@
 name: Update test
 
 # A user's DeckyReloaded updates itself to this commit (scripts/update-test.sh, docs/design/installer.md, "Update test"):
-# from the first beta, v1.0.0-rc.1, once it exists, and from a beta of this commit to its stable release. The old
+# from the first beta, v1.0.0-pre.1, once it exists, and from a beta of this commit to its stable release. The old
 # version is built from its own commit with a test key, since only my offline key signs real releases.
 
 # By hand, before a release: the private repository has few Actions minutes. When the repository is public, add `push:` to
@@ -26,12 +26,12 @@ jobs:
       matrix:
         include:
           - case: from the first beta
-            old: v1.0.0-rc.1
-            old_version: 1.0.0-rc.1
+            old: v1.0.0-pre.1
+            old_version: 1.0.0-pre.1
             new_version: 99.0.0
           - case: from a beta to its release
             old: HEAD
-            old_version: 1.0.0-rc.1
+            old_version: 1.0.0-pre.1
             new_version: 1.0.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

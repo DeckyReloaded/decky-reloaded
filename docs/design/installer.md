@@ -125,7 +125,7 @@ Unchanged: the check every 6 hours (first after 30 s, off with `updateAutoCheck`
 mode 755, the restart without waiting for it.
 
 Channels (decided 2026-12-11): the setting `branch` is 0 Stable or 1 Beta (Decky's Prerelease: releases marked as
-such or with `-rc` or `-pre` in the tag). Versions are `1.0.0` and `1.0.0-rc.N` (the release workflow takes no other
+such or with `-pre` in the tag). Versions are `1.0.0` and `1.0.0-pre.N` (the release workflow takes no other
 form); the loader reports the tag as its version. In a channel the core and the installer take the highest version, not
 the last published, so a fix for an older version released after a newer beta never takes beta users back. The core turns Decky's 2, testing
 builds of pull requests, into 0 at the next check. After a switch of the channel nothing read for the other one is offered or
@@ -165,8 +165,8 @@ and its packages' own license files.
 own installer and lets its own updater take a newer one from a stand-in for GitHub (`DRL_GITHUB_TEST_URL`), through the
 panel's routes: it must see the release, check its signature, replace itself, and the new version must answer and stay.
 Real releases are signed only with my offline key, so the old version is built from its own commit with a
-test key in `dist/release-key.pem`; everything else is that version's code. Two cases: from `v1.0.0-rc.1` (from when it
-is released) to this commit, and from this commit as `1.0.0-rc.1` to the same commit as `1.0.0` (a stable release is the
+test key in `dist/release-key.pem`; everything else is that version's code. Two cases: from `v1.0.0-pre.1` (from when it
+is released) to this commit, and from this commit as `1.0.0-pre.1` to the same commit as `1.0.0` (a stable release is the
 last beta with another number).
 
 ### The installer script
@@ -178,7 +178,7 @@ What `dist/decky-reloaded.sh` does besides copying files (tests: `tests/installe
 - One file is the whole installer: `scripts/pack.sh` puts the window ([installer-window.md](installer-window.md)) at its
   end, after the line `#WINDOW`, and the Release workflow publishes the copy from the package. So the window and the script
   are always of one version, under one checksum.
-- The stable channel takes no release whose tag is a candidate (`-rc.N`, `-preN`), even one not marked as a prerelease;
+- The stable channel takes no release whose tag is a beta (`-pre.N`), even one not marked as a prerelease;
   the Release workflow refuses both mix-ups. An installed beta makes `install` look at betas too, as the core does. It never
   goes back to an older version by itself: when nothing newer is out, it says so, and with which command to go back
   (`--version TAG`). While there is no stable release at all, `install` takes the newest beta and says that it is a test

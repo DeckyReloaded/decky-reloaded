@@ -709,13 +709,13 @@ fn enough_room(place: &Place, name: &str, size: u64) -> Result<(), String> {
     Ok(())
 }
 
-/// `v1.0.0-rc.2`, `v0.2.0-pre1` and `0.1.0` in order: numbers first, a prerelease before its release. `None` for anything
+/// `v1.0.0-pre.2`, `v0.2.0-pre1` and `0.1.0` in order: numbers first, a prerelease before its release. `None` for anything
 /// else (`dev`, a pull request's build), which sorts below every version.
 fn version_key(version: &str) -> Option<(u64, u64, u64, u64)> {
     let version = version.strip_prefix('v').unwrap_or(version);
     let (base, pre) = match version.split_once('-') {
         Some((base, pre)) => {
-            let number = pre.strip_prefix("rc").or(pre.strip_prefix("pre"))?;
+            let number = pre.strip_prefix("pre")?;
             (base, number.trim_start_matches('.').parse().ok()?)
         }
         None => (version, u64::MAX),
@@ -737,7 +737,7 @@ fn is_older(tag: &str, version: &str) -> bool {
 }
 
 fn is_prerelease_tag(tag: &str) -> bool {
-    tag.contains("-pre") || tag.contains("-rc")
+    tag.contains("-pre")
 }
 
 fn is_offered(release: &Release, prereleases: bool) -> bool {
@@ -1196,15 +1196,15 @@ mod tests {
     #[test]
     fn the_version_a_build_was_packed_as() {
         let app = std::env::temp_dir().join(format!("drl-packed-version-{}", std::process::id()));
-        let info = app.join("backend/decky_loader-1.0.0-rc.1.dist-info");
+        let info = app.join("backend/decky_loader-1.0.0-pre.1.dist-info");
         std::fs::create_dir_all(&info).unwrap();
         assert_eq!(packed_version(&app), None);
         std::fs::write(
             info.join("METADATA"),
-            "Metadata-Version: 2.1\nName: decky_loader\nVersion: 1.0.0-rc.1\n",
+            "Metadata-Version: 2.1\nName: decky_loader\nVersion: 1.0.0-pre.1\n",
         )
         .unwrap();
-        assert_eq!(packed_version(&app).as_deref(), Some("1.0.0-rc.1"));
+        assert_eq!(packed_version(&app).as_deref(), Some("1.0.0-pre.1"));
         std::fs::remove_dir_all(&app).unwrap();
     }
 
@@ -1219,10 +1219,10 @@ mod tests {
         assert!(!is_older("v0.1.0", "0.1.0.post5.dev0+g1234567")); // a build after the tag is no newer version
         assert!(!is_older("v0.1.0", "dev"));
         assert!(!is_older("nightly", "v0.2.0"));
-        assert!(is_older("v1.0.0-rc.2", "v1.0.0"));
-        assert!(is_older("v1.0.0-rc.2", "v1.0.0-rc.10"));
-        assert!(is_older("v0.9.0", "v1.0.0-rc.1"));
-        assert!(!is_older("v1.0.0", "v1.0.0-rc.3"));
+        assert!(is_older("v1.0.0-pre.2", "v1.0.0"));
+        assert!(is_older("v1.0.0-pre.2", "v1.0.0-pre.10"));
+        assert!(is_older("v0.9.0", "v1.0.0-pre.1"));
+        assert!(!is_older("v1.0.0", "v1.0.0-pre.3"));
         assert_eq!(version_key("v1.0.0-beta.1"), None);
     }
 }

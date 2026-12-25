@@ -1,7 +1,7 @@
 # FAQ
 
 **Do my Decky Loader plugins work?**
-Yes, without changes. Every plugin of the plugin lists is checked against unchanged Decky Loader before 1.0.0-rc.1 and
+Yes, without changes. Every plugin of the plugin lists is checked against unchanged Decky Loader before 1.0.0-pre.1 and
 every stable release; what differs, and why, is in
 [known differences](https://github.com/DeckyReloaded/decky-reloaded/blob/main/docs/compat/known-differences.md). If a
 plugin works on Decky Loader and not here, please open an issue.

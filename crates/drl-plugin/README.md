@@ -6,7 +6,7 @@ relays to it.
 
 ```toml
 [dependencies]
-drl-plugin = "0.1.0-rc.1"
+drl-plugin = "0.1.0-pre.1"
 ```
 
 ```rust,no_run

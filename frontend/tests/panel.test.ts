@@ -163,7 +163,7 @@ test('the update dot goes away when the channel no longer offers a newer version
     notificationService: { shouldNotify: () => false },
     notifyPluginUpdates: async () => {},
   };
-  const offered = { current: '1.0.0', remote: { tag_name: '1.1.0-rc.1' } };
+  const offered = { current: '1.0.0', remote: { tag_name: '1.1.0-pre.1' } };
   for (version of [offered, { ...offered, older: true }, offered, { ...offered, remote: null }, undefined])
     await Loader.prototype.notifyUpdates.call(loader);
   assert.deepEqual(dots, [true, false, true, false, false]);

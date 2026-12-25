@@ -386,7 +386,7 @@ printf '%s\n' \"$@\" >> {}
             of("SHA256SUMS.sig"),
         ]);
         let releases = versions.iter().map(
-            |tag| json!({"tag_name": tag, "draft": false, "prerelease": tag.contains("-pre") || tag.contains("-rc"), "assets": assets}),
+            |tag| json!({"tag_name": tag, "draft": false, "prerelease": tag.contains("-pre"), "assets": assets}),
         );
         let releases: Value = releases.collect();
         self.publish("/repos/o/r/releases", releases.to_string());
@@ -774,11 +774,11 @@ async fn the_highest_version_wins_not_the_last_published() {
     let mut me = Loader::start("highest").await;
     // GitHub lists the newest first: a fix for 1.0 published after the 1.1 beta
     me.release(
-        &["v1.0.1", "v1.1.0-rc.2", "v1.1.0-rc.10", "v1.0.0"],
+        &["v1.0.1", "v1.1.0-pre.2", "v1.1.0-pre.10", "v1.0.0"],
         "x",
         "python-1",
     );
-    for (branch, newest) in [(0, "v1.0.1"), (1, "v1.1.0-rc.10")] {
+    for (branch, newest) in [(0, "v1.0.1"), (1, "v1.1.0-pre.10")] {
         std::fs::create_dir_all(me.dir.join("settings")).unwrap();
         let settings = json!({"branch": branch}).to_string();
         std::fs::write(me.dir.join("settings/loader.json"), settings).unwrap();
@@ -790,8 +790,8 @@ async fn the_highest_version_wins_not_the_last_published() {
 #[tokio::test]
 async fn before_the_first_stable_release_stable_offers_nothing_and_beta_the_newest() {
     let mut me = Loader::start("only-betas").await;
-    me.release(&["v1.0.0-rc.2", "v1.0.0-rc.1"], "x", "python-1");
-    for (branch, newest) in [(0, Value::Null), (1, json!("v1.0.0-rc.2"))] {
+    me.release(&["v1.0.0-pre.2", "v1.0.0-pre.1"], "x", "python-1");
+    for (branch, newest) in [(0, Value::Null), (1, json!("v1.0.0-pre.2"))] {
         std::fs::create_dir_all(me.dir.join("settings")).unwrap();
         let settings = json!({"branch": branch}).to_string();
         std::fs::write(me.dir.join("settings/loader.json"), settings).unwrap();

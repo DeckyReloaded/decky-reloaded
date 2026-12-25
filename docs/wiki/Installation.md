@@ -6,7 +6,7 @@
 2. Run:
 
    ```sh
-   curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/download/v1.0.0-rc.1/decky-reloaded.sh && bash decky-reloaded.sh install
+   curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/download/v1.0.0-pre.1/decky-reloaded.sh && bash decky-reloaded.sh install
    ```
 
 3. Go back to Game Mode. DeckyReloaded is in the Quick Access menu (the plug icon).

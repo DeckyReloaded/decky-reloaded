@@ -46,8 +46,8 @@ def get_loader_version() -> str:
 
         version_str = f'v{v.major}.{v.minor}.{v.micro}'
 
-        if v.pre:  # as the release tag, 1.0.0-rc.1 (Decky's 1.0.0-pre1 is the same version to Python)
-            version_str += f'-rc.{v.pre[1]}'
+        if v.pre:  # as the release tag, 1.0.0-pre.1 (Decky's 1.0.0-pre1 is the same version to Python)
+            version_str += f'-pre.{v.pre[1]}'
 
         if v.post:
             version_str += f'-dev{v.post}'

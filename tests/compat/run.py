@@ -192,7 +192,7 @@ async def wait_plugins(c: Client, seconds: float = 40) -> list:
         await asyncio.sleep(0.5)
 
 
-async def exercise(base: str, token: str, home: Path, programs: Path, window: steam.FakeSteam) -> dict:
+async def exercise(base: str, token: str, home: Path, programs: Path, window: steam.FakeSteam | None) -> dict:
     r: dict = {}
     async with aiohttp.ClientSession() as s, s.ws_connect(f"{base}/ws?auth={token}") as ws:
         c = Client(ws)
@@ -235,7 +235,7 @@ async def exercise(base: str, token: str, home: Path, programs: Path, window: st
         r["files"] = await files.exercise(base, token, home, IIFE, "compat-iife")
         r["legacy"] = await legacy.exercise(call, base, token, home, programs, host_user().pw_name)
         r["v1_reload"] = await call("loader/reload_plugin", V1)
-        await asyncio.sleep(4)
+        await asyncio.sleep(8)  # Decky may need 5 s to kill the old one, and loses a call meanwhile
         r["v1_after_reload"] = await m(V1, "add", 4, 5)
         r["v1_uninstall"] = await call("utilities/uninstall_plugin", V1, timeout=30)
         await asyncio.sleep(2)
@@ -243,7 +243,8 @@ async def exercise(base: str, token: str, home: Path, programs: Path, window: st
         await asyncio.sleep(1)
         r["events"] = list(c.events)
         r["install"] = await install.exercise(c, home / "plugins")
-        r["steam"] = await steam.exercise(window, call, base, token, programs)
+        if window:
+            r["steam"] = await steam.exercise(window, call, base, token, programs)
         c.reader.cancel()
     return r
 
@@ -350,7 +351,9 @@ async def main_async(args) -> dict:
         base = f"http://127.0.0.1:{port}"
         try:
             token = await wait_http(base, proc)
-            result = {"http": await http_checks(base, token), **await exercise(base, token, home, tmp / "bin", window)}
+            # of Decky as released only the plugin in Rust is compared, and it does not always connect to Steam again
+            result = {"http": await http_checks(base, token),
+                      **await exercise(base, token, home, tmp / "bin", None if args.released else window)}
         except BaseException:
             log.flush()
             sys.stderr.write(log_path.read_text(errors="replace")[-4000:] + f"\n(log: {log_path})\n")

@@ -196,6 +196,9 @@ of those. SteamU and the 11 plugins without a `package.json` differ as before, a
   started with, but Python resolves the link `~/homebrew/plugins` there, so its `http` package hides Python's. One word in the plugin fixes
   it (`realpath` for `abspath`).
 
+Part B on commit `c1c8c90` (run 51851787102), 414 plugins with real root: 383 work, 17 need the network to install, 14 are broken at source.
+Four differ, all known: AI Deck, Decky Easytier, SpoofDPI Armada and Ally Companion. No regression.
+
 ## What it does not prove
 
 - Plugin functions that need the network, a game, SteamOS services or hardware are only started, not exercised.

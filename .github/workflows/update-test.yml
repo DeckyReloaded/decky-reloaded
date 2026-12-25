@@ -4,17 +4,14 @@ name: Update test
 # from the first beta, v1.0.0-rc.1, once it exists, and from a beta of this commit to its stable release. The old
 # version is built from its own commit with a test key, since only my offline key signs real releases.
 
+# By hand, before a release: the private repository has few Actions minutes. When the repository is public, add `push:` to
+# main with the paths crates/**, backend/**, dist/**, scripts/** and this file.
 on:
-  push:
-    branches: [main]
-    paths:
-      - crates/**
-      - backend/**
-      - dist/**
-      - scripts/pack.sh
-      - scripts/update-test.sh
-      - .github/workflows/update-test.yml
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -57,6 +54,12 @@ jobs:
         if: steps.old.outputs.ok
         with:
           node-version: 26
+
+      - name: Newest stable Decky Loader  # both builds take its version from the answer kept here
+        if: steps.old.outputs.ok
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/decky_release.py version
 
       - name: Build both versions
         if: steps.old.outputs.ok

@@ -1,9 +1,15 @@
 name: Contract test
 
+# Not on every push: the private repository has few Actions minutes, and scripts/dev/check.sh runs its user mode
+# before a commit. When the repository is public, add `push:` with the same paths-ignore.
 on:
-  push:
   pull_request:
+    paths-ignore: ["docs/**", "*.md"]
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -23,6 +29,30 @@ jobs:
       - run: bash -n dist/decky-reloaded.sh
       - run: python -W error -m unittest discover -s tests/installer -v
 
+  installer-window:
+    name: Installer's window
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-4.0 xvfb
+      - run: /usr/bin/python3 -c 'import gi; gi.require_version("Gtk", "4.0")'  # the clicking is skipped without it
+      - run: xvfb-run -a -s "-screen 0 1280x800x24" /usr/bin/python3 -W error tests/installer/test_window.py -v
+
+  # it changes the system: only on a machine that is thrown away
+  installer-root:
+    name: Installer as root
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: sudo env DRL_ROOT_TEST=1 "$(command -v python)" tests/installer/test_root.py -v
+
   contract:
     name: Contract (${{ matrix.mode }})
     runs-on: ubuntu-26.04
@@ -34,10 +64,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: ${{ matrix.mode == 'root' && '0' || '1' }}  # root takes unchanged Decky from the history
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
+      - name: Newest stable Decky Loader
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          export DRL_DECKY_CACHE="$RUNNER_TEMP/decky"
+          echo "DRL_DECKY_CACHE=$DRL_DECKY_CACHE" >> "$GITHUB_ENV"
+          python scripts/decky_release.py fetch
+          python scripts/decky_release.py version
       - name: Install the packages plugins find
         run: |
           python -m venv "$RUNNER_TEMP/venv"
@@ -45,58 +82,39 @@ jobs:
       - name: Tests of the Python host
         if: matrix.mode == 'user'
         run: '"$RUNNER_TEMP/venv/bin/python" -W error -m unittest discover -s tests/backend -v'
-      - name: Tests of the full compatibility test
-        if: matrix.mode == 'user'
-        run: '"$RUNNER_TEMP/venv/bin/python" -W error -m unittest discover -s tests/compat -v'
       - name: Build the Rust core
         run: |
           rustup target add x86_64-unknown-linux-musl
           cargo build --locked --release -p drl-core -p compat-rust-backend --target x86_64-unknown-linux-musl
-      - name: drl-plugin's main.py under a stand-in for Decky, and diff.py
+      - name: Tests of the compatibility tests, and drl-plugin's main.py under a stand-in for Decky
         env:
           DRL_REQUIRE_RUST_BACKEND: "1"
           MODE: ${{ matrix.mode }}
         run: |
           py="$RUNNER_TEMP/venv/bin/python"
-          # diff.py binds its stand-ins in a user namespace, which Ubuntu's AppArmor refuses by default
+          # diff.py and full.py use a user namespace, which Ubuntu's AppArmor refuses by default
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           if [ "$MODE" = root ]; then sudo -E "$py" -W error -m unittest tests/compat/test_shim.py -v
-          else "$py" -W error -m unittest tests/compat/test_shim.py tests/compat/test_diff.py -v; fi
-      - name: Run against the baseline
+          else "$py" -W error -m unittest discover -s tests/compat -v; fi
+      - name: Run against the newest stable Decky Loader
         env:
           MODE: ${{ matrix.mode }}
         run: |
           py="$RUNNER_TEMP/venv/bin/python"
-          args=(--out "$RUNNER_TEMP/result-$MODE.json" --core target/x86_64-unknown-linux-musl/release/drl-core)
-          if [ "$MODE" = root ]; then
-            # The root baseline is recorded here, on a machine that is thrown away: unchanged Decky as root, then the core.
-            decky="$RUNNER_TEMP/decky"
-            mkdir "$decky"
-            git archive 374ac9bbe242945d5a2bbe83deb23e16437dbf4e backend | tar -x -C "$decky"
-            mkdir -p "$decky/backend/decky_loader/static"
-            sudo -E "$py" -I tests/compat/run.py --out "$RUNNER_TEMP/decky-374ac9b-root.json" -- "$py" "$decky/backend/main.py"
-            sudo -E "$py" -I tests/compat/run.py "${args[@]}" --compare "$RUNNER_TEMP/decky-374ac9b-root.json"
-          else
-            "$py" -I tests/compat/run.py "${args[@]}" --compare tests/compat/baseline/decky-374ac9b-user.json
-          fi
+          args=(--compare --out "$RUNNER_TEMP/result.json" --core target/x86_64-unknown-linux-musl/release/drl-core)
+          # as root also Decky runs as root: only on a machine that is thrown away
+          if [ "$MODE" = root ]; then sudo -E env "DRL_DECKY_CACHE=$DRL_DECKY_CACHE" "$py" -I tests/compat/run.py "${args[@]}"
+          else "$py" -I tests/compat/run.py "${args[@]}"; fi
       - name: The Rust plugin on Decky as released
         if: matrix.mode == 'user'
-        run: |
-          py="$RUNNER_TEMP/venv/bin/python"
-          released=$("$py" -I tests/compat/released_decky.py fetch)
-          "$py" -I tests/compat/run.py --keep --out "$RUNNER_TEMP/released.json" -- "$released" 2> >(tee "$RUNNER_TEMP/released.err" >&2)
-          kept=$(sed -n 's/^kept //p' "$RUNNER_TEMP/released.err" | tail -1)
-          cp "$kept/loader.log" "$RUNNER_TEMP/released-loader.log"
-          "$py" -I tests/compat/released_decky.py check "$RUNNER_TEMP/released.json" "$RUNNER_TEMP/released-loader.log" || {
-            grep -nE "Compat Rust|compat-rust|import plugins|Hot reload|Installing|Installed|uninstall|Loaded" \
-              "$RUNNER_TEMP/released-loader.log" | head -80; exit 1; }
+        run: '"$RUNNER_TEMP/venv/bin/python" -I tests/compat/run.py --released --keep --out "$RUNNER_TEMP/released.json"'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: contract-result-${{ matrix.mode }}
           path: |
-            ${{ runner.temp }}/result-${{ matrix.mode }}.json
-            ${{ runner.temp }}/decky-374ac9b-root.json
+            ${{ runner.temp }}/result.json
+            ${{ runner.temp }}/decky/baseline-*.json
             ${{ runner.temp }}/released.json
-            ${{ runner.temp }}/released-loader.log
+            /tmp/drl-compat-*/loader.log
           if-no-files-found: ignore

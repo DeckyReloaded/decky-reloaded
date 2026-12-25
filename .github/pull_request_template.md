@@ -4,5 +4,5 @@
 
 ## Tested
 
-- [ ] Tests for what changed, and the checks in the README's Development section pass
+- [ ] Tests for what changed, and the checks in docs/development.md pass
 - [ ] Tried on a handheld (which one, which system):

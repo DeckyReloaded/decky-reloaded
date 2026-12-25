@@ -17,50 +17,47 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  create_tag:
-    name: Tag a new version of the package
+  version:
+    name: Check the version
     runs-on: ubuntu-26.04
     outputs:
       tag_name: ${{ steps.ready_tag.outputs.tag_name }}
 
     steps:
-    - name: Checkout 🧰
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
     - name: Check the version
       id: ready_tag
       env:
         VERSION: ${{ github.event.inputs.version }}
         RELEASE: ${{ github.event.inputs.release }}
+        GH_TOKEN: ${{ github.token }}
       run: |
         [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "bad version: $VERSION"; exit 1; }
         # a release candidate is a prerelease, and a release is never a candidate: the channels go by both
         [[ "$RELEASE" != release || "$VERSION" != *-rc.* ]] || { echo "$VERSION is a candidate: release it as prerelease"; exit 1; }
         [[ "$RELEASE" != prerelease || "$VERSION" == *-rc.* ]] || { echo "$VERSION is no candidate: release it as release"; exit 1; }
+        # GitHub makes the tag of a draft when it is published; one that is there already would keep its own commit
+        if [ "$RELEASE" != none ]; then
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "releases are made from main"; exit 1; }
+          ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" >/dev/null 2>&1 || { echo "the tag v$VERSION exists"; exit 1; }
+        fi
         echo "tag_name=v$VERSION" >> "$GITHUB_OUTPUT"
 
-    - name: Push tag 📤
-      uses: rickstaa/action-create-tag@a1c7777fcb2fee4f19b0f283ba888afa11678b72 # v1.7.2
-      # only for a release: a trial build (none) leaves no tag behind
-      if: ${{ steps.ready_tag.outputs.tag_name && github.event.inputs.release != 'none' && !env.ACT }}
-      with:
-        tag: ${{ steps.ready_tag.outputs.tag_name }}
-        message: Pre-release ${{ steps.ready_tag.outputs.tag_name }}
-
   build:
-    name: Build the tagged version
+    name: Build the version
     uses: ./.github/workflows/build.yml
-    needs: [create_tag]
+    needs: [version]
     with:
       version: ${{ github.event.inputs.version }}
 
   release:
-    name: Release tagged artifacts
+    name: Draft the release
     runs-on: ubuntu-26.04
-    needs: [create_tag, build]
+    needs: [version, build]
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,7 +75,7 @@ jobs:
 
       - name: Release notes from CHANGELOG 📝
         env:
-          TAG: ${{ needs.create_tag.outputs.tag_name }}
+          TAG: ${{ needs.version.outputs.tag_name }}
         run: |
           ver="${TAG#v}"; ver="${ver%%-rc*}"
           awk -v v="$ver" '$0 == "## [" v "]" || index($0, "## [" v "] ") == 1 {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > section.md
@@ -96,20 +93,22 @@ jobs:
       - name: Checksums to sign 🔏
         if: github.event.inputs.release != 'none'
         run: |
-          cp dist/decky-reloaded.sh dist/decky-reloaded-installer.desktop files/
-          # the installer knows its release, so an older one takes a newer release's in its place
-          tag="${{ needs.create_tag.outputs.tag_name }}"
-          sed -i "s/^INSTALLER_RELEASE=\"\"$/INSTALLER_RELEASE=\"$tag\"/" files/decky-reloaded.sh
+          cp dist/decky-reloaded-installer.desktop files/
+          # as packed: it has its window and knows its release, so an older one takes a newer release's in its place
+          tag="${{ needs.version.outputs.tag_name }}"
+          tar -xzOf files/decky-reloaded-x86_64.tar.gz app/decky-reloaded.sh > files/decky-reloaded.sh
           grep -qx "INSTALLER_RELEASE=\"$tag\"" files/decky-reloaded.sh || { echo "::error::the installer has no INSTALLER_RELEASE line"; exit 1; }
+          bash files/decky-reloaded.sh state  # it starts; `bash -n` would read its window too, which is Python
           # these point at a beta's installer only until the first stable release (docs/releases.md); section.md is
           # this version's part of CHANGELOG.md, the release notes
           if [ "${{ github.event.inputs.release }}" != prerelease ]; then
             pinned="$(grep -l 'releases/download/v[^/]*/decky-reloaded.sh' README.md section.md docs/troubleshooting.md docs/wiki/*.md || true)"
-            [ -z "$pinned" ] || { echo "::error::these still point at a beta's installer, switch them to releases/latest first:" $pinned; exit 1; }
+            [ -z "$pinned" ] || { echo "::error::these still point at a beta's installer, switch them to releases/latest first: ${pinned//$'\n'/ }"; exit 1; }
           fi
           # a beta's launcher takes the installer of its own release: "latest" is only ever a stable one
           if [ "${{ github.event.inputs.release }}" = prerelease ]; then
-            sed -i "s#/releases/latest/download/#/releases/download/${{ needs.create_tag.outputs.tag_name }}/#" files/decky-reloaded-installer.desktop
+            sed -i "s#/releases/latest/download/#/releases/download/$tag/#" files/decky-reloaded-installer.desktop
+            grep -q "/releases/download/$tag/decky-reloaded.sh" files/decky-reloaded-installer.desktop
           fi
           (cd files && sha256sum -- * > ../SHA256SUMS) && mv SHA256SUMS files/
           cat files/SHA256SUMS
@@ -120,8 +119,9 @@ jobs:
         if: github.event.inputs.release != 'none'
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
-          name: ${{ github.event.inputs.release == 'prerelease' && 'Prerelease' || 'Release' }} ${{ needs.create_tag.outputs.tag_name }}
-          tag_name: ${{ needs.create_tag.outputs.tag_name }}
+          name: ${{ github.event.inputs.release == 'prerelease' && 'Prerelease' || 'Release' }} ${{ needs.version.outputs.tag_name }}
+          tag_name: ${{ needs.version.outputs.tag_name }}
+          target_commitish: ${{ github.sha }}
           files: ./files/*
           draft: true
           prerelease: ${{ github.event.inputs.release == 'prerelease' }}

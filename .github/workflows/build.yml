@@ -1,12 +1,13 @@
 name: Builder
 
-# The files of a release for Linux x86_64 and arm64 (scripts/pack.sh), each as an artifact of its own name: the updater
-# looks for this workflow and those names to install the build of a pull request.
+# The files of a release for Linux x86_64 and arm64 (scripts/pack.sh), each as an artifact of its own name. The Release
+# workflow takes them from here.
 
 # Not on every push: the private repository has few Actions minutes, and Rust and the contract test build the core anyway.
 # A release calls it; by hand when a package is needed.
 on:
   pull_request:
+    paths-ignore: ["docs/**", "*.md"]
   workflow_call:
     inputs:
       version:
@@ -39,6 +40,9 @@ jobs:
           pnpm i --frozen-lockfile
           pnpm run build
 
+      - name: The list of packages and their licenses is up to date
+        run: python3 scripts/third-party.py --check
+
       - name: Core
         run: |
           rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
@@ -46,6 +50,12 @@ jobs:
             cargo build --locked --release -p drl-core --target "$t"
           done
           file target/*-unknown-linux-musl/release/drl-core
+
+      # its version goes into the build; asked here, so that only this step has the token
+      - name: Newest stable Decky Loader
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/decky_release.py version
 
       - name: Pack
         env:

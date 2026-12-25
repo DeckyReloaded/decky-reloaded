@@ -23,7 +23,7 @@ sort "$W/SHA256SUMS" | diff - "$W/github" || { echo "SHA256SUMS does not match t
 cat "$W/SHA256SUMS"
 
 openssl pkeyutl -sign -inkey "$KEY" -rawin -in "$W/SHA256SUMS" -out "$W/SHA256SUMS.sig"
-public="$(openssl pkey -in "$KEY" -pubout)"
+public="$(openssl pkey -in "$KEY" -pubout | tr -d '\r')"  # openssl of Git for Windows ends lines with CRLF
 [[ "$(<"$PUBLIC")"$'\n' == *"$public"$'\n'* ]] || { echo "this key is not in dist/release-key.pem"; exit 1; }
 printf '%s\n' "$public" >"$W/public.pem"
 openssl pkeyutl -verify -pubin -inkey "$W/public.pem" -rawin -in "$W/SHA256SUMS" -sigfile "$W/SHA256SUMS.sig" >/dev/null

@@ -527,6 +527,12 @@ case "$*" in
 esac
 """)
         gh.chmod(0o755)
+        openssl = self.tmp / "bin/openssl"  # as in Git for Windows, where the public key comes with CRLF
+        openssl.write_text(f"""#!/usr/bin/env bash
+[ "$1" = pkey ] || exec {shutil.which("openssl")} "$@"
+set -o pipefail; {shutil.which("openssl")} "$@" | sed 's/$/\\r/'
+""")
+        openssl.chmod(0o755)
         env = {**self.env, "PATH": f"{self.tmp}/bin:{self.env['PATH']}"}
         for name, taken in [("other", False), ("release", True), ("spare", True)]:
             with self.subTest(name):

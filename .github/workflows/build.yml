@@ -3,7 +3,7 @@ name: Builder
 # The files of a release for Linux x86_64 and arm64 (scripts/pack.sh), each as an artifact of its own name. The Release
 # workflow takes them from here.
 
-# Not on every push: the private repository has few Actions minutes, and Rust and the contract test build the core anyway.
+# Not on every push: Rust and the contract test build the core anyway.
 # A release calls it; by hand when a package is needed.
 on:
   pull_request:

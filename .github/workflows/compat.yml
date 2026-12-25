@@ -1,8 +1,9 @@
 name: Contract test
 
-# Not on every push: the private repository has few Actions minutes, and scripts/dev/check.sh runs its user mode
-# before a commit. When the repository is public, add `push:` with the same paths-ignore.
 on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "*.md"]
   pull_request:
     paths-ignore: ["docs/**", "*.md"]
   workflow_dispatch:

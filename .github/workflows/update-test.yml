@@ -4,9 +4,10 @@ name: Update test
 # from the first beta, v1.0.0-pre.1, once it exists, and from a beta of this commit to its stable release. The old
 # version is built from its own commit with a test key, since only my offline key signs real releases.
 
-# By hand, before a release: the private repository has few Actions minutes. When the repository is public, add `push:` to
-# main with the paths crates/**, backend/**, dist/**, scripts/** and this file.
 on:
+  push:
+    branches: [main]
+    paths: ["crates/**", "backend/**", "dist/**", "scripts/**", ".github/workflows/update-test.yml"]
   workflow_dispatch:
 
 concurrency:

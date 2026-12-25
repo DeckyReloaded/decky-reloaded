@@ -8,9 +8,8 @@ import {
   SteamSpinner,
   Tabs,
   TextField,
-  findModule,
+  tabsClasses,
 } from '@decky/ui';
-import { tabsClasses } from '@decky/ui-esm';
 import { Dispatch, FC, ReactNode, SetStateAction, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -32,14 +31,7 @@ const OTHER = 1;
 const StorePage: FC<{}> = () => {
   const [currentTabRoute, setCurrentTabRoute] = useState<string>('browse');
   const [pluginCount, setPluginCount] = useState<number | null>(null);
-  const tabCountClass = useMemo(
-    () =>
-      findInSteam<string>('store-tab-count', [
-        () => tabsClasses.TabCount,
-        () => findModule((m) => m?.TabCount && m?.TabTitle)?.TabCount,
-      ]),
-    [],
-  );
+  const tabCountClass = useMemo(() => findInSteam<string>('store-tab-count', [() => tabsClasses.TabCount]), []);
 
   const { t } = useTranslation();
 

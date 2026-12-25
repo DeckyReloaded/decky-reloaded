@@ -54,16 +54,6 @@ use tokio::net::TcpListener;
 
 pub(crate) type Body = BoxBody<Bytes, hyper::Error>;
 
-/// What a plugin can ask DeckyReloaded for: `DRL_FEATURES` for its backend, `drl/about` for the panel
-/// (docs/design/detection.md). A name is only ever added.
-pub const FEATURES: &[&str] = &[
-    "permissions",
-    "updates",
-    "resources",
-    "min_version",
-    "cleanup",
-];
-
 /// Hop-by-hop headers belong to one connection and are not passed on (RFC 9110 §7.6.1).
 const HOP_BY_HOP: [HeaderName; 6] = [
     header::CONNECTION,
@@ -139,10 +129,11 @@ async fn answer(
         let accepted = ws::accept(req, routes);
         return Ok(accepted.unwrap_or_else(|| plain(StatusCode::BAD_REQUEST, "Bad Request")));
     }
-    if req.uri().path() == "/frontend/index.js" {
-        routes.steam().script_fetched();
-    }
-    if let Some(resp) = files::answer(&routes, &req).await {
+    let panel = req.uri().path().strip_prefix("/frontend/");
+    let reading = panel.map(|file| routes.steam().panel_reads(file == "index.js"));
+    let found = files::answer(&routes, &req).await;
+    drop(reading);
+    if let Some(resp) = found {
         return Ok(resp);
     }
     let (head, body) = req.into_parts();

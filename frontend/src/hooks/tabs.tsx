@@ -5,10 +5,9 @@ import {
   afterPatch,
   createReactTreePatcher,
   findInReactTree,
-  findModuleByExport,
+  findModuleScopeByVar,
   getReactRoot,
 } from '@decky/ui';
-import { findModuleScopeByVar } from '@decky/ui-esm';
 import { ReactNode, cloneElement, createElement } from 'react';
 
 import {
@@ -23,7 +22,7 @@ import PluginBoundary from '../components/PluginBoundary';
 import { QuickAccessVisibleStateProvider } from '../components/QuickAccessVisibleState';
 import Logger from '../logger';
 import { findInSteam } from '../steam-ui';
-import { qamTabsOf } from '../utils/steam-guards';
+import { putDeckyTabs, qamTabsOf } from '../utils/steam-guards';
 
 declare global {
   interface Window {
@@ -39,6 +38,8 @@ class TabsHook extends Logger {
   private qamEmbeddedPatch?: Patch;
   private toReplace = new Map<QuickAccessTab | number, ReactNode>();
   private tabsMissingLogged = false;
+  /** Steam's Quick Access menu was found, so the loader has its place in it. */
+  public found = false;
 
   constructor() {
     super('TabsHook');
@@ -50,10 +51,7 @@ class TabsHook extends Logger {
 
   init() {
     const isQamRenderer = (e: any) => e?.type?.toString?.()?.includes('QuickAccessMenuBrowserView');
-    const qamModule = findInSteam('quick-access-menu', [
-      () => findModuleScopeByVar(isQamRenderer),
-      () => findModuleByExport(isQamRenderer),
-    ]);
+    const qamModule = findInSteam('quick-access-menu', [() => findModuleScopeByVar(isQamRenderer)]);
     if (!qamModule) return;
     const qamBrowserViewRenderer = Object.values(qamModule).find((e: any) =>
       e?.type?.toString?.()?.includes('QuickAccessMenuBrowserView'),
@@ -83,6 +81,7 @@ class TabsHook extends Logger {
 
     this.qamBrowserViewPatch = afterPatch(qamBrowserViewRenderer, 'type', patchHandler);
     if (qamEmbeddedRenderer) this.qamEmbeddedPatch = afterPatch(qamEmbeddedRenderer, 'type', patchHandler);
+    this.found = true;
 
     // Patch already rendered qam
     const root = getReactRoot(document.getElementById('root') as any);
@@ -133,7 +132,6 @@ class TabsHook extends Logger {
       this.tabsMissingLogged = true;
       return children;
     }
-    let deckyTabAmount = existingTabs.reduce((prev: any, cur: any) => (cur.decky ? prev + 1 : prev), 0);
     for (const tabKey in existingTabs) {
       let tab = existingTabs[tabKey];
       if (!tab) continue;
@@ -181,20 +179,7 @@ class TabsHook extends Logger {
         }
       }
     }
-    if (deckyTabAmount == tabs.length) {
-      for (let tab of existingTabs) {
-        if (tab?.decky) {
-          if (tab?.qAMVisibilitySetter) {
-            tab?.qAMVisibilitySetter(visible);
-          } else {
-            tab.initialVisibility = visible;
-          }
-        }
-      }
-      return children;
-    }
-
-    for (const { title, icon, content, id } of tabs) {
+    const deckyTabs = tabs.map(({ title, icon, content, id }) => {
       const tab: TabData = {
         key: id,
         title,
@@ -208,7 +193,17 @@ class TabsHook extends Logger {
           <QuickAccessVisibleStateProvider tab={tab}>{content}</QuickAccessVisibleStateProvider>
         </PluginBoundary>
       );
-      existingTabs.push(tab);
+      return tab;
+    });
+    putDeckyTabs(existingTabs, deckyTabs);
+    for (let tab of existingTabs) {
+      if (tab?.decky) {
+        if (tab?.qAMVisibilitySetter) {
+          tab?.qAMVisibilitySetter(visible);
+        } else {
+          tab.initialVisibility = visible;
+        }
+      }
     }
     return children;
   }

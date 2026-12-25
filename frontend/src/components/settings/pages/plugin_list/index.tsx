@@ -41,7 +41,7 @@ import {
   requestPluginInstall,
 } from '../../../../store';
 import { useMemory } from '../../../../utils/hooks/useMemory';
-import { movedInOrder } from '../../../../utils/order';
+import { byOrder, movedInOrder } from '../../../../utils/order';
 import { getPluginDisplayName } from '../../../../utils/pluginHelpers';
 import { setSetting } from '../../../../utils/settings';
 import { PanelError, useDeckyState } from '../../../DeckyState';
@@ -420,7 +420,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
         .sort((a, b) =>
           sortPlugins
             ? a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
-            : pluginOrder.indexOf(a.name) - pluginOrder.indexOf(b.name),
+            : byOrder(pluginOrder, a.name, b.name),
         )
         .map((plugin) => plugin.name),
     [installedPlugins, pluginOrder, sortPlugins],

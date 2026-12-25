@@ -44,10 +44,10 @@ test('matchers: includes, regex, equals, keys', () => {
   assert.equal(compileMatcher({ of: 'type', includes: 'x' })(null), false);
 });
 
-test('ways: find, pick, get and builds', () => {
+test('ways: find, pick and get', () => {
   const { lookups, errors } = parseLookups(
     file({
-      toast: [{ find: 'var', match: { of: 'fn', includes: 'controller:`notification`' }, builds: ['esm'] }],
+      toast: [{ find: 'var', match: { of: 'fn', includes: 'controller:`notification`' } }],
       route: [
         {
           find: 'moduleByExport',
@@ -60,15 +60,14 @@ test('ways: find, pick, get and builds', () => {
     }),
   );
   assert.deepEqual(errors, []);
-  assert.equal(compileWay(lookups.toast[0], dfl, 'esm')(), Renderer);
-  assert.equal(compileWay(lookups.toast[0], dfl, 'webpack')(), undefined);
-  assert.equal(compileWay(lookups.route[0], dfl, 'webpack')(), routerModule.Route);
-  assert.equal(compileWay(lookups.tab[0], dfl, 'esm')(), 'tc_1');
+  assert.equal(compileWay(lookups.toast[0], dfl)(), Renderer);
+  assert.equal(compileWay(lookups.route[0], dfl)(), routerModule.Route);
+  assert.equal(compileWay(lookups.tab[0], dfl)(), 'tc_1');
 });
 
 test('a way whose @decky/ui function is missing throws (findInSteam moves on)', () => {
   const way = parseLookups(file({ a: [{ find: 'scopeByVar', match: { of: 'type', includes: 'X' } }] })).lookups.a[0];
-  assert.throws(() => compileWay(way, dfl, 'webpack')());
+  assert.throws(() => compileWay(way, dfl)());
 });
 
 test('invalid ways are dropped, valid ones kept', () => {
@@ -88,14 +87,6 @@ test('invalid ways are dropped, valid ones kept', () => {
   assert.equal(lookups.a.length, 1);
   assert.equal(lookups.b, undefined);
   assert.deepEqual(parseLookups({ format: 2, lookups: {} }).errors, ['not a format 1 lookups file']);
-});
-
-test('data cannot add ways for a lookup whose result is not one thing (toast-classes is a pair)', () => {
-  const way = { find: 'module', match: { keys: ['ShortTemplate'] } };
-  const { lookups, errors } = parseLookups(file({ 'toast-classes': [way], other: [way] }));
-  assert.equal(lookups['toast-classes'], undefined);
-  assert.equal(lookups.other.length, 1);
-  assert.deepEqual(errors, ['toast-classes: only the loader can find this']);
 });
 
 function memoryStorage(initial?: unknown) {

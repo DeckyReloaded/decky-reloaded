@@ -69,5 +69,30 @@ export function gamepadRouteLists(children: any): { main?: any[]; ingame?: any[]
 export const qamTabsOf = (node: any): any[] | undefined =>
   Array.isArray(node?.props?.tabs) ? node.props.tabs : undefined;
 
+/**
+ * Makes `tabs` the loader's only tabs in Steam's array, after Steam's own. One that is there already stays the same
+ * object: its panel tells the content through it when the menu opens and closes.
+ */
+export function putDeckyTabs(steamTabs: any[], tabs: { key: unknown }[]) {
+  const added = steamTabs.filter((tab) => tab?.decky);
+  const old = [...added];
+  // taken out one by one: two plugins can use the same id
+  const now = tabs.map((tab) => {
+    const at = old.findIndex((t) => t.key === tab.key);
+    return at < 0 ? tab : old.splice(at, 1)[0];
+  });
+  if (!old.length && added.length == tabs.length) return;
+  steamTabs.splice(0, steamTabs.length, ...steamTabs.filter((tab) => !tab?.decky), ...now);
+}
+
+/** Whether a game runs; no when Steam does not say. */
+export function gameRuns(store: any): boolean {
+  try {
+    return !!store?.MainRunningApp;
+  } catch {
+    return false;
+  }
+}
+
 /** The next notification id; 0 without Steam's NotificationStore (then ProcessNotification fails and is logged). */
 export const nextNotificationId = (store: any): number => (store ? store.m_nNextTestNotificationID++ : 0);

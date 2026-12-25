@@ -69,12 +69,13 @@ impl Routes {
     /// `root`: the folder with `plugins` and `settings`.
     pub fn new(root: PathBuf) -> Self {
         let manager = Manager::new(root);
+        let (updater, client) = (Updater::new(manager.clone(), None), net::Client::new());
         Self {
             installer: Installer::new(manager.clone(), Blocklist::new(manager.clone(), None, None)),
-            updater: Updater::new(manager.clone(), None),
-            steam: Steam::new(manager.clone()),
+            steam: Steam::new(manager.clone(), updater.clone(), client.clone()),
+            updater,
             manager,
-            client: net::Client::new(),
+            client,
         }
     }
 
@@ -258,6 +259,14 @@ impl Routes {
             self.manager.keep_trusted_in(place.dir.clone());
         }
         self.updater = Updater::new(self.manager.clone(), place);
+        let (updater, client) = (self.updater.clone(), self.client.clone());
+        self.steam = Steam::new(self.manager.clone(), updater, client);
+        self
+    }
+
+    /// For tests: a stand-in for Steam's browser at `address`, where the panel starts within `starts_in`.
+    pub fn with_steam(mut self, address: &str, starts_in: std::time::Duration) -> Self {
+        self.steam = self.steam.at(address, starts_in);
         self
     }
 
@@ -310,8 +319,8 @@ impl Routes {
             }
             ("drl/plugin_states", []) => Some(Ok(self.manager.states.all())),
             // the panel's contract: docs/design/steam.md, "The panel says it started"
-            ("drl/panel_ready", []) => {
-                self.steam.panel_ready();
+            ("drl/panel_ready", [Value::Bool(in_menu)]) => {
+                self.steam.panel_ready(*in_menu);
                 Some(Ok(Value::Null))
             }
             ("utilities/get_user_info", []) => {

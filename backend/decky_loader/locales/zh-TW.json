@@ -397,6 +397,7 @@
         "restore_label": "還原",
         "restore_now": "還原並重新啟動",
         "restored": "備份已還原",
+        "skipped": "以下外掛程式的設定不在備份中：{{names}}。",
         "will_install": "接著安裝：{{names}}。"
     },
     "CrashScreen": {
@@ -482,7 +483,6 @@
         "arch": "此外掛程式是為 {{arch}} 製作，而這台裝置是 {{device}}，很可能無法運作。",
         "blocked": "此外掛程式有害，已被封鎖。",
         "cancel": "取消",
-        "changes": "變更：{{list}}",
         "checking": "正在檢查檔案…",
         "close": "關閉",
         "downloads_other": "還會從 {{hosts}} 下載 {{count}} 個檔案",
@@ -502,40 +502,17 @@
         },
         "information": "資訊",
         "more_title_other": "{{count}} 個外掛程式要求的權限比之前更多",
-        "needs": "此外掛程式是為 DeckyReloaded {{min}} 或更新版本製作，目前是 {{current}}。部分功能可能無法使用。",
-        "new_permissions": "新增：{{list}}",
         "outside": "不是來自任何來源，沒有人檢查過此檔案。",
-        "permission": {
-            "games": "遊戲",
-            "hardware": "硬體",
-            "network": "網路"
-        },
-        "permission_desc": {
-            "games": "遊戲：可以更改遊戲檔案與啟動選項",
-            "hardware": "硬體：可以更改裝置設定，例如功耗與風扇",
-            "network": "網路：可以連上網際網路"
-        },
         "refused": "無法安裝",
         "replaces": "將取代 {{name}} {{version}}",
         "replaces_from": "將取代 {{name}} {{version}}（{{place}}）",
-        "resource": {
-            "brightness": "亮度",
-            "fan": "風扇",
-            "launch_options": "啟動選項",
-            "rgb": "燈效",
-            "tdp": "TDP"
-        },
         "root": "系統的完整存取權（root）",
         "root_desc_other": "它們可以更改或刪除這台裝置上的任何內容。只有信任作者時才安裝。",
         "root_title_other": "{{count}} 個外掛程式將獲得完整存取權",
-        "shared": "{{names}} 也會更改{{resource}}，它們可能互相干擾。",
         "skip_other": "略過",
-        "undeclared": "作者不再說明此外掛程式會用到什麼",
         "updates_also": "也從此處更新：{{place}}",
         "updates_change": "更新將來自另一處：{{place}}（原本是：{{before}}）",
         "updates_from": "更新來自：{{place}}",
-        "uses": "會用到：{{list}}",
-        "uses_unknown": "作者沒有說明此外掛程式會用到什麼",
         "same_folder": "將取代使用同一資料夾的另一個外掛程式 {{name}} {{version}}。",
         "same_folder_no_version": "將取代使用同一資料夾的另一個外掛程式 {{name}}。",
         "same_folder_unknown": "將取代使用同一資料夾的另一個外掛程式。"
@@ -556,8 +533,6 @@
     },
     "PluginUninstall": {
         "elsewhere": "外掛程式儲存在其他位置的檔案會保留。",
-        "elsewhere_decky": "{{list}} 會保留：Decky Loader 也有這個外掛程式並在使用它。",
-        "elsewhere_named": "同時會刪除 {{list}}。外掛程式儲存在其他位置的檔案會保留。",
         "incomplete": "{{name}} 沒有解除安裝乾淨",
         "incomplete_left": "剩餘：{{list}}",
         "incomplete_unknown": "部分檔案無法移除。詳情請見記錄檔。",
@@ -661,7 +636,6 @@
         "switch_none": "沒有保留可切換的其他版本。現在使用的版本會在下次更新後保留。",
         "no_systemd": "此處的 DeckyReloaded 沒有在 systemd 下執行，所以此頁面無法切換版本，也無法回到 Decky Loader。",
         "busy": "正在安裝更新。請幾分鐘後再試；沒有做任何變更。",
-        "parked": "~/homebrew-reloaded 已存在。請先將它移走；沒有做任何變更。",
         "decky": "回到 Decky Loader",
         "report": "儲存問題報告",
         "report_saved": "報告已儲存：{{file}}。其中包含您的外掛程式記錄：轉交給他人前請先檢查。",
@@ -674,6 +648,15 @@
         "switching": "正在切換版本。此頁面將在 20 秒後重新載入；如果沒有恢復，請在大約兩分鐘後手動重新載入。",
         "to_decky": "正在回到 Decky Loader。DeckyReloaded 現在停止，所以此頁面不會再回來。請回到遊戲模式使用 Decky Loader。",
         "update_failed": "版本 {{version}} 沒有啟動，所以它之前的版本再次執行。",
-        "rescue_failed": "上次切換沒有完成。其記錄：journalctl -u decky-reloaded-rescue"
+        "rescue_failed": "上次切換沒有完成。其記錄：journalctl -u decky-reloaded-rescue",
+        "update_error": "操作失敗：{{reason}}。沒有做任何變更。請確認裝置已連上網路，然後再試一次。"
+    },
+    "SteamUpdate": {
+        "title": "DeckyReloaded 目前還不能在此版本的 Steam 上運作。您的遊戲不受影響。",
+        "fix": "版本 {{version}} 已推出。沒有遊戲執行時會自動安裝，屆時 Steam 介面會重新啟動。",
+        "no_fix": "目前還沒有修正版本。DeckyReloaded 會繼續檢查並自動安裝。",
+        "unknown": "DeckyReloaded 無法檢查或安裝修正版本。",
+        "off": "自動檢查更新已關閉，因此 DeckyReloaded 沒有檢查修正版本。",
+        "rescue": "在桌面模式中開啟「DeckyReloaded – rescue」，可以檢查更新、切換版本或回到 Decky Loader。"
     }
 }

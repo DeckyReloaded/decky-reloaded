@@ -321,12 +321,14 @@ export function findSourcePlugin(
 export interface PluginOrigin {
   artifact: string;
   source: string; // URL of the list, '' for a ZIP or URL
+  sha256?: string; // of the installed file
 }
 
 export function pluginOrigin(origins: unknown, name: string): PluginOrigin | undefined {
   const origin = isObject(origins) ? origins[name] : undefined;
   if (!isObject(origin) || !str(origin.artifact)) return undefined;
-  return { artifact: str(origin.artifact), source: str(origin.source) };
+  const hash = sha256(origin.sha256);
+  return { artifact: str(origin.artifact), source: str(origin.source), ...(hash && { sha256: hash }) };
 }
 
 // An enabled source in the user's order; `plugins` is null when it did not load.
@@ -529,13 +531,11 @@ export function repoPlugin(name: string, repo: string, source: string): SourcePl
 // What an update wants that the installed version did not, or a new plugin that gets root.
 export interface More {
   root: boolean;
-  permissions: string[];
   updates?: string; // another address for its updates
 }
 
 interface Wants {
   root: boolean;
-  permissions: string[] | null;
   updates?: string | null;
 }
 
@@ -553,20 +553,20 @@ export function updatesElsewhere(
 export function wantsMore(
   plugin: Wants & { artifact: string; source: string | null; installed: Wants | null },
 ): More | null {
-  const { installed, permissions } = plugin;
-  const before = installed?.permissions;
+  const { installed } = plugin;
   const elsewhere = updatesElsewhere(plugin.updates, plugin.artifact, plugin.source);
   const more: More = {
     root: plugin.root && !installed?.root,
-    permissions: before ? (permissions ?? []).filter((p) => !before.includes(p)) : [],
     updates: installed && elsewhere !== installed.updates ? elsewhere : undefined,
   };
-  return more.root || more.permissions.length > 0 || more.updates ? more : null;
+  return more.root || more.updates ? more : null;
 }
 
 // A release can have a higher number than the plugin in it; without this it would be offered again and again.
 function isInstalledFile(version: StorePluginVersion, origin: PluginOrigin | undefined): boolean {
   if (!origin) return false;
+  // an address can stay the same for every version
+  if (version.hash && origin.sha256) return version.hash === origin.sha256;
   return version.artifact ? version.artifact === origin.artifact : origin.artifact.includes(version.hash);
 }
 
@@ -639,18 +639,18 @@ export function storeEntries(
   });
 }
 
+const byName = new Intl.Collator(undefined, { sensitivity: 'base' }).compare; // many times faster than localeCompare
+
 // Plugins whose number or date no list knows go last in both directions.
 export function sortEntries(entries: StoreEntry[], by: string | null, direction: string | null): StoreEntry[] {
   if (!by) return entries;
   const sign = direction === 'desc' ? -1 : 1;
   const value = ({ downloads, updated }: StoreEntry) =>
     (by === 'downloads' ? downloads : Date.parse(updated ?? '') || undefined) ?? sign * Infinity;
-  const byName = (a: StoreEntry, b: StoreEntry) =>
-    a.plugin.name.localeCompare(b.plugin.name, undefined, { sensitivity: 'base' });
   return [...entries].sort((a, b) => {
-    if (by === 'name') return sign * byName(a, b);
+    if (by === 'name') return sign * byName(a.plugin.name, b.plugin.name);
     const [x, y] = [value(a), value(b)];
-    return x === y ? byName(a, b) : sign * (x < y ? -1 : 1);
+    return x === y ? byName(a.plugin.name, b.plugin.name) : sign * (x < y ? -1 : 1);
   });
 }
 

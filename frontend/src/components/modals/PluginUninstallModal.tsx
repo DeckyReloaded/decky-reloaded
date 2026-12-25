@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { FaExclamationCircle } from 'react-icons/fa';
 
 import { uninstallPlugin } from '../../plugin';
-import { PluginInfo } from '../../store';
 import { uninstallLeft } from '../../utils/install-problems';
 import { DeckyState } from '../DeckyState';
 
@@ -30,22 +29,12 @@ const PluginUninstallModal: FC<PluginUninstallModalProps> = ({
   // Bytes in its settings, data and logs; null: there are none, or it is not known yet
   const [size, setSize] = useState<number | null>(null);
   const [removeData, setRemoveData] = useState<boolean>(false);
-  // Its files outside ~/homebrew it wants deleted with its data
-  const [cleanup, setCleanup] = useState<string[]>([]);
-  // The same plugin waits in Decky Loader, which uses those files too: they stay
-  const [inDecky, setInDecky] = useState<boolean>(false);
   const { t } = useTranslation();
 
   useEffect(() => {
     DeckyBackend.call<[string], number | null>('drl/plugin_data', name)
       .then(setSize)
       .catch((e) => console.error(`Could not look for the data of ${name}`, e));
-    DeckyBackend.call<[string], PluginInfo | null>('drl/plugin_info', name)
-      .then((info) => {
-        setCleanup(info?.cleanup ?? []);
-        setInDecky(!!info?.in_decky);
-      })
-      .catch((e) => console.error(`Could not look into ${name}`, e));
   }, [name]);
 
   return (
@@ -89,15 +78,7 @@ const PluginUninstallModal: FC<PluginUninstallModalProps> = ({
         <div style={{ marginTop: '12px' }}>
           <ToggleField
             label={t('PluginUninstall.remove_data', { size: filesize(size, { standard: 'jedec', round: 0 }) })}
-            description={
-              !removeData
-                ? t('PluginUninstall.kept')
-                : cleanup.length
-                  ? t(inDecky ? 'PluginUninstall.elsewhere_decky' : 'PluginUninstall.elsewhere_named', {
-                      list: cleanup.join(', '),
-                    })
-                  : t('PluginUninstall.elsewhere')
-            }
+            description={removeData ? t('PluginUninstall.elsewhere') : t('PluginUninstall.kept')}
             checked={removeData}
             disabled={uninstalling}
             bottomSeparator="none"

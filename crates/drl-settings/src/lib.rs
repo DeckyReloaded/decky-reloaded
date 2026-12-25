@@ -82,8 +82,11 @@ impl Settings {
         &self.values
     }
 
-    /// Sets one key and writes the file.
+    /// Sets one key and writes the file, unless it already says so: the panel sets some keys at every start.
     pub fn set(&mut self, key: &str, value: Value) -> io::Result<()> {
+        if !self.broken && self.values.get(key) == Some(&value) {
+            return Ok(());
+        }
         self.values.insert(key.to_owned(), value);
         self.commit()
     }
@@ -233,6 +236,27 @@ mod tests {
         let mode = fs::metadata(settings.path()).unwrap().permissions().mode();
         fs::remove_dir_all(&dir).unwrap();
         assert_eq!(mode & 0o777, 0o600);
+    }
+
+    /// A write puts a new file in place, so the old one does not stay.
+    #[cfg(unix)]
+    #[test]
+    fn a_value_that_is_there_already_is_not_written_again() {
+        use std::os::unix::fs::MetadataExt;
+        let dir = std::env::temp_dir().join(format!("drl-settings-same-{}", std::process::id()));
+        let mut settings = Settings::open(&dir, "loader").unwrap();
+        settings.set("a", Value::from("x")).unwrap();
+        let file = fs::File::open(settings.path()).unwrap(); // held, so its number is not used again
+        let inode = || fs::metadata(dir.join("loader.json")).unwrap().ino();
+        let before = file.metadata().unwrap().ino();
+        let mut settings = Settings::open(&dir, "loader").unwrap();
+        settings.set("a", Value::from("x")).unwrap();
+        let same = inode();
+        settings.set("a", Value::Null).unwrap();
+        let changed = inode();
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(same, before);
+        assert_ne!(changed, before);
     }
 
     #[test]

@@ -15,6 +15,7 @@ use hyper::Method;
 use serde_json::{Value, json};
 
 use crate::blocklist::{Blocklist, Entry, Known, ORIGINS, TURNED_OFF, object};
+use crate::github::STALLED;
 use crate::inspect::{declared, inspect, inspect_installed};
 use crate::installed::{self, Plugin};
 use crate::legacy::truthy;
@@ -243,8 +244,6 @@ impl Installer {
                     let found = found.map(|mut found| {
                         let entry = me.blocklist.find_installed(&name, &found["author"]);
                         found["blocked"] = entry.map_or(Value::Null, |entry| entry.reason);
-                        me.compare(&mut found);
-                        found["in_decky"] = me.in_decky(&name).into();
                         found
                     });
                     Ok(found.unwrap_or_else(|e| {
@@ -257,16 +256,11 @@ impl Installer {
             ("drl/plugin_data", [Value::String(name)]) => {
                 let name = name.clone();
                 blocking(move || {
-                    let plugins = me.manager.plugins_dir();
-                    let folder = installed::find(&plugins, &name);
+                    let folder = installed::find(&me.manager.plugins_dir(), &name);
                     let home = me.manager.home();
                     let sizes = folder
                         .iter()
                         .flat_map(|folder| DATA.map(|kind| size_of(&home.join(kind).join(folder))));
-                    let elsewhere = folder
-                        .iter()
-                        .flat_map(|folder| me.cleanup(&name, &plugins.join(folder)));
-                    let sizes = sizes.chain(elsewhere.map(|path| size_of(&path)));
                     Ok(json!(sizes.flatten().reduce(|a, b| a + b)))
                 })
             }
@@ -430,67 +424,6 @@ impl Installer {
         })
     }
 
-    /// What a plugin says against this loader and the other installed plugins: `needs` when this DeckyReloaded is older than
-    /// its `min_version`, `shared` with the other plugins that change the same thing (docs/design/install-window.md).
-    fn compare(&self, found: &mut Value) {
-        let current = self.manager.identity().map(|identity| identity.version);
-        found["needs"] = match (found["min_version"].as_str(), current) {
-            (Some(min), Some(current)) if crate::updater::is_older(&current, min) => {
-                json!({"min": min.trim_start_matches('v'), "current": current.trim_start_matches('v')})
-            }
-            _ => Value::Null,
-        };
-        let wanted: Vec<String> =
-            serde_json::from_value(found["resources"].clone()).unwrap_or_default();
-        let mut shared = serde_json::Map::new();
-        if !wanted.is_empty() {
-            let plugins = self.manager.plugins_dir();
-            for folder in installed::folders(&plugins) {
-                let Ok(other) = installed::read(&plugins, &folder) else {
-                    continue;
-                };
-                if found["name"] == other.name.as_str() || found["folder"] == folder.as_str() {
-                    continue; // the version it replaces, or the plugin it replaces in the same folder
-                }
-                let theirs = declared(&plugins.join(&folder))
-                    .ok()
-                    .and_then(|d| d.resources);
-                for resource in theirs
-                    .unwrap_or_default()
-                    .into_iter()
-                    .filter(|r| wanted.contains(r))
-                {
-                    if let Value::Array(names) = shared.entry(resource).or_insert_with(|| json!([]))
-                    {
-                        names.push(other.name.clone().into());
-                    }
-                }
-            }
-        }
-        found["shared"] = shared.into();
-    }
-
-    /// Whether the plugin called `name` also waits in Decky Loader's parked folder (`~/homebrew-decky`, dist/decky-reloaded.sh).
-    fn in_decky(&self, name: &str) -> bool {
-        let home = self.manager.home();
-        let parked = home.with_file_name("homebrew-decky").join("plugins");
-        parked.is_dir() && installed::find(&parked, name).is_some()
-    }
-
-    /// The files outside `~/homebrew` the plugin in `dir` wants deleted with its data, in the user's home. None while the same
-    /// plugin waits in Decky: those files are outside the swapped folders, so Decky's copy uses them too.
-    fn cleanup(&self, name: &str, dir: &Path) -> Vec<PathBuf> {
-        let home = self.manager.home(); // ~/homebrew, so its parent is the user's home
-        let Some(home) = home.parent() else {
-            return vec![];
-        };
-        if self.in_decky(name) {
-            return vec![];
-        }
-        let paths = declared(dir).map(|d| d.cleanup).unwrap_or_default();
-        paths.iter().map(|path| home.join(&path[2..])).collect()
-    }
-
     /// Where the loader may look for updates of the plugin in `dir`, besides the lists: what it declared when the user agreed
     /// to install it. One without an origin was there before this loader, so what it declares counts.
     fn agreed_updates(&self, name: &str, dir: &Path) -> Option<String> {
@@ -550,7 +483,6 @@ impl Installer {
                 let dir = plugins.join(&plugin.folder);
                 json!({
                     "version": plugin.version, "root": has_flag(&plugin.flags, "root"),
-                    "permissions": declared(&dir).ok().and_then(|d| d.permissions),
                     "updates": me.agreed_updates(&plugin.name, &dir),
                 })
             });
@@ -564,7 +496,6 @@ impl Installer {
                 Value::Null,
                 |(name, version)| json!({"name": name, "version": version}),
             );
-            me.compare(&mut found);
             found["checksum"] = checksum.into();
             found["sha256"] = sum.into();
             Ok((found, stage))
@@ -660,9 +591,12 @@ impl Installer {
                 format!("Could not download remote binaries: {e}"),
             )
         })?;
-        let owned = tokio::task::spawn_blocking(move || owners::give_plugin(&dir));
-        let owned = owned.await.map_err(|e| (OTHER, e.to_string()))?;
-        owned.map_err(|e| (OTHER, format!("cannot set its owner: {e}")))?;
+        let ready = tokio::task::spawn_blocking(move || {
+            owners::give_plugin(&dir).map_err(|e| format!("cannot set its owner: {e}"))?;
+            flush(&dir).map_err(|e| format!("cannot write it to the disk: {e}"))
+        });
+        let ready = ready.await.map_err(|e| (OTHER, e.to_string()))?;
+        ready.map_err(at(OTHER))?;
 
         let (tx, rx) = tokio::sync::oneshot::channel();
         let (me, name, request) = (self.clone(), plugin.name.clone(), request.clone());
@@ -935,7 +869,6 @@ impl Installer {
         let stage = Stage::new(&plugins, number).map_err(|e| e.to_string())?;
         self.stop(name).await;
         self.manager.let_go(name);
-        let elsewhere = self.cleanup(name, &plugins.join(&folder));
         // out of the way in one step; `stage` then deletes it
         if let Err(e) = fs::rename(plugins.join(&folder), stage.new_dir().join(&folder)) {
             self.manager.load_again(&folder).await; // still installed, so the panel must show it
@@ -986,40 +919,10 @@ impl Installer {
                 left.push(format!("cannot remove {}: {e}", dir.display()));
             }
         }
-        if remove_data {
-            for path in elsewhere {
-                if let Err(e) = remove_as_user(&path).await {
-                    left.push(format!("cannot remove {}: {e}", path.display()));
-                }
-            }
-        }
         match left.is_empty() {
             true => Ok(()),
             false => Err(left.join("; ")),
         }
-    }
-}
-
-/// Deletes a plugin's file in the user's home with the user's rights, so a link in the way cannot make root delete
-/// anything the user could not.
-async fn remove_as_user(path: &Path) -> Result<(), String> {
-    let mut command = tokio::process::Command::new("rm");
-    #[cfg(unix)]
-    if nix::unistd::geteuid().is_root() {
-        let (uid, gid) = crate::host_user::ids().ok_or("the user is not known")?;
-        command = tokio::process::Command::new("setpriv");
-        command.args([
-            format!("--reuid={uid}"),
-            format!("--regid={gid}"),
-            "--init-groups".into(),
-        ]);
-        command.args(["--", "rm"]);
-    }
-    command.args(["-rf", "--one-file-system", "--"]).arg(path);
-    let output = command.output().await.map_err(|e| e.to_string())?;
-    match output.status.success() {
-        true => Ok(()),
-        false => Err(String::from_utf8_lossy(&output.stderr).trim().to_owned()),
     }
 }
 
@@ -1057,6 +960,16 @@ pub(crate) fn size_of(path: &Path) -> Option<u64> {
     sizes.reduce(|a, b| a + b)
 }
 
+/// Waits until everything on the disk that holds `path` is written there: what takes the place of something must be whole
+/// first, also when the power goes. Can take long on a busy disk.
+pub(crate) fn flush(path: &Path) -> io::Result<()> {
+    #[cfg(target_os = "linux")]
+    nix::unistd::syncfs(fs::File::open(path)?)?;
+    #[cfg(not(target_os = "linux"))]
+    let _ = path;
+    Ok(())
+}
+
 /// Removes a folder or a link to one, never what the link points to.
 fn remove(path: &Path) -> io::Result<()> {
     if fs::symlink_metadata(path)?.is_dir() {
@@ -1088,12 +1001,7 @@ async fn fetch_zip(
         let copied = copied.await.map_err(|e| e.to_string())?;
         return copied.map_err(|e| format!("cannot read {path}: {e}"));
     }
-    let call = Call::new(Method::GET, artifact, agent).ok_or("its address is not supported")?;
-    match call.save(client, to).await {
-        Ok((status, sum)) if status == 200 => Ok(sum),
-        Ok((status, _)) => Err(format!("the download failed: {status}")),
-        Err(e) => Err(format!("the download failed: {}", e.message)),
-    }
+    download(client, artifact, agent, to).await
 }
 
 /// The SHA-256 of the file `from`, read a piece at a time; with `to`, copied there on the way.
@@ -1118,10 +1026,11 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-async fn download(client: &Client, url: &str, agent: &str) -> Result<Vec<u8>, String> {
+/// The file at `url` in `to`, and its SHA-256.
+async fn download(client: &Client, url: &str, agent: &str, to: &Path) -> Result<String, String> {
     let call = Call::new(Method::GET, url, agent).ok_or("its address is not supported")?;
-    match call.bytes(client).await {
-        Ok((status, data)) if status == 200 => Ok(data),
+    match call.save(client, to, STALLED).await {
+        Ok((status, sum)) if status == 200 => Ok(sum),
         Ok((status, _)) => Err(format!("the download failed: {status}")),
         Err(e) => Err(format!("the download failed: {}", e.message)),
     }
@@ -1189,16 +1098,13 @@ pub(crate) fn plugin_folder(dir: &Path, name: &str, version: &str) -> Result<Str
 async fn remote_binaries(client: &Client, agent: &str, plugin: &Path) -> Result<(), String> {
     for Binary { name, url, hash } in binaries(plugin)? {
         eprintln!("core: downloading {name} from {url}");
-        let data = download(client, &url, agent)
-            .await
-            .and_then(|data| check_hash(&data, &hash).map(|_| data))
-            .map_err(|e| format!("{name}: {e}"))?;
         let path = plugin.join("bin").join(&name);
-        let written = path
-            .parent()
-            .map_or(Ok(()), fs::create_dir_all)
-            .and_then(|()| fs::write(&path, data));
-        written.map_err(|e| format!("{name}: {e}"))?;
+        let folder = path.parent().map_or(Ok(()), fs::create_dir_all);
+        folder.map_err(|e| format!("{name}: {e}"))?;
+        download(client, &url, agent, &path)
+            .await
+            .and_then(|sum| check_sum(sum, &hash))
+            .map_err(|e| format!("{name}: {e}"))?;
     }
     Ok(())
 }
@@ -1574,6 +1480,31 @@ mod tests {
         assert!(check_hash(b"abc", "").is_ok());
         assert!(check_hash(b"abd", sum).is_err());
         assert!(check_hash(b"abc", "False").is_err());
+    }
+
+    #[tokio::test]
+    async fn a_remote_binary_goes_into_bin_only_with_the_right_sum() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/tool", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut to, _)) = listener.accept().await {
+                let _ = to.read(&mut [0; 4096]).await;
+                let answer = b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nabc";
+                let _ = to.write_all(answer).await;
+            }
+        });
+        let dir = temp_dir("remote");
+        let good = hex(Sha256::hash(b"abc").as_ref());
+        for (hash, ok) in [(good, true), ("00".into(), false)] {
+            let package =
+                json!({"remote_binary": [{"name": "x/tool", "url": url, "sha256hash": hash}]});
+            fs::write(dir.join("package.json"), package.to_string()).unwrap();
+            let done = remote_binaries(&Client::new(), "x", &dir).await;
+            assert_eq!(done.is_ok(), ok, "{done:?}");
+        }
+        assert_eq!(fs::read(dir.join("bin/x/tool")).unwrap(), b"abc");
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

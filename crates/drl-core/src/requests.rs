@@ -25,6 +25,8 @@ pub struct Identity {
     pub token: String,
     pub user_agent: String,
     pub version: String,
+    /// The version of Decky Loader this build stands in for, as plugins see it.
+    pub decky: String,
     /// Where this build comes from, for updates.
     pub repo: String,
     pub branch: String,
@@ -230,62 +232,54 @@ impl Call {
             .unwrap_or_else(|_| Err(Failure::new("TimeoutError", "it took too long")))
     }
 
-    /// The body (unpacked) into the file `to`, with its SHA-256 in hex counted on the way, so that a plugin's ZIP is never
-    /// in memory whole. Another status than 200 leaves `to` alone.
+    /// The body (unpacked) into the file `to`, with its SHA-256 in hex counted on the way, so that a large file is never
+    /// in memory whole. It may take any time, but not `stalled` without anything new. Another status than 200 leaves `to`
+    /// alone.
     pub async fn save(
         self,
         client: &Client,
         to: &std::path::Path,
+        stalled: Duration,
     ) -> Result<(StatusCode, String), Failure> {
         use std::io::Write;
-        let total = self.total;
-        let reply = async {
-            let net::Reply {
-                status,
-                headers,
-                mut body,
-                ..
-            } = client
-                .send(
-                    self.method,
-                    self.url,
-                    self.headers,
-                    self.body,
-                    self.max_redirects,
-                )
-                .await?;
-            if status != StatusCode::OK {
-                return Ok((status, String::new()));
-            }
-            let disk = |e: std::io::Error| Failure::new("OSError", e);
-            let mut file = std::fs::File::create(to).map_err(disk)?;
-            let mut sum = Sha256::new();
-            let packing = text_header(&headers, header::CONTENT_ENCODING).unwrap_or_default();
-            if packing.is_empty() || packing.eq_ignore_ascii_case("identity") {
-                while let Some(frame) = body.frame().await {
-                    let frame = frame.map_err(|e| Failure::new("ClientPayloadError", e))?;
-                    if let Ok(data) = frame.into_data() {
-                        sum.update(&data);
-                        file.write_all(&data).map_err(disk)?;
-                    }
+        use tokio::time::timeout;
+        let late = |_| Failure::new("TimeoutError", "the server stopped answering");
+        let sending = client.send(
+            self.method,
+            self.url,
+            self.headers,
+            self.body,
+            self.max_redirects,
+        );
+        let mut reply = timeout(stalled, sending).await.map_err(late)??;
+        if reply.status != StatusCode::OK {
+            return Ok((reply.status, String::new()));
+        }
+        let disk = |e: std::io::Error| Failure::new("OSError", e);
+        let mut file = std::fs::File::create(to).map_err(disk)?;
+        let mut sum = Sha256::new();
+        let packing = text_header(&reply.headers, header::CONTENT_ENCODING).unwrap_or_default();
+        let plain = packing.is_empty() || packing.eq_ignore_ascii_case("identity");
+        let mut packed = vec![]; // a packed file is rare: unpacked whole, as `bytes` does
+        while let Some(frame) = timeout(stalled, reply.body.frame()).await.map_err(late)? {
+            let frame = frame.map_err(|e| Failure::new("ClientPayloadError", e))?;
+            match frame.into_data() {
+                Ok(data) if plain => {
+                    sum.update(&data);
+                    file.write_all(&data).map_err(disk)?;
                 }
-            } else {
-                // a packed file is rare: unpacked whole, as `bytes` does
-                let body = body.collect().await;
-                let body = body.map_err(|e| Failure::new("ClientPayloadError", e))?;
-                let data = unpacked(&headers, body.to_bytes())?;
-                sum.update(&data);
-                file.write_all(&data).map_err(disk)?;
+                Ok(data) => packed.extend_from_slice(&data),
+                Err(_) => {}
             }
-            let sum = sum.finish();
-            Ok((
-                status,
-                sum.as_ref().iter().map(|b| format!("{b:02x}")).collect(),
-            ))
-        };
-        tokio::time::timeout(total, reply)
-            .await
-            .unwrap_or_else(|_| Err(Failure::new("TimeoutError", "it took too long")))
+        }
+        if !plain {
+            let data = unpacked(&reply.headers, packed.into())?;
+            sum.update(&data);
+            file.write_all(&data).map_err(disk)?;
+        }
+        let sum = sum.finish();
+        let sum = sum.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+        Ok((reply.status, sum))
     }
 
     /// `[method, url, extra_opts?, timeout?]`
@@ -555,6 +549,48 @@ mod tests {
         let ok = parse(json!(["GET", "https://a.b/", options, 0])).unwrap();
         assert_eq!(ok.headers["accept-encoding"], "identity");
         assert_eq!((ok.max_redirects, ok.total), (Some(2), NO_LIMIT));
+    }
+
+    /// Sends the body a byte at a time, one every 50 ms; with `silent` it stops after the first.
+    async fn slow_server(silent: bool, packing: &'static str) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut to, _) = listener.accept().await.unwrap();
+            let _ = to.read(&mut [0; 4096]).await;
+            let head = format!("HTTP/1.1 200 OK\r\nContent-Length: 20\r\n{packing}\r\n");
+            to.write_all(head.as_bytes()).await.unwrap();
+            for _ in 0..20 {
+                to.write_all(b"x").await.unwrap();
+                let wait = if silent { 60_000 } else { 50 };
+                tokio::time::sleep(Duration::from_millis(wait)).await;
+            }
+        });
+        url
+    }
+
+    #[tokio::test]
+    async fn a_download_may_be_slow_but_not_silent() {
+        let to = std::env::temp_dir().join(format!("drl-slow-{}", std::process::id()));
+        let client = Client::new();
+        let save = async |silent, packing| {
+            let url = slow_server(silent, packing).await;
+            let mut call = Call::new(Method::GET, &url, "x").unwrap();
+            call.total = Duration::from_millis(500); // a whole download takes a second
+            call.save(&client, &to, Duration::from_millis(400)).await
+        };
+        let (status, sum) = save(false, "").await.unwrap();
+        assert_eq!((status, sum.len()), (StatusCode::OK, 64));
+        assert_eq!(std::fs::read(&to).unwrap(), [b'x'; 20]);
+        std::fs::remove_file(&to).unwrap();
+        for packing in ["", "Content-Encoding: gzip\r\n"] {
+            assert_eq!(save(true, packing).await.unwrap_err().name, "TimeoutError");
+        }
+        // read to the end, and only then found not to be a gzip file
+        let failed = save(false, "Content-Encoding: gzip\r\n").await.unwrap_err();
+        assert_eq!(failed.name, "ContentEncodingError");
+        std::fs::remove_file(&to).unwrap();
     }
 
     #[test]

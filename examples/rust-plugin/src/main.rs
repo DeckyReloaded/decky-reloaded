@@ -33,7 +33,7 @@ fn plugin() -> Plugin {
             Ok(json!(true))
         })
         .method("about", |_| async {
-            Ok(json!({"reloaded": drl_plugin::version(), "features": drl_plugin::features()}))
+            Ok(json!({"reloaded": drl_plugin::version()}))
         })
         .method("restart", |_| async { drl_plugin::restart() })
         .on_main(|| async { info!("started") })

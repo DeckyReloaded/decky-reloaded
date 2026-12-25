@@ -1,9 +1,9 @@
-import { ButtonItem, Focusable, PanelSection, PanelSectionRow, joinClassNames } from '@decky/ui';
-import { vrDashboardClasses } from '@decky/ui-esm';
+import { ButtonItem, Focusable, PanelSection, PanelSectionRow, joinClassNames, vrDashboardClasses } from '@decky/ui';
 import { FC, PropsWithChildren, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaBan, FaExclamationTriangle, FaEyeSlash } from 'react-icons/fa';
 
+import { byOrder } from '../utils/order';
 import { useDeckyState } from './DeckyState';
 import PanelCrashed from './PanelCrashed';
 import PluginBoundary from './PluginBoundary';
@@ -47,7 +47,7 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
       .sort((a, b) =>
         sortPlugins
           ? a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
-          : pluginOrder.indexOf(a.name) - pluginOrder.indexOf(b.name),
+          : byOrder(pluginOrder, a.name, b.name),
       )
       .filter((p) => p.content)
       .filter(({ name }) => !hiddenPlugins.includes(name));

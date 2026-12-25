@@ -1,6 +1,5 @@
 // Hook the SteamVR Hotbar
-import { Patch, afterPatch, findInReactTree, getReactRoot } from '@decky/ui';
-import { findVar } from '@decky/ui-esm';
+import { Patch, afterPatch, findInReactTree, findVar, getReactRoot } from '@decky/ui';
 import { ReactNode, createElement } from 'react';
 
 import PluginBoundary from '../components/PluginBoundary';

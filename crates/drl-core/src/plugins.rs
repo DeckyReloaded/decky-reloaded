@@ -356,7 +356,47 @@ async fn connection(
         while read.read_until(b'\n', &mut line).await.is_ok_and(|n| n > 0) {
             reader.on_line(&line);
             line.clear();
+            line.shrink_to(64 * 1024); // one large answer must not be kept until the plugin ends
         }
     };
     tokio::join!(writing, reading);
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    fn resident_mib() -> usize {
+        let pages = std::fs::read_to_string("/proc/self/statm").unwrap();
+        pages.split(' ').nth(1).unwrap().parse::<usize>().unwrap() * 4 / 1024
+    }
+
+    #[tokio::test]
+    async fn a_large_message_is_not_kept_in_memory() {
+        let dir = std::env::temp_dir().join(format!("drl-large-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let processes = Processes::default();
+        let (outbox, mut events) = mpsc::unbounded_channel();
+        lock(&processes.frontend).attach(outbox);
+        let before = resident_mib();
+        let mut plugins = vec![];
+        for name in ["a", "b", "c", "d"] {
+            let listener = tokio::net::UnixListener::bind(dir.join(name)).unwrap();
+            processes.started(name, name, dir.join(name), false);
+            let (mut plugin, _) = listener.accept().await.unwrap();
+            let _ = plugin.read(&mut [0; 64]).await.unwrap();
+            let large = vec![b'x'; 32 << 20];
+            for part in [br#"{"type":2,"event":"e","args":[""#, &large[..], b"\"]}\n"] {
+                plugin.write_all(part).await.unwrap();
+            }
+            assert!(events.recv().await.unwrap().len() > large.len());
+            plugins.push(plugin);
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let grown = resident_mib().saturating_sub(before);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(grown < 64, "{grown} MiB after four messages of 32 MiB");
+    }
 }

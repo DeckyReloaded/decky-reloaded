@@ -397,6 +397,7 @@
         "restore_label": "복원",
         "restore_now": "복원 후 다시 시작",
         "restored": "백업을 복원했습니다",
+        "skipped": "다음 플러그인의 설정은 백업에 없습니다: {{names}}",
         "will_install": "이후 설치됨: {{names}}"
     },
     "CrashScreen": {
@@ -482,7 +483,6 @@
         "arch": "{{arch}}용이지만 이 기기는 {{device}}입니다. 아마 작동하지 않을 것입니다.",
         "blocked": "이 플러그인은 해로워서 차단되었습니다.",
         "cancel": "취소",
-        "changes": "변경 사항: {{list}}",
         "checking": "파일 확인 중…",
         "close": "닫기",
         "downloads_other": "{{hosts}}에서 파일 {{count}}개를 더 다운로드합니다",
@@ -502,40 +502,17 @@
         },
         "information": "정보",
         "more_title_other": "플러그인 {{count}}개가 이전보다 더 많은 권한을 원합니다",
-        "needs": "DeckyReloaded {{min}} 이상용이지만 현재 {{current}}입니다. 일부가 작동하지 않을 수 있습니다.",
-        "new_permissions": "새로 추가: {{list}}",
         "outside": "출처가 없습니다. 아무도 이 파일을 확인하지 않았습니다.",
-        "permission": {
-            "games": "게임",
-            "hardware": "하드웨어",
-            "network": "네트워크"
-        },
-        "permission_desc": {
-            "games": "게임: 파일과 실행 옵션을 변경할 수 있습니다",
-            "hardware": "하드웨어: 전력, 팬 등 기기 설정을 변경할 수 있습니다",
-            "network": "네트워크: 인터넷과 통신할 수 있습니다"
-        },
         "refused": "설치할 수 없습니다",
         "replaces": "{{name}} {{version}}을(를) 대체합니다",
         "replaces_from": "{{name}} {{version}} ({{place}})을(를) 대체합니다",
-        "resource": {
-            "brightness": "밝기",
-            "fan": "팬",
-            "launch_options": "실행 옵션",
-            "rgb": "조명",
-            "tdp": "TDP"
-        },
         "root": "시스템 전체 접근 권한 (root)",
         "root_desc_other": "이 기기의 모든 것을 변경하거나 삭제할 수 있습니다. 제작자를 신뢰할 때만 설치하세요.",
         "root_title_other": "플러그인 {{count}}개가 전체 접근 권한을 얻습니다",
-        "shared": "{{resource}}은(는) {{names}}도 변경합니다. 서로 방해할 수 있습니다.",
         "skip_other": "이 플러그인 건너뛰기",
-        "undeclared": "제작자가 더 이상 플러그인이 무엇을 쓰는지 밝히지 않습니다",
         "updates_also": "업데이트 출처(추가): {{place}}",
         "updates_change": "업데이트 출처가 바뀝니다: {{place}} (이전: {{before}})",
         "updates_from": "업데이트 출처: {{place}}",
-        "uses": "사용: {{list}}",
-        "uses_unknown": "제작자가 플러그인이 무엇을 쓰는지 밝히지 않았습니다",
         "same_folder": "같은 폴더를 쓰는 다른 플러그인 {{name}} {{version}}을(를) 대체합니다.",
         "same_folder_no_version": "같은 폴더를 쓰는 다른 플러그인 {{name}}을(를) 대체합니다.",
         "same_folder_unknown": "같은 폴더를 쓰는 다른 플러그인을 대체합니다."
@@ -556,8 +533,6 @@
     },
     "PluginUninstall": {
         "elsewhere": "플러그인이 다른 곳에 저장한 파일은 남습니다.",
-        "elsewhere_decky": "{{list}}은(는) 남습니다: Decky Loader에도 이 플러그인이 있고 이를 사용합니다.",
-        "elsewhere_named": "{{list}}도 삭제합니다. 다른 곳에 저장한 나머지 파일은 남습니다.",
         "incomplete": "{{name}}을(를) 완전히 설치 제거하지 못했습니다",
         "incomplete_left": "남음: {{list}}",
         "incomplete_unknown": "일부 파일을 삭제하지 못했습니다. 자세한 내용은 로그에 있습니다.",
@@ -661,7 +636,6 @@
         "switch_none": "전환할 다른 버전이 보관되어 있지 않습니다. 지금 쓰는 버전은 다음 업데이트 후에 보관됩니다.",
         "no_systemd": "여기서는 DeckyReloaded가 systemd 없이 실행되므로 이 페이지에서 버전을 바꾸거나 Decky Loader로 돌아갈 수 없습니다.",
         "busy": "업데이트를 설치하는 중입니다. 몇 분 후에 다시 시도하세요. 아무것도 바뀌지 않았습니다.",
-        "parked": "~/homebrew-reloaded가 이미 있습니다. 먼저 옮기세요. 아무것도 바뀌지 않았습니다.",
         "decky": "Decky Loader로 돌아가기",
         "report": "문제 보고서 저장",
         "report_saved": "보고서를 저장했습니다: {{file}}. 플러그인 로그가 들어 있으니 다른 사람에게 주기 전에 확인하세요.",
@@ -674,6 +648,15 @@
         "switching": "버전을 전환하는 중입니다. 이 페이지는 20초 후에 다시 불러옵니다. 돌아오지 않으면 약 2분 후에 직접 다시 불러오세요.",
         "to_decky": "Decky Loader로 돌아가는 중입니다. DeckyReloaded가 지금 멈추므로 이 페이지는 돌아오지 않습니다. Decky Loader를 쓰려면 게임 모드로 돌아가세요.",
         "update_failed": "버전 {{version}}이(가) 시작되지 않아 그 이전 버전이 다시 실행됩니다.",
-        "rescue_failed": "마지막 전환이 끝나지 않았습니다. 로그: journalctl -u decky-reloaded-rescue"
+        "rescue_failed": "마지막 전환이 끝나지 않았습니다. 로그: journalctl -u decky-reloaded-rescue",
+        "update_error": "작동하지 않았습니다: {{reason}}. 아무것도 바뀌지 않았습니다. 기기가 인터넷에 연결되어 있는지 확인한 후 다시 시도하세요."
+    },
+    "SteamUpdate": {
+        "title": "DeckyReloaded가 아직 이 Steam 버전에서 작동하지 않습니다. 게임에는 영향이 없습니다.",
+        "fix": "{{version}} 버전이 나왔습니다. 실행 중인 게임이 없으면 자동으로 설치되며, 그때 Steam 인터페이스가 다시 시작됩니다.",
+        "no_fix": "아직 수정 버전이 없습니다. DeckyReloaded가 계속 확인하고 자동으로 설치합니다.",
+        "unknown": "DeckyReloaded가 수정 버전을 확인하거나 설치하지 못했습니다.",
+        "off": "업데이트 자동 확인이 꺼져 있어 DeckyReloaded가 수정 버전을 확인하지 않았습니다.",
+        "rescue": "데스크톱 모드의 “DeckyReloaded – rescue”를 열면 업데이트를 확인하거나, 버전을 전환하거나, Decky Loader로 돌아갈 수 있습니다."
     }
 }

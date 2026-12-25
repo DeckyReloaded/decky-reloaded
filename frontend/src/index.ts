@@ -1,6 +1,5 @@
 // Sets up DFL, then loads start.ts which starts up the loader.
-// Two Steam UI builds exist: webpack (stable) and Vite ES modules (beta). Each needs its own @decky/ui major:
-// 4.x for webpack, 5.x for ES modules. The loader code itself reads @decky/ui from window.DFL (see rollup config).
+// The loader code itself reads @decky/ui from window.DFL (see rollup config).
 //
 // No static imports here: Steam loads this file as index.js?v=<version>. Code shared with other chunks would be
 // imported by them as ./index.js, a second module for the browser, and all of this would run twice.
@@ -15,15 +14,11 @@ declare global {
   }
 }
 
-interface ModuleFinder {
-  findModule: (filter: (m: any) => boolean) => any;
-}
-
 // Without drl/panel_ready (start.tsx) the core logs that the panel did not start; the reason is in Steam's console.
 const bootFailed = (reason: string, e?: unknown) =>
   console.error(`[Decky:Boot] ${reason}, the panel does not start`, ...(e === undefined ? [] : [e]));
 
-async function setupEsmModules(ws: import('./wsrouter').WSRouter): Promise<ModuleFinder> {
+async function setupModules(ws: import('./wsrouter').WSRouter) {
   let moduleId = 0;
   const int = (window._deckyModuleResolverInternals = {
     scopes: new Map(),
@@ -47,7 +42,7 @@ async function setupEsmModules(ws: import('./wsrouter').WSRouter): Promise<Modul
   }
 
   // deliberate partial import
-  const DFLModules = await import('@decky/ui-esm/dist/module-system');
+  const DFLModules = await import('@decky/ui/dist/module-system');
   // When Steam reloads its context during startup, scope resolution fails and only a few modules load; React is
   // then missing. Start over a few times before giving up.
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -90,13 +85,12 @@ async function setupEsmModules(ws: import('./wsrouter').WSRouter): Promise<Modul
   else if (appState == 'still-starting')
     console.error('[Decky:Boot] Steam has not finished starting after 5 minutes, going on anyway');
 
-  const esm = (await import('./steam-ui')).isEsmSteam();
-  console.debug(`[Decky:Boot] Steam UI build: ${esm ? 'ES modules' : 'webpack'}`);
+  // @decky/ui finds nothing in the webpack interface of older Steam clients
+  if (window.webpackChunksteamui) return bootFailed('This Steam client is too old, update Steam');
 
   if (!window.SP_REACT) {
     console.debug('[Decky:Boot] Setting up module system & React globals...');
-    // deliberate partial import
-    const finder: ModuleFinder = esm ? await setupEsmModules(ws) : await import('@decky/ui/dist/webpack');
+    const finder = await setupModules(ws);
     window.SP_REACT = finder.findModule((m) => m.Component && m.PureComponent && m.useLayoutEffect);
     window.SP_REACTDOM =
       finder.findModule((m) => m.createPortal && m.createRoot) ||
@@ -111,15 +105,10 @@ async function setupEsmModules(ws: import('./wsrouter').WSRouter): Promise<Modul
     window.SP_JSX = guards.jsxRuntimeOf(jsxModule, window.SP_REACT);
   }
   console.debug('[Decky:Boot] Setting up @decky/ui...');
-  // The bare '@decky/ui' specifier is mapped to window.DFL, so the full packages are imported by path.
+  // The bare '@decky/ui' specifier is mapped to window.DFL, so the full package is imported by path.
   // A Steam module that @decky/ui needs while it loads can be missing after a Steam update.
   try {
-    window.DFL = esm
-      ? await import('@decky/ui-esm/dist/index')
-      : (await import('./dfl-stable')).withScopeFinders(
-          await import('@decky/ui/dist/index'),
-          await import('@decky/ui-esm/dist/module-system'),
-        );
+    window.DFL = await import('@decky/ui/dist/index');
   } catch (e) {
     return bootFailed('@decky/ui could not load on this Steam build', e);
   }

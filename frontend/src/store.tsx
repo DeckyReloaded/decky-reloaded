@@ -318,14 +318,8 @@ export interface PluginInfo {
   arch: string[];
   fits: boolean;
   device: string;
-  permissions: string[] | null; // null: the author did not say
   updates: string | null; // the address it names for its updates
   blocked?: BlockReason; // only of an installed one: it is on the list of harmful plugins
-  resources?: string[] | null; // what on the device it changes, such as "tdp"
-  shared?: Record<string, string[]>; // the other installed plugins that change the same
-  needs?: { min: string; current: string } | null; // set when this DeckyReloaded is older than it wants
-  cleanup?: string[]; // its files outside ~/homebrew, deleted with its data
-  in_decky?: boolean; // the same plugin waits in Decky Loader's folder, so `cleanup` is not deleted
 }
 
 export interface CheckedPlugin extends PluginInfo {
@@ -334,7 +328,7 @@ export interface CheckedPlugin extends PluginInfo {
   checksum: 'ok' | 'missing';
   downloads: { count: number; hosts: string[] };
   // The plugin it takes the place of; `updates`: the address the user agreed to
-  installed: Pick<PluginInfo, 'version' | 'root' | 'permissions' | 'updates'> | null;
+  installed: Pick<PluginInfo, 'version' | 'root' | 'updates'> | null;
   installedFrom?: PluginOrigin;
   // Set when that one is from somewhere else: its repository, or the file it was installed from
   replaces?: { repo: string } | { artifact: string };

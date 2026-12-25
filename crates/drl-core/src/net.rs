@@ -15,6 +15,7 @@ use hyper::body::Incoming;
 use hyper::header::{self, HeaderMap, HeaderValue};
 use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
+use socket2::{SockRef, TcpKeepalive};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
@@ -88,7 +89,12 @@ impl Url {
 
     /// Where a `Location` header leads.
     fn join(&self, location: &str) -> Option<Self> {
-        if location.contains("://") {
+        // a relative one can have a whole address in its path or query
+        let scheme = |s: &str| {
+            s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"+-.".contains(&b))
+        };
+        if location.split_once("://").is_some_and(|(s, _)| scheme(s)) {
             return Self::parse(location);
         }
         if let Some(rest) = location.strip_prefix("//") {
@@ -440,8 +446,18 @@ async fn connect(host: &str, port: u16) -> io::Result<TcpStream> {
     let addresses = lookup(host, port).await?;
     let mut attempts = tokio::task::JoinSet::new();
     let mut last = io::Error::new(io::ErrorKind::NotFound, "no address found");
+    // a server gone without a word (the device slept, the network changed) ends the read after about 2.5 minutes, and a
+    // stream that is only quiet stays open
+    let alive = TcpKeepalive::new()
+        .with_time(Duration::from_secs(60))
+        .with_interval(Duration::from_secs(10));
     for address in addresses {
-        attempts.spawn(TcpStream::connect(address));
+        let alive = alive.clone();
+        attempts.spawn(async move {
+            let stream = TcpStream::connect(address).await?;
+            let _ = SockRef::from(&stream).set_tcp_keepalive(&alive);
+            Ok(stream)
+        });
         match tokio::time::timeout(Duration::from_millis(250), attempts.join_next()).await {
             Ok(Some(Ok(Ok(stream)))) => return Ok(stream),
             Ok(Some(Ok(Err(e)))) => last = e,
@@ -613,6 +629,14 @@ mod tests {
         assert_eq!(url.login.unwrap(), "Basic dG9rZW46"); // token:
     }
 
+    #[tokio::test]
+    async fn a_connection_notices_that_the_server_is_gone() {
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = server.local_addr().unwrap().port();
+        let stream = connect("127.0.0.1", port).await.unwrap();
+        assert!(SockRef::from(&stream).keepalive().unwrap());
+    }
+
     #[test]
     fn redirects_are_relative_to_the_page() {
         let from = Url::parse("https://a.b/x/y?q=1").unwrap();
@@ -623,6 +647,12 @@ mod tests {
             ("z?r=2", "https://a.b/x/z?r=2"),
             ("../z", "https://a.b/z"),
             ("?r=2", "https://a.b/x/y?r=2"),
+            (
+                "/login?to=https://c.d/",
+                "https://a.b/login?to=https://c.d/",
+            ),
+            ("?u=http://c.d/", "https://a.b/x/y?u=http://c.d/"),
+            ("/web/2020/http://c.d/", "https://a.b/web/2020/http://c.d/"),
         ] {
             assert_eq!(from.join(location), Url::parse(expected), "{location}");
         }

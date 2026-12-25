@@ -4,12 +4,14 @@
 use std::collections::HashMap;
 use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt, StreamExt};
 use http_body_util::BodyExt;
 use hyper::{Method, StatusCode};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, oneshot};
@@ -21,8 +23,10 @@ use crate::manager::Manager;
 use crate::net::{self, Client};
 use crate::plugins::lock;
 use crate::requests::Call;
+use crate::rescue::steam_message;
 use crate::routes::RouteError;
 use crate::system::{Task, run};
+use crate::updater::{Failure, Fix, Updater};
 use crate::ws;
 
 /// What the core knows of Steam's browser: where it answers (opened by `.cef-enable-remote-debugging`), the origin of its
@@ -52,8 +56,11 @@ const ASK_LIMIT: Duration = Duration::from_secs(30);
 /// of Steam's page with Steam's interface is tried.
 const NO_TAB_AFTER: Duration = Duration::from_secs(30);
 const NO_TAB_LOG_EVERY: Duration = Duration::from_secs(10 * 60);
-/// The panel says it started (`drl/panel_ready`) within this time of being put in, or it is logged.
+/// The panel says it started (`drl/panel_ready`) within this time of being put in, or it is logged and `without_panel`
+/// looks for the reason.
 const PANEL_STARTS_IN: Duration = Duration::from_secs(60);
+const STATE: &str = include_str!("steam_state.js");
+const MESSAGE: &str = include_str!("message.js");
 
 pub(crate) struct Known {
     port: u16,
@@ -187,16 +194,37 @@ pub struct Steam {
     main: Arc<Mutex<Option<Session>>>,
     devtools: Arc<Mutex<Option<AbortHandle>>>,
     health: Arc<Mutex<Health>>,
+    updater: Updater,
+    client: Client,
+    /// `PANEL_STARTS_IN`, except in tests.
+    starts_in: Duration,
+    /// The start of Steam that got the message about a panel that does not work.
+    told: Arc<Mutex<Option<SteamStart>>>,
 }
 
+/// Steam's process; `None` when it cannot be told, then the loader's own start counts.
+type SteamStart = Option<String>;
+
 impl Steam {
-    pub(crate) fn new(manager: Manager) -> Self {
+    pub(crate) fn new(manager: Manager, updater: Updater, client: Client) -> Self {
         Self {
             address: format!("localhost:{}", known().port).into(),
             manager,
             main: Arc::default(),
             devtools: Arc::default(),
             health: Arc::default(),
+            updater,
+            client,
+            starts_in: PANEL_STARTS_IN,
+            told: Arc::default(),
+        }
+    }
+
+    pub(crate) fn at(self, address: &str, starts_in: Duration) -> Self {
+        Self {
+            address: address.into(),
+            starts_in,
+            ..self
         }
     }
 
@@ -272,7 +300,10 @@ impl Steam {
                 self.change(&tab, &code).await.map(|()| Value::Null)
             }
             Ask::Id(tab) => Ok(self.tab(&tab).await?.id.into()),
-            Ask::Scope(session, key) => resolve_scope(&session, key).await.map(|()| Value::Null),
+            Ask::Scope(session, key) => {
+                let _loading = self.panel_reads(false); // the panel asks for these while it starts
+                resolve_scope(&session, key).await.map(|()| Value::Null)
+            }
             Ask::DevTools(client) => {
                 let me = self.clone();
                 tokio::spawn(async move {
@@ -460,14 +491,21 @@ impl Steam {
         Some(health.ready_at.is_some_and(|ready| ready >= at))
     }
 
-    /// The panel says it started.
-    pub(crate) fn panel_ready(&self) {
-        lock(&self.health).ready_at = Some(Instant::now());
+    /// The panel says it started; `in_menu`: it found Steam's Quick Access menu.
+    pub(crate) fn panel_ready(&self, in_menu: bool) {
+        let mut health = lock(&self.health);
+        health.ready_at = Some(Instant::now());
+        health.no_menu = !in_menu;
     }
 
-    /// Steam's window asked for the panel's script.
-    pub fn script_fetched(&self) {
-        lock(&self.health).fetched_at = Some(Instant::now());
+    /// Steam's window asked for one of the panel's files, until the answer is dropped; `script`: for the first one.
+    pub(crate) fn panel_reads(&self, script: bool) -> Reading {
+        let mut health = lock(&self.health);
+        health.reading += 1;
+        if script {
+            health.fetched_at = Some(Instant::now());
+        }
+        Reading(self.health.clone())
     }
 
     /// Until the connection to Steam's window ends.
@@ -534,13 +572,112 @@ impl Steam {
             if gives_up {
                 return;
             }
-            tokio::time::sleep(PANEL_STARTS_IN.saturating_sub(injected.1.elapsed())).await;
+            tokio::time::sleep(me.starts_in.saturating_sub(injected.1.elapsed())).await;
             let reason = lock(&me.health).not_started(injected.0);
             if let Some(reason) = reason {
                 eprintln!("core: the panel did not start in Steam: {reason}");
+            } else if lock(&me.health).panel(injected.0) == Panel::Missing {
+                eprintln!("core: the panel did not find Steam's Quick Access menu");
             }
+            me.without_panel(injected.0).await;
         });
         !gives_up
+    }
+
+    /// For as long as the panel put in last (`injected`) does not work with this Steam: looks for a newer version, says
+    /// so in Game Mode and puts that version in, once no game runs. Nothing happens while Steam is still starting, is
+    /// locked or in Desktop Mode, nor while the panel still asks for its files: a slow disk is no reason. Without the
+    /// network, or when a game starts meanwhile, it looks again after 5 minutes, then twice as long, up to an hour.
+    async fn without_panel(&self, injected: u64) {
+        let every = self.starts_in / 12;
+        let (mut due_before, mut told, mut found) = (false, false, None);
+        let mut failed = None; // not tried again also when the disk is too full to note the attempt
+        let mut look_at = Some(Instant::now()); // `None`: the check every 6 hours is enough
+        let mut pause = self.starts_in * 5;
+        let mut after_a_pause = || {
+            let at = Instant::now() + pause;
+            pause = (pause * 2).min(self.starts_in * 60);
+            at
+        };
+        loop {
+            let session = lock(&self.main).clone();
+            let panel = lock(&self.health).panel(injected);
+            let (Some(session), Panel::Works | Panel::Missing) = (session, &panel) else {
+                return;
+            };
+            if panel == Panel::Works {
+                if told {
+                    say(&session, &Value::Null, false).await;
+                }
+                return;
+            }
+            let state = SteamState::of(&session).await;
+            let quiet = lock(&self.health).quiet(self.starts_in / 2);
+            let state = state.filter(|s| s.is_due() && quiet && !self.updater.is_busy());
+            // twice in a row: Steam may be done only now, and the panel goes on in a moment
+            let twice = std::mem::replace(&mut due_before, state.is_some());
+            if let Some(state) = state.filter(|_| twice) {
+                let first = found.is_none();
+                if look_at.is_some_and(|at| at <= Instant::now()) {
+                    let fix = self.updater.look_for_fix(&self.client).await;
+                    look_at = (fix == Fix::Unknown).then(&mut after_a_pause);
+                    found = Some(fix);
+                    if lock(&self.health).panel(injected) != Panel::Missing {
+                        continue;
+                    }
+                }
+                let version = self.updater.fix();
+                let known = version.clone().map(Fix::Version).or(found.clone());
+                if let Some(known) = known.filter(|_| !told) {
+                    told = self.tell(&session, &state.language, &known).await;
+                }
+                let now = !first && !state.game && look_at.is_none();
+                if let Some(version) = version.filter(|v| now && failed.as_ref() != Some(v)) {
+                    eprintln!(
+                        "core: the panel does not work with this Steam, updating to {version}"
+                    );
+                    let may_start = || -> Pin<Box<dyn Future<Output = bool> + Send + '_>> {
+                        Box::pin(async {
+                            let state = SteamState::of(&session).await;
+                            state.is_some_and(|s| s.is_due() && !s.game)
+                                && lock(&self.health).panel(injected) == Panel::Missing
+                        })
+                    };
+                    let installing = self.updater.install_fix(&self.client, &version, &may_start);
+                    let Err(e) = installing.await else {
+                        return; // the service restarts
+                    };
+                    eprintln!("core: could not update to {version}: {e}");
+                    if !matches!(e, Failure::NotNow(_)) {
+                        found = Some(Fix::Unknown);
+                        let identity = self.manager.identity();
+                        let message =
+                            steam_message(identity.as_ref(), &state.language, &Fix::Unknown);
+                        say(&session, &message, true).await;
+                    }
+                    match e {
+                        Failure::Other(_) => failed = Some(version),
+                        _ => look_at = Some(after_a_pause()),
+                    }
+                }
+            }
+            drop(session);
+            tokio::time::sleep(every).await;
+        }
+    }
+
+    /// Once per start of Steam; `false`: Steam has no window to show it in yet.
+    async fn tell(&self, session: &Session, language: &str, fix: &Fix) -> bool {
+        let start = run("pgrep", &["-xo", "steam"]).await.ok();
+        if lock(&self.told).as_ref() == Some(&start) {
+            return true;
+        }
+        let message = steam_message(self.manager.identity().as_ref(), language, fix);
+        let shown = say(session, &message, false).await;
+        if shown {
+            *lock(&self.told) = Some(start);
+        }
+        shown
     }
 
     // ---- React DevTools, for developers ----
@@ -619,6 +756,16 @@ enum Ended {
     GaveUp,
 }
 
+/// What `steam_state.js` finds.
+#[derive(Clone, Debug, Deserialize)]
+struct SteamState {
+    started: bool,
+    game_mode: bool,
+    locked: bool,
+    game: bool,
+    language: String,
+}
+
 /// Since Steam answers without the panel's tab, and when that was logged last.
 #[derive(Default)]
 struct Missing {
@@ -634,6 +781,11 @@ struct Health {
     injected_at: Option<Instant>,
     fetched_at: Option<Instant>,
     ready_at: Option<Instant>,
+    /// The panel started, but without Steam's Quick Access menu.
+    no_menu: bool,
+    /// The panel's files being read, and when the last one was.
+    reading: u32,
+    read_at: Option<Instant>,
     no_tab: u32,
     other_tab: Option<String>,
     not_started: u32,
@@ -645,6 +797,21 @@ impl Health {
         self.injected += 1;
         self.injected_at = Some(now);
         (self.injected, now)
+    }
+
+    fn panel(&self, injected: u64) -> Panel {
+        let Some(at) = self.injected_at.filter(|_| injected == self.injected) else {
+            return Panel::Gone;
+        };
+        match self.ready_at.is_some_and(|ready| ready >= at) && !self.no_menu {
+            true => Panel::Works,
+            false => Panel::Missing,
+        }
+    }
+
+    /// The panel has asked for nothing it needs to start for `time`.
+    fn quiet(&self, time: Duration) -> bool {
+        self.reading == 0 && self.read_at.is_none_or(|at| at.elapsed() >= time)
     }
 
     /// Why the panel put in as `injected` has not started. `None`: it did, or that window is gone.
@@ -683,6 +850,26 @@ impl Health {
         }
         text
     }
+}
+
+/// One of the panel's files, while it is read.
+pub(crate) struct Reading(Arc<Mutex<Health>>);
+
+impl Drop for Reading {
+    fn drop(&mut self) {
+        let mut health = lock(&self.0);
+        health.reading -= 1;
+        health.read_at = Some(Instant::now());
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum Panel {
+    Works,
+    /// It did not start, or not into Steam's Quick Access menu.
+    Missing,
+    /// Put in again since, or Steam's window is gone.
+    Gone,
 }
 
 #[derive(Default)]
@@ -909,6 +1096,29 @@ impl Session {
         let found = self.ask("Runtime.evaluate", evaluation(code, false)).await;
         found.is_ok_and(|found| found["result"]["value"] == true)
     }
+}
+
+impl SteamState {
+    async fn of(session: &Session) -> Option<Self> {
+        let asked = session.ask("Runtime.evaluate", evaluation(STATE, true));
+        let answer = tokio::time::timeout(ASK_LIMIT, asked).await.ok()?.ok()?;
+        serde_json::from_str(answer["result"]["value"].as_str()?).ok()
+    }
+
+    /// The panel should be there by now.
+    fn is_due(&self) -> bool {
+        self.started && self.game_mode && !self.locked
+    }
+}
+
+/// Shows `message` in Game Mode (message.js); null takes it away, `update` only changes one that is open. Whether it is
+/// there now.
+async fn say(session: &Session, message: &Value, update: bool) -> bool {
+    let code = format!("({MESSAGE})({message}, {update})");
+    let asked = session
+        .ask("Runtime.evaluate", evaluation(&code, false))
+        .await;
+    asked.is_ok_and(|answer| answer["result"]["value"] == true)
 }
 
 fn evaluation(code: &str, wait: bool) -> Value {

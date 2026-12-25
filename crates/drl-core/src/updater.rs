@@ -3,13 +3,16 @@
 //! and puts itself back when that fails: nothing in the new version has to work for this.
 
 use std::fs;
-use std::io::{self, Cursor, Read};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use hyper::header::{self, HeaderMap, HeaderValue};
 use hyper::{Method, StatusCode};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -47,8 +50,13 @@ pub fn pythons() -> PathBuf {
 }
 /// The version that did not start, until the panel has said so.
 pub(crate) const FAILED: &str = ".update-failed";
+/// The versions that are not put in by themselves when the panel does not work with Steam, one per line: tried so once, or
+/// the user went back from them (also dist/decky-reloaded.sh, `note_left`).
+const TRIED: &str = ".tried-for-steam";
 /// Names the folder with the version kept to switch back to (docs/design/rescue.md).
 const PREVIOUS: &str = "previous";
+/// There from the change to another version until that one is kept or given up.
+const ON_TRIAL: &str = "trial";
 /// A version that has it can switch back by itself, also offline: only such a version is kept.
 const SCRIPT: &str = "decky-reloaded.sh";
 /// Held by whatever changes the folders of the versions: the core's update until its watcher runs, the watcher until it
@@ -59,6 +67,8 @@ const SLOTS_LOCK: &str = ".slots.lock";
 const TRIAL: Duration = Duration::from_secs(10 * 60);
 const FIRST_CHECK: Duration = Duration::from_secs(30);
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+/// A message waits for the check when the panel does not work with Steam.
+const FIX_CHECK: Duration = Duration::from_secs(30);
 
 /// Where the loader is installed and who it asks for new versions; tests use their own.
 #[derive(Clone, Debug)]
@@ -78,8 +88,7 @@ pub struct Place {
     pub address: String,
     pub api: String,
     pub web: String,
-    pub nightly: String,
-    /// The public key releases are signed with, PEM (`signature::RELEASE_KEY`).
+    /// The public keys releases are signed with, PEM (`signature::RELEASE_KEY`).
     pub release_key: String,
     /// The new version must answer this many seconds in a row ...
     pub steady: u32,
@@ -105,7 +114,6 @@ impl Place {
             address: address.to_owned(),
             api: server("https://api.github.com"),
             web: server("https://github.com"),
-            nightly: server("https://nightly.link"),
             release_key: signature::RELEASE_KEY.into(),
             steady: 10,
             patience: 90,
@@ -125,20 +133,18 @@ impl Place {
         }
     }
 
-    /// The version before is still there, to go back to. Not for long: when the device is turned off in the middle,
-    /// nobody watches the new version any more.
+    /// Somebody watches the new version, to put the one before back. Not for long: when the device is turned off in the
+    /// middle, nobody does any more.
     pub fn on_trial(&self) -> bool {
-        let switched = fs::symlink_metadata(self.file(APP)).and_then(|link| link.modified());
-        let age = switched.map(|at| at.elapsed().unwrap_or_default());
-        age.is_ok_and(|age| age < TRIAL)
-            && SLOTS.iter().all(|slot| self.file(slot).is_dir())
-            && !self.file(PREVIOUS).exists() // a kept version is not one to go back to by itself
+        let since = fs::metadata(self.file(ON_TRIAL)).and_then(|file| file.modified());
+        since.is_ok_and(|since| since.elapsed().unwrap_or_default() < TRIAL)
     }
 
     /// The version kept to switch back to, when it is whole: its version (`?`: unknown).
     pub(crate) fn kept(&self) -> Option<String> {
         let slot = fs::read_to_string(self.file(PREVIOUS)).ok()?;
-        let slot = SLOTS.into_iter().find(|s| *s == slot.trim())?;
+        // the one in use: turned off right before the change to another version
+        let slot = Some(self.slots()[1]).filter(|other| *other == slot.trim())?;
         let python = fs::read_to_string(self.file(slot).join(PYTHON)).ok()?;
         let whole =
             self.file(slot).join(SCRIPT).is_file() && self.pythons.join(python.trim()).is_dir();
@@ -166,6 +172,28 @@ impl Place {
         }
     }
 
+    /// Whether the file `name` has a line with `version`; the installer writes it without the `v` of the tag.
+    fn lists(&self, name: &str, version: &str) -> bool {
+        let text = fs::read_to_string(self.file(name)).unwrap_or_default();
+        let plain = |version: &str| version.trim().trim_start_matches('v').to_owned();
+        text.lines().any(|line| plain(line) == plain(version))
+    }
+
+    /// Whether `version` is not one to put in by itself (any more), or did not start.
+    fn tried(&self, version: &str) -> bool {
+        self.lists(TRIED, version) || self.lists(FAILED, version)
+    }
+
+    fn note_tried(&self, version: &str) -> io::Result<()> {
+        if self.lists(TRIED, version) {
+            return Ok(());
+        }
+        let mut options = fs::OpenOptions::new();
+        let mut file = options.create(true).append(true).open(self.file(TRIED))?;
+        file.write_all(format!("{version}\n").as_bytes())?;
+        file.sync_all()
+    }
+
     /// The service file of the version before, until the new one works.
     fn old_unit(&self) -> PathBuf {
         self.file(&format!("{UNIT}.prev"))
@@ -184,9 +212,78 @@ pub(crate) struct SlotsLock;
 /// What is known about versions, and whether one is being installed.
 #[derive(Default)]
 struct State {
-    newest: Value,
+    /// The first of `all`.
+    newest: Option<Release>,
+    /// As GitHub sent them, for the panel.
     all: Vec<Value>,
+    /// Whether `all` was read with prereleases.
+    prereleases: Option<bool>,
     updating: bool,
+}
+
+/// What is used of GitHub's answer about a release.
+#[derive(Clone, Deserialize)]
+struct Release {
+    tag_name: String,
+    draft: bool,
+    prerelease: bool,
+    assets: Vec<Asset>,
+}
+
+#[derive(Clone, Deserialize)]
+struct Asset {
+    name: String,
+    size: u64,
+    browser_download_url: String,
+}
+
+/// What there is for a panel that does not work with this Steam.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Fix {
+    /// A newer version, not tried yet.
+    Version(String),
+    NotYet,
+    /// GitHub did not answer, or the version could not be installed.
+    Unknown,
+    /// The user turned off looking for updates.
+    Off,
+}
+
+/// Why a version was not put in.
+#[derive(Debug)]
+pub(crate) enum Failure {
+    /// A game runs, or something else changes the versions.
+    NotNow(String),
+    /// A file of the release did not come.
+    Download(String),
+    /// Another try would end the same way.
+    Other(String),
+}
+
+impl<T: Into<String>> From<T> for Failure {
+    fn from(message: T) -> Self {
+        Self::Other(message.into())
+    }
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (Self::NotNow(message) | Self::Download(message) | Self::Other(message)) = self;
+        f.write_str(message)
+    }
+}
+
+/// Asks whether a version nobody asked for may still be put in now.
+pub(crate) type MayStart<'a> =
+    &'a (dyn Fn() -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> + Sync + 'a);
+
+async fn ask(may_start: Option<MayStart<'_>>) -> Result<(), Failure> {
+    match may_start {
+        Some(may_start) if !may_start().await => Err(Failure::NotNow(
+            "not now, a game was started or Steam is busy".into(),
+        )),
+        _ => Ok(()),
+    }
 }
 
 #[derive(Clone)]
@@ -222,8 +319,7 @@ impl Updater {
         tokio::spawn(async move {
             tokio::time::sleep(FIRST_CHECK).await;
             loop {
-                let on = me.manager.settings(|s| s.get("updateAutoCheck").cloned());
-                if on != Some(Some(Value::Bool(false)))
+                if me.checks_by_itself()
                     && let Some((identity, place)) = me.known()
                     && let Err(e) = me.check(&client, &identity, &place).await
                 {
@@ -232,6 +328,73 @@ impl Updater {
                 tokio::time::sleep(CHECK_EVERY).await;
             }
         });
+    }
+
+    fn checks_by_itself(&self) -> bool {
+        let on = self.manager.settings(|s| s.get("updateAutoCheck").cloned());
+        on != Some(Some(Value::Bool(false)))
+    }
+
+    /// The newest version of the user's channel the last check found, when it is newer than this one.
+    pub(crate) fn newer(&self) -> Option<String> {
+        let version = self.manager.identity()?.version;
+        let newest = lock(&self.state).newest.as_ref()?.tag_name.clone();
+        is_older(&version, &newest).then_some(newest)
+    }
+
+    /// A version to put in without asking, because the panel does not work with this Steam.
+    pub(crate) fn fix(&self) -> Option<String> {
+        let place = self.place.as_ref()?;
+        self.newer()
+            .filter(|version| self.checks_by_itself() && !place.tried(version))
+    }
+
+    /// The usual check, at once.
+    pub(crate) async fn look_for_fix(&self, client: &Client) -> Fix {
+        if !self.checks_by_itself() {
+            return Fix::Off;
+        }
+        let Some((identity, place)) = self.known() else {
+            return Fix::Unknown;
+        };
+        let checking = tokio::time::timeout(FIX_CHECK, self.check(client, &identity, &place));
+        let checked = match checking.await {
+            Ok(checked) => checked.map(drop),
+            Err(_) => Err(format!("no answer in {FIX_CHECK:?}")),
+        };
+        if let Err(e) = &checked {
+            eprintln!("core: could not check for updates: {e}");
+        }
+        match self.fix() {
+            Some(version) => Fix::Version(version),
+            None if checked.is_ok() => Fix::NotYet,
+            None => Fix::Unknown,
+        }
+    }
+
+    /// Puts in what `fix` found, as an update by hand. The only attempt for that version, unless its files did not come
+    /// or `may_start` said no.
+    pub(crate) async fn install_fix(
+        &self,
+        client: &Client,
+        version: &str,
+        may_start: MayStart<'_>,
+    ) -> Result<(), Failure> {
+        let (identity, place) = self.known().ok_or("not installed")?;
+        let done = self
+            .update(client, &identity, &place, Some(may_start))
+            .await;
+        if let Err(Failure::Other(_)) = &done {
+            let _ = place.note_tried(version);
+        }
+        done.map(drop)
+    }
+
+    /// Something changes the installed version, or it has not shown yet that it works.
+    pub(crate) fn is_busy(&self) -> bool {
+        let place = self.place.as_ref();
+        self.is_updating()
+            || place.is_some_and(|place| place.on_trial() || place.lock_slots(false).is_none())
     }
 
     /// Where the loader is installed; `None`: the core cannot change its versions (no systemd).
@@ -260,7 +423,14 @@ impl Updater {
     /// The answer to a call that needs no waiting; `None`: not one, or one to refuse.
     pub fn call(&self, route: &str, args: &[Value]) -> Option<Result<Value, RouteError>> {
         match (route, args) {
-            ("updater/get_version_info", []) => Some(Ok(self.info(&self.known()?.0))),
+            // plugins ask it for Decky's version, as they read `DECKY_VERSION`
+            ("updater/get_version_info", []) => {
+                let identity = self.known()?.0;
+                let mut info = self.info(&identity);
+                info["current"] = identity.decky.into();
+                Some(Ok(info))
+            }
+            ("drl/version_info", []) => Some(Ok(self.info(&self.known()?.0))),
             // once: the panel says it and it is over
             ("drl/failed_update", []) => {
                 let file = self.place.as_ref()?.file(FAILED);
@@ -291,19 +461,24 @@ impl Updater {
             return None;
         }
         let (me, client) = (self.clone(), client.clone());
-        let (route, args) = (route.to_owned(), args.to_vec());
+        let route = route.to_owned();
         Some(Box::pin(async move {
             let result = match route.as_str() {
                 "check_for_updates" => me.check(&client, &identity, &place).await,
-                "get_testing_versions" => {
-                    testing_versions(&me.github, &client, &identity, &place).await
-                }
+                // Decky's routes for builds of pull requests, which are not signed: there are none here
+                "get_testing_versions" => Ok(json!([])),
+                "download_testing_version" => Err(
+                    "builds of pull requests are not signed, only releases can be installed".into(),
+                ),
                 "do_restart" => restart(&place).await.map(|()| Value::Null),
                 "do_shutdown" => {
                     let args = ["stop", "--no-block", SERVICE];
                     place.systemctl(&args).await.map(|()| Value::Null)
                 }
-                _ => me.update(&client, &identity, &place, &args).await,
+                _ => {
+                    let done = me.update(&client, &identity, &place, None).await;
+                    done.map_err(|e| e.to_string())
+                }
             };
             result.map_err(|message| {
                 eprintln!("core: {route}: {message}");
@@ -320,9 +495,9 @@ impl Updater {
         let pr = Some(&identity.pr).filter(|pr| !pr.is_empty());
         json!({
             "current": identity.version, "repo": identity.repo, "gitBranch": identity.branch, "gitPR": pr,
-            "remote": state.newest, "all": state.all,
+            "remote": state.all.first(), "all": state.all,
             // after a switch from beta to stable: the newest is a step back, not an update
-            "older": state.newest["tag_name"].as_str().is_some_and(|newest| is_older(newest, &identity.version)),
+            "older": state.newest.as_ref().is_some_and(|newest| is_older(&newest.tag_name, &identity.version)),
             "updatable": !["unknown", "dev"].contains(&identity.version.as_str()), "supported": true,
         })
     }
@@ -335,27 +510,51 @@ impl Updater {
     ) -> Result<Value, String> {
         // first: Decky's testing channel becomes stable also when GitHub cannot be reached
         let prereleases = self.wants_prereleases(&identity.version)?;
-        let url = format!("{}/repos/{}/releases", place.api, identity.repo);
-        let releases = get_json(&self.github, client, &url).await?;
-        let releases = releases.as_array().ok_or("GitHub sent no list")?;
-        let mut all: Vec<Value> = releases
-            .iter()
-            .filter(|release| is_offered(release, prereleases))
-            .cloned()
-            .collect();
+        let switched = {
+            let mut state = lock(&self.state);
+            let before = state.prereleases.replace(prereleases);
+            let switched = before.is_some_and(|before| before != prereleases);
+            if switched {
+                // the other channel's version is not one to install any more, also when GitHub does not answer now
+                state.newest = None;
+                state.all.clear();
+            }
+            switched
+        };
+        let releases = self.releases(client, identity, place).await;
+        if switched && releases.is_err() {
+            self.manager.event("loader/notify_updates", json!([]));
+        }
+        let mut releases = releases?;
+        releases.retain(|(release, _)| is_offered(release, prereleases));
         // the highest number, not the last published: a fix for an old version must not take beta users back
-        all.sort_by_key(|release| {
-            std::cmp::Reverse(version_key(
-                release["tag_name"].as_str().unwrap_or_default(),
-            ))
-        });
+        releases.sort_by_key(|(release, _)| std::cmp::Reverse(version_key(&release.tag_name)));
         {
             let mut state = lock(&self.state);
-            state.newest = all.first().cloned().unwrap_or(Value::Null);
-            state.all = all;
+            // else the channel was switched meanwhile, and that check has the answer
+            if state.prereleases == Some(prereleases) {
+                state.newest = releases.first().map(|(release, _)| release.clone());
+                state.all = releases.into_iter().map(|(_, sent)| sent).collect();
+            }
         }
         self.manager.event("loader/notify_updates", json!([]));
         Ok(self.info(identity))
+    }
+
+    /// All releases, each also as GitHub sent it.
+    async fn releases(
+        &self,
+        client: &Client,
+        identity: &Identity,
+        place: &Place,
+    ) -> Result<Vec<(Release, Value)>, String> {
+        let url = format!("{}/repos/{}/releases", place.api, identity.repo);
+        let sent: Vec<Value> = get_json(&self.github, client, &url).await?;
+        let read = sent.into_iter().map(|sent| {
+            let release = Release::deserialize(&sent);
+            Ok((release.map_err(not_readable)?, sent))
+        });
+        read.collect()
     }
 
     /// The setting `branch`; not set yet: as the installed version is.
@@ -364,7 +563,7 @@ impl Updater {
             None | Some(0) => Ok(false),
             Some(1) => Ok(true),
             Some(TESTING) => {
-                // Decky's nightly channel, from a folder copied from Decky: stable until there is one here
+                // Decky's nightly channel, from a folder copied from Decky
                 if let Some(Err(e)) = self.manager.settings(|s| s.set("branch", 0.into())) {
                     eprintln!("core: cannot write the update channel: {e}");
                 }
@@ -373,35 +572,35 @@ impl Updater {
             Some(_) => Err("no valid branch found".into()),
         }
     }
+
     // ---- updating ----
 
-    /// `args`: empty for the newest version, or the number and commit of a pull request.
     async fn update(
         &self,
         client: &Client,
         identity: &Identity,
         place: &Arc<Place>,
-        args: &[Value],
-    ) -> Result<Value, String> {
+        may_start: Option<MayStart<'_>>,
+    ) -> Result<Value, Failure> {
         if std::mem::replace(&mut lock(&self.state).updating, true) {
-            return Err("an update is already running".into());
+            return Err(Failure::NotNow("an update is already running".into()));
         }
         let done = async {
-            let _slots = place.lock_slots(false).ok_or(
-                "DeckyReloaded is being changed by its installer or the rescue page, try again in a few minutes",
-            )?;
-            let build = match args {
-                [pr, Value::String(commit)] => {
-                    self.testing_build(client, identity, place, pr, commit)
-                        .await?
-                }
-                _ => self.newest_build(client, identity, place).await?,
-            };
+            let _slots = place.lock_slots(false).ok_or_else(|| Failure::NotNow(
+                "DeckyReloaded is being changed by its installer or the rescue page, try again in a few minutes".into(),
+            ))?;
+            let build = self.newest_build(client, identity, place).await?;
             let version = build.version.clone();
-            put_in_place(place, build).await?;
+            ask(may_start).await?;
+            if is_older(&version, &identity.version)
+                && let Err(e) = place.note_tried(&identity.version)
+            {
+                eprintln!("core: cannot note that {} was left: {e}", identity.version);
+            }
+            put_in_place(place, build, may_start).await?;
             eprintln!("core: updated to {version}, restarting");
             self.manager.event("updater/finish_download", json!([]));
-            watch_from_outside(place, &version).await
+            watch_from_outside(place, &version).await.map_err(Failure::from)
         }
         .await;
         lock(&self.state).updating = false;
@@ -413,88 +612,38 @@ impl Updater {
         client: &Client,
         identity: &Identity,
         place: &Place,
-    ) -> Result<Build, String> {
+    ) -> Result<Build, Failure> {
         let release = lock(&self.state).newest.clone();
-        let version = release["tag_name"].as_str();
-        let version = version.ok_or("no new version is known, check for updates first")?;
-        let assets = release["assets"].as_array();
-        let files = wanted(place, assets)?;
+        let Release {
+            tag_name: version,
+            assets,
+            ..
+        } = release.ok_or("no new version is known, check for updates first")?;
+        let files = wanted(place, &assets)?;
         let mut progress = Progress::new(self, files.iter().map(|f| f.size).sum());
         let mut signed = vec![];
         for name in [signature::SUMS, signature::SIGNATURE] {
-            let asset = assets
-                .into_iter()
-                .flatten()
-                .find(|asset| asset["name"] == name);
+            let asset = assets.iter().find(|asset| asset.name == name);
             let asset = asset.ok_or(format!("the release is not signed: it has no {name}"))?;
-            let url = text(asset, "browser_download_url")?;
-            let file = download(client, &url, &identity.user_agent, &mut progress).await;
-            signed.push(file.map_err(|e| format!("{name}: {e}"))?);
+            let url = &asset.browser_download_url;
+            let file = download(client, url, &identity.user_agent, &mut progress).await;
+            signed.push(file.map_err(|e| Failure::Download(format!("{name}: {e}")))?);
         }
         let sums = signature::signed_sums(&place.release_key, &signed[0], &signed[1])?;
         let mut data = vec![];
-        for File { name, asset, size } in &files {
+        for asset in files {
+            let name = &asset.name;
             let hash = sums
-                .get(*name)
+                .get(name)
                 .ok_or(format!("{name} is not in the signed checksums"))?;
-            let url = text(asset, "browser_download_url")?;
-            enough_room(place, name, *size)?;
-            let file = download(client, &url, &identity.user_agent, &mut progress).await;
-            let file = file.map_err(|e| format!("{name}: {e}"))?;
+            let url = &asset.browser_download_url;
+            enough_room(place, name, asset.size)?;
+            let file = download(client, url, &identity.user_agent, &mut progress).await;
+            let file = file.map_err(|e| Failure::Download(format!("{name}: {e}")))?;
             check_hash(&file, hash).map_err(|e| format!("{name}: {e}"))?;
-            data.push((name.to_string(), file));
+            data.push((name.clone(), file));
         }
-        Build::new(version, data)
-    }
-
-    /// What GitHub built for a commit of a pull request. These builds are not signed, so a release build refuses them
-    /// (docs/design/installer.md, "Signed releases").
-    async fn testing_build(
-        &self,
-        client: &Client,
-        identity: &Identity,
-        place: &Place,
-        pr: &Value,
-        commit: &str,
-    ) -> Result<Build, String> {
-        if !cfg!(debug_assertions) {
-            return Err(
-                "builds of pull requests are not signed, only releases can be installed".into(),
-            );
-        }
-        let is_commit = commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_hexdigit());
-        if !is_commit {
-            return Err(format!("\"{commit}\" is not a commit"));
-        }
-        let (repo, agent) = (&identity.repo, &identity.user_agent);
-        let actions = format!("{}/repos/{repo}/actions", place.api);
-        let runs = get_json(
-            &self.github,
-            client,
-            &format!("{actions}/runs?head_sha={commit}"),
-        )
-        .await?;
-        let run = runs["workflow_runs"].as_array().and_then(|runs| {
-            let mut runs = runs.iter();
-            runs.find(|r| r["name"] == WORKFLOW && r["conclusion"] == "success")
-        });
-        let run = run.and_then(|run| run["id"].as_u64());
-        let run = run.ok_or(format!("{WORKFLOW} has not built this commit"))?;
-        let url = format!("{actions}/runs/{run}/artifacts");
-        let artifacts = get_json(&self.github, client, &url).await?;
-        let files = wanted(place, artifacts["artifacts"].as_array())?;
-        let mut progress = Progress::new(self, files.iter().map(|f| f.size).sum());
-        let mut data = vec![];
-        for File { name, asset, size } in &files {
-            let id = asset["id"].as_u64().ok_or("GitHub's answer has no id")?;
-            enough_room(place, name, *size)?;
-            let url = format!("{}/{repo}/actions/artifacts/{id}.zip", place.nightly);
-            let zip = download(client, &url, agent, &mut progress).await;
-            let zip = zip.map_err(|e| format!("{name}: {e}"))?;
-            let file = from_zip(&zip, name).map_err(|e| format!("{name}: {e}"))?;
-            data.push((name.to_string(), file));
-        }
-        Build::new(&format!("PR-{pr}"), data)
+        Ok(Build::new(&version, data)?)
     }
 }
 
@@ -510,15 +659,6 @@ impl Build {
     }
 }
 
-/// The workflow that builds what `wanted` looks for.
-const WORKFLOW: &str = "Builder";
-
-struct File<'a> {
-    name: &'a str,
-    asset: &'a Value,
-    size: u64,
-}
-
 /// The end of the names of files for this CPU.
 fn packed_for() -> String {
     let cpu = match cfg!(target_arch = "aarch64") {
@@ -529,20 +669,15 @@ fn packed_for() -> String {
 }
 
 /// What an update has to download for this CPU (scripts/pack.sh): the program, and its Python when that is not there yet.
-fn wanted<'a>(place: &Place, assets: Option<&'a Vec<Value>>) -> Result<Vec<File<'a>>, String> {
+fn wanted<'a>(place: &Place, assets: &'a [Asset]) -> Result<Vec<&'a Asset>, String> {
     let end = packed_for();
     let find = |start: &str| {
-        let mut files = assets.into_iter().flatten().filter_map(|asset| {
-            let size = [&asset["size"], &asset["size_in_bytes"]];
-            let name = asset["name"].as_str()?;
-            let matches = name.starts_with(start) && name.ends_with(&end);
-            let size = size.iter().find_map(|s| s.as_u64()).unwrap_or(0);
-            matches.then_some(File { name, asset, size })
-        });
-        files.next().ok_or(format!("{start}…{end} not found"))
+        let mut assets = assets.iter();
+        let found = assets.find(|a| a.name.starts_with(start) && a.name.ends_with(&end));
+        found.ok_or(format!("{start}…{end} not found"))
     };
     let (app, python) = (find("decky-reloaded")?, find("python-")?);
-    let there = python.name.strip_suffix(&end).unwrap_or(python.name);
+    let there = python.name.strip_suffix(&end).unwrap_or(&python.name);
     Ok(match place.pythons.join(there).exists() {
         true => vec![app],
         false => vec![app, python],
@@ -595,7 +730,7 @@ fn version_key(version: &str) -> Option<(u64, u64, u64, u64)> {
 }
 
 /// Anything that is no version is never older.
-pub(crate) fn is_older(tag: &str, version: &str) -> bool {
+fn is_older(tag: &str, version: &str) -> bool {
     version_key(tag)
         .zip(version_key(version))
         .is_some_and(|(tag, version)| tag < version)
@@ -605,32 +740,10 @@ fn is_prerelease_tag(tag: &str) -> bool {
     tag.contains("-pre") || tag.contains("-rc")
 }
 
-fn is_offered(release: &Value, prereleases: bool) -> bool {
-    let tag = release["tag_name"].as_str().unwrap_or_default();
-    let is_prerelease = release["prerelease"] == true || is_prerelease_tag(tag);
-    tag.starts_with('v') && (prereleases || !is_prerelease)
-}
-
-fn text(value: &Value, key: &str) -> Result<String, String> {
-    let text = value[key].as_str().map(str::to_owned);
-    text.ok_or(format!("GitHub's answer has no {key}"))
-}
-
-async fn testing_versions(
-    github: &Github,
-    client: &Client,
-    identity: &Identity,
-    place: &Place,
-) -> Result<Value, String> {
-    let url = format!("{}/repos/{}/pulls?state=open", place.api, identity.repo);
-    let pulls = get_json(github, client, &url).await?;
-    let pulls = pulls.as_array().ok_or("GitHub sent no list")?;
-    let versions = pulls.iter().map(|pr| {
-        json!({
-            "id": pr["number"], "name": pr["title"], "link": pr["html_url"], "head_sha": pr["head"]["sha"],
-        })
-    });
-    Ok(versions.collect())
+fn is_offered(release: &Release, prereleases: bool) -> bool {
+    let tag = &release.tag_name;
+    let is_prerelease = release.prerelease || is_prerelease_tag(tag);
+    tag.starts_with('v') && !release.draft && (prereleases || !is_prerelease)
 }
 
 // ---- downloading ----
@@ -663,7 +776,15 @@ impl<'a> Progress<'a> {
     }
 }
 
-async fn get_json(github: &Github, client: &Client, url: &str) -> Result<Value, String> {
+fn not_readable(e: serde_json::Error) -> String {
+    format!("GitHub's answer is not readable: {e}")
+}
+
+async fn get_json<T: DeserializeOwned>(
+    github: &Github,
+    client: &Client,
+    url: &str,
+) -> Result<T, String> {
     let Answer { status, data, .. } = github.get(client, url, None).await?;
     if status == 403 || status == 429 {
         return Err("GitHub allows no more requests for now, try again in an hour".into());
@@ -671,7 +792,7 @@ async fn get_json(github: &Github, client: &Client, url: &str) -> Result<Value, 
     if status != 200 {
         return Err(format!("GitHub answered {status}"));
     }
-    serde_json::from_slice(&data).map_err(|e| format!("GitHub's answer is not readable: {e}"))
+    serde_json::from_slice(&data).map_err(not_readable)
 }
 
 async fn download(
@@ -693,32 +814,40 @@ async fn download(
     }
 }
 
-fn from_zip(zip: &[u8], name: &str) -> Result<Vec<u8>, String> {
-    let mut zip = zip::ZipArchive::new(Cursor::new(zip)).map_err(|e| e.to_string())?;
-    let mut file = zip.by_name(name).map_err(|e| e.to_string())?;
-    let mut data = vec![];
-    file.read_to_end(&mut data).map_err(|e| e.to_string())?;
-    Ok(data)
-}
-
 // ---- replacing ----
 
-async fn put_in_place(place: &Arc<Place>, build: Build) -> Result<(), String> {
+/// Renamed first: a delete that is cut off leaves no half of the folder under its name. What it leaves is not needed
+/// either, so the next update removes it.
+fn remove_whole(dir: &Path) {
+    let mut removed = dir.as_os_str().to_owned();
+    removed.push(".removed");
+    let _ = fs::remove_dir_all(&removed);
+    if let Err(e) = fs::rename(dir, &removed).and_then(|()| fs::remove_dir_all(&removed))
+        && e.kind() != io::ErrorKind::NotFound
+    {
+        eprintln!("core: cannot remove {}: {e}", dir.display());
+    }
+}
+
+async fn put_in_place(
+    place: &Arc<Place>,
+    build: Build,
+    may_start: Option<MayStart<'_>>,
+) -> Result<(), Failure> {
     let [used, new] = place.slots();
-    let result = async {
+    let result: Result<(), Failure> = async {
         // the version kept goes only now, when a whole new one is here: a failed download leaves it
         let _ = fs::remove_file(place.file(PREVIOUS));
         unpack(place, place.file(new), &build.app).await?;
         // The signed checksums do not name a version: an old signed build under a new tag would be taken for it
-        if !build.version.starts_with("PR-") {
-            let packed = packed_version(&place.file(new));
-            if packed.as_deref() != Some(build.version.trim_start_matches('v')) {
-                return Err(format!(
-                    "the release {} holds version {}",
-                    build.version,
-                    packed.as_deref().unwrap_or("unknown")
-                ));
-            }
+        let packed = packed_version(&place.file(new));
+        if packed.as_deref() != Some(build.version.trim_start_matches('v')) {
+            return Err(format!(
+                "the release {} holds version {}",
+                build.version,
+                packed.as_deref().unwrap_or("unknown")
+            )
+            .into());
         }
         let python = fs::read_to_string(place.file(new).join(PYTHON));
         let python = python.map_err(|e| format!("the new version names no Python: {e}"))?;
@@ -726,7 +855,7 @@ async fn put_in_place(place: &Arc<Place>, build: Build) -> Result<(), String> {
         let needed = [used_python.trim(), python.trim()];
         for entry in fs::read_dir(&place.pythons).into_iter().flatten().flatten() {
             if !needed.iter().any(|name| entry.file_name() == *name) {
-                let _ = fs::remove_dir_all(entry.path()); // the kept version's
+                remove_whole(&entry.path()); // the kept version's
             }
         }
         let python = place.pythons.join(python.trim());
@@ -743,15 +872,25 @@ async fn put_in_place(place: &Arc<Place>, build: Build) -> Result<(), String> {
                 let _ = fs::remove_dir_all(&half);
             }
             unpacked?;
+            let pythons = place.pythons.to_string_lossy();
+            run("sync", &["-f", &pythons]).await?; // the new name too
         }
         if !python.is_dir() {
-            return Err(format!("the new version needs {}", python.display()));
+            return Err(format!("the new version needs {}", python.display()).into());
         }
         if run("getenforce", &[]).await.is_ok_and(|s| s == "Enforcing") {
             let core = place.file(new).join(CORE);
             run("chcon", &["-t", "bin_t", &core.to_string_lossy()]).await?;
         }
-        replace(place, new).map_err(|e| format!("cannot replace the installed version: {e}"))
+        ask(may_start).await?; // unpacking takes a while too
+        if may_start.is_some() {
+            // Without this note it could be tried again and again. Not before: a device turned off while it unpacks has
+            // not tried it
+            let noted = place.note_tried(&build.version);
+            noted.map_err(|e| format!("cannot note the attempt: {e}"))?;
+        }
+        replace(place, new).map_err(|e| format!("cannot replace the installed version: {e}"))?;
+        Ok(())
     }
     .await;
     if result.is_err() {
@@ -814,11 +953,26 @@ fn replace(place: &Place, slot: &str) -> io::Result<()> {
         fs::copy(&place.unit, &old)?;
         write_unit(place, &unit.replace("${HOMEBREW_FOLDER}", &place.homebrew))?;
     }
-    let used = use_slot(place, slot);
+    let used = note_version_before(place).and_then(|()| use_slot(place, slot));
     if used.is_err() {
+        end_trial(place);
+        let _ = fs::remove_file(place.file(PREVIOUS));
         put_unit_back(place)?;
     }
     used
+}
+
+/// The version in use ran: until the new one works, the rescue page and the installer can switch back to it, also when
+/// the device is turned off now and nobody watches the new one any more.
+fn note_version_before(place: &Place) -> io::Result<()> {
+    let mut file = fs::File::create(place.file(PREVIOUS))?;
+    file.write_all(place.slots()[0].as_bytes())?;
+    file.sync_all()?;
+    fs::write(place.file(ON_TRIAL), "")
+}
+
+fn end_trial(place: &Place) {
+    let _ = fs::remove_file(place.file(ON_TRIAL));
 }
 
 /// In one step: a full disk must not leave half of it.
@@ -859,6 +1013,7 @@ fn put_back(place: &Place) -> io::Result<()> {
 /// Removes what is not needed. With `keep` the other version stays as `previous`, to switch back to, when it can do
 /// that itself (docs/design/rescue.md); only a version that ran is kept, so never after a failure.
 fn clean_up(place: &Place, keep: bool) {
+    end_trial(place);
     let [used, other] = place.slots();
     let Ok(python) = fs::read_to_string(place.file(used).join(PYTHON)) else {
         return;
@@ -881,7 +1036,7 @@ fn clean_up(place: &Place, keep: bool) {
             .flatten()
             .any(|name| entry.file_name() == *name)
         {
-            let _ = fs::remove_dir_all(entry.path());
+            remove_whole(&entry.path());
         }
     }
 }
@@ -949,7 +1104,6 @@ pub async fn watch(args: &[String]) -> Result<(), String> {
         address: address.clone(),
         api: String::new(),
         web: String::new(),
-        nightly: String::new(),
         release_key: String::new(),
         steady: number(steady)?,
         patience: number(patience)?,
@@ -1014,10 +1168,10 @@ async fn answers(address: &str) -> io::Result<bool> {
     Ok(status.ends_with(b" 200"))
 }
 
-/// The update channel from the settings; the first time the one this version belongs to, as in Decky.
-/// Decky's nightly channel; not here before the public start.
+/// Decky's nightly channel; not here.
 const TESTING: i64 = 2;
 
+/// The update channel from the settings; the first time the one this version belongs to, as in Decky.
 pub(crate) fn channel(manager: &Manager, version: &str) -> Option<i64> {
     manager.settings(|s| match s.get("branch").and_then(Value::as_i64) {
         Some(branch) if branch != -1 => branch,

@@ -347,6 +347,7 @@
         "restore_label": "Rikthe",
         "restore_now": "Rikthe dhe rinis",
         "restored": "Kopja rezervë u rikthye",
+        "skipped": "Cilësimet e këtyre shtesave nuk janë në kopje: {{names}}.",
         "will_install": "Pastaj do të instalohen: {{names}}."
     },
     "CrashScreen": {
@@ -449,7 +450,6 @@
         "arch": "Krijuar për {{arch}}, kjo pajisje është {{device}}. Ka gjasa të mos punojë.",
         "blocked": "Kjo shtesë është bllokuar sepse është e dëmshme.",
         "cancel": "Anulo",
-        "changes": "Ndryshime: {{list}}",
         "checking": "Po kontrollohet skedari…",
         "close": "Mbyll",
         "downloads_one": "Shkarkon edhe {{count}} skedar nga {{hosts}}",
@@ -471,43 +471,20 @@
         "information": "Informacion",
         "more_title_one": "{{name}} kërkon më shumë se më parë",
         "more_title_other": "{{count}} shtesa kërkojnë më shumë se më parë",
-        "needs": "Krijuar për DeckyReloaded {{min}} ose më të ri, ky është {{current}}. Një pjesë mund të mos punojë.",
-        "new_permissions": "E re: {{list}}",
         "outside": "Nuk është nga një burim. Askush nuk e ka kontrolluar këtë skedar.",
-        "permission": {
-            "games": "lojëra",
-            "hardware": "pajisje",
-            "network": "rrjet"
-        },
-        "permission_desc": {
-            "games": "Lojëra: mund të ndryshojë skedarët dhe opsionet e nisjes së tyre",
-            "hardware": "Pajisje: mund të ndryshojë cilësimet e pajisjes, si energjia dhe ventilatori",
-            "network": "Rrjet: mund të lidhet me internetin"
-        },
         "refused": "Nuk mund të instalohet",
         "replaces": "Zë vendin e {{name}} {{version}}",
         "replaces_from": "Zë vendin e {{name}} {{version}} ({{place}})",
-        "resource": {
-            "brightness": "ndriçimin",
-            "fan": "ventilatorin",
-            "launch_options": "opsionet e nisjes",
-            "rgb": "ndriçimin LED",
-            "tdp": "TDP"
-        },
         "root": "Qasje e plotë në sistem (root)",
         "root_desc_one": "Mund të ndryshojë ose fshijë çdo gjë në këtë pajisje. Instaloje vetëm nëse i beson autorit.",
         "root_desc_other": "Mund të ndryshojnë ose fshijnë çdo gjë në këtë pajisje. Instaloji vetëm nëse u beson autorëve.",
         "root_title_one": "{{name}} merr qasje të plotë",
         "root_title_other": "{{count}} shtesa marrin qasje të plotë",
-        "shared": "{{resource}} ndryshohet edhe nga {{names}}. Mund të pengojnë njëra-tjetrën.",
         "skip_one": "Kapërce këtë shtesë",
         "skip_other": "Kapërce këto shtesa",
-        "undeclared": "Autori nuk thotë më çfarë përdor shtesa",
         "updates_also": "Përditësime edhe nga: {{place}}",
         "updates_change": "Përditësimet do të vijnë nga një vend tjetër: {{place}} (më parë: {{before}})",
         "updates_from": "Përditësime nga: {{place}}",
-        "uses": "Përdor: {{list}}",
-        "uses_unknown": "Autori nuk tha çfarë përdor shtesa",
         "same_folder": "Zëvendëson një shtesë tjetër, {{name}} {{version}}, që përdor të njëjtën dosje.",
         "same_folder_no_version": "Zëvendëson një shtesë tjetër, {{name}}, që përdor të njëjtën dosje.",
         "same_folder_unknown": "Zëvendëson një shtesë tjetër që përdor të njëjtën dosje."
@@ -537,8 +514,6 @@
     },
     "PluginUninstall": {
         "elsewhere": "Skedarët që shtesa ruajti diku tjetër mbeten.",
-        "elsewhere_decky": "{{list}} mbetet: Decky Loader e ka edhe ai këtë shtesë dhe e përdor.",
-        "elsewhere_named": "Fshin edhe {{list}}. Skedarët e tjerë që ruajti diku tjetër mbeten.",
         "incomplete": "{{name}} nuk u çinstalua plotësisht",
         "incomplete_left": "Mbetën: {{list}}",
         "incomplete_unknown": "Disa nga skedarët e saj nuk u hoqën dot. Detajet janë në regjistër.",
@@ -677,7 +652,6 @@
         "switch_none": "Nuk ruhet asnjë version tjetër për të kaluar. Versioni që përdoret tani do të ruhet pas përditësimit të ardhshëm.",
         "no_systemd": "Këtu DeckyReloaded punon pa systemd, ndaj kjo faqe nuk mund të ndërrojë versionin dhe as të kthehet te Decky Loader.",
         "busy": "Po instalohet një përditësim. Provo sërish pas disa minutash; asgjë nuk u ndryshua.",
-        "parked": "~/homebrew-reloaded ekziston tashmë. Zhvendose më parë; asgjë nuk u ndryshua.",
         "decky": "Kthehu te Decky Loader",
         "report": "Ruaj një raport problemi",
         "report_saved": "Raporti u ruajt: {{file}}. Ka regjistrat e shtesave të tua: shqyrtoje para se ta japësh.",
@@ -690,6 +664,15 @@
         "switching": "Po ndërrohet versioni. Kjo faqe ringarkohet pas 20 sekondash; nëse nuk kthehet, ringarkoje vetë pas rreth dy minutash.",
         "to_decky": "Po kthehemi te Decky Loader. DeckyReloaded ndalet tani, ndaj kjo faqe nuk kthehet. Kthehu në modalitetin e lojës për të përdorur Decky Loader.",
         "update_failed": "Versioni {{version}} nuk u nis, ndaj punon sërish versioni para tij.",
-        "rescue_failed": "Ndërrimi i fundit nuk përfundoi. Regjistri i tij: journalctl -u decky-reloaded-rescue"
+        "rescue_failed": "Ndërrimi i fundit nuk përfundoi. Regjistri i tij: journalctl -u decky-reloaded-rescue",
+        "update_error": "Nuk funksionoi: {{reason}}. Asgjë nuk u ndryshua. Kontrollo që pajisja të jetë në internet dhe provo sërish."
+    },
+    "SteamUpdate": {
+        "title": "DeckyReloaded ende nuk punon me këtë version të Steam. Lojërat e tua nuk preken.",
+        "fix": "Doli versioni {{version}}. Instalohet vetë sapo të mos ketë lojë të hapur; atëherë ndërfaqja e Steam riniset.",
+        "no_fix": "Ende nuk ka rregullim. DeckyReloaded vazhdon të kërkojë dhe e instalon vetë.",
+        "unknown": "DeckyReloaded nuk mundi të kërkonte një rregullim ose ta instalonte.",
+        "off": "Kontrolli automatik për përditësime është i fikur, prandaj DeckyReloaded nuk kërkoi rregullim.",
+        "rescue": "“DeckyReloaded – rescue” në modalitetin e desktopit hap një faqe ku mund të kontrollosh për përditësime, të ndërrosh versionin ose të kthehesh te Decky Loader."
     }
 }

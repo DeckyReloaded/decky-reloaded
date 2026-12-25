@@ -44,8 +44,9 @@ declare global {
   window?.DeckyPluginLoader?.deinit();
   window.DeckyPluginLoader = new PluginLoader();
   DeckyPluginLoader.init();
-  // once per start of the panel: the core logs a panel that does not say this (docs/design/steam.md)
-  DeckyBackend.call('drl/panel_ready').catch(() => {});
+  // once per start of the panel: without it, or without Steam's menu, the core looks for a newer version
+  // (docs/design/steam.md)
+  DeckyBackend.call<[boolean]>('drl/panel_ready', DeckyPluginLoader.inQuickAccess).catch(() => {});
 })();
 
 export default i18n;

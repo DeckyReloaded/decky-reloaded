@@ -11,8 +11,8 @@ import {
   quickAccessMenuClasses,
   showModal,
   sleep,
+  vrDashboardClasses,
 } from '@decky/ui';
-import { vrDashboardClasses } from '@decky/ui-esm';
 import i18n from 'i18next';
 import { FC, lazy } from 'react';
 import { FaBan, FaDownload, FaExclamationCircle, FaExclamationTriangle, FaPlug } from 'react-icons/fa';
@@ -40,15 +40,16 @@ import Logger from './logger';
 import { NotificationService } from './notification-service';
 import { InstallType, Plugin, PluginLoadType } from './plugin';
 import { blockReason } from './sources/sources';
-import { isEsmSteam, refreshSteamLookups, startFeature } from './steam-ui';
+import { refreshSteamLookups, startFeature } from './steam-ui';
 import { deinitSteamFixes, initSteamFixes } from './steamfixes';
 import { BlockReason, PluginUpdateMapping, checkForPluginUpdates } from './store';
-import { getVersionInfo } from './updater';
+import { VerInfo, getVersionInfo } from './updater';
 import { installProblems } from './utils/install-problems';
 import { getPluginDisplayName } from './utils/pluginHelpers';
 import { getSetting, setSetting } from './utils/settings';
-import { spWindowDied, waitFor } from './utils/steam-guards';
+import { gameRuns, spWindowDied, waitFor } from './utils/steam-guards';
 import TranslationHelper, { TranslationClass } from './utils/TranslationHelper';
+import { UpdateNotices } from './utils/update-notices';
 
 const StorePage = lazy(() => import('./components/store/Store'));
 const SettingsPage = lazy(() => import('./components/settings'));
@@ -77,6 +78,9 @@ const callPluginMethod = DeckyBackend.callable<[pluginName: string, method: stri
   'loader/call_plugin_method',
 );
 
+const newVersion = (info?: VerInfo | null) =>
+  info?.remote?.tag_name != info?.current && !info?.older ? info?.remote?.tag_name : undefined;
+
 class PluginLoader extends Logger {
   private plugins: Plugin[] = [];
   public errorBoundaryHook: ErrorBoundaryHook = new ErrorBoundaryHook();
@@ -101,6 +105,10 @@ class PluginLoader extends Logger {
 
   private loaderUpdateToast?: ToastNotification;
   private pluginUpdateToast?: ToastNotification;
+  private updateNotices = new UpdateNotices(async () => {
+    while (gameRuns(window.SteamUIStore)) await sleep(5000);
+    await this.routerHook.waitForUnlock();
+  });
 
   constructor() {
     super(PluginLoader.name);
@@ -122,8 +130,7 @@ class PluginLoader extends Logger {
     DeckyBackend.addEventListener('drl/plugins_blocked', this.notifyBlocked.bind(this));
 
     startFeature('Quick Access tab', () => this.tabsHook.init());
-    // The VR dashboard bar exists only in ES modules Steam builds
-    if (isEsmSteam()) startFeature('VR dashboard button', () => this.vrDashboardBarHook.init());
+    startFeature('VR dashboard button', () => this.vrDashboardBarHook.init());
 
     const TabBadge = ({ vr }: { vr?: boolean }) => {
       const { updates, hasLoaderUpdate } = useDeckyState();
@@ -216,6 +223,10 @@ class PluginLoader extends Logger {
       }) // TODO safeguard this
       .then(() => sleep(30000)) // Internet might not immediately be up
       .then(() => this.checkPluginUpdates());
+  }
+
+  public get inQuickAccess() {
+    return this.tabsHook.found;
   }
 
   private checkForSP(): Window | undefined {
@@ -420,26 +431,34 @@ class PluginLoader extends Logger {
   }
 
   public async notifyUpdates() {
-    const versionInfo = await this.updateVersion();
-    if (versionInfo?.remote && versionInfo?.remote?.tag_name != versionInfo?.current && !versionInfo.older) {
-      this.deckyState.setHasLoaderUpdate(true);
-      if (this.notificationService.shouldNotify('deckyUpdates')) {
-        this.loaderUpdateToast && this.loaderUpdateToast.dismiss();
-        await this.routerHook.waitForUnlock();
-        this.loaderUpdateToast = this.toaster.toast({
-          title: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="decky_title" />,
-          body: (
-            <TranslationHelper
-              transClass={TranslationClass.PLUGIN_LOADER}
-              transText="decky_update_available"
-              i18nArgs={{ tag_name: versionInfo?.remote?.tag_name }}
-            />
-          ),
-          logo: <DeckyToastLogo />,
-          icon: <FaDownload />,
-          onClick: () => Navigation.Navigate('/decky/settings'),
-        });
-      }
+    this.deckyState.setHasLoaderUpdate(!!newVersion(await this.updateVersion()));
+    if (this.notificationService.shouldNotify('deckyUpdates')) {
+      // not awaited: with a game running this takes hours
+      this.updateNotices
+        .announce(
+          'announcedLoaderUpdate',
+          (): Record<string, string> => {
+            const version = newVersion(this.deckyState.publicState().versionInfo);
+            return version ? { DeckyReloaded: version } : {};
+          },
+          ({ DeckyReloaded: tag_name }) => {
+            this.loaderUpdateToast?.dismiss();
+            this.loaderUpdateToast = this.toaster.toast({
+              title: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="decky_title" />,
+              body: (
+                <TranslationHelper
+                  transClass={TranslationClass.PLUGIN_LOADER}
+                  transText="decky_update_available"
+                  i18nArgs={{ tag_name }}
+                />
+              ),
+              logo: <DeckyToastLogo />,
+              icon: <FaDownload />,
+              onClick: () => Navigation.Navigate('/decky/settings'),
+            });
+          },
+        )
+        .catch((e) => this.error('Could not remember the announced update', e));
     }
     await sleep(7000);
     await this.notifyPluginUpdates();
@@ -463,22 +482,29 @@ class PluginLoader extends Logger {
 
   public async notifyPluginUpdates() {
     const updates = await this.checkPluginUpdates();
-    if (updates && updates.size > 0 && this.notificationService.shouldNotify('pluginUpdates')) {
-      this.pluginUpdateToast && this.pluginUpdateToast.dismiss();
-      this.pluginUpdateToast = this.toaster.toast({
-        title: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="decky_title" />,
-        body: (
-          <TranslationHelper
-            transClass={TranslationClass.PLUGIN_LOADER}
-            transText="plugin_update"
-            i18nArgs={{ count: updates.size }}
-          />
-        ),
-        logo: <DeckyToastLogo />,
-        icon: <FaDownload />,
-        onClick: () => Navigation.Navigate('/decky/settings/plugins'),
-      });
-    }
+    if (!updates || !this.notificationService.shouldNotify('pluginUpdates')) return;
+    this.updateNotices
+      .announce(
+        'announcedPluginUpdates',
+        () => Object.fromEntries([...(this.deckyState.publicState().updates ?? [])].map(([name, v]) => [name, v.name])),
+        (updates) => {
+          this.pluginUpdateToast?.dismiss();
+          this.pluginUpdateToast = this.toaster.toast({
+            title: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="decky_title" />,
+            body: (
+              <TranslationHelper
+                transClass={TranslationClass.PLUGIN_LOADER}
+                transText="plugin_update"
+                i18nArgs={{ count: Object.keys(updates).length }}
+              />
+            ),
+            logo: <DeckyToastLogo />,
+            icon: <FaDownload />,
+            onClick: () => Navigation.Navigate('/decky/settings/plugins'),
+          });
+        },
+      )
+      .catch((e) => this.error('Could not remember the announced updates', e));
   }
 
   // A failed install leaves the installed version as it was; without a word it would look like it worked
@@ -781,7 +807,7 @@ class PluginLoader extends Logger {
             </pre>
           </PanelSectionRow>
           <PanelSectionRow>
-            <div className={quickAccessMenuClasses.Text}>
+            <div>
               <TranslationHelper
                 transClass={TranslationClass.PLUGIN_LOADER}
                 transText="plugin_error_uninstall"

@@ -21,7 +21,7 @@ use crate::updater::Place;
 const CLIENT_ID: &str = "Ov23lil1Nmus9vuLcbhy";
 const FILE: &str = "github.json";
 /// An answer that gets nothing for this long has failed.
-const STALLED: Duration = Duration::from_secs(60);
+pub(crate) const STALLED: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 struct State {

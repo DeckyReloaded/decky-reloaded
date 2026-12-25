@@ -3,10 +3,10 @@
 #![cfg(unix)]
 
 use std::collections::HashMap;
-use std::io::Write;
 use std::net::SocketAddr;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -23,7 +23,6 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::Role;
 
 const UNIT: &str = "[Service]\nExecStart=x\nEnvironment=UNPRIVILEGED_PATH=${HOMEBREW_FOLDER}\n";
-const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 
 /// Where scripts/pack.sh writes the version a build was made as, and what it writes.
 fn packed_as(tag: &str) -> (String, String) {
@@ -126,9 +125,112 @@ fn pem(signer: &Ed25519SigningKey) -> String {
     format!("-----BEGIN PUBLIC KEY-----\n{base64}\n-----END PUBLIC KEY-----\n")
 }
 
+/// In place of Steam's browser, with one tab. The panel goes into it and never says by itself that it started.
+#[derive(Clone)]
+struct FakeSteam {
+    /// What steam_state.js answers.
+    state: Arc<Mutex<Value>>,
+    /// The arguments message.js was called with.
+    said: Arc<Mutex<Vec<String>>>,
+    /// A game starts once the program was downloaded and Steam was asked for its state this many times more.
+    game_after: Arc<Mutex<Option<u32>>>,
+    downloads: Arc<AtomicU32>,
+}
+
+/// How long the panel has to start in these tests.
+const STARTS_IN: Duration = Duration::from_millis(1200);
+
+impl FakeSteam {
+    fn new() -> Self {
+        let state = json!({"started": true, "game_mode": true, "locked": false, "game": false, "language": "en"});
+        Self {
+            state: Arc::new(Mutex::new(state)),
+            said: Arc::default(),
+            game_after: Arc::default(),
+            downloads: Arc::default(),
+        }
+    }
+
+    fn downloads(&self) -> u32 {
+        self.downloads.load(Ordering::Relaxed)
+    }
+
+    fn set(&self, key: &str, value: bool) {
+        self.state.lock().unwrap()[key] = value.into();
+    }
+
+    fn said(&self) -> Vec<String> {
+        self.said.lock().unwrap().clone()
+    }
+
+    async fn serve(&self) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let (me, at) = (self.clone(), address.clone());
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let (me, at) = (me.clone(), at.clone());
+                tokio::spawn(async move {
+                    let mut start = [0; 9];
+                    s.peek(&mut start).await.unwrap();
+                    if &start == b"GET /json" {
+                        read_head(&mut s).await;
+                        let tabs = json!([{"title": "SharedJSContext", "id": "1",
+                            "url": "https://steamloopback.host/routes/library", "webSocketDebuggerUrl": format!("ws://{at}/page")}]);
+                        let tabs = tabs.to_string();
+                        let head =
+                            format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", tabs.len());
+                        s.write_all((head + &tabs).as_bytes()).await.unwrap();
+                        return;
+                    }
+                    let mut page = tokio_tungstenite::accept_async(s).await.unwrap();
+                    while let Some(Ok(Message::Text(text))) = page.next().await {
+                        let asked: Value = serde_json::from_str(&text).unwrap();
+                        let answer =
+                            json!({"id": asked["id"], "result": {"result": me.answer(&asked)}});
+                        page.send(Message::text(answer.to_string())).await.unwrap();
+                    }
+                });
+            }
+        });
+        address
+    }
+
+    fn answer(&self, asked: &Value) -> Value {
+        let code = asked["params"]["expression"].as_str().unwrap_or_default();
+        if code.contains("GetUIMode") {
+            if self.downloads() > 0 {
+                let mut after = self.game_after.lock().unwrap();
+                match *after {
+                    Some(0) => {
+                        *after = None;
+                        self.set("game", true);
+                    }
+                    Some(more) => *after = Some(more - 1),
+                    None => {}
+                }
+            }
+            json!({"value": self.state.lock().unwrap().to_string()})
+        } else if let Some((_, given)) = code.rsplit_once("\n)(") {
+            self.said.lock().unwrap().push(given.to_owned());
+            json!({"value": !given.starts_with("null")})
+        } else {
+            if code.contains("/frontend/index.js") {
+                self.set("has_panel", true);
+            }
+            json!({})
+        }
+    }
+}
+
 impl Loader {
     /// Version v1 is installed.
     async fn start(test: &str) -> Self {
+        Self::start_as(test, "v1", None).await
+    }
+
+    /// `steam`: the panel goes into it.
+    async fn start_as(test: &str, version: &str, steam: Option<&FakeSteam>) -> Self {
         let dir = std::env::temp_dir().join(format!("drl-updates-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for folder in ["etc", "app-a", "opt/python-1"] {
@@ -157,7 +259,16 @@ printf '%s\n' \"$@\" >> {}
         }
         let github = Files::default();
         let files = github.clone();
-        let server = serve(move |path| files.lock().unwrap().get(path).cloned()).await;
+        let steam_too = steam.cloned();
+        let server = serve(move |path| {
+            if let Some(steam) = steam_too.as_ref()
+                && path.starts_with("/files/decky-reloaded-")
+            {
+                steam.downloads.fetch_add(1, Ordering::Relaxed);
+            }
+            files.lock().unwrap().get(path).cloned()
+        })
+        .await;
         let program = dir.join("app/drl-core");
         let loader = serve(move |path| {
             let works = std::fs::read(&program).is_ok_and(|text| text != b"broken");
@@ -179,12 +290,16 @@ printf '%s\n' \"$@\" >> {}
             address: loader.to_string(),
             api: server.clone(),
             web: server.clone(),
-            nightly: format!("{server}/nightly"),
             release_key: pem(&signer),
             steady: 2,
             patience: 3,
         };
-        let routes = drl_core::routes::Routes::new(dir.clone()).with_updates(Some(place.clone()));
+        let mut routes =
+            drl_core::routes::Routes::new(dir.clone()).with_updates(Some(place.clone()));
+        if let Some(steam) = steam {
+            routes = routes.with_steam(&steam.serve().await, STARTS_IN);
+            routes.steam().keep_panel();
+        }
         let (listener, socket) = drl_core::host::bind(&dir).unwrap();
         tokio::spawn(drl_core::host::serve(listener, routes.manager()));
         let core = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -192,7 +307,7 @@ printf '%s\n' \"$@\" >> {}
         tokio::spawn(drl_core::serve(core, routes));
         let mut host = UnixStream::connect(socket).await.unwrap();
         let hello = json!({"type": "hello", "protocol": 4, "token": "t", "user_agent": "DeckyReloaded/v1 (x)",
-            "version": "v1", "repo": "o/r", "branch": "main", "pr": ""});
+            "version": version, "decky": "v4.0.0", "repo": "o/r", "branch": "main", "pr": ""});
         let hello = format!("{hello}\n");
         host.write_all(hello.as_bytes()).await.unwrap();
         tokio::time::sleep(Duration::from_millis(50)).await;
@@ -257,16 +372,17 @@ printf '%s\n' \"$@\" >> {}
             ("decky-reloaded.service", UNIT),
             (&meta, &version),
         ];
+        let of = |name: &str| json!({"name": name, "size": 100, "browser_download_url": format!("{}/files/{name}", self.server)});
         let assets = json!([
-            {"name": "decky-reloaded.sh"},
-            {"name": "decky-reloaded-riscv.tar.gz"},
+            of("decky-reloaded.sh"),
+            of("decky-reloaded-riscv.tar.gz"),
             asset("decky-reloaded", packed(&app)),
             asset(python, packed(&[("python3.14", python)])),
-            {"name": "SHA256SUMS", "browser_download_url": format!("{}/files/SHA256SUMS", self.server)},
-            {"name": "SHA256SUMS.sig", "browser_download_url": format!("{}/files/SHA256SUMS.sig", self.server)},
+            of("SHA256SUMS"),
+            of("SHA256SUMS.sig"),
         ]);
         let releases = versions.iter().map(
-            |tag| json!({"tag_name": tag, "prerelease": tag.contains("-pre") || tag.contains("-rc"), "assets": assets}),
+            |tag| json!({"tag_name": tag, "draft": false, "prerelease": tag.contains("-pre") || tag.contains("-rc"), "assets": assets}),
         );
         let releases: Value = releases.collect();
         self.publish("/repos/o/r/releases", releases.to_string());
@@ -363,13 +479,17 @@ async fn installs_a_new_version_and_keeps_the_old_one() {
     assert_eq!(info["remote"]["tag_name"], "v2");
     assert_eq!(info["gitPR"], Value::Null);
     assert_eq!(
-        me.call("updater/get_version_info", json!([])).await.1["result"],
+        me.call("drl/version_info", json!([])).await.1["result"],
         *info
     );
     let about = me.call("drl/about", json!([])).await.1["result"].clone();
+    assert_eq!(about, json!({"version": "1"}));
+    // the same for plugins, with Decky's version
+    let mut for_plugins = info.clone();
+    for_plugins["current"] = "v4.0.0".into();
     assert_eq!(
-        about,
-        json!({"version": "1", "features": drl_core::FEATURES})
+        me.call("updater/get_version_info", json!([])).await.1["result"],
+        for_plugins
     );
 
     let (events, answer) = me.call("updater/do_update", json!([])).await;
@@ -453,11 +573,53 @@ async fn a_version_is_on_trial_only_for_a_while() {
     me.call("updater/do_update", json!([])).await;
     assert!(me.place.on_trial());
     let earlier = std::process::Command::new("touch")
-        .args(["-h", "-d", "20 minutes ago"])
-        .arg(me.dir.join("app"))
+        .args(["-d", "20 minutes ago"])
+        .arg(me.dir.join("trial"))
         .status();
     assert!(earlier.unwrap().success());
     assert!(!me.place.on_trial());
+}
+
+/// The device is turned off before the watcher has decided: the version that ran can still be switched back to.
+#[tokio::test]
+async fn an_update_nobody_watched_leaves_the_way_back() {
+    let mut me = with_release("unwatched", "broken", "python-2").await;
+    me.can_switch_back();
+    me.update().await;
+    assert_eq!(me.installed()[0], "broken");
+    assert!(me.place.on_trial());
+    assert_eq!(me.previous(), "app-a");
+    let answer = me.rescue("do=rollback").await;
+    assert!(answer.contains("value=\"1\""), "{answer}"); // asks whether to switch
+    // turned off a moment earlier, before the link changed: the version in use is not one to switch to
+    me.can_switch_back();
+    std::fs::write(me.dir.join("previous"), "app-b").unwrap();
+    let answer = me.rescue("do=rollback").await;
+    assert!(
+        answer.contains("location: /rescue?failed=none\r\n"),
+        "{answer}"
+    );
+}
+
+/// The device is turned off, or the disk fails, while an old Python is deleted: half of it must not pass for a whole one.
+#[tokio::test]
+async fn half_a_deleted_python_is_never_taken_for_a_whole_one() {
+    let mut me = with_release("half-python", "core v2", "python-2").await;
+    let old = me.dir.join("opt/python-0");
+    std::fs::create_dir_all(old.join("lib")).unwrap();
+    std::fs::write(old.join("lib/a.py"), "a").unwrap();
+    let mode = |dir: &Path, mode| {
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    mode(&old.join("lib"), 0o555);
+    me.update().await;
+    assert!(!old.exists());
+    let half = me.dir.join("opt/python-0.removed");
+    if half.exists() {
+        mode(&half.join("lib"), 0o755); // root deletes it all the same
+    }
+    me.watch().await;
+    assert_eq!(me.left(), "app app-b python-2");
 }
 
 #[tokio::test]
@@ -635,50 +797,80 @@ async fn before_the_first_stable_release_stable_offers_nothing_and_beta_the_newe
     }
 }
 
+/// What GitHub does not answer after a switch must not leave the other channel's version to be installed.
 #[tokio::test]
-async fn installs_the_build_of_a_pull_request() {
-    let mut me = Loader::start("testing").await;
-    let pulls = json!([{"number": 7, "title": "Fix", "html_url": "u", "head": {"sha": COMMIT}}]);
-    me.publish("/repos/o/r/pulls?state=open", pulls.to_string());
-    let (_, answer) = me.call("updater/get_testing_versions", json!([])).await;
-    let expected = json!([{"id": 7, "name": "Fix", "link": "u", "head_sha": COMMIT}]);
-    assert_eq!(answer["result"], expected);
+async fn a_switch_of_the_channel_forgets_the_other_ones_version() {
+    let mut me = Loader::start("switched").await;
+    me.release(&["v3-pre1", "v2"], "x", "python-1");
+    std::fs::create_dir_all(me.dir.join("settings")).unwrap();
+    let channel = |me: &Loader, branch: i64| {
+        let settings = json!({"branch": branch}).to_string();
+        std::fs::write(me.dir.join("settings/loader.json"), settings).unwrap();
+    };
+    channel(&me, 1);
+    me.call("updater/check_for_updates", json!([])).await;
+    let releases = me.github.lock().unwrap().remove("/repos/o/r/releases");
 
-    let runs = json!({"workflow_runs": [
-        {"id": 1, "name": "Builder", "conclusion": "failure"},
-        {"id": 2, "name": "Builder", "conclusion": "success"},
-        {"id": 3, "name": "Rust", "conclusion": "success"},
-    ]});
-    let path = format!("/repos/o/r/actions/runs?head_sha={COMMIT}");
-    me.publish(&path, runs.to_string());
-    let app = format!("decky-reloaded-{CPU}.tar.gz");
-    let python = format!("python-2-{CPU}.tar.gz");
-    let artifacts = json!({"artifacts": [{"id": 1, "name": "other"},
-        {"id": 20, "name": app, "size_in_bytes": 10}, {"id": 30, "name": python, "size_in_bytes": 10}]});
-    me.publish("/repos/o/r/actions/runs/2/artifacts", artifacts.to_string());
-    let files = [
-        ("drl-core", "core of the pull request"),
-        ("python", "python-2"),
-        ("decky-reloaded.service", UNIT),
-    ];
-    for (id, name, data) in [
-        (20, app, packed(&files)),
-        (30, python, packed(&[("x", "y")])),
-    ] {
-        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
-        let options = zip::write::SimpleFileOptions::default();
-        zip.start_file(name, options).unwrap();
-        zip.write_all(&data).unwrap();
-        let path = format!("/nightly/o/r/actions/artifacts/{id}.zip");
-        me.publish(&path, zip.finish().unwrap().into_inner());
-    }
+    // the same channel: what is known stays
+    let (events, answer) = me.call("updater/check_for_updates", json!([])).await;
+    assert!(answer.get("error").is_some() && events.is_empty());
+    let (_, info) = me.call("drl/version_info", json!([])).await;
+    assert_eq!(info["result"]["remote"]["tag_name"], "v3-pre1");
+
+    channel(&me, 0);
+    let (events, answer) = me.call("updater/check_for_updates", json!([])).await;
+    assert!(answer.get("error").is_some(), "{answer}");
+    assert_eq!(events, [json!(["loader/notify_updates", []])]);
+    let (_, info) = me.call("drl/version_info", json!([])).await;
+    assert_eq!(info["result"]["remote"], Value::Null, "{info}");
+    assert_eq!(info["result"]["all"], json!([]));
+    let (_, answer) = me.call("updater/do_update", json!([])).await;
+    let message = answer["error"]["message"].as_str().unwrap();
+    assert!(message.contains("no new version is known"), "{message}");
+
+    me.publish("/repos/o/r/releases", releases.unwrap());
+    let (_, answer) = me.call("updater/check_for_updates", json!([])).await;
+    assert_eq!(answer["result"]["remote"]["tag_name"], "v2", "{answer}");
+}
+
+/// The fields as GitHub's API names them (docs.github.com, "List releases"), and one that is not there.
+#[tokio::test]
+async fn a_release_without_a_size_is_an_error_not_a_size_of_nothing() {
+    let mut me = Loader::start("fields").await;
+    let mut releases = json!([{
+        "url": "u", "assets_url": "u", "upload_url": "u", "html_url": "u", "id": 1, "node_id": "x", "author": {"login": "o"},
+        "tag_name": "v2", "target_commitish": "main", "name": "Release v2", "draft": false, "prerelease": false,
+        "created_at": "2026-12-24T10:00:00Z", "published_at": "2026-12-24T11:00:00Z", "body": null,
+        "assets": [{"url": "u", "id": 2, "node_id": "x", "name": "SHA256SUMS", "label": null, "content_type": "x",
+            "state": "uploaded", "size": 700, "digest": null, "download_count": 3, "browser_download_url": "u"}],
+    }]);
+    me.publish("/repos/o/r/releases", releases.to_string());
+    let (_, answer) = me.call("updater/check_for_updates", json!([])).await;
+    assert_eq!(answer["result"]["remote"], releases[0], "{answer}"); // the panel gets it as it is
+    releases[0]["draft"] = true.into(); // which GitHub shows to those who may publish it
+    me.publish("/repos/o/r/releases", releases.to_string());
+    let (_, answer) = me.call("updater/check_for_updates", json!([])).await;
+    assert_eq!(answer["result"]["remote"], Value::Null, "{answer}");
+    let asset = releases[0]["assets"][0].as_object_mut().unwrap();
+    asset.remove("size");
+    me.publish("/repos/o/r/releases", releases.to_string());
+    let (_, answer) = me.call("updater/check_for_updates", json!([])).await;
+    let message = answer["error"]["message"].as_str().unwrap();
+    assert!(message.contains("missing field `size`"), "{message}");
+}
+
+/// Decky's routes for them stay, with nothing to offer: such a build cannot be signed.
+#[tokio::test]
+async fn builds_of_pull_requests_are_refused() {
+    let mut me = Loader::start("testing").await;
+    let (_, answer) = me.call("updater/get_testing_versions", json!([])).await;
+    assert_eq!(answer["result"], json!([]), "{answer}");
     let route = "updater/download_testing_version";
-    let (_, answer) = me.call(route, json!([7, "../x"])).await;
-    assert_eq!(answer["error"]["message"], "\"../x\" is not a commit");
-    let (_, answer) = me.call(route, json!([7, COMMIT])).await;
-    assert!(answer.get("error").is_none(), "{answer}");
-    let [core, python, _] = me.installed();
-    assert_eq!([core, python], ["core of the pull request", "python-2"]);
+    let (_, answer) = me.call(route, json!([7, "0123abc"])).await;
+    assert_eq!(answer["error"]["name"], "UpdateError", "{answer}");
+    let message = answer["error"]["message"].as_str().unwrap();
+    assert!(message.contains("not signed"), "{message}");
+    assert_eq!(me.installed(), V1);
 }
 
 /// Cancelling tells the panel about it on the connection that asked: this once waited for itself for ever.
@@ -755,13 +947,14 @@ async fn keeps_the_version_before_to_switch_back_to() {
     me.release(&["v3"], "core v3", "python-3");
     me.update().await;
     assert_eq!(me.installed()[0], "core v3");
-    assert_eq!(me.previous(), "");
+    assert_eq!(me.previous(), "app-b"); // the one that ran, until v3 has shown it does
     assert_eq!(
         me.left(),
         "app app-a app-b decky-reloaded.service.prev python-2 python-3"
     );
     me.watch().await;
     assert_eq!(me.left(), "app app-a python-3");
+    assert_eq!(me.previous(), "");
 }
 
 #[tokio::test]
@@ -834,4 +1027,347 @@ async fn the_rescue_page_switches_to_the_kept_version() {
     me.rescue("do=decky&sure=1").await;
     tokio::time::sleep(Duration::from_millis(1500)).await;
     assert!(me.read(["systemd-run.log"])[0].ends_with("\nuninstall\n"));
+}
+
+/// What `decky-reloaded.sh state` says decides what the page says before going back.
+#[tokio::test]
+async fn the_rescue_page_says_why_decky_loader_could_not_start_again() {
+    let me = Loader::start("why-not").await;
+    let gone = "Decky Loader is not installed. If you go on";
+    let old = me.dir.parent().unwrap().join("homebrew-reloaded"); // no obstacle: the installer renames it
+    std::fs::create_dir_all(&old).unwrap();
+    for (state, expected) in [
+        ("drl=running\\ndecky=parked\\ncan_go_back=yes", None),
+        (
+            "decky=parked\\ncan_go_back=no\\nwhy_not=Its program is missing <a=b>",
+            Some("Its program is missing &lt;a=b&gt;"),
+        ),
+        (
+            "decky=none\\ncan_go_back=no\\nwhy_not=Decky Loader is not installed.",
+            Some(gone),
+        ),
+        ("", Some(gone)), // an installer that does not know it: there is no homebrew-decky
+    ] {
+        let script = format!("[ \"$1\" = state ] && printf '{state}\\n'");
+        std::fs::write(me.dir.join("app/decky-reloaded.sh"), script).unwrap();
+        let answer = me.rescue("do=decky").await;
+        assert!(answer.contains("value=\"1\""), "{answer}"); // going on is always possible
+        let class = "<p class=\"result failed\">";
+        match expected {
+            Some(why) => assert!(answer.contains(&format!("{class}{why}")), "{answer}"),
+            None => assert!(!answer.contains(class), "{answer}"),
+        }
+    }
+    let _ = std::fs::remove_dir(old);
+}
+
+/// Version v1.0.0 with a panel that does not start, and `core` as v1.0.1.
+async fn without_panel(test: &str, core: &str) -> (Loader, FakeSteam) {
+    let steam = FakeSteam::new();
+    let me = Loader::start_as(test, "v1.0.0", Some(&steam)).await;
+    me.release(&["v1.0.1"], core, "python-1");
+    (me, steam)
+}
+
+async fn until(what: &str, done: impl Fn() -> bool) {
+    for _ in 0..400 {
+        if done() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("not in 20 s: {what}");
+}
+
+/// Long enough for a message or an update that must not come.
+const NOTHING_IN: Duration = Duration::from_secs(3);
+
+impl Loader {
+    fn started_update(&self) -> bool {
+        self.read(["systemd-run.log"])[0].contains("--watch-update\nv1.0.1\n")
+    }
+
+    fn place_is_free(&self) -> bool {
+        let file = std::fs::File::create(self.dir.join(".slots.lock")).unwrap();
+        nix::fcntl::Flock::lock(file, nix::fcntl::FlockArg::LockExclusiveNonblock).is_ok()
+    }
+
+    fn tried(&self) -> String {
+        self.read([".tried-for-steam"])[0].clone()
+    }
+}
+
+#[tokio::test]
+async fn a_panel_that_does_not_start_gets_the_newer_version() {
+    let (me, steam) = without_panel("no-panel", "core v1.0.1").await;
+    until("the update", || me.started_update()).await;
+    assert_eq!(me.installed()[0], "core v1.0.1");
+    assert_eq!(me.tried(), "v1.0.1\n");
+    let said = steam.said();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("does not work with this Steam version yet"),
+        "{said:?}"
+    );
+    assert!(said[0].contains("Version 1.0.1"), "{said:?}");
+}
+
+/// It was put in once and did not help, or came back out.
+#[tokio::test]
+async fn a_version_is_put_in_by_itself_only_once() {
+    let (me, steam) = without_panel("tried", "core v1.0.1").await;
+    std::fs::write(me.dir.join(".tried-for-steam"), "v1.0.1\n").unwrap();
+    until("the message", || !steam.said().is_empty()).await;
+    tokio::time::sleep(NOTHING_IN).await;
+    assert_eq!(me.installed(), V1);
+    let said = steam.said();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("No fix is out yet"), "{said:?}");
+}
+
+#[tokio::test]
+async fn an_update_that_fails_is_not_tried_again() {
+    let (me, steam) = without_panel("fix-fails", "core v1.0.1").await;
+    me.sign(&Ed25519SigningKey::generate().unwrap());
+    until("both messages", || steam.said().len() == 2).await;
+    tokio::time::sleep(NOTHING_IN).await;
+    assert_eq!(me.installed(), V1);
+    assert_eq!(me.tried(), "v1.0.1\n");
+    let said = steam.said();
+    assert_eq!(said.len(), 2, "{said:?}");
+    // only changes the first one, if that is still open
+    assert!(
+        said[1].contains("could not look for a fix") && said[1].ends_with("true)"),
+        "{said:?}"
+    );
+}
+
+/// A full or read-only disk: without the note nothing is put in, and it is not tried again every few seconds.
+#[tokio::test]
+async fn without_a_note_of_the_attempt_there_is_none() {
+    let (me, steam) = without_panel("no-note", "core v1.0.1").await;
+    std::fs::create_dir(me.dir.join(".tried-for-steam")).unwrap();
+    until("both messages", || steam.said().len() == 2).await;
+    tokio::time::sleep(NOTHING_IN).await;
+    assert_eq!(me.installed(), V1);
+    assert_eq!(steam.said().len(), 2, "{:?}", steam.said());
+}
+
+#[tokio::test]
+async fn nobody_goes_online_when_the_user_turned_updates_off() {
+    let steam = FakeSteam::new();
+    let mut me = Loader::start_as("checks-off", "v1.0.0", Some(&steam)).await;
+    std::fs::create_dir_all(me.dir.join("settings")).unwrap();
+    let off = json!({"updateAutoCheck": false}).to_string();
+    std::fs::write(me.dir.join("settings/loader.json"), off).unwrap();
+    me.release(&["v1.0.1"], "core v1.0.1", "python-1");
+    until("the message", || !steam.said().is_empty()).await;
+    tokio::time::sleep(NOTHING_IN).await;
+    assert_eq!(me.installed(), V1);
+    let (_, info) = me.call("drl/version_info", json!([])).await;
+    assert_eq!(info["result"]["remote"], Value::Null, "{info}");
+    let said = steam.said();
+    assert!(
+        said.len() == 1 && said[0].contains("is turned off"),
+        "{said:?}"
+    );
+}
+
+#[tokio::test]
+async fn no_message_while_steam_starts_is_locked_or_in_desktop_mode() {
+    for (key, value) in [("started", false), ("game_mode", false), ("locked", true)] {
+        let (me, steam) = without_panel(&format!("not-due-{key}"), "core v1.0.1").await;
+        steam.set(key, value);
+        tokio::time::sleep(STARTS_IN + NOTHING_IN).await;
+        assert_eq!(steam.said(), [""; 0], "{key}");
+        assert_eq!(me.installed(), V1, "{key}");
+        steam.set(key, !value);
+        until("the message", || !steam.said().is_empty()).await;
+    }
+}
+
+/// A slow disk: the panel still asks for its files.
+#[tokio::test]
+async fn no_message_while_the_panel_still_loads() {
+    let (me, steam) = without_panel("loading", "core v1.0.1").await;
+    let start = std::time::Instant::now();
+    while start.elapsed() < STARTS_IN + NOTHING_IN {
+        let mut s = TcpStream::connect(me.addr).await.unwrap();
+        let request =
+            b"GET /frontend/chunk.js HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+        s.write_all(request).await.unwrap();
+        s.read_to_end(&mut vec![]).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(steam.said(), [""; 0]);
+    until("the message", || !steam.said().is_empty()).await;
+}
+
+#[tokio::test]
+async fn a_running_game_is_not_disturbed_by_the_update() {
+    let (me, steam) = without_panel("game", "core v1.0.1").await;
+    steam.set("game", true);
+    until("the message", || !steam.said().is_empty()).await;
+    tokio::time::sleep(NOTHING_IN).await;
+    assert_eq!(me.installed(), V1);
+    assert_eq!(me.tried(), "");
+    steam.set("game", false);
+    until("the update", || me.started_update()).await;
+}
+
+/// The game starts while the files come, or while they are unpacked.
+#[tokio::test]
+async fn a_game_started_during_the_download_is_not_disturbed_either() {
+    for after in [0, 1] {
+        let (me, steam) = without_panel(&format!("game-{after}"), "core v1.0.1").await;
+        *steam.game_after.lock().unwrap() = Some(after);
+        std::fs::write(me.dir.join("previous"), "app-b").unwrap();
+        until("the game", || steam.state.lock().unwrap()["game"] == true).await;
+        tokio::time::sleep(NOTHING_IN).await;
+        assert_eq!(me.installed(), V1, "{after}");
+        // not even for a moment: the device may be turned off while it unpacks
+        assert!(!me.dir.join(".tried-for-steam").exists(), "{after}");
+        assert_eq!(steam.downloads(), 1, "{after}");
+        // the version kept goes only when the new one is unpacked
+        assert_eq!(me.previous() == "app-b", after == 0);
+        assert!(me.place_is_free(), "{after}");
+        steam.set("game", false);
+        until("the update", || me.started_update()).await;
+        assert_eq!(steam.said().len(), 1, "{:?}", steam.said());
+    }
+}
+
+#[tokio::test]
+async fn a_download_that_failed_is_tried_again_after_a_pause() {
+    let (me, steam) = without_panel("offline", "core v1.0.1").await;
+    let program = format!("/files/decky-reloaded-{CPU}.tar.gz");
+    let data = me.github.lock().unwrap().remove(&program).unwrap();
+    until("the download", || steam.downloads() == 1).await;
+    tokio::time::sleep(NOTHING_IN).await;
+    assert_eq!((steam.downloads(), me.tried().as_str()), (1, ""));
+    me.publish(&program, data);
+    until("the update", || me.started_update()).await;
+    assert_eq!(me.tried(), "v1.0.1\n");
+}
+
+#[tokio::test]
+async fn github_is_asked_again_when_it_did_not_answer() {
+    let (me, steam) = without_panel("no-answer", "core v1.0.1").await;
+    let releases = me.github.lock().unwrap().remove("/repos/o/r/releases");
+    until("the message", || !steam.said().is_empty()).await;
+    me.publish("/repos/o/r/releases", releases.unwrap());
+    until("the update", || me.started_update()).await;
+}
+
+/// The user went back from a version, here to the stable one: it does not come again by itself.
+#[tokio::test]
+async fn a_version_the_user_left_is_not_put_in_by_itself() {
+    let steam = FakeSteam::new();
+    steam.set("started", false);
+    let mut me = Loader::start_as("left", "v1.0.1", Some(&steam)).await;
+    me.release(&["v1.0.0"], "core v1.0.0", "python-1");
+    me.update().await;
+    assert_eq!(me.tried(), "v1.0.1\n");
+
+    let (me, steam) = without_panel("left-by-script", "core v1.0.1").await;
+    // as decky-reloaded.sh writes it
+    std::fs::write(me.dir.join(".tried-for-steam"), "1.0.1\n").unwrap();
+    until("the message", || !steam.said().is_empty()).await;
+    tokio::time::sleep(NOTHING_IN).await;
+    assert_eq!(me.installed(), V1);
+}
+
+#[tokio::test]
+async fn a_panel_that_starts_late_takes_the_message_away() {
+    let (mut me, steam) = without_panel("late", "core v1.0.1").await;
+    std::fs::write(me.dir.join(".tried-for-steam"), "v1.0.1\n").unwrap();
+    until("the message", || !steam.said().is_empty()).await;
+    me.call("drl/panel_ready", json!([true])).await;
+    until("it is gone", || steam.said().len() == 2).await;
+    assert_eq!(steam.said()[1], "null, false)");
+}
+
+#[tokio::test]
+async fn a_panel_without_steams_menu_does_not_work_either() {
+    let mut said = vec![];
+    for in_menu in [true, false] {
+        let (mut me, steam) = without_panel(&format!("menu-{in_menu}"), "core v1.0.1").await;
+        until("the panel is in Steam", || {
+            steam.state.lock().unwrap()["has_panel"] == true
+        })
+        .await;
+        me.call("drl/panel_ready", json!([in_menu])).await;
+        tokio::time::sleep(STARTS_IN + NOTHING_IN).await;
+        said.push(steam.said().len());
+    }
+    assert_eq!(said, [0, 1]);
+}
+
+/// docs/design/rescue.md: the way to an update when the panel does not work.
+#[tokio::test]
+async fn the_rescue_page_looks_for_updates_and_installs_them() {
+    let me = Loader::start_as("rescue-update", "v1.0.0", None).await;
+    let get = async |path: &str| {
+        let mut s = TcpStream::connect(me.addr).await.unwrap();
+        let request = format!(
+            "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
+            me.addr.port()
+        );
+        s.write_all(request.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        s.read_to_string(&mut answer).await.unwrap();
+        answer
+    };
+    // GitHub does not answer: why, once
+    assert!(!get("/rescue").await.contains("value=\"update\""));
+    let answer = me.rescue("do=check").await;
+    assert!(answer.contains("/rescue?failed=update\r\n"), "{answer}");
+    let page = get("/rescue?failed=update").await;
+    assert!(page.contains("GitHub answered 404"), "{page}");
+    assert!(
+        !get("/rescue?failed=update")
+            .await
+            .contains("GitHub answered")
+    );
+    // nothing to update to
+    let answer = me.rescue("do=update").await;
+    assert!(answer.contains("/rescue?failed=failed\r\n"), "{answer}");
+    me.release(&["v1.0.0"], "core v1", "python-1");
+    let answer = me.rescue("do=check").await;
+    assert!(answer.contains("/rescue?done=check\r\n"), "{answer}");
+    let page = get("/rescue?done=check").await;
+    assert!(page.contains("Up to date: running 1.0.0"), "{page}");
+    assert!(!page.contains("value=\"update\""), "{page}");
+
+    me.release(&["v1.0.1"], "core v1.0.1", "python-1");
+    me.rescue("do=check").await;
+    let page = get("/rescue?done=check").await;
+    assert!(page.contains("Update to 1.0.1 available!"), "{page}");
+    assert!(
+        page.contains("value=\"update\"") && page.contains("<span>Update to 1.0.1</span></button>"),
+        "{page}"
+    );
+    // one that fails says so on the page that waits for it
+    me.sign(&Ed25519SigningKey::generate().unwrap());
+    let answer = me.rescue("do=update").await;
+    assert!(
+        answer.contains("content=\"20;url=/rescue?updating=1\""),
+        "{answer}"
+    );
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let answer = get("/rescue?updating=1").await;
+    assert!(answer.contains("/rescue?failed=update\r\n"), "{answer}");
+    assert!(
+        get("/rescue?failed=update")
+            .await
+            .contains("not signed with")
+    );
+    assert_eq!(me.installed(), V1);
+
+    me.sign(&me.signer);
+    me.rescue("do=update").await;
+    until("the update", || me.started_update()).await;
+    assert_eq!(me.installed()[0], "core v1.0.1");
+    let answer = get("/rescue?updating=1").await;
+    assert!(answer.contains("updating=1"), "still on trial: {answer}");
 }

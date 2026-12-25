@@ -2,6 +2,8 @@
 //! the Steam user get it: not the network (a loader run with `SERVER_HOST=0.0.0.0`), other users or system services.
 //! Every process of the Steam user still does, as in Decky (docs/security.md).
 
+#[cfg(any(target_os = "linux", test))]
+use std::net::IpAddr;
 use std::net::SocketAddr;
 
 /// Whether the program at `peer`, connected to the loader's `port`, may have the token.
@@ -17,7 +19,7 @@ pub(crate) fn may_have_token(peer: SocketAddr, port: u16) -> bool {
         let found = tables
             .iter()
             .flatten()
-            .find_map(|table| owner(table, peer.port(), port));
+            .find_map(|table| owner(table, peer, port));
         found.is_none_or(allowed)
     }
     #[cfg(not(target_os = "linux"))]
@@ -34,16 +36,35 @@ fn allowed(uid: u32) -> bool {
         || crate::host_user::ids().is_some_and(|(steam, _)| steam == uid)
 }
 
-/// The user owning the socket from `from` to `to` in a table of /proc/net/tcp's format:
-/// `sl local_address rem_address st … uid …`, addresses as `HEXADDR:HEXPORT`.
+/// The user owning the socket from `from` to the port `to` in a table of /proc/net/tcp's format:
+/// `sl local_address rem_address st … uid …`. The address counts too: another user can take Steam's port on 127.0.0.2.
 #[cfg(any(target_os = "linux", test))]
-fn owner(table: &str, from: u16, to: u16) -> Option<u32> {
-    let port = |address: &str| u16::from_str_radix(address.rsplit_once(':')?.1, 16).ok();
+fn owner(table: &str, from: SocketAddr, to: u16) -> Option<u32> {
+    let from = (from.ip().to_canonical(), from.port());
     table.lines().skip(1).find_map(|line| {
         let fields: Vec<&str> = line.split_whitespace().collect();
-        let ours = port(fields.get(1)?)? == from && port(fields.get(2)?)? == to;
+        let ours = address(fields.get(1)?)? == from && address(fields.get(2)?)?.1 == to;
         ours.then(|| fields.get(7)?.parse().ok()).flatten()
     })
+}
+
+/// `HEXADDR:HEXPORT`; the address is one word of four bytes (IPv6: four words) as they are in the kernel's memory.
+#[cfg(any(target_os = "linux", test))]
+fn address(text: &str) -> Option<(IpAddr, u16)> {
+    let (address, port) = text.split_once(':')?;
+    let word = |at: usize| u32::from_str_radix(address.get(at..at + 8)?, 16).ok();
+    let ip = match address.len() {
+        8 => IpAddr::from(word(0)?.to_ne_bytes()),
+        32 => {
+            let mut bytes = [0; 16];
+            for (i, part) in bytes.as_chunks_mut().0.iter_mut().enumerate() {
+                *part = word(i * 8)?.to_ne_bytes();
+            }
+            IpAddr::from(bytes)
+        }
+        _ => return None,
+    };
+    Some((ip.to_canonical(), u16::from_str_radix(port, 16).ok()?))
 }
 
 #[cfg(test)]
@@ -59,9 +80,42 @@ mod tests {
 
     #[test]
     fn the_owner_is_the_clients_socket_not_the_loaders() {
-        assert_eq!(owner(TABLE, 0xA1B2, 1337), Some(1000));
-        assert_eq!(owner(TABLE, 0xA1B3, 1337), None);
-        assert_eq!(owner("", 1, 2), None);
+        let owner = |table, from: &str| owner(table, from.parse().unwrap(), 1337);
+        assert_eq!(owner(TABLE, "127.0.0.1:41394"), Some(1000));
+        assert_eq!(owner(TABLE, "127.0.0.1:41395"), None);
+        assert_eq!(owner("", "127.0.0.1:41394"), None);
+        // another user with the same port on another address of this device
+        assert_eq!(owner(TABLE, "127.0.0.2:41394"), None);
+        let other =
+            "   3: 0200007F:A1B2 0100007F:0539 01 00000000:00000000 00:00000000 00000000  1001 0 4";
+        let both = format!("{TABLE}{other}\n");
+        assert_eq!(owner(&both, "127.0.0.2:41394"), Some(1001));
+        assert_eq!(owner(&both, "127.0.0.1:41394"), Some(1000));
+        assert_eq!(owner(&both, "[::ffff:127.0.0.2]:41394"), Some(1001));
+    }
+
+    #[test]
+    fn owners_in_the_table_of_ipv6() {
+        let table = "\
+  sl  local_address                         remote_address                        st tx_queue rx_queue tr tm->when retrnsmt   uid
+   0: 0000000000000000FFFF00000100007F:A1B2 0000000000000000FFFF00000100007F:0539 01 00000000:00000000 00:00000000 00000000  1000 0 3
+   1: 00000000000000000000000001000000:A1B2 00000000000000000000000001000000:0539 01 00000000:00000000 00:00000000 00000000  1001 0 4
+";
+        let owner = |from: &str| owner(table, from.parse().unwrap(), 1337);
+        assert_eq!(owner("127.0.0.1:41394"), Some(1000));
+        assert_eq!(owner("[::1]:41394"), Some(1001));
+    }
+
+    /// The real table, whatever the byte order of this CPU is.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_kernels_table_is_read() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let to = listener.local_addr().unwrap();
+        let client = std::net::TcpStream::connect(to).unwrap();
+        let table = std::fs::read_to_string("/proc/net/tcp").unwrap();
+        let found = owner(&table, client.local_addr().unwrap(), to.port());
+        assert_eq!(found, Some(nix::unistd::geteuid().as_raw()));
     }
 
     #[test]

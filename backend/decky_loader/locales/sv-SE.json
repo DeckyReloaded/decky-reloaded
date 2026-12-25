@@ -407,6 +407,7 @@
         "restore_label": "Återställ",
         "restore_now": "Återställ och starta om",
         "restored": "Säkerhetskopian är återställd",
+        "skipped": "Inställningarna för dessa insticksmoduler finns inte i säkerhetskopian: {{names}}.",
         "will_install": "Sedan installeras: {{names}}."
     },
     "CrashScreen": {
@@ -492,7 +493,6 @@
         "arch": "Gjord för {{arch}}, den här enheten är {{device}}. Den fungerar troligen inte.",
         "blocked": "Den här insticksmodulen är blockerad eftersom den är skadlig.",
         "cancel": "Avbryt",
-        "changes": "Ändringar: {{list}}",
         "checking": "Kontrollerar filen…",
         "close": "Stäng",
         "downloads_one": "Hämtar {{count}} fil till från {{hosts}}",
@@ -514,43 +514,20 @@
         "information": "Information",
         "more_title_one": "{{name}} vill ha mer än förut",
         "more_title_other": "{{count}} insticksmoduler vill ha mer än förut",
-        "needs": "Gjord för DeckyReloaded {{min}} eller senare, det här är {{current}}. Något kanske inte fungerar.",
-        "new_permissions": "Nytt: {{list}}",
         "outside": "Inte från en källa. Ingen har kontrollerat den här filen.",
-        "permission": {
-            "games": "spel",
-            "hardware": "maskinvara",
-            "network": "nätverk"
-        },
-        "permission_desc": {
-            "games": "Spel: den kan ändra deras filer och startalternativ",
-            "hardware": "Maskinvara: den kan ändra enhetens inställningar, till exempel ström och fläkt",
-            "network": "Nätverk: den kan kommunicera med internet"
-        },
         "refused": "Kan inte installeras",
         "replaces": "Ersätter {{name}} {{version}}",
         "replaces_from": "Ersätter {{name}} {{version}} ({{place}})",
-        "resource": {
-            "brightness": "ljusstyrka",
-            "fan": "fläkt",
-            "launch_options": "startalternativ",
-            "rgb": "belysning",
-            "tdp": "TDP"
-        },
         "root": "Full åtkomst till systemet (root)",
         "root_desc_one": "Den kan ändra eller ta bort vad som helst på den här enheten. Installera den bara om du litar på upphovspersonen.",
         "root_desc_other": "De kan ändra eller ta bort vad som helst på den här enheten. Installera dem bara om du litar på upphovspersonerna.",
         "root_title_one": "{{name}} får full åtkomst",
         "root_title_other": "{{count}} insticksmoduler får full åtkomst",
-        "shared": "{{resource}} ändras också av {{names}}. De kan komma i vägen för varandra.",
         "skip_one": "Hoppa över den här insticksmodulen",
         "skip_other": "Hoppa över de här insticksmodulerna",
-        "undeclared": "Upphovspersonen anger inte längre vad insticksmodulen använder",
         "updates_also": "Uppdateringar också från: {{place}}",
         "updates_change": "Uppdateringar kommer från en annan plats: {{place}} (förut: {{before}})",
         "updates_from": "Uppdateringar från: {{place}}",
-        "uses": "Använder: {{list}}",
-        "uses_unknown": "Upphovspersonen har inte angett vad insticksmodulen använder",
         "same_folder": "Ersätter en annan insticksmodul, {{name}} {{version}}, som använder samma mapp.",
         "same_folder_no_version": "Ersätter en annan insticksmodul, {{name}}, som använder samma mapp.",
         "same_folder_unknown": "Ersätter en annan insticksmodul som använder samma mapp."
@@ -571,8 +548,6 @@
     },
     "PluginUninstall": {
         "elsewhere": "Filer som insticksmodulen sparat på andra ställen ligger kvar.",
-        "elsewhere_decky": "{{list}} ligger kvar: Decky Loader har också den här insticksmodulen och använder den.",
-        "elsewhere_named": "Tar också bort {{list}}. Andra filer den sparat på andra ställen ligger kvar.",
         "incomplete": "{{name}} avinstallerades inte helt",
         "incomplete_left": "Kvar: {{list}}",
         "incomplete_unknown": "Vissa av dess filer kunde inte tas bort. Detaljerna finns i loggen.",
@@ -677,7 +652,6 @@
         "switch_none": "Ingen annan version är sparad att byta till. Versionen som används nu sparas efter nästa uppdatering.",
         "no_systemd": "DeckyReloaded körs här utan systemd, så den här sidan kan inte byta version eller gå tillbaka till Decky Loader.",
         "busy": "En uppdatering installeras. Försök igen om några minuter; inget ändrades.",
-        "parked": "~/homebrew-reloaded finns redan. Flytta den först; inget ändrades.",
         "decky": "Tillbaka till Decky Loader",
         "report": "Spara en problemrapport",
         "report_saved": "Rapporten sparades: {{file}}. Den innehåller loggarna från dina insticksmoduler: läs igenom den innan du delar den.",
@@ -690,6 +664,15 @@
         "switching": "Byter version. Sidan läses in igen om 20 sekunder; om den inte kommer tillbaka, läs in den själv om ungefär två minuter.",
         "to_decky": "Tillbaka till Decky Loader. DeckyReloaded stängs av nu, så den här sidan kommer inte tillbaka. Gå tillbaka till spelläget för att använda Decky Loader.",
         "update_failed": "Version {{version}} startade inte, så versionen före den körs igen.",
-        "rescue_failed": "Det senaste bytet blev inte klart. Dess logg: journalctl -u decky-reloaded-rescue"
+        "rescue_failed": "Det senaste bytet blev inte klart. Dess logg: journalctl -u decky-reloaded-rescue",
+        "update_error": "Det gick inte: {{reason}}. Inget ändrades. Kontrollera att enheten är online och försök igen."
+    },
+    "SteamUpdate": {
+        "title": "DeckyReloaded fungerar inte med den här versionen av Steam än. Dina spel påverkas inte.",
+        "fix": "Version {{version}} finns nu. Den installeras av sig själv så snart inget spel körs; då startar Steams gränssnitt om.",
+        "no_fix": "Det finns ingen rättning än. DeckyReloaded fortsätter leta och installerar den av sig själv.",
+        "unknown": "DeckyReloaded kunde inte leta efter en rättning eller installera den.",
+        "off": "Automatisk sökning efter uppdateringar är avstängd, så DeckyReloaded letade inte efter en rättning.",
+        "rescue": "”DeckyReloaded – rescue” i skrivbordsläget öppnar en sida där du kan leta efter uppdateringar, byta version eller gå tillbaka till Decky Loader."
     }
 }

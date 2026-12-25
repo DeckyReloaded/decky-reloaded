@@ -56,6 +56,9 @@ export function useStoreInstall({ storePlugin, installedPlugin, lists, otherAuth
         setBusy(false);
         if (!release) throw new Error(`No release found for ${storePlugin.name}`);
         setResolved(release);
+        // Not the version that is installed: the window now says what it is, and the user decides
+        const [newest, current] = [release.version.name, installedPlugin?.version ?? ''].map(versionFromTag);
+        if (installType === InstallType.REINSTALL && current && newest !== current) return false;
       }
       const { plugin, version: found } = release;
       const target = installTarget(plugin, found, installedPlugin?.name);

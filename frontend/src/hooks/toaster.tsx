@@ -1,13 +1,5 @@
 import type { ToastData, ToastNotification } from '@decky/api';
-import {
-  ESteamNotificationAction,
-  Patch,
-  callOriginal,
-  findModuleExport,
-  injectFCTrampoline,
-  replacePatch,
-} from '@decky/ui';
-import { findVar } from '@decky/ui-esm';
+import { ESteamNotificationAction, Patch, callOriginal, findVar, injectFCTrampoline, replacePatch } from '@decky/ui';
 
 import PluginBoundary from '../components/PluginBoundary';
 import Toast from '../components/Toast';
@@ -32,7 +24,6 @@ class Toaster extends Logger {
 
     const ValveToastRenderer = findInSteam('toast-renderer', [
       () => findVar((e) => typeof e == 'function' && e?.toString?.()?.includes('controller:`notification`,method:')),
-      () => findModuleExport((e) => e?.toString?.()?.includes(`controller:"notification",method:`)),
     ]);
     if (!ValveToastRenderer) return;
     // a throw here would stop the whole loader; without the patch only toasts are not drawn

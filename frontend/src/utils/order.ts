@@ -7,3 +7,9 @@ export function movedInOrder(order: string[], name: string, by: 1 | -1): string[
   [next[from], next[to]] = [next[to], next[from]];
   return next;
 }
+
+/** Compares two names by their place in `order`; a name not in it goes last, where the core adds a new plugin. */
+export function byOrder(order: string[], a: string, b: string): number {
+  const place = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
+  return place(a) - place(b);
+}

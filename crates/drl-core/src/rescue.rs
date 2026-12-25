@@ -9,13 +9,14 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use bytes::Bytes;
 use http_body_util::{BodyExt, Limited};
 use hyper::body::Incoming;
-use hyper::header::{self, HeaderMap, HeaderValue};
+use hyper::header::{self, HeaderValue};
 use hyper::{Method, Request, Response, StatusCode};
 use serde_json::{Value, json};
 
+use crate::requests::Identity;
 use crate::routes::Routes;
 use crate::system::run;
-use crate::updater::Place;
+use crate::updater::{Fix, Place};
 use crate::{Body, full, plain};
 
 const STYLE: &str = include_str!("rescue.css");
@@ -31,10 +32,31 @@ const LONGEST_FORM: usize = 4096;
 /// Rollback and going back to Decky Loader stop the service, so they run as a unit of their own.
 const RESCUE_UNIT: &str = "decky-reloaded-rescue";
 const SCRIPT: &str = "decky-reloaded.sh";
-pub(crate) const SHORTCUT: &str = "decky-reloaded-rescue.desktop";
-const SHORTCUT_TEXT: &str = include_str!("../../../dist/decky-reloaded-rescue.desktop");
-/// The core has written the shortcut once; one the user deleted stays deleted.
-const SHORTCUT_WRITTEN: &str = ".shortcut-written";
+/// A shortcut the core writes once.
+struct Shortcut {
+    name: &'static str,
+    text: &'static str,
+    /// Also on the desktop, not only in the application menu.
+    on_desktop: bool,
+    /// The core has written it: one the user deleted stays deleted.
+    written: &'static str,
+}
+const SHORTCUTS: [Shortcut; 2] = [
+    Shortcut {
+        name: "decky-reloaded-rescue.desktop",
+        text: include_str!("../../../dist/decky-reloaded-rescue.desktop"),
+        on_desktop: true,
+        written: ".shortcut-written",
+    },
+    Shortcut {
+        name: "io.github.deckyreloaded.installer.desktop",
+        text: include_str!("../../../dist/io.github.deckyreloaded.installer.desktop"),
+        on_desktop: false,
+        written: ".window-shortcut-written",
+    },
+];
+/// More than `decky-reloaded.sh state` needs.
+const STATE_LIMIT: Duration = Duration::from_secs(10);
 const SECURITY: [(&str, &str); 5] = [
     (
         "content-security-policy",
@@ -49,6 +71,10 @@ const SECURITY: [(&str, &str); 5] = [
 
 /// The file of the last report saved from the page, for its result line.
 static LAST_REPORT: Mutex<Option<String>> = Mutex::new(None);
+/// Why the last check or update from the page did not work.
+static LAST_ERROR: Mutex<Option<String>> = Mutex::new(None);
+/// The page asks for this address until an update is over.
+const UPDATING: &str = "/rescue?updating=1";
 
 /// Everything under `/rescue`, for trusted peers only.
 pub(crate) async fn answer(
@@ -64,7 +90,9 @@ pub(crate) async fn answer(
     if !ours(headers.get(header::HOST), port) {
         return secured(plain(StatusCode::FORBIDDEN, "Forbidden"));
     }
-    let texts = Texts::new(routes, headers);
+    let asked = headers.get(header::ACCEPT_LANGUAGE);
+    let asked = asked.and_then(|v| v.to_str().ok()).unwrap_or_default();
+    let texts = Texts::new(routes.identity().as_ref(), asked);
     let path = request.uri().path();
     let response = match (method, path) {
         (Method::GET, "/rescue/style.css") => {
@@ -73,8 +101,18 @@ pub(crate) async fn answer(
             response.headers_mut().insert(header::CONTENT_TYPE, css);
             response
         }
+        (Method::GET, "/rescue") if request.uri().query() == Some("updating=1") => {
+            if routes.updater().is_busy() {
+                html(switching(&texts, "update"))
+            } else if crate::plugins::lock(&LAST_ERROR).is_some() {
+                see_other("failed=update")
+            } else {
+                see_other("")
+            }
+        }
         (Method::GET, "/rescue") => {
-            let result = result_line(&texts, request.uri().query().unwrap_or_default());
+            let query = request.uri().query().unwrap_or_default();
+            let result = result_line(routes, &texts, query);
             html(page(routes, &texts, &result).await)
         }
         (Method::POST, "/rescue") => {
@@ -179,11 +217,10 @@ struct Texts {
 }
 
 impl Texts {
-    fn new(routes: &Routes, headers: &HeaderMap) -> Self {
-        let language = language(headers.get(header::ACCEPT_LANGUAGE));
-        let file = routes
-            .identity()
-            .map(|i| i.files.join("locales").join(format!("{language}.json")));
+    /// `asked`: languages as in `Accept-Language`.
+    fn new(identity: Option<&Identity>, asked: &str) -> Self {
+        let language = language(asked);
+        let file = identity.map(|i| i.files.join("locales").join(format!("{language}.json")));
         let own = file.and_then(|file| std::fs::read(file).ok());
         Self {
             language,
@@ -194,13 +231,18 @@ impl Texts {
         }
     }
 
-    /// Escaped; `key` as `Section.name`.
-    fn get(&self, key: &str) -> String {
+    /// `key` as `Section.name`.
+    fn raw(&self, key: &str) -> String {
         let pointer = format!("/{}", key.replace('.', "/"));
         let text = [&self.own, &self.english]
             .into_iter()
             .find_map(|t| t.pointer(&pointer)?.as_str());
-        escape(text.unwrap_or(key))
+        text.unwrap_or(key).to_owned()
+    }
+
+    /// Escaped.
+    fn get(&self, key: &str) -> String {
+        escape(&self.raw(key))
     }
 
     /// With `{{name}}` filled in, escaped.
@@ -211,8 +253,7 @@ impl Texts {
 }
 
 /// The first language asked for that the panel has, by its whole tag or by its language (`pl` is `pl-PL`).
-fn language(asked: Option<&HeaderValue>) -> &'static str {
-    let asked = asked.and_then(|v| v.to_str().ok()).unwrap_or_default();
+fn language(asked: &str) -> &'static str {
     for tag in asked.split(',') {
         let tag = tag.split(';').next().unwrap_or_default().trim();
         let primary = tag.split('-').next().unwrap_or_default();
@@ -229,10 +270,28 @@ fn language(asked: Option<&HeaderValue>) -> &'static str {
     "en-US"
 }
 
+/// The message in Game Mode when the panel does not work with this Steam (message.js), in Steam's language.
+pub(crate) fn steam_message(identity: Option<&Identity>, language: &str, fix: &Fix) -> Value {
+    let texts = Texts::new(identity, language);
+    let next = match fix {
+        Fix::Version(version) => texts
+            .raw("SteamUpdate.fix")
+            .replace("{{version}}", version.trim_start_matches('v')),
+        Fix::NotYet => texts.raw("SteamUpdate.no_fix"),
+        Fix::Unknown => texts.raw("SteamUpdate.unknown"),
+        Fix::Off => texts.raw("SteamUpdate.off"),
+    };
+    json!({
+        "title": texts.raw("SteamUpdate.title"),
+        "lines": [next, texts.raw("SteamUpdate.rescue")],
+        "close": texts.raw("PluginFacts.close"),
+    })
+}
+
 // ---- the page ----
 
 /// What the page says after an action; the URL carries only these codes.
-fn result_line(texts: &Texts, query: &str) -> Option<(bool, String)> {
+fn result_line(routes: &Routes, texts: &Texts, query: &str) -> Option<(bool, String)> {
     let (kind, code) = query.split('&').find_map(|part| part.split_once('='))?;
     let message = match (kind, code) {
         ("done", "report") => {
@@ -241,11 +300,27 @@ fn result_line(texts: &Texts, query: &str) -> Option<(bool, String)> {
                 .unwrap_or_default();
             texts.with("Rescue.report_saved", "file", &file)
         }
+        ("done", "check") => match routes.updater().newer() {
+            Some(version) => texts.with(
+                "PluginLoader.decky_update_available",
+                "tag_name",
+                version.trim_start_matches('v'),
+            ),
+            None => {
+                let version = routes.identity().map(|i| i.version).unwrap_or_default();
+                let version = version.trim_start_matches('v');
+                texts.with("Updater.updates.lat_version", "ver", version)
+            }
+        },
+        ("failed", "update") => {
+            let reason = crate::plugins::lock(&LAST_ERROR).take();
+            texts.with("Rescue.update_error", "reason", &reason?)
+        }
         ("done", "off" | "on" | "all_off" | "all_on" | "safe_on" | "safe_off") => {
             let action = texts.get(&format!("Rescue.{}", button(code)));
             texts.get("Rescue.done").replace("{{action}}", &action)
         }
-        ("failed", "busy" | "none" | "parked" | "not_ready" | "no_systemd") => {
+        ("failed", "busy" | "none" | "not_ready" | "no_systemd") => {
             texts.get(&format!("Rescue.{}", refusal_key(code)))
         }
         ("failed", _) => texts.get("Rescue.failed"),
@@ -270,11 +345,12 @@ fn refusal_key(code: &str) -> &'static str {
     match code {
         "busy" => "busy",
         "none" => "switch_none",
-        "parked" => "parked",
         "not_ready" => "not_ready",
         _ => "no_systemd",
     }
 }
+
+const LOGO: &str = "<svg class=\"logo\" width=\"80\" height=\"80\" viewBox=\"0 0 256 256\" aria-hidden=\"true\"><path d=\"M54 44A14 14 0 0 1 68 58V198A14 14 0 0 1 40 198V58A14 14 0 0 1 54 44ZM106 44H139A77 77 0 0 1 139 198V205Q139 216 129 211L94 190Q85 184 94 178L129 157Q139 152 139 163V170A49 49 0 0 0 139 72H106A14 14 0 0 1 106 44Z\"/></svg>";
 
 fn start_page(texts: &Texts, head: &str) -> String {
     let dir = if texts.language == "ar-AA" {
@@ -284,18 +360,35 @@ fn start_page(texts: &Texts, head: &str) -> String {
     };
     format!(
         "<!DOCTYPE html>\n<html lang=\"{}\" dir=\"{dir}\"><head><meta charset=\"utf-8\">\
-         <meta name=\"viewport\" content=\"width=device-width\">{head}<title>{}</title>\
-         <link rel=\"stylesheet\" href=\"/rescue/style.css\"></head><body><main><h1>{}</h1>",
+         <meta name=\"viewport\" content=\"width=device-width\">{head}<title>{title}</title>\
+         <link rel=\"stylesheet\" href=\"/rescue/style.css\"></head><body><main><h1>{title}</h1>",
         texts.language,
-        texts.get("Rescue.title"),
-        texts.get("Rescue.title"),
+        title = texts.get("Rescue.title"),
     )
 }
 
-const END: &str = "</main></body></html>\n";
+/// `side`: what stands under the name in the bar beside the page. It comes after the page, so in a narrow window the result
+/// of an action is on top.
+fn end_page(texts: &Texts, side: &str) -> String {
+    format!(
+        "</main><aside><div class=\"side\">{LOGO}<h2 class=\"name\">{}</h2>{side}</div></aside></body></html>\n",
+        texts.get("Rescue.loader")
+    )
+}
 
-/// One form with one button.
-fn form(action: &str, label: &str, fields: &[(&str, &str)], disabled: bool) -> String {
+/// The lines of the button's picture, 24 x 24.
+fn icon(action: &str) -> &'static str {
+    match action {
+        "update" => "M12 3v12m-5-5 5 5 5-5M4 21h16",
+        "check" => "M20 11A8 8 0 1 0 18 17M20 4v7h-7",
+        "rollback" => "M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4",
+        "decky" => "M9 5 4 10l5 5M4 10h11a5 5 0 0 1 0 10h-3",
+        _ => "M6 3h8l4 4v14H6ZM9 12h6M9 16h6",
+    }
+}
+
+/// One form with one button, with the attributes and the content of the button.
+fn form(action: &str, fields: &[(&str, &str)], attributes: &str, content: &str) -> String {
     let mut out = String::from("<form method=\"post\" action=\"/rescue\">");
     for (name, value) in fields {
         let _ = write!(
@@ -304,17 +397,80 @@ fn form(action: &str, label: &str, fields: &[(&str, &str)], disabled: bool) -> S
             escape(value)
         );
     }
-    let off = if disabled { " disabled" } else { "" };
     let _ = write!(
         out,
-        "<button name=\"do\" value=\"{action}\"{off}>{label}</button></form>"
+        "<button name=\"do\" value=\"{action}\"{attributes}>{content}</button></form>"
     );
+    out
+}
+
+/// A button of the bar beside the page, with its picture.
+fn side_button(action: &str, label: &str, disabled: bool) -> String {
+    let attributes = match action {
+        _ if disabled => " disabled",
+        "update" => " class=\"primary\"",
+        _ => "",
+    };
+    let content = format!(
+        "<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" \
+         aria-hidden=\"true\"><path d=\"{}\"/></svg><span>{label}</span>",
+        icon(action)
+    );
+    form(action, &[], attributes, &content)
+}
+
+/// The version, whether the panel started, and what can be done with DeckyReloaded itself.
+fn side(routes: &Routes, texts: &Texts, place: Option<&Place>) -> String {
+    let mut out = String::from("<ul class=\"status\">");
+    let (panel, dot) = match routes.steam().panel_started() {
+        Some(true) => ("Rescue.panel_started", " good"),
+        Some(false) => ("Rescue.panel_not_started", " bad"),
+        None => ("Rescue.panel_not_in_steam", ""),
+    };
+    if let Some(identity) = routes.identity() {
+        let version = identity.version.trim_start_matches('v');
+        let version = texts.with("Rescue.version", "version", version);
+        let _ = write!(out, "<li><span class=\"dot good\"></span>{version}</li>");
+    }
+    let _ = write!(
+        out,
+        "<li><span class=\"dot{dot}\"></span>{}</li></ul><div class=\"actions\">",
+        texts.get(panel)
+    );
+    if let Some(version) = routes.updater().newer() {
+        let version = version.trim_start_matches('v');
+        let label = texts.with("PluginListIndex.update_to", "name", version);
+        out.push_str(&side_button("update", &label, place.is_none()));
+    }
+    let label = texts.get("Updater.updates.check_button");
+    out.push_str(&side_button("check", &label, place.is_none()));
+    let why = match place.map(Place::kept) {
+        None => Some("Rescue.no_systemd"),
+        Some(None) => Some("Rescue.switch_none"),
+        Some(Some(version)) => {
+            let label = texts.with("Rescue.switch", "version", &version);
+            out.push_str(&side_button("rollback", &label, false));
+            None
+        }
+    };
+    out.push_str(&side_button(
+        "decky",
+        &texts.get("Rescue.decky"),
+        place.is_none(),
+    ));
+    out.push_str(&side_button("report", &texts.get("Rescue.report"), false));
+    if let Some(why) = why {
+        let _ = write!(out, "<p class=\"why\">{}</p>", texts.get(why));
+    }
+    out.push_str("</div>");
     out
 }
 
 async fn page(routes: &Routes, texts: &Texts, result: &Option<(bool, String)>) -> String {
     let manager = routes.manager();
+    let place = routes.updater().place();
     let mut out = start_page(texts, "");
+    let end = end_page(texts, &side(routes, texts, place.as_deref()));
     if let Some((ok, message)) = result {
         let class = if *ok { "done" } else { "failed" };
         let _ = write!(
@@ -322,25 +478,10 @@ async fn page(routes: &Routes, texts: &Texts, result: &Option<(bool, String)>) -
             "<p class=\"result {class}\" role=\"status\">{message}</p>"
         );
     }
-    let _ = write!(
-        out,
-        "<p>{}</p><ul class=\"status\">",
-        texts.get("Rescue.intro")
-    );
-    if let Some(identity) = routes.identity() {
-        let version = identity.version.trim_start_matches('v');
-        let _ = write!(
-            out,
-            "<li>{}</li>",
-            texts.with("Rescue.version", "version", version)
-        );
-    }
-    let panel = match routes.steam().panel_started() {
-        Some(true) => "Rescue.panel_started",
-        Some(false) => "Rescue.panel_not_started",
-        None => "Rescue.panel_not_in_steam",
+    let _ = write!(out, "<p class=\"lead\">{}</p>", texts.get("Rescue.intro"));
+    let warn = |out: &mut String, text: &str| {
+        let _ = write!(out, "<p class=\"result warning\">{text}</p>");
     };
-    let _ = write!(out, "<li>{}</li>", texts.get(panel));
     let safe_mode = manager.safe_mode.value();
     if let Some(reason) = safe_mode["reason"].as_str() {
         let why = match reason {
@@ -351,103 +492,70 @@ async fn page(routes: &Routes, texts: &Texts, result: &Option<(bool, String)>) -
             texts.get("SafeMode.title"),
             texts.get(&format!("SafeMode.{why}")),
         );
-        let _ = write!(out, "<li><strong>{title}:</strong> {why}</li>");
+        warn(&mut out, &format!("<strong>{title}:</strong> {why}"));
     }
-    let place = routes.updater().place();
     if let Some(place) = &place {
         if let Ok(version) = std::fs::read_to_string(place.dir.join(crate::updater::FAILED)) {
             let failed = texts.with("Rescue.update_failed", "version", version.trim());
-            let _ = write!(out, "<li>{failed}</li>");
+            warn(&mut out, &failed);
         }
         if run(&place.systemctl, &["is-failed", "--quiet", RESCUE_UNIT])
             .await
             .is_ok()
         {
-            let _ = write!(out, "<li>{}</li>", texts.get("Rescue.rescue_failed"));
+            warn(&mut out, &texts.get("Rescue.rescue_failed"));
         }
     }
-    let _ = write!(out, "</ul><h2>{}</h2>", texts.get("Rescue.plugins"));
-    let ready = manager.ready();
+    let _ = write!(
+        out,
+        "<div class=\"row\"><h2>{}</h2>",
+        texts.get("Rescue.plugins")
+    );
+    if !manager.ready() {
+        let _ = write!(out, "</div><p>{}</p>{end}", texts.get("Rescue.not_ready"));
+        return out;
+    }
+    let safe = if safe_mode.is_null() {
+        "safe_on"
+    } else {
+        "safe_off"
+    };
+    for action in ["all_off", "all_on", safe] {
+        let label = texts.get(&format!("Rescue.{action}"));
+        out.push_str(&form(action, &[], "", &label));
+    }
+    out.push_str("</div>");
     let mut plugins = manager.listed();
     plugins.sort_by_key(|(name, _, _)| name.to_lowercase());
-    if !ready {
-        let _ = write!(out, "<p>{}</p>", texts.get("Rescue.not_ready"));
-    } else if plugins.is_empty() {
+    if plugins.is_empty() {
         let _ = write!(out, "<p>{}</p>", texts.get("Rescue.no_plugins"));
     }
-    if ready {
-        out.push_str("<ul class=\"plugins\">");
-        for (name, version, off) in &plugins {
-            let (action, label) = if *off {
-                ("on", "turn_on")
-            } else {
-                ("off", "turn_off")
-            };
-            let label = texts.get(&format!("Rescue.{label}"));
-            let _ = write!(
-                out,
-                "<li><span>{} <small>{}</small></span>{}</li>",
-                escape(name),
-                escape(version),
-                form(action, &label, &[("plugin", name)], false)
-            );
-        }
-        out.push_str("</ul><div class=\"row\">");
-        for action in ["all_off", "all_on"] {
-            out.push_str(&form(
-                action,
-                &texts.get(&format!("Rescue.{action}")),
-                &[],
-                false,
-            ));
-        }
-        let safe = if safe_mode.is_null() {
-            "safe_on"
+    out.push_str("<ul class=\"plugins\">");
+    for (name, version, off) in &plugins {
+        let (action, label, class) = if *off {
+            ("on", "turn_on", " class=\"off\"")
         } else {
-            "safe_off"
+            ("off", "turn_off", "")
         };
-        out.push_str(&form(
-            safe,
-            &texts.get(&format!("Rescue.{safe}")),
-            &[],
-            false,
-        ));
-        out.push_str("</div>");
+        let label = texts.get(&format!("Rescue.{label}"));
+        let shown = escape(name);
+        let switch = format!(
+            " class=\"switch\" role=\"switch\" aria-checked=\"{}\" aria-label=\"{shown}\" title=\"{label}\"",
+            !off
+        );
+        let _ = write!(
+            out,
+            "<li{class}><span>{shown} <small>{}</small></span>{}</li>",
+            escape(version),
+            form(
+                action,
+                &[("plugin", name)],
+                &switch,
+                &format!("<span>{label}</span>")
+            )
+        );
     }
-    let _ = write!(out, "<h2>{}</h2>", texts.get("Rescue.loader"));
-    let kept = place.as_ref().and_then(|place| place.kept());
-    match (&place, &kept) {
-        (None, _) => {
-            let _ = write!(
-                out,
-                "<p class=\"why\">{}</p>",
-                texts.get("Rescue.no_systemd")
-            );
-        }
-        (Some(_), None) => {
-            let _ = write!(
-                out,
-                "<p class=\"why\">{}</p>",
-                texts.get("Rescue.switch_none")
-            );
-        }
-        (Some(_), Some(version)) => {
-            out.push_str(&form(
-                "rollback",
-                &texts.with("Rescue.switch", "version", version),
-                &[],
-                false,
-            ));
-        }
-    }
-    out.push_str(&form(
-        "decky",
-        &texts.get("Rescue.decky"),
-        &[],
-        place.is_none(),
-    ));
-    out.push_str(&form("report", &texts.get("Rescue.report"), &[], false));
-    out.push_str(END);
+    let _ = write!(out, "</ul>{end}");
     out
 }
 
@@ -528,7 +636,21 @@ async fn act(routes: &Routes, texts: &Texts, fields: &[(String, String)]) -> Res
             }
             None => failed("failed"),
         },
-        "rollback" | "decky" => {
+        "check" => {
+            let checking = routes.later("updater/check_for_updates", &[]);
+            match (routes.updater().place(), checking) {
+                (Some(_), Some(checking)) => match checking.await {
+                    Ok(_) => done("check"),
+                    Err(e) => {
+                        *crate::plugins::lock(&LAST_ERROR) = Some(e.message);
+                        failed("update")
+                    }
+                },
+                (Some(_), None) => failed("not_ready"),
+                (None, _) => failed("no_systemd"),
+            }
+        }
+        "rollback" | "decky" | "update" => {
             let place = routes.updater().place();
             let refused = match &place {
                 None => Some("no_systemd"),
@@ -537,8 +659,19 @@ async fn act(routes: &Routes, texts: &Texts, fields: &[(String, String)]) -> Res
             let (Some(place), None) = (place, refused) else {
                 return failed(refused.unwrap_or("failed"));
             };
+            if action == "update" {
+                let updating = routes.later("updater/do_update", &[]);
+                let (Some(_), Some(updating)) = (routes.updater().newer(), updating) else {
+                    return failed("failed");
+                };
+                tokio::spawn(async move {
+                    let result = updating.await;
+                    *crate::plugins::lock(&LAST_ERROR) = result.err().map(|e| e.message);
+                });
+                return html(switching(texts, action));
+            }
             if field("sure") != Some("1") {
-                return html(confirmation(routes, texts, &place, action));
+                return html(confirmation(routes, texts, &place, action).await);
             }
             let command = if action == "rollback" {
                 "rollback"
@@ -564,81 +697,94 @@ async fn refusal(routes: &Routes, place: &Place, action: &str) -> Option<&'stati
     }
     match action {
         "rollback" if place.kept().is_none() => Some("none"),
-        "decky" if beside_homebrew(routes, "homebrew-reloaded").exists() => Some("parked"),
         _ => None,
     }
 }
 
-/// `~/<name>`, next to `~/homebrew`.
-fn beside_homebrew(routes: &Routes, name: &str) -> std::path::PathBuf {
-    let home = routes.manager().home();
-    home.parent().unwrap_or(&home).join(name)
+/// For the installer: the user the plugins run as, whose ~/homebrew it works on.
+fn for_user() -> Option<String> {
+    crate::host_user::name().map(|user| format!("SUDO_USER={user}"))
 }
 
-fn confirmation(routes: &Routes, texts: &Texts, place: &Place, action: &str) -> String {
-    let mut out = start_page(texts, "");
-    if action == "rollback" {
-        let version = place.kept().unwrap_or_default();
-        let _ = write!(
-            out,
-            "<p>{}</p>",
-            texts.with("Rescue.confirm_switch", "version", &version)
-        );
-        out.push_str(&form(
-            action,
-            &texts.with("Rescue.switch", "version", &version),
-            &[("sure", "1")],
-            false,
-        ));
-    } else {
-        let _ = write!(out, "<p>{}</p>", texts.get("Rescue.confirm_decky"));
-        let decky = beside_homebrew(routes, "homebrew-decky").join("services/PluginLoader");
-        if !decky.exists() {
-            let _ = write!(
-                out,
-                "<p class=\"result failed\">{}</p>",
-                texts.get("Rescue.no_decky")
-            );
+/// Why no loader would run after going back, for the page; `None`: Decky Loader can start again.
+async fn why_not_decky(routes: &Routes, texts: &Texts, place: &Place) -> Option<String> {
+    let script = place.dir.join("app").join(SCRIPT);
+    let script = script.to_string_lossy();
+    let user = for_user();
+    let mut args: Vec<&str> = user.iter().map(String::as_str).collect();
+    args.extend(["/bin/bash", &script, "state"]);
+    let state = tokio::time::timeout(STATE_LIMIT, run("env", &args)).await;
+    let state = state.unwrap_or_else(|_| Err("no answer".into()));
+    let state = state.unwrap_or_else(|e| {
+        eprintln!("core: the installer does not say whether Decky Loader can start again: {e}");
+        String::new()
+    });
+    let value = |key: &str| {
+        let mut lines = state.lines().filter_map(|line| line.split_once('='));
+        lines.find(|(k, _)| *k == key).map(|(_, v)| v)
+    };
+    match (value("can_go_back"), value("decky"), value("why_not")) {
+        (Some("yes"), _, _) => None,
+        (_, Some("none"), _) => Some(texts.get("Rescue.no_decky")),
+        (Some(_), _, Some(why)) => Some(escape(why)),
+        _ => {
+            let home = routes.manager().home();
+            let beside = home.parent().unwrap_or(&home);
+            let decky = beside.join("homebrew-decky/services/PluginLoader");
+            (!decky.exists()).then(|| texts.get("Rescue.no_decky"))
         }
-        out.push_str(&form(
-            action,
-            &texts.get("Rescue.decky"),
-            &[("sure", "1")],
-            false,
-        ));
+    }
+}
+
+async fn confirmation(routes: &Routes, texts: &Texts, place: &Place, action: &str) -> String {
+    let mut out = start_page(texts, "");
+    let (question, label, why) = if action == "rollback" {
+        let version = place.kept().unwrap_or_default();
+        (
+            texts.with("Rescue.confirm_switch", "version", &version),
+            texts.with("Rescue.switch", "version", &version),
+            None,
+        )
+    } else {
+        (
+            texts.get("Rescue.confirm_decky"),
+            texts.get("Rescue.decky"),
+            why_not_decky(routes, texts, place).await,
+        )
+    };
+    let _ = write!(out, "<p class=\"lead\">{question}</p>");
+    if let Some(why) = why {
+        let _ = write!(out, "<p class=\"result failed\">{why}</p>");
     }
     let _ = write!(
         out,
-        "<p><a href=\"/rescue\">{}</a></p>{END}",
-        texts.get("Rescue.cancel")
+        "<div class=\"row\">{}<a class=\"button quiet\" href=\"/rescue\">{}</a></div>{}",
+        form(action, &[("sure", "1")], " class=\"primary\"", &label),
+        texts.get("Rescue.cancel"),
+        end_page(texts, "")
     );
     out
 }
 
 fn switching(texts: &Texts, action: &str) -> String {
-    match action {
-        "rollback" => {
-            let mut out = start_page(
-                texts,
-                "<meta http-equiv=\"refresh\" content=\"20;url=/rescue\">",
-            );
-            let _ = write!(
-                out,
-                "<p role=\"status\">{}</p>{END}",
-                texts.get("Rescue.switching")
-            );
-            out
-        }
-        _ => {
-            let mut out = start_page(texts, "");
-            let _ = write!(
-                out,
-                "<p role=\"status\">{}</p>{END}",
-                texts.get("Rescue.to_decky")
-            );
-            out
-        }
-    }
+    let (next, text) = match action {
+        "update" => (Some(UPDATING), "Rescue.switching"),
+        "rollback" => (Some("/rescue"), "Rescue.switching"),
+        _ => (None, "Rescue.to_decky"),
+    };
+    let refresh = next
+        .map(|next| format!("<meta http-equiv=\"refresh\" content=\"20;url={next}\">"))
+        .unwrap_or_default();
+    // no spinner on the page that does not come back
+    let wait = next.map_or("", |_| "<div class=\"wait\"></div>");
+    let mut out = start_page(texts, &refresh);
+    let _ = write!(
+        out,
+        "<p class=\"lead\" role=\"status\">{}</p>{wait}{}",
+        texts.get(text),
+        end_page(texts, "")
+    );
+    out
 }
 
 /// Runs the installer of the version in use outside the loader's service, which it stops: as root, offline (it does not
@@ -652,8 +798,7 @@ async fn switch(place: Arc<Place>, command: &'static str) {
         "--description=DeckyReloaded rescue".into(),
         "--setenv=DRL_INSTALLER_UPDATED=1".into(), // offline: the version's own installer, not a downloaded one
     ];
-    // the user the plugins run as, whose ~/homebrew the installer works on
-    args.extend(crate::host_user::name().map(|user| format!("--setenv=SUDO_USER={user}")));
+    args.extend(for_user().map(|user| format!("--setenv={user}")));
     args.extend([
         "/bin/bash".into(),
         script.to_string_lossy().into_owned(),
@@ -728,39 +873,43 @@ fn utc(seconds: u64) -> String {
     format!("{year:04}-{month:02}-{d:02} {h:02}.{min:02}.{s:02}")
 }
 
-// ---- the shortcut ----
+// ---- the shortcuts ----
 
-/// Writes the shortcut once for a loader updated by the panel, which the installer never ran for: into the application
-/// menu and onto the desktop, as the Steam user. A shortcut the user deleted later stays deleted.
-pub fn write_shortcut_once(dir: &Path) {
-    let marker = dir.join(SHORTCUT_WRITTEN);
-    if marker.exists() || !dir.join("app").join(SCRIPT).is_file() {
+/// Writes the shortcuts once for a loader updated by the panel, which the installer never ran for, as the Steam user. One
+/// the user deleted later stays deleted.
+pub fn write_shortcuts_once(dir: &Path) {
+    let user = crate::host_user::name();
+    if let Some(home) = user.and_then(|user| crate::host_user::home(&user)) {
+        write_shortcuts_into(dir, Path::new(&home));
+    }
+}
+
+fn write_shortcuts_into(dir: &Path, home: &Path) {
+    if !dir.join("app").join(SCRIPT).is_file() {
         return;
     }
-    let Some(home) = crate::host_user::name().and_then(|user| crate::host_user::home(&user)) else {
-        return;
-    };
-    let home = Path::new(&home);
     let desktop = desktop(home);
-    let mut places = vec![vec![".local", "share", "applications"]];
-    if home.join(desktop.join("/")).is_dir() {
-        places.push(desktop.iter().map(String::as_str).collect());
-    }
-    for within in places {
-        let written =
-            crate::backup::write_new(home, &within, SHORTCUT, SHORTCUT_TEXT.as_bytes(), 0o755);
-        if let Err(e) = written.or_else(|e| match e.kind() {
-            std::io::ErrorKind::AlreadyExists => Ok(()),
-            _ => Err(e),
-        }) {
-            eprintln!(
-                "core: cannot write the rescue shortcut into ~/{}: {e}",
-                within.join("/")
-            );
+    for shortcut in SHORTCUTS {
+        let marker = dir.join(shortcut.written);
+        if marker.exists() {
+            continue;
         }
-    }
-    if let Err(e) = std::fs::write(&marker, "") {
-        eprintln!("core: cannot write {}: {e}", marker.display());
+        let mut places = vec![vec![".local", "share", "applications"]];
+        if shortcut.on_desktop && home.join(desktop.join("/")).is_dir() {
+            places.push(desktop.iter().map(String::as_str).collect());
+        }
+        for within in places {
+            let (name, text) = (shortcut.name, shortcut.text.as_bytes());
+            let written = crate::backup::write_new(home, &within, name, text, 0o755);
+            if let Err(e) = written
+                && e.kind() != std::io::ErrorKind::AlreadyExists
+            {
+                eprintln!("core: cannot write {name} into ~/{}: {e}", within.join("/"));
+            }
+        }
+        if let Err(e) = std::fs::write(&marker, "") {
+            eprintln!("core: cannot write {}: {e}", marker.display());
+        }
     }
 }
 
@@ -791,14 +940,13 @@ mod tests {
 
     #[test]
     fn the_language_is_only_ever_a_known_one() {
-        let pick = |asked: &'static str| language(Some(&HeaderValue::from_static(asked)));
+        let pick = language;
         assert_eq!(pick("pl,en;q=0.5"), "pl-PL");
         assert_eq!(pick("pt-PT"), "pt-PT");
         assert_eq!(pick("pt"), "pt-BR");
         assert_eq!(pick("xx, de-AT;q=0.8"), "de-DE");
         assert_eq!(pick("../../etc/passwd"), "en-US");
         assert_eq!(pick(""), "en-US");
-        assert_eq!(language(None), "en-US");
     }
 
     #[test]
@@ -840,6 +988,39 @@ mod tests {
         assert_eq!(desktop(&home), ["etc"]);
         std::fs::write(&dirs, "XDG_DESKTOP_DIR=\"/etc\"\n").unwrap();
         assert_eq!(desktop(&home), ["Desktop"]);
+        let _ = std::fs::remove_dir_all(home);
+    }
+
+    #[test]
+    fn each_shortcut_is_written_once() {
+        let home =
+            std::env::temp_dir().join(format!("drl-rescue-shortcuts-{}", std::process::id()));
+        let dir = home.join("var");
+        std::fs::create_dir_all(dir.join("app")).unwrap();
+        std::fs::create_dir_all(home.join("Desktop")).unwrap();
+        let [rescue, window] =
+            SHORTCUTS.map(|s| home.join(".local/share/applications").join(s.name));
+        write_shortcuts_into(&dir, &home);
+        assert!(
+            !rescue.exists() && !window.exists(),
+            "a version without the installer"
+        );
+        std::fs::write(dir.join("app").join(SCRIPT), "").unwrap();
+        // a version before this one wrote the rescue one, and the user deleted it
+        std::fs::write(dir.join(".shortcut-written"), "").unwrap();
+        write_shortcuts_into(&dir, &home);
+        assert!(!rescue.exists());
+        assert_eq!(std::fs::read_to_string(&window).unwrap(), SHORTCUTS[1].text);
+        std::fs::remove_file(&window).unwrap();
+        std::fs::remove_file(dir.join(".shortcut-written")).unwrap();
+        write_shortcuts_into(&dir, &home);
+        assert!(rescue.exists() && !window.exists());
+        let on_desktop: Vec<_> = std::fs::read_dir(home.join("Desktop"))
+            .unwrap()
+            .flatten()
+            .collect();
+        assert_eq!(on_desktop.len(), 1);
+        assert_eq!(on_desktop[0].file_name(), SHORTCUTS[0].name);
         let _ = std::fs::remove_dir_all(home);
     }
 

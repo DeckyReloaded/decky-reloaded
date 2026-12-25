@@ -104,15 +104,14 @@ const BackupListModal: FC<{ closeModal?(): void }> = ({ closeModal }) => {
 const BackupSettings: FC = () => {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
-  const [made, setMade] = useState<string | null>(null);
+  const [made, setMade] = useState<{ file: string; skipped: string[] } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
   const make = async () => {
     setBusy(true);
     setFailed(null);
     try {
-      const done = await DeckyBackend.call<[string], { file: string; plugins: number }>('drl/backup', now());
-      setMade(done.file);
+      setMade(await DeckyBackend.call<[string], { file: string; skipped: string[] }>('drl/backup', now()));
     } catch (e) {
       setFailed(e instanceof Error ? e.message : String(e));
     }
@@ -124,11 +123,16 @@ const BackupSettings: FC = () => {
       <Field
         label={t('Backup.make_label')}
         description={
-          made
-            ? t('Backup.made', { path: made })
-            : failed
-              ? t('Backup.failed', { reason: failed })
-              : t('Backup.make_desc')
+          made ? (
+            <>
+              <div>{t('Backup.made', { path: made.file })}</div>
+              {made.skipped.length > 0 && <div>{t('Backup.skipped', { names: made.skipped.join(', ') })}</div>}
+            </>
+          ) : failed ? (
+            t('Backup.failed', { reason: failed })
+          ) : (
+            t('Backup.make_desc')
+          )
         }
       >
         <DialogButton disabled={busy} onClick={make}>

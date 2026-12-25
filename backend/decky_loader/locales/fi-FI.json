@@ -407,6 +407,7 @@
         "restore_label": "Palauta",
         "restore_now": "Palauta ja käynnistä uudelleen",
         "restored": "Varmuuskopio palautettu",
+        "skipped": "Näiden laajennusten asetukset eivät ole varmuuskopiossa: {{names}}.",
         "will_install": "Sen jälkeen asennetaan: {{names}}."
     },
     "CrashScreen": {
@@ -492,7 +493,6 @@
         "arch": "Tehty alustalle {{arch}}, tämä laite on {{device}}. Se ei todennäköisesti toimi.",
         "blocked": "Tämä laajennus on estetty, koska se on haitallinen.",
         "cancel": "Peruuta",
-        "changes": "Muutokset: {{list}}",
         "checking": "Tarkistetaan tiedostoa…",
         "close": "Sulje",
         "downloads_one": "Lataa vielä {{count}} tiedoston osoitteesta {{hosts}}",
@@ -514,43 +514,20 @@
         "information": "Tiedot",
         "more_title_one": "{{name}} haluaa enemmän kuin aiemmin",
         "more_title_other": "{{count}} laajennusta haluaa enemmän kuin aiemmin",
-        "needs": "Tehty DeckyReloadedille {{min}} tai uudemmalle, tämä on {{current}}. Osa siitä ei ehkä toimi.",
-        "new_permissions": "Uutta: {{list}}",
         "outside": "Ei lähteestä. Kukaan ei ole tarkistanut tätä tiedostoa.",
-        "permission": {
-            "games": "pelit",
-            "hardware": "laitteisto",
-            "network": "verkko"
-        },
-        "permission_desc": {
-            "games": "Pelit: voi muuttaa niiden tiedostoja ja käynnistysasetuksia",
-            "hardware": "Laitteisto: voi muuttaa laitteen asetuksia, kuten virtaa ja tuuletinta",
-            "network": "Verkko: voi olla yhteydessä internetiin"
-        },
         "refused": "Ei voi asentaa",
         "replaces": "Korvaa laajennuksen {{name}} {{version}}",
         "replaces_from": "Korvaa laajennuksen {{name}} {{version}} ({{place}})",
-        "resource": {
-            "brightness": "kirkkaus",
-            "fan": "tuuletin",
-            "launch_options": "käynnistysasetukset",
-            "rgb": "valaistus",
-            "tdp": "TDP"
-        },
         "root": "Täysi pääsy järjestelmään (root)",
         "root_desc_one": "Se voi muuttaa tai poistaa mitä tahansa tässä laitteessa. Asenna se vain, jos luotat tekijään.",
         "root_desc_other": "Ne voivat muuttaa tai poistaa mitä tahansa tässä laitteessa. Asenna ne vain, jos luotat tekijöihin.",
         "root_title_one": "{{name}} saa täyden pääsyn",
         "root_title_other": "{{count}} laajennusta saa täyden pääsyn",
-        "shared": "{{resource}} muuttuu myös seuraavilta: {{names}}. Ne voivat häiritä toisiaan.",
         "skip_one": "Ohita tämä laajennus",
         "skip_other": "Ohita nämä laajennukset",
-        "undeclared": "Tekijä ei enää kerro, mitä laajennus käyttää",
         "updates_also": "Päivitykset myös täältä: {{place}}",
         "updates_change": "Päivitykset tulevat toisesta paikasta: {{place}} (ennen: {{before}})",
         "updates_from": "Päivitykset täältä: {{place}}",
-        "uses": "Käyttää: {{list}}",
-        "uses_unknown": "Tekijä ei kertonut, mitä laajennus käyttää",
         "same_folder": "Korvaa toisen laajennuksen, {{name}} {{version}}, joka käyttää samaa kansiota.",
         "same_folder_no_version": "Korvaa toisen laajennuksen, {{name}}, joka käyttää samaa kansiota.",
         "same_folder_unknown": "Korvaa toisen laajennuksen, joka käyttää samaa kansiota."
@@ -571,8 +548,6 @@
     },
     "PluginUninstall": {
         "elsewhere": "Tiedostot, jotka laajennus tallensi muualle, säilyvät.",
-        "elsewhere_decky": "{{list}} säilyy: Decky Loaderissa on tämä laajennus myös ja se käyttää sitä.",
-        "elsewhere_named": "Poistaa myös: {{list}}. Muut muualle tallennetut tiedostot säilyvät.",
         "incomplete": "{{name}} ei poistunut kokonaan",
         "incomplete_left": "Jäljellä: {{list}}",
         "incomplete_unknown": "Joitakin sen tiedostoja ei voitu poistaa. Tiedot ovat lokissa.",
@@ -677,7 +652,6 @@
         "switch_none": "Toista versiota ei ole tallessa. Nyt käytössä oleva versio jää talteen seuraavan päivityksen jälkeen.",
         "no_systemd": "DeckyReloaded toimii täällä ilman systemd:tä, joten tämä sivu ei voi vaihtaa versiota eikä palata Decky Loaderiin.",
         "busy": "Päivitystä asennetaan. Yritä uudelleen muutaman minuutin päästä; mitään ei muutettu.",
-        "parked": "~/homebrew-reloaded on jo olemassa. Siirrä se ensin pois; mitään ei muutettu.",
         "decky": "Palaa Decky Loaderiin",
         "report": "Tallenna ongelmaraportti",
         "report_saved": "Raportti tallennettu: {{file}}. Se sisältää laajennustesi lokit: käy se läpi ennen kuin annat sen eteenpäin.",
@@ -690,6 +664,15 @@
         "switching": "Versiota vaihdetaan. Tämä sivu latautuu uudelleen 20 sekunnin kuluttua; jos se ei palaa, lataa se itse uudelleen noin kahden minuutin päästä.",
         "to_decky": "Palataan Decky Loaderiin. DeckyReloaded pysähtyy nyt, joten tämä sivu ei palaa. Palaa pelitilaan käyttääksesi Decky Loaderia.",
         "update_failed": "Versio {{version}} ei käynnistynyt, joten sitä edeltävä versio on taas käytössä.",
-        "rescue_failed": "Viimeisin vaihto ei valmistunut. Sen loki: journalctl -u decky-reloaded-rescue"
+        "rescue_failed": "Viimeisin vaihto ei valmistunut. Sen loki: journalctl -u decky-reloaded-rescue",
+        "update_error": "Se ei onnistunut: {{reason}}. Mitään ei muutettu. Tarkista, että laite on verkossa, ja yritä uudelleen."
+    },
+    "SteamUpdate": {
+        "title": "DeckyReloaded ei toimi vielä tämän Steam-version kanssa. Tämä ei vaikuta peleihisi.",
+        "fix": "Versio {{version}} on julkaistu. Se asentuu itsestään heti, kun mikään peli ei ole käynnissä; silloin Steamin käyttöliittymä käynnistyy uudelleen.",
+        "no_fix": "Korjausta ei ole vielä. DeckyReloaded etsii sitä edelleen ja asentaa sen itse.",
+        "unknown": "DeckyReloaded ei voinut etsiä korjausta tai asentaa sitä.",
+        "off": "Päivitysten automaattinen tarkistus on pois päältä, joten DeckyReloaded ei etsinyt korjausta.",
+        "rescue": "”DeckyReloaded – rescue” avaa työpöytätilassa sivun, jolla voit tarkistaa päivitykset, vaihtaa versiota tai palata Decky Loaderiin."
     }
 }

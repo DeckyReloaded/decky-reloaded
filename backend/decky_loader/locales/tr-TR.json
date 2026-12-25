@@ -396,6 +396,7 @@
         "restore_label": "Geri yükle",
         "restore_now": "Geri yükle ve yeniden başlat",
         "restored": "Yedek geri yüklendi",
+        "skipped": "Bu eklentilerin ayarları yedekte yok: {{names}}",
         "will_install": "Sonra yüklenecekler: {{names}}"
     },
     "CrashScreen": {
@@ -481,7 +482,6 @@
         "arch": "{{arch}} için yapılmış, bu cihaz ise {{device}}. Büyük olasılıkla çalışmaz.",
         "blocked": "Bu eklenti zararlı olduğu için engellendi.",
         "cancel": "İptal",
-        "changes": "Değişiklikler: {{list}}",
         "checking": "Dosya kontrol ediliyor…",
         "close": "Kapat",
         "downloads_one": "{{hosts}} adresinden {{count}} dosya daha indirir",
@@ -503,43 +503,20 @@
         "information": "Bilgi",
         "more_title_one": "{{name}} eskisinden fazlasını istiyor",
         "more_title_other": "{{count}} eklenti eskisinden fazlasını istiyor",
-        "needs": "DeckyReloaded {{min}} veya üstü için yapılmış, bu sürüm {{current}}. Bir kısmı çalışmayabilir.",
-        "new_permissions": "Yeni: {{list}}",
         "outside": "Bir kaynaktan değil. Bu dosyayı kimse kontrol etmedi.",
-        "permission": {
-            "games": "oyunlar",
-            "hardware": "donanım",
-            "network": "ağ"
-        },
-        "permission_desc": {
-            "games": "Oyunlar: dosyalarını ve başlatma seçeneklerini değiştirebilir",
-            "hardware": "Donanım: güç ve fan gibi cihaz ayarlarını değiştirebilir",
-            "network": "Ağ: internetle iletişim kurabilir"
-        },
         "refused": "Yüklenemez",
         "replaces": "{{name}} {{version}} yerine geçer",
         "replaces_from": "{{name}} {{version}} ({{place}}) yerine geçer",
-        "resource": {
-            "brightness": "parlaklık",
-            "fan": "fan",
-            "launch_options": "başlatma seçenekleri",
-            "rgb": "aydınlatma",
-            "tdp": "TDP"
-        },
         "root": "Sisteme tam erişim (root)",
         "root_desc_one": "Bu cihazdaki her şeyi değiştirebilir veya silebilir. Yalnızca yapımcısına güveniyorsanız yükleyin.",
         "root_desc_other": "Bu cihazdaki her şeyi değiştirebilirler veya silebilirler. Yalnızca yapımcılarına güveniyorsanız yükleyin.",
         "root_title_one": "{{name}} tam erişim alıyor",
         "root_title_other": "{{count}} eklenti tam erişim alıyor",
-        "shared": "{{resource}} ayrıca {{names}} tarafından da değiştirilir. Birbirlerinin işini bozabilirler.",
         "skip_one": "Bu eklentiyi atla",
         "skip_other": "Bu eklentileri atla",
-        "undeclared": "Yapımcı artık eklentinin neleri kullandığını belirtmiyor",
         "updates_also": "Güncellemeler ayrıca şuradan: {{place}}",
         "updates_change": "Güncellemeler başka bir yerden gelecek: {{place}} (önceki: {{before}})",
         "updates_from": "Güncellemeler şuradan: {{place}}",
-        "uses": "Kullandığı: {{list}}",
-        "uses_unknown": "Yapımcı eklentinin neleri kullandığını belirtmedi",
         "same_folder": "Aynı klasörü kullanan başka bir eklentinin, {{name}} {{version}}, yerini alır.",
         "same_folder_no_version": "Aynı klasörü kullanan başka bir eklentinin, {{name}}, yerini alır.",
         "same_folder_unknown": "Aynı klasörü kullanan başka bir eklentinin yerini alır."
@@ -560,8 +537,6 @@
     },
     "PluginUninstall": {
         "elsewhere": "Eklentinin başka yerlere kaydettiği dosyalar kalır.",
-        "elsewhere_decky": "{{list}} kalır: Decky Loader'da da bu eklenti var ve onu kullanıyor.",
-        "elsewhere_named": "{{list}} da silinir. Başka yerlere kaydettiği diğer dosyalar kalır.",
         "incomplete": "{{name}} tamamen kaldırılamadı",
         "incomplete_left": "Kalanlar: {{list}}",
         "incomplete_unknown": "Bazı dosyaları silinemedi. Ayrıntılar günlükte.",
@@ -677,7 +652,6 @@
         "switch_none": "Geçilecek başka bir sürüm saklanmıyor. Şu an kullanılan sürüm bir sonraki güncellemeden sonra saklanır.",
         "no_systemd": "DeckyReloaded burada systemd olmadan çalışıyor, bu yüzden bu sayfa sürüm değiştiremez ve Decky Loader'a dönemez.",
         "busy": "Bir güncelleme yükleniyor. Birkaç dakika sonra tekrar deneyin; hiçbir şey değiştirilmedi.",
-        "parked": "~/homebrew-reloaded zaten var. Önce onu taşıyın; hiçbir şey değiştirilmedi.",
         "decky": "Decky Loader'a dön",
         "report": "Sorun raporu kaydet",
         "report_saved": "Rapor kaydedildi: {{file}}. Eklentilerinizin günlüklerini içerir: başkasına vermeden önce gözden geçirin.",
@@ -690,6 +664,15 @@
         "switching": "Sürüm değiştiriliyor. Bu sayfa 20 saniye sonra yeniden yüklenir; geri gelmezse yaklaşık iki dakika sonra elle yeniden yükleyin.",
         "to_decky": "Decky Loader'a dönülüyor. DeckyReloaded şimdi duruyor, bu yüzden bu sayfa geri gelmeyecek. Decky Loader'ı kullanmak için Oyun Moduna dönün.",
         "update_failed": "{{version}} sürümü başlamadı, bu yüzden ondan önceki sürüm yeniden çalışıyor.",
-        "rescue_failed": "Son geçiş tamamlanmadı. Günlüğü: journalctl -u decky-reloaded-rescue"
+        "rescue_failed": "Son geçiş tamamlanmadı. Günlüğü: journalctl -u decky-reloaded-rescue",
+        "update_error": "Olmadı: {{reason}}. Hiçbir şey değiştirilmedi. Cihazın internete bağlı olduğunu kontrol edip tekrar deneyin."
+    },
+    "SteamUpdate": {
+        "title": "DeckyReloaded bu Steam sürümüyle henüz çalışmıyor. Oyunlarınız etkilenmez.",
+        "fix": "{{version}} sürümü çıktı. Hiçbir oyun çalışmıyorken kendiliğinden yüklenir; ardından Steam arayüzü yeniden başlar.",
+        "no_fix": "Henüz bir düzeltme yok. DeckyReloaded aramaya devam eder ve düzeltmeyi kendisi yükler.",
+        "unknown": "DeckyReloaded bir düzeltme arayamadı veya yükleyemedi.",
+        "off": "Güncellemeleri otomatik kontrol etme kapalı, bu yüzden DeckyReloaded bir düzeltme aramadı.",
+        "rescue": "Masaüstü Modu'ndaki “DeckyReloaded – rescue”, güncellemeleri kontrol edebileceğiniz, sürüm değiştirebileceğiniz veya Decky Loader'a dönebileceğiniz bir sayfa açar."
     }
 }

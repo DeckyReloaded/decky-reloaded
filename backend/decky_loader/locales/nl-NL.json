@@ -407,6 +407,7 @@
         "restore_label": "Terugzetten",
         "restore_now": "Terugzetten en herstarten",
         "restored": "Back-up teruggezet",
+        "skipped": "De instellingen van deze plug-ins staan niet in de back-up: {{names}}.",
         "will_install": "Daarna geïnstalleerd: {{names}}."
     },
     "CrashScreen": {
@@ -492,7 +493,6 @@
         "arch": "Gemaakt voor {{arch}}, dit apparaat is {{device}}. Het werkt waarschijnlijk niet.",
         "blocked": "Deze plug-in is geblokkeerd omdat hij schadelijk is.",
         "cancel": "Annuleren",
-        "changes": "Wijzigingen: {{list}}",
         "checking": "Bestand controleren…",
         "close": "Sluiten",
         "downloads_one": "Downloadt nog {{count}} bestand van {{hosts}}",
@@ -514,43 +514,20 @@
         "information": "Informatie",
         "more_title_one": "{{name}} wil meer dan eerst",
         "more_title_other": "{{count}} plug-ins willen meer dan eerst",
-        "needs": "Gemaakt voor DeckyReloaded {{min}} of nieuwer, dit is {{current}}. Sommige dingen werken misschien niet.",
-        "new_permissions": "Nieuw: {{list}}",
         "outside": "Niet uit een bron. Niemand heeft dit bestand gecontroleerd.",
-        "permission": {
-            "games": "games",
-            "hardware": "hardware",
-            "network": "netwerk"
-        },
-        "permission_desc": {
-            "games": "Games: kan hun bestanden en startopties wijzigen",
-            "hardware": "Hardware: kan instellingen van het apparaat wijzigen, zoals vermogen en ventilator",
-            "network": "Netwerk: kan met internet communiceren"
-        },
         "refused": "Kan niet worden geïnstalleerd",
         "replaces": "Vervangt {{name}} {{version}}",
         "replaces_from": "Vervangt {{name}} {{version}} ({{place}})",
-        "resource": {
-            "brightness": "helderheid",
-            "fan": "ventilator",
-            "launch_options": "startopties",
-            "rgb": "verlichting",
-            "tdp": "TDP"
-        },
         "root": "Volledige toegang tot het systeem (root)",
         "root_desc_one": "Kan alles op dit apparaat wijzigen of verwijderen. Installeer hem alleen als je de auteur vertrouwt.",
         "root_desc_other": "Kunnen alles op dit apparaat wijzigen of verwijderen. Installeer ze alleen als je de auteurs vertrouwt.",
         "root_title_one": "{{name}} krijgt volledige toegang",
         "root_title_other": "{{count}} plug-ins krijgen volledige toegang",
-        "shared": "{{resource}} wordt ook gewijzigd door {{names}}. Ze kunnen elkaar in de weg zitten.",
         "skip_one": "Deze plug-in overslaan",
         "skip_other": "Deze plug-ins overslaan",
-        "undeclared": "De auteur zegt niet meer wat de plug-in gebruikt",
         "updates_also": "Updates ook van: {{place}}",
         "updates_change": "Updates komen voortaan van een andere plek: {{place}} (eerder: {{before}})",
         "updates_from": "Updates van: {{place}}",
-        "uses": "Gebruikt: {{list}}",
-        "uses_unknown": "De auteur heeft niet gezegd wat de plug-in gebruikt",
         "same_folder": "Vervangt een andere plug-in, {{name}} {{version}}, die dezelfde map gebruikt.",
         "same_folder_no_version": "Vervangt een andere plug-in, {{name}}, die dezelfde map gebruikt.",
         "same_folder_unknown": "Vervangt een andere plug-in die dezelfde map gebruikt."
@@ -571,8 +548,6 @@
     },
     "PluginUninstall": {
         "elsewhere": "Bestanden die de plug-in elders heeft opgeslagen, blijven staan.",
-        "elsewhere_decky": "{{list}} blijft: Decky Loader heeft deze plug-in ook en gebruikt hem.",
-        "elsewhere_named": "Verwijdert ook {{list}}. Andere bestanden die hij elders heeft opgeslagen, blijven staan.",
         "incomplete": "{{name}} is niet helemaal verwijderd",
         "incomplete_left": "Over: {{list}}",
         "incomplete_unknown": "Een aantal bestanden kon niet worden verwijderd. De details staan in het logboek.",
@@ -677,7 +652,6 @@
         "switch_none": "Er is geen andere versie bewaard om naar over te schakelen. De versie die nu in gebruik is, wordt na de volgende update bewaard.",
         "no_systemd": "DeckyReloaded draait hier zonder systemd, dus deze pagina kan geen versie wisselen en niet terug naar Decky Loader.",
         "busy": "Er wordt een update geïnstalleerd. Probeer het over een paar minuten opnieuw; er is niets veranderd.",
-        "parked": "~/homebrew-reloaded bestaat al. Verplaats het eerst; er is niets veranderd.",
         "decky": "Terug naar Decky Loader",
         "report": "Probleemrapport opslaan",
         "report_saved": "Rapport opgeslagen: {{file}}. Het bevat de logs van je plug-ins: lees het door voordat je het deelt.",
@@ -690,6 +664,15 @@
         "switching": "Versie wordt gewisseld. Deze pagina laadt over 20 seconden opnieuw; als ze niet terugkomt, laad haar dan over ongeveer twee minuten zelf opnieuw.",
         "to_decky": "Terug naar Decky Loader. DeckyReloaded stopt nu, dus deze pagina komt niet terug. Ga terug naar de gamemodus om Decky Loader te gebruiken.",
         "update_failed": "Versie {{version}} is niet gestart, dus de versie daarvoor draait weer.",
-        "rescue_failed": "De laatste wissel is niet afgerond. Het log: journalctl -u decky-reloaded-rescue"
+        "rescue_failed": "De laatste wissel is niet afgerond. Het log: journalctl -u decky-reloaded-rescue",
+        "update_error": "Dat is niet gelukt: {{reason}}. Er is niets veranderd. Controleer of het apparaat online is en probeer het opnieuw."
+    },
+    "SteamUpdate": {
+        "title": "DeckyReloaded werkt nog niet met deze versie van Steam. Je games hebben er geen last van.",
+        "fix": "Versie {{version}} is uit. Ze wordt vanzelf geïnstalleerd zodra er geen game draait; de interface van Steam start dan opnieuw.",
+        "no_fix": "Er is nog geen oplossing. DeckyReloaded blijft zoeken en installeert die vanzelf.",
+        "unknown": "DeckyReloaded kon niet naar een oplossing zoeken of kon die niet installeren.",
+        "off": "Automatisch op updates controleren staat uit, dus DeckyReloaded heeft niet naar een oplossing gezocht.",
+        "rescue": "‘DeckyReloaded – rescue’ in de bureaubladmodus opent een pagina waar je op updates kunt controleren, van versie kunt wisselen of terug kunt gaan naar Decky Loader."
     }
 }

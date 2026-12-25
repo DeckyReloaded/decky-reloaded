@@ -254,7 +254,7 @@ impl Manager {
             ("drl/about", []) => {
                 let identity = self.identity()?;
                 let version = identity.version.trim_start_matches('v');
-                Some(Ok(json!({"version": version, "features": crate::FEATURES})))
+                Some(Ok(json!({"version": version})))
             }
             ("drl/careful", []) => Some(Ok(self.safe_mode.careful().into())),
             ("drl/loading_plugin", [Value::String(_) | Value::Null]) => {
@@ -758,6 +758,7 @@ impl Manager {
                         token: text("token"),
                         user_agent: text("user_agent"),
                         version: text("version"),
+                        decky: text("decky"),
                         repo: text("repo"),
                         branch: text("branch"),
                         pr: text("pr"),

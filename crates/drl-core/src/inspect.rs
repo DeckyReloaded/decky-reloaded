@@ -70,28 +70,18 @@ pub(crate) fn inspect_installed(plugins: &Path, name: &str) -> Result<Value, Str
     facts(&dir, plugin, programs)
 }
 
-/// What a plugin with a backend in Rust says about itself to this loader, in `decky_reloaded` of its `plugin.json`. Of a
-/// Python plugin's block only `updates` counts: Python plugins get Decky's API, and the loader finds their updates
-/// (docs/design/rust-plugins.md).
-#[derive(Default)]
+/// What a plugin says about itself to this loader, in `decky_reloaded` of its `plugin.json`
+/// (docs/design/rust-plugins.md); `installed::read` takes its `backend` and `protocol`.
 pub(crate) struct Declared {
-    pub(crate) permissions: Option<Vec<String>>,
+    /// The CPUs it has a backend for.
     arch: Option<Vec<String>>,
     /// Where to look for its updates (docs/design/plugin-updates.md).
     pub(crate) updates: Option<String>,
-    /// The oldest DeckyReloaded it is made for; an older one only warns.
-    pub(crate) min_version: Option<String>,
-    /// What on the device it changes, such as `tdp` or `fan`: two plugins with the same one get a warning.
-    pub(crate) resources: Option<Vec<String>>,
-    /// Its files outside `~/homebrew`, as `~/…`, deleted with its data; only the ones `cleanup_path` takes.
-    pub(crate) cleanup: Vec<String>,
 }
 
 pub(crate) fn declared(dir: &Path) -> Result<Declared, String> {
     let manifest = installed::object(&dir.join("plugin.json"))?;
-    let Some(declared) = manifest.get("decky_reloaded") else {
-        return Ok(Declared::default());
-    };
+    let declared = manifest.get("decky_reloaded").unwrap_or(&Value::Null);
     let updates = declared.get("updates").and_then(|value| {
         let address = value.as_str().and_then(update_source);
         if address.is_none() {
@@ -100,69 +90,10 @@ pub(crate) fn declared(dir: &Path) -> Result<Declared, String> {
         }
         address
     });
-    if declared.get("backend").is_none() {
-        return Ok(Declared {
-            updates,
-            ..Declared::default()
-        });
-    }
-    let texts = |key| declared.get(key).and_then(texts);
-    let cleanup = texts("cleanup").unwrap_or_default().into_iter().filter(|path| {
-        let taken = cleanup_path(path);
-        if !taken {
-            let name = &manifest["name"];
-            eprintln!("core: {name} wants {path} deleted with it, which is not in a folder this loader deletes in");
-        }
-        taken
-    });
-    let resources = texts("resources");
-    let mut permissions = texts("permissions");
-    // what changes TDP or the fan uses the hardware, so the author need not say it twice (plan §2.7)
-    if resources.as_ref().is_some_and(|r| !r.is_empty()) {
-        let list = permissions.get_or_insert_with(Vec::new);
-        if !list.iter().any(|p| p == "hardware") {
-            list.push("hardware".into());
-        }
-    }
-    // the CPUs it has a backend for say more than a list beside them
-    let backends = declared["backend"]
-        .as_object()
-        .map(|b| b.keys().cloned().collect());
+    let backends = declared["backend"].as_object();
     Ok(Declared {
-        permissions,
-        arch: backends.or_else(|| texts("arch")),
+        arch: backends.map(|b| b.keys().cloned().collect()),
         updates,
-        min_version: declared
-            .get("min_version")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
-        resources,
-        cleanup: cleanup.collect(),
-    })
-}
-
-/// Folders of the user's home a plugin's own files may be deleted in, as root does it (docs/design/install-window.md).
-const CLEANUP_IN: [&str; 4] = [".config", ".cache", ".local/share", ".local/state"];
-
-/// `~/` and one of `CLEANUP_IN`, then at least one more name; no `.`, `..`, patterns or empty parts, and nothing of
-/// Steam's own: its library is in `~/.local/share/Steam`.
-pub(crate) fn cleanup_path(path: &str) -> bool {
-    let Some(rest) = path.strip_prefix("~/") else {
-        return false;
-    };
-    let steam = rest
-        .strip_prefix(".local/share/")
-        .and_then(|r| r.split('/').next());
-    if steam.is_some_and(|name| name.eq_ignore_ascii_case("steam")) {
-        return false;
-    }
-    let fine = |part: &str| {
-        !["", ".", ".."].contains(&part) && !part.contains(['*', '?', '[', '\\', '\0'])
-    };
-    CLEANUP_IN.iter().any(|base| {
-        rest.strip_prefix(base)
-            .and_then(|r| r.strip_prefix('/'))
-            .is_some_and(|r| r.split('/').all(fine))
     })
 }
 
@@ -189,7 +120,7 @@ fn update_source(text: &str) -> Option<String> {
     file.ends_with(".json").then(|| text.to_owned())
 }
 
-/// `programs`: the architectures found in the files, for a plugin that does not declare its own.
+/// `programs`: the architectures found in the files, for a plugin without a backend in Rust.
 fn facts(dir: &Path, plugin: Plugin, programs: BTreeSet<&str>) -> Result<Value, String> {
     let declared = declared(dir)?;
     let arch = declared
@@ -205,11 +136,7 @@ fn facts(dir: &Path, plugin: Plugin, programs: BTreeSet<&str>) -> Result<Value, 
         "arch": arch,
         "fits": fits(&arch, device),
         "device": device,
-        "permissions": declared.permissions,
         "updates": declared.updates,
-        "min_version": declared.min_version,
-        "resources": declared.resources,
-        "cleanup": declared.cleanup,
     }))
 }
 
@@ -310,14 +237,6 @@ fn fits(arch: &[String], device: &str) -> bool {
             .any(|a| a == device || (a == "i386" && device == "x86_64"))
 }
 
-/// A declared list; `None` when it is something else.
-fn texts(value: &Value) -> Option<Vec<String>> {
-    let list = value.as_array()?;
-    list.iter()
-        .map(|text| text.as_str().map(str::to_owned))
-        .collect()
-}
-
 fn host(url: &str) -> &str {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
     rest.split('/').next().unwrap_or_default()
@@ -327,42 +246,6 @@ fn host(url: &str) -> &str {
 mod tests {
     use super::*;
     use std::io::Cursor;
-
-    #[test]
-    fn deletes_only_in_a_folder_of_its_own_under_the_users_settings_and_caches() {
-        for taken in [
-            "~/.config/a",
-            "~/.cache/a/b",
-            "~/.local/share/a",
-            "~/.local/state/a.json",
-        ] {
-            assert!(cleanup_path(taken), "{taken}");
-        }
-        for refused in [
-            "~/.config",
-            "~/.config/",
-            "~/.local",
-            "~/.local/share/",
-            "~/.ssh/x",
-            "~/a",
-            "/etc/a",
-            "~/.config/../x",
-            "~/.config/a/../../x",
-            "~/.config/./a",
-            "~/.config//a",
-            "~/.config/*",
-            "~/.config/a?",
-            "~/.config/a\\b",
-            ".config/a",
-            "~/.config2/a",
-            "~/.local/shared/a",
-            "~/.local/share/Steam",
-            "~/.local/share/Steam/steamapps",
-            "~/.local/share/steam/x",
-        ] {
-            assert!(!cleanup_path(refused), "{refused}");
-        }
-    }
 
     #[test]
     fn update_sources_are_repositories_or_lists() {
@@ -502,7 +385,7 @@ mod tests {
     #[test]
     fn tells_what_is_in_a_plugin() {
         let manifest = r#"{"name": "A", "author": "me", "flags": ["root"],
-            "decky_reloaded": {"permissions": ["network", "later"], "backend": {"aarch64": "bin/one", "x86_64": "bin/two"}}}"#;
+            "decky_reloaded": {"backend": {"aarch64": "bin/one", "x86_64": "bin/two"}}}"#;
         let package = r#"{"version": "1.0", "remote_binary": [
             {"name": "b", "url": "https://github.com/o/r/b", "sha256hash": "00"},
             {"name": "c", "url": "https://github.com/o/r/c", "sha256hash": "00"}]}"#;
@@ -519,8 +402,7 @@ mod tests {
         ]);
         let expected = json!({
             "name": "A", "version": "1.0", "author": "me", "root": true, "backend": true,
-            "arch": ["aarch64", "x86_64"], "fits": true, "permissions": ["network", "later"], "updates": null,
-            "min_version": null, "resources": null, "cleanup": [],
+            "arch": ["aarch64", "x86_64"], "fits": true, "updates": null,
             "downloads": {"count": 2, "hosts": ["github.com"]}, "device": std::env::consts::ARCH,
             "folder": "a",
         });
@@ -551,32 +433,6 @@ mod tests {
     }
 
     #[test]
-    fn changing_something_means_the_hardware() {
-        let cpu = std::env::consts::ARCH;
-        let program = elf(if cpu == "aarch64" { 183 } else { 62 });
-        let with = |more: &str| {
-            let manifest = format!(
-                r#"{{"name": "A", "author": "me", "flags": [], "decky_reloaded": {{"backend": {{"{cpu}": "b"}}, {more}}}}}"#
-            );
-            let files = [
-                ("a/plugin.json", manifest.as_bytes()),
-                ("a/b", program.as_slice()),
-            ];
-            look(&zip_of(&files), "A", "").unwrap()["permissions"].clone()
-        };
-        assert_eq!(with(r#""resources": ["tdp"]"#), json!(["hardware"]));
-        assert_eq!(
-            with(r#""resources": ["fan"], "permissions": ["network"]"#),
-            json!(["network", "hardware"])
-        );
-        assert_eq!(
-            with(r#""resources": ["fan"], "permissions": ["hardware"]"#),
-            json!(["hardware"])
-        );
-        assert_eq!(with(r#""resources": []"#), Value::Null);
-    }
-
-    #[test]
     fn only_a_rust_plugin_with_a_backend_for_this_cpu_is_taken() {
         let cpu = std::env::consts::ARCH;
         let other = if cpu == "aarch64" {
@@ -595,25 +451,11 @@ mod tests {
             ];
             look(&zip_of(&files), "A", "")
         };
-        // Python plugins get Decky's API: of their block only their own source of updates counts
-        let python = with(
-            r#"{"permissions": ["network"], "resources": ["tdp"], "min_version": "9",
-                "updates": "https://github.com/me/a"}"#,
-        )
-        .unwrap();
+        let python = with(r#"{"arch": ["arm"], "updates": "https://github.com/me/a"}"#).unwrap();
         assert_eq!(
-            (
-                &python["permissions"],
-                &python["resources"],
-                &python["min_version"],
-                &python["updates"]
-            ),
-            (
-                &Value::Null,
-                &Value::Null,
-                &Value::Null,
-                &json!("https://github.com/me/a")
-            )
+            (&python["arch"], &python["updates"]),
+            (&json!([cpu]), &json!("https://github.com/me/a")),
+            "its programs count, not a list beside them"
         );
         assert_eq!(
             with(&format!(r#"{{"backend": {{"{other}": "b"}}}}"#)),
@@ -625,23 +467,20 @@ mod tests {
             )),
             Err("newer_loader")
         );
-        let rust = with(&format!(
-            r#"{{"backend": {{"{cpu}": "b"}}, "min_version": "9"}}"#
-        ))
-        .unwrap();
+        let rust = with(&format!(r#"{{"backend": {{"{cpu}": "b"}}}}"#)).unwrap();
         assert_eq!(
-            (&rust["min_version"], &rust["backend"], &rust["arch"]),
-            (&json!("9"), &json!(true), &json!([cpu]))
+            (&rust["backend"], &rust["arch"]),
+            (&json!(true), &json!([cpu]))
         );
     }
 
     #[test]
     fn a_wrong_declaration_is_none() {
-        for wrong in ["1", "[]", r#"{"permissions": "all", "arch": [1]}"#] {
+        for wrong in ["1", "[]", r#"{"updates": 5}"#] {
             let manifest = PLUGIN.replace("[\"root\"]", "[]");
             let manifest = manifest.replace('}', &format!(r#", "decky_reloaded": {wrong}}}"#));
             let found = look(&zip_of(&[("a/plugin.json", manifest.as_bytes())]), "A", "").unwrap();
-            assert_eq!(found["permissions"], Value::Null, "{wrong}");
+            assert_eq!(found["updates"], Value::Null, "{wrong}");
             assert_eq!(found["arch"], json!([]), "{wrong}");
             assert_eq!(found["backend"], false);
         }

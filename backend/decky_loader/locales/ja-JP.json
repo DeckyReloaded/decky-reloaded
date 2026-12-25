@@ -397,6 +397,7 @@
         "restore_label": "復元",
         "restore_now": "復元して再起動",
         "restored": "バックアップを復元しました",
+        "skipped": "次のプラグインの設定はバックアップに含まれていません: {{names}}",
         "will_install": "その後インストールされます: {{names}}"
     },
     "CrashScreen": {
@@ -482,7 +483,6 @@
         "arch": "{{arch}}向けですが、このデバイスは{{device}}です。おそらく動作しません。",
         "blocked": "このプラグインは有害なためブロックされています。",
         "cancel": "キャンセル",
-        "changes": "変更点: {{list}}",
         "checking": "ファイルを確認中…",
         "close": "閉じる",
         "downloads_other": "{{hosts}}からさらに{{count}}個のファイルをダウンロードします",
@@ -502,40 +502,17 @@
         },
         "information": "情報",
         "more_title_other": "{{count}}個のプラグインが以前より多くを求めています",
-        "needs": "DeckyReloaded {{min}}以降向けですが、現在は{{current}}です。一部が動作しない可能性があります。",
-        "new_permissions": "新規: {{list}}",
         "outside": "入手元がありません。このファイルは誰も確認していません。",
-        "permission": {
-            "games": "ゲーム",
-            "hardware": "ハードウェア",
-            "network": "ネットワーク"
-        },
-        "permission_desc": {
-            "games": "ゲーム: ファイルや起動オプションを変更できます",
-            "hardware": "ハードウェア: 電力やファンなど、デバイスの設定を変更できます",
-            "network": "ネットワーク: インターネットと通信できます"
-        },
         "refused": "インストールできません",
         "replaces": "{{name}} {{version}}と置き換わります",
         "replaces_from": "{{name}} {{version}} ({{place}}) と置き換わります",
-        "resource": {
-            "brightness": "明るさ",
-            "fan": "ファン",
-            "launch_options": "起動オプション",
-            "rgb": "ライティング",
-            "tdp": "TDP"
-        },
         "root": "システムへのフルアクセス (root)",
         "root_desc_other": "このデバイス上のあらゆるものを変更または削除できます。作者を信頼できる場合のみインストールしてください。",
         "root_title_other": "{{count}}個のプラグインがフルアクセスを得ます",
-        "shared": "{{resource}}は{{names}}も変更します。互いに干渉する可能性があります。",
         "skip_other": "このプラグインをスキップ",
-        "undeclared": "作者はプラグインが何を使うかを示さなくなりました",
         "updates_also": "アップデートの入手元(追加): {{place}}",
         "updates_change": "アップデートの入手元が変わります: {{place}} (以前: {{before}})",
         "updates_from": "アップデートの入手元: {{place}}",
-        "uses": "使用: {{list}}",
-        "uses_unknown": "作者はプラグインが何を使うかを示していません",
         "same_folder": "同じフォルダーを使う別のプラグイン {{name}} {{version}} と置き換わります。",
         "same_folder_no_version": "同じフォルダーを使う別のプラグイン {{name}} と置き換わります。",
         "same_folder_unknown": "同じフォルダーを使う別のプラグインと置き換わります。"
@@ -556,8 +533,6 @@
     },
     "PluginUninstall": {
         "elsewhere": "プラグインが他の場所に保存したファイルは残ります。",
-        "elsewhere_decky": "{{list}}は残ります: Decky Loaderにもこのプラグインがあり、使用しています。",
-        "elsewhere_named": "{{list}}も削除します。他の場所に保存したファイルは残ります。",
         "incomplete": "{{name}}を完全にアンインストールできませんでした",
         "incomplete_left": "残り: {{list}}",
         "incomplete_unknown": "一部のファイルを削除できませんでした。詳細はログにあります。",
@@ -661,7 +636,6 @@
         "switch_none": "切り替え先のバージョンは保存されていません。今使っているバージョンは次のアップデートの後に保存されます。",
         "no_systemd": "ここではDeckyReloadedがsystemdなしで動いているため、このページではバージョンの切り替えもDecky Loaderへの切り戻しもできません。",
         "busy": "アップデートをインストール中です。数分後にもう一度お試しください。何も変更されていません。",
-        "parked": "~/homebrew-reloaded がすでにあります。先に移動してください。何も変更されていません。",
         "decky": "Decky Loaderに戻す",
         "report": "問題レポートを保存",
         "report_saved": "レポートを保存しました: {{file}}。プラグインのログが含まれます。人に渡す前に目を通してください。",
@@ -674,6 +648,15 @@
         "switching": "バージョンを切り替えています。このページは20秒後に再読み込みされます。戻らない場合は、約2分後に手動で再読み込みしてください。",
         "to_decky": "Decky Loaderに戻しています。DeckyReloadedは今停止するため、このページは戻りません。Decky Loaderを使うにはゲームモードに戻ってください。",
         "update_failed": "バージョン {{version}} が起動しなかったため、その前のバージョンが再び動いています。",
-        "rescue_failed": "前回の切り替えが完了しませんでした。ログ: journalctl -u decky-reloaded-rescue"
+        "rescue_failed": "前回の切り替えが完了しませんでした。ログ: journalctl -u decky-reloaded-rescue",
+        "update_error": "うまくいきませんでした: {{reason}}。何も変更されていません。デバイスがインターネットに接続されていることを確認して、もう一度お試しください。"
+    },
+    "SteamUpdate": {
+        "title": "DeckyReloadedはこのバージョンのSteamではまだ動作しません。ゲームに影響はありません。",
+        "fix": "バージョン {{version}} が公開されました。ゲームが起動していないときに自動でインストールされ、その際にSteamのインターフェースが再起動します。",
+        "no_fix": "修正版はまだありません。DeckyReloadedは引き続き確認し、自動でインストールします。",
+        "unknown": "DeckyReloadedは修正版の確認またはインストールができませんでした。",
+        "off": "アップデートの自動確認がオフのため、DeckyReloadedは修正版を確認しませんでした。",
+        "rescue": "デスクトップモードの「DeckyReloaded – rescue」を開くと、アップデートの確認、バージョンの切り替え、Decky Loaderに戻す操作ができます。"
     }
 }

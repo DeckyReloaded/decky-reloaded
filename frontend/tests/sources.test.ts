@@ -622,6 +622,20 @@ test('updates: the newest version of the same author, from its own source when s
   assert.equal(await find('Bluetooth', '3.1.1', same, '3.2.0'), null);
 });
 
+test('a list with one address for every version: the hash says whether the file is the installed one', async () => {
+  const artifact = 'https://github.com/a/b/releases/latest/download/b.zip';
+  const version = { name: '2.0.0', hash: HASH, artifact };
+  const lists = [{ url: STORE, plugins: parseSource([storePlugin('B', { versions: [version] })], STORE) }];
+  const find = async (sha256?: string) => {
+    const origin = pluginOrigin({ B: { artifact, source: STORE, sha256 } }, 'B');
+    const update = await newestUpdate({ name: 'B', version: '1.0.0' }, origin, lists, async (p) => p.versions[0]);
+    return update?.version.name;
+  };
+  assert.equal(await find('0'.repeat(64)), '2.0.0');
+  assert.equal(await find(HASH.toUpperCase()), undefined);
+  assert.equal(await find(), undefined, 'without a hash the address decides');
+});
+
 test('store: an installed plugin shows the entry its update is from', () => {
   const updates = new Map([['Bluetooth', { source: DECKY_EXTENDED_URL }]]);
   const sources = storeEntries([hubList, extendedList], ['Bluetooth'], {}, updates)
@@ -697,29 +711,19 @@ test('a release of a named repository counts only when one file fits', () => {
 test('what an update wants more than the installed version', () => {
   const artifact = 'https://github.com/a/b/releases/download/v2/x.zip';
   const [mine, other] = ['https://github.com/a/b', 'https://github.com/c/d'];
-  const wants = (permissions: string[] | null, updates: string | null = null, root = false) => ({
-    permissions,
-    updates,
-    root,
-  });
+  const wants = (updates: string | null = null, root = false) => ({ updates, root });
   const more = (now: ReturnType<typeof wants>, before: ReturnType<typeof wants> | null) =>
     wantsMore({ ...now, artifact, source: null, installed: before });
-  const none = { root: false, permissions: [], updates: undefined };
-  assert.equal(more(wants(['network']), wants(['network', 'hardware'])), null);
-  assert.equal(more(wants(['network']), wants(null)), null);
-  assert.deepEqual(more(wants(['network', 'hardware']), wants(['network'])), { ...none, permissions: ['hardware'] });
-  // no longer declaring is shown, but asks nothing (owner, 2026-12-12)
-  assert.equal(more(wants(null), wants([])), null);
-  assert.equal(more(wants(null), wants(['network'])), null);
-  assert.deepEqual(more(wants(null, null, true), wants(null)), { ...none, root: true });
-  assert.equal(more(wants(null, null, true), wants(null, null, true)), null);
+  assert.equal(more(wants(), wants()), null);
+  assert.deepEqual(more(wants(null, true), wants()), { root: true, updates: undefined });
+  assert.equal(more(wants(null, true), wants(null, true)), null);
   // the repository it comes from is no other address
-  assert.equal(more(wants(null, mine), wants(null)), null);
-  assert.equal(more(wants(null, other), wants(null, other)), null);
-  assert.deepEqual(more(wants(null, other), wants(null, mine)), { ...none, updates: other });
+  assert.equal(more(wants(mine), wants()), null);
+  assert.equal(more(wants(other), wants(other)), null);
+  assert.deepEqual(more(wants(other), wants(mine)), { root: false, updates: other });
   // a new plugin: only root asks, the window shows the rest
-  assert.equal(more(wants(['hardware'], other), null), null);
-  assert.deepEqual(more(wants(['hardware'], other, true), null), { ...none, root: true });
+  assert.equal(more(wants(other), null), null);
+  assert.deepEqual(more(wants(other, true), null), { root: true, updates: undefined });
   assert.equal(updatesElsewhere(other, artifact, other), undefined);
   assert.equal(repoOfSource('https://example.org/x.json'), undefined);
   assert.equal(sourceLabel(mine), 'github.com/a/b');

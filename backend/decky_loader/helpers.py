@@ -36,11 +36,6 @@ def mkdir_as_user(path: str, recursive: bool = True):
     localplatform.chown(path, recursive=recursive)
 
 # Fetches the version of loader
-# The Decky Loader whose contract DeckyReloaded keeps (plan: base 3.3.1). Plugins read it in DECKY_VERSION and compare it with the
-# Decky they need; DeckyReloaded's own version is DRL_VERSION.
-DECKY_COMPAT_VERSION = "v3.3.1"
-
-
 def get_loader_version() -> str:
     try:
         # Normalize Python-style version to conform to Decky style

@@ -7,7 +7,6 @@ import typescript from '@rollup/plugin-typescript';
 import { defineConfig } from 'rollup';
 import del from 'rollup-plugin-delete';
 import externalGlobals from 'rollup-plugin-external-globals';
-import { visualizer } from 'rollup-plugin-visualizer';
 
 const hiddenWarnings = ['THIS_IS_UNDEFINED', 'EVAL'];
 
@@ -36,10 +35,7 @@ export default defineConfig([
         react: 'SP_REACT',
         'react/jsx-runtime': 'SP_JSX',
         'react-dom': 'SP_REACTDOM',
-        // Loader code uses the @decky/ui that src/index.ts picks for this Steam build
         '@decky/ui': 'DFL',
-        // Names that exist only in @decky/ui 5 (ES modules Steam); call them only when isEsmSteam()
-        '@decky/ui-esm': 'DFL',
         // hack to shut up react-markdown
         process: '{cwd: () => {}}',
         path: '{dirname: () => {}, join: () => {}, basename: () => {}, extname: () => {}}',
@@ -52,7 +48,6 @@ export default defineConfig([
         'process.env.NODE_ENV': JSON.stringify('production'),
       }),
       image(),
-      visualizer(),
       entryNotImported,
     ],
     preserveEntrySignatures: false,

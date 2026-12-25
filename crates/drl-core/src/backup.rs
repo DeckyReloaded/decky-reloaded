@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 
 use crate::blocklist::{ORIGINS, object};
 use crate::installed;
+use crate::installer::flush;
 use crate::manager::Manager;
 use crate::report::open_below;
 
@@ -50,7 +51,7 @@ fn plain(name: &str) -> bool {
     matches!(
         (parts.next(), parts.next()),
         (Some(Component::Normal(_)), None)
-    ) && !name.contains(['/', '\\', '\0'])
+    ) && !name.contains(['/', '\0'])
 }
 
 // ---- making one ----
@@ -74,18 +75,26 @@ pub(crate) fn make(manager: &Manager, time: &str) -> io::Result<Value> {
     let origins = object_of(&settings, ORIGINS);
     let mut plugins = vec![];
     let mut files = Map::new();
+    let mut skipped = vec![];
     let mut left = MOST;
     for plugin in installed::scan(&manager.plugins_dir()) {
         let dir = home.join("settings").join(&plugin.folder);
-        match read_tree(&dir, &mut left) {
+        let tree = match plugin.folder.starts_with('.') {
+            true => Err(wrong("a restore does not take a hidden folder")),
+            false => read_tree(&dir, &mut left),
+        };
+        match tree {
             Ok(tree) if !tree.is_empty() => {
                 files.insert(plugin.folder.clone(), tree.into());
             }
             Ok(_) => {}
-            Err(e) => eprintln!(
-                "core: the settings of {} are not in the backup: {e}",
-                plugin.name
-            ),
+            Err(e) => {
+                eprintln!(
+                    "core: the settings of {} are not in the backup: {e}",
+                    plugin.name
+                );
+                skipped.push(plugin.name.clone());
+            }
         }
         let origin = origins.get(&plugin.name).cloned().unwrap_or_default();
         plugins.push(json!({"name": plugin.name, "folder": plugin.folder, "version": plugin.version, "origin": origin}));
@@ -94,6 +103,7 @@ pub(crate) fn make(manager: &Manager, time: &str) -> io::Result<Value> {
     let backup = json!({
         "drl_backup": FORMAT, "made": time, "settings": settings, "plugins": plugins, "files": files,
     });
+    check(&backup)?; // now, not when it is needed
     let name = format!("drl-backup-{time}.json");
     let data = serde_json::to_vec_pretty(&backup)?;
     write_new(
@@ -103,7 +113,9 @@ pub(crate) fn make(manager: &Manager, time: &str) -> io::Result<Value> {
         &data,
         0o600,
     )?;
-    Ok(json!({"file": folder(&home).join(name).to_string_lossy(), "plugins": count}))
+    Ok(
+        json!({"file": folder(&home).join(name).to_string_lossy(), "plugins": count, "skipped": skipped}),
+    )
 }
 
 fn object_of(settings: &Map<String, Value>, key: &str) -> Map<String, Value> {
@@ -373,7 +385,8 @@ fn put_tree(settings: &Path, folder: &str, tree: &Value) -> io::Result<()> {
                 .as_u64()
                 .map_or(0o600, |mode| mode as u32 & 0o777);
             write_new(settings, &parts, name, &data, mode)
-        });
+        })
+        .and_then(|()| flush(settings));
     if let Err(e) = written {
         // half a restore is worse than none: the settings from before come back
         let _ = remove(&settings.join(folder));
@@ -472,9 +485,10 @@ mod tests {
     #[test]
     fn plain_names_and_hex() {
         assert!(plain("a.json") && plain("Launch Options"));
-        for name in ["", ".", "..", "a/b", "/a", "a\\b", "a\0"] {
+        for name in ["", ".", "..", "a/b", "/a", "a\0"] {
             assert!(!plain(name), "{name:?}");
         }
+        assert_eq!(plain("a\\b"), cfg!(unix), "only on Windows a path");
         assert_eq!(unhex(&hex(&[0, 1, 254, 255])).unwrap(), [0, 1, 254, 255]);
         assert_eq!(unhex("zz"), None);
     }
@@ -529,6 +543,34 @@ mod tests {
         assert_eq!(tree, expected, "the same files and modes again");
         let count = fs::read_dir(&settings).unwrap().count();
         assert_eq!(count, 1, "the old folder is gone");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Some plugins' ZIPs are packed on Windows, and there a file's name has the whole path.
+    #[cfg(unix)]
+    #[test]
+    fn a_name_with_a_backslash_comes_back_and_a_hidden_folder_is_named() {
+        let dir = std::env::temp_dir().join(format!("drl-backup-names-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let home = dir.join("homebrew");
+        for folder in ["a", ".b"] {
+            for kind in ["plugins", "settings"] {
+                fs::create_dir_all(home.join(kind).join(folder)).unwrap();
+            }
+            let about = json!({"name": folder, "author": "x", "flags": []}).to_string();
+            fs::write(home.join("plugins").join(folder).join("plugin.json"), about).unwrap();
+            fs::write(home.join("settings").join(folder).join("d\\s.json"), "{}").unwrap();
+        }
+        let manager = Manager::new(home.clone());
+        let time = "2026-01-02 03.04.05";
+        let made = make(&manager, time).unwrap();
+        assert_eq!(made["skipped"], json!([".b"]));
+        assert_eq!(made["plugins"], 2);
+        let backup = read(&home, &format!("drl-backup-{time}.json")).unwrap();
+        fs::remove_dir_all(home.join("settings/a")).unwrap();
+        put_tree(&home.join("settings"), "a", &backup["files"]["a"]).unwrap();
+        let back = fs::read_to_string(home.join("settings/a/d\\s.json"));
+        assert_eq!(back.unwrap(), "{}");
         fs::remove_dir_all(&dir).unwrap();
     }
 

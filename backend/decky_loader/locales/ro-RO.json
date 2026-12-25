@@ -417,6 +417,7 @@
         "restore_label": "Restaurare",
         "restore_now": "Restaurați și reporniți",
         "restored": "Copie de rezervă restaurată",
+        "skipped": "Setările acestor pluginuri nu sunt în copie: {{names}}.",
         "will_install": "Apoi se instalează: {{names}}."
     },
     "CrashScreen": {
@@ -502,7 +503,6 @@
         "arch": "Făcut pentru {{arch}}, acest dispozitiv este {{device}}. Probabil nu va funcționa.",
         "blocked": "Acest plugin este blocat deoarece este dăunător.",
         "cancel": "Anulați",
-        "changes": "Modificări: {{list}}",
         "checking": "Se verifică fișierul…",
         "close": "Închideți",
         "downloads_one": "Descarcă încă {{count}} fișier de la {{hosts}}",
@@ -526,29 +526,10 @@
         "more_title_one": "{{name}} cere mai mult decât înainte",
         "more_title_few": "{{count}} pluginuri cer mai mult decât înainte",
         "more_title_other": "{{count}} de pluginuri cer mai mult decât înainte",
-        "needs": "Făcut pentru DeckyReloaded {{min}} sau mai nou, aici este {{current}}. Unele părți pot să nu funcționeze.",
-        "new_permissions": "Nou: {{list}}",
         "outside": "Nu provine dintr-o sursă. Nimeni nu a verificat acest fișier.",
-        "permission": {
-            "games": "jocuri",
-            "hardware": "hardware",
-            "network": "rețea"
-        },
-        "permission_desc": {
-            "games": "Jocuri: poate modifica fișierele lor și opțiunile de lansare",
-            "hardware": "Hardware: poate modifica setările dispozitivului, precum alimentarea și ventilatorul",
-            "network": "Rețea: poate comunica cu internetul"
-        },
         "refused": "Nu poate fi instalat",
         "replaces": "Înlocuiește {{name}} {{version}}",
         "replaces_from": "Înlocuiește {{name}} {{version}} ({{place}})",
-        "resource": {
-            "brightness": "luminozitate",
-            "fan": "ventilator",
-            "launch_options": "opțiuni de lansare",
-            "rgb": "iluminare",
-            "tdp": "TDP"
-        },
         "root": "Acces complet la sistem (root)",
         "root_desc_one": "Poate modifica sau șterge orice de pe acest dispozitiv. Instalați-l doar dacă aveți încredere în autor.",
         "root_desc_few": "Pot modifica sau șterge orice de pe acest dispozitiv. Instalați-le doar dacă aveți încredere în autori.",
@@ -556,16 +537,12 @@
         "root_title_one": "{{name}} primește acces complet",
         "root_title_few": "{{count}} pluginuri primesc acces complet",
         "root_title_other": "{{count}} de pluginuri primesc acces complet",
-        "shared": "{{resource}} este modificat(ă) și de {{names}}. Se pot încurca reciproc.",
         "skip_one": "Săriți peste acest plugin",
         "skip_few": "Săriți peste aceste pluginuri",
         "skip_other": "Săriți peste aceste pluginuri",
-        "undeclared": "Autorul nu mai spune ce folosește pluginul",
         "updates_also": "Actualizări și de la: {{place}}",
         "updates_change": "Actualizările vor veni din altă parte: {{place}} (înainte: {{before}})",
         "updates_from": "Actualizări de la: {{place}}",
-        "uses": "Folosește: {{list}}",
-        "uses_unknown": "Autorul nu a spus ce folosește pluginul",
         "same_folder": "Înlocuiește alt plugin, {{name}} {{version}}, care folosește același dosar.",
         "same_folder_no_version": "Înlocuiește alt plugin, {{name}}, care folosește același dosar.",
         "same_folder_unknown": "Înlocuiește alt plugin care folosește același dosar."
@@ -586,8 +563,6 @@
     },
     "PluginUninstall": {
         "elsewhere": "Fișierele salvate de plugin în alte locuri rămân.",
-        "elsewhere_decky": "{{list}} rămâne: Decky Loader are și el acest plugin și îl folosește.",
-        "elsewhere_named": "Șterge și {{list}}. Celelalte fișiere salvate în alte locuri rămân.",
         "incomplete": "{{name}} nu a fost dezinstalat complet",
         "incomplete_left": "Rămase: {{list}}",
         "incomplete_unknown": "Unele fișiere nu au putut fi șterse. Detaliile sunt în jurnal.",
@@ -693,7 +668,6 @@
         "switch_none": "Nu este păstrată nicio altă versiune la care să treceți. Versiunea folosită acum va fi păstrată după următoarea actualizare.",
         "no_systemd": "Aici DeckyReloaded rulează fără systemd, deci această pagină nu poate schimba versiunea și nici reveni la Decky Loader.",
         "busy": "Se instalează o actualizare. Încercați din nou peste câteva minute; nu s-a schimbat nimic.",
-        "parked": "~/homebrew-reloaded există deja. Mutați-l mai întâi; nu s-a schimbat nimic.",
         "decky": "Reveniți la Decky Loader",
         "report": "Salvați un raport de problemă",
         "report_saved": "Raport salvat: {{file}}. Conține jurnalele pluginurilor: citiți-l înainte să-l trimiteți altcuiva.",
@@ -706,6 +680,15 @@
         "switching": "Se schimbă versiunea. Această pagină se reîncarcă în 20 de secunde; dacă nu revine, reîncărcați-o manual în aproximativ două minute.",
         "to_decky": "Revenire la Decky Loader. DeckyReloaded se oprește acum, deci această pagină nu va reveni. Reveniți în modul Joc pentru a folosi Decky Loader.",
         "update_failed": "Versiunea {{version}} nu a pornit, deci rulează din nou versiunea dinaintea ei.",
-        "rescue_failed": "Ultima schimbare nu s-a încheiat. Jurnalul ei: journalctl -u decky-reloaded-rescue"
+        "rescue_failed": "Ultima schimbare nu s-a încheiat. Jurnalul ei: journalctl -u decky-reloaded-rescue",
+        "update_error": "Nu a mers: {{reason}}. Nu s-a schimbat nimic. Verificați dacă dispozitivul este online, apoi încercați din nou."
+    },
+    "SteamUpdate": {
+        "title": "DeckyReloaded nu funcționează încă cu această versiune de Steam. Jocurile dumneavoastră nu sunt afectate.",
+        "fix": "A apărut versiunea {{version}}. Se instalează singură imediat ce nu rulează niciun joc; atunci interfața Steam repornește.",
+        "no_fix": "Nu există încă o remediere. DeckyReloaded continuă să caute și o instalează singur.",
+        "unknown": "DeckyReloaded nu a putut căuta o remediere sau nu a putut-o instala.",
+        "off": "Verificarea automată a actualizărilor este oprită, așa că DeckyReloaded nu a căutat o remediere.",
+        "rescue": "„DeckyReloaded – rescue” din modul Desktop deschide o pagină unde puteți verifica actualizările, schimba versiunea sau reveni la Decky Loader."
     }
 }

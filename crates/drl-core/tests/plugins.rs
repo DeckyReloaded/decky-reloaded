@@ -1210,7 +1210,7 @@ async fn installs_updates_and_uninstalls() {
     let found = page.until_answer(74).await.1["result"][0].clone();
     assert_eq!(
         found["installed"],
-        json!({"version": "3.0", "root": false, "permissions": null, "updates": null}),
+        json!({"version": "3.0", "root": false, "updates": null}),
         "{found}"
     );
     assert_eq!(core.folders().len(), 3, "the waiting file");
@@ -1473,9 +1473,7 @@ async fn an_update_source_counts_once_the_user_agreed_to_it() {
     let mut page = core.frontend().await;
     let says = |url: &str| {
         let backend = backend();
-        format!(
-            r#", "decky_reloaded": {{{backend}, "updates": "{url}", "permissions": ["network"]}}"#
-        )
+        format!(r#", "decky_reloaded": {{{backend}, "updates": "{url}"}}"#)
     };
     let (first, other) = ("https://github.com/a/b", "https://github.com/c/d");
     // nobody was asked about a plugin that was here before
@@ -1502,7 +1500,6 @@ async fn an_update_source_counts_once_the_user_agreed_to_it() {
     let found = page.until_answer(3).await.1["result"].clone();
     assert_eq!(found[0]["updates"], other);
     assert_eq!(found[0]["installed"]["updates"], first);
-    assert_eq!(found[0]["installed"]["permissions"], json!(["network"]));
     let host = agree(core, 1);
     page.route(4, "drl/confirm_install", json!([id, [0]])).await;
     let answer = page.until_answer(4).await.1;
@@ -1541,12 +1538,12 @@ async fn an_update_source_counts_once_the_user_agreed_to_it() {
 }
 
 #[tokio::test]
-async fn a_python_plugin_names_its_own_update_source_and_nothing_else() {
+async fn a_python_plugin_names_its_own_update_source() {
     let core = Core::with_plugins("python-updates", &["Py"]).await;
     let mut page = core.frontend().await;
     let file = core.dir.join("plugins/py/plugin.json");
     let text = r#"{"name": "Py", "author": "x", "flags": [], "decky_reloaded":
-        {"updates": "https://github.com/a/b", "permissions": ["network"]}}"#;
+        {"updates": "https://github.com/a/b"}}"#;
     std::fs::write(file, text).unwrap();
     page.route(1, "drl/update_sources", json!([])).await;
     let sources = page.until_answer(1).await.1["result"].clone();
@@ -1608,94 +1605,47 @@ async fn goes_back_to_the_kept_version_with_its_settings() {
 }
 
 #[tokio::test]
-async fn a_plugin_says_what_it_changes_and_what_to_delete_with_it() {
-    let core = Core::with_plugins("declared", &["Tidy", "Other"]).await;
+async fn fields_the_loader_does_not_know_change_nothing() {
+    let core = Core::with_plugins("unknown-fields", &["Kept"]).await;
     let mut page = core.frontend().await;
-    let declare = |name: &str, more: &str| {
-        let backend = backend();
-        let text = format!(
-            r#"{{"name": "{name}", "author": "x", "flags": [], "decky_reloaded": {{{backend}, {more}}}}}"#
-        );
-        let dir = core.dir.join("plugins").join(name.to_lowercase());
-        put_backend(&dir);
-        std::fs::write(dir.join("plugin.json"), text).unwrap();
-    };
     let mine = format!("drl-test-{}", std::process::id());
-    let wants = format!(r#""cleanup": ["~/.config/{mine}", "~/.ssh", "~/.config/../x", "/etc/x"]"#);
-    declare(
-        "Tidy",
-        &format!(r#""resources": ["tdp", "fan"], "min_version": "0.2.0", {wants}"#),
-    );
-    declare("Other", r#""resources": ["tdp"], "min_version": "0.1.0""#);
-    let home = core.dir.parent().unwrap().to_path_buf(); // the loader's folder is ~/homebrew
-    let elsewhere = home.join(".config").join(&mine);
-    std::fs::create_dir_all(&elsewhere).unwrap();
-    std::fs::write(elsewhere.join("a"), "123").unwrap();
-
-    page.route(1, "drl/plugin_info", json!(["Tidy"])).await;
-    let found = page.until_answer(1).await.1["result"].clone();
-    assert_eq!(
-        found["cleanup"],
-        json!([format!("~/.config/{mine}")]),
-        "{found}"
-    );
-    assert_eq!(found["resources"], json!(["tdp", "fan"]));
-    assert_eq!(found["shared"], json!({"tdp": ["Other"]}));
-    assert_eq!(found["needs"], json!({"min": "0.2.0", "current": "0.1.0"}));
-    page.route(2, "drl/plugin_info", json!(["Other"])).await;
-    let found = page.until_answer(2).await.1["result"].clone();
-    assert_eq!(found["needs"], Value::Null, "this version is enough");
-    assert_eq!(found["shared"], json!({"tdp": ["Tidy"]}));
-    page.route(3, "drl/plugin_data", json!(["Tidy"])).await;
-    assert_eq!(
-        page.until_answer(3).await.1["result"],
-        3,
-        "its file elsewhere counts"
-    );
-    assert_eq!(found["in_decky"], false);
-
-    // the same plugin waiting in Decky Loader's parked folder uses those files too: they stay
-    let parked = home
-        .join("homebrew-decky")
-        .join("plugins")
-        .join(format!("tidy-{}", std::process::id()));
-    std::fs::create_dir_all(&parked).unwrap();
-    std::fs::write(parked.join("plugin.json"), r#"{"name": "Tidy"}"#).unwrap();
-    page.route(5, "drl/plugin_info", json!(["Tidy"])).await;
-    assert_eq!(page.until_answer(5).await.1["result"]["in_decky"], true);
-    page.route(6, "drl/plugin_data", json!(["Tidy"])).await;
-    assert_eq!(page.until_answer(6).await.1["result"], Value::Null);
-    std::fs::remove_dir_all(&parked).unwrap();
-
-    // a plugin that unpacks into Other's folder replaces it: only Tidy shares a resource with it
     let more = format!(
-        r#", "decky_reloaded": {{{}, "resources": ["tdp"]}}"#,
+        r#", "decky_reloaded": {{{}, "permissions": ["network"], "resources": ["tdp"], "min_version": "99",
+            "arch": ["arm"], "cleanup": ["~/.config/{mine}"]}}"#,
         backend()
     );
-    let zip = zip_with(&core.dir, "Third", "other", "1.0", &more);
-    page.route(20, "utilities/install_plugin", json!([zip, "Third", "1.0"]))
+    let zip = zip_with(&core.dir, "New", "new", "1.0", &more);
+    page.route(1, "utilities/install_plugin", json!([zip, "New", "1.0"]))
         .await;
     let id = page.message().await["args"][2].clone();
-    page.until_answer(20).await;
-    page.route(21, "drl/check_install", json!([id])).await;
-    let found = page.until_answer(21).await.1["result"][0].clone();
-    assert_eq!(found["same_folder"]["name"], "Other", "{found}");
-    assert_eq!(found["shared"], json!({"tdp": ["Tidy"]}));
-    page.route(22, "utilities/cancel_plugin_install", json!([id]))
-        .await;
-    page.until_answer(22).await;
-
-    #[cfg(unix)]
-    {
-        let host = agree(core, 1);
-        page.route(4, "utilities/uninstall_plugin", json!(["Tidy", true]))
-            .await;
-        assert_eq!(page.until_answer(4).await.1["result"], Value::Null);
-        host.await.unwrap();
-        assert!(!elsewhere.exists());
-        assert!(home.join(".config").exists(), "only what it named");
+    page.until_answer(1).await;
+    page.route(2, "drl/check_install", json!([id])).await;
+    let found = page.until_answer(2).await.1["result"][0].clone();
+    assert_eq!(found["fits"], true, "{found}");
+    assert_eq!(found["arch"], json!([std::env::consts::ARCH]));
+    for field in ["permissions", "resources", "min_version", "cleanup"] {
+        assert!(found.get(field).is_none(), "{field}: {found}");
     }
+    let host = agree(core, 1);
+    page.route(3, "drl/confirm_install", json!([id, []])).await;
+    let answer = page.until_answer(3).await.1;
+    assert_eq!(answer["result"], Value::Null, "{answer}");
+    let (core, asked) = host.await.unwrap();
+    assert_eq!(asked, [json!(["start", "new"])]);
+
+    // the loader deletes nothing outside its own folders
+    let home = core.dir.parent().unwrap(); // the loader's folder is ~/homebrew
+    let elsewhere = home.join(".config").join(&mine);
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    let host = agree(core, 1);
+    page.route(4, "utilities/uninstall_plugin", json!(["New", true]))
+        .await;
+    assert_eq!(page.until_answer(4).await.1["result"], Value::Null);
+    let (core, _) = host.await.unwrap();
+    assert_eq!(core.folders(), ["kept"]);
+    let stayed = elsewhere.is_dir();
     let _ = std::fs::remove_dir_all(&elsewhere);
+    assert!(stayed);
 }
 
 #[tokio::test]
@@ -1754,6 +1704,11 @@ async fn the_rescue_page_turns_plugins_off_and_on() {
     assert_eq!(core.disabled(), json!(["A"]));
     let page = rescue(addr, "GET", "?done=off", "").await;
     assert!(page.contains("class=\"result done\""), "{page}");
+    let switch = |on, name| format!("aria-checked=\"{on}\" aria-label=\"{name}\"");
+    assert!(
+        page.contains(&switch(false, "A")) && page.contains(&switch(true, "&lt;b&gt;")),
+        "{page}"
+    );
     let answer = post("do=on&plugin=A");
     let start = core.asked_to_start("A").await;
     core.done(&start).await;

@@ -1,11 +1,9 @@
 import type { ToastData } from '@decky/api';
-import { Focusable, Navigation, findClassModule, joinClassNames } from '@decky/ui';
-import { toastClasses } from '@decky/ui-esm';
+import { Focusable, Navigation, joinClassNames, toastClasses } from '@decky/ui';
 import i18n from 'i18next';
 import { FC, memo } from 'react';
 
 import Logger from '../logger';
-import { findInSteam, isEsmSteam } from '../steam-ui';
 
 const logger = new Logger('ToastRenderer');
 
@@ -26,7 +24,8 @@ interface ToastRendererProps extends ToastProps {
   location: ToastLocation;
 }
 
-const esmPopupClasses = {
+// @decky/ui has no table for the popup's classes
+const popupClasses = {
   ShortTemplate: 'kg8VJS07NZk-',
   Content: 'vjeKRorxqWY-',
   Header: 'UWjdKshdhD8-',
@@ -34,16 +33,6 @@ const esmPopupClasses = {
   Title: 'RZ1644uUH-k-',
   Body: '_5LTIC-a3DVw-',
 };
-
-// Webpack Steam has every toast class in one module; on ES modules Steam @decky/ui 5 maps them (popup ones are fixed).
-type Classes = Record<string, string>;
-const [popupClasses, templateClasses]: [Classes, Classes] = findInSteam<[Classes, Classes]>('toast-classes', [
-  () => (isEsmSteam() ? [esmPopupClasses, toastClasses] : null),
-  () => {
-    const m = findClassModule((m) => m.ShortTemplate);
-    return m ? [m, m] : null;
-  },
-]) ?? [{}, {}];
 
 // These are memoized as they like to randomly rerender
 
@@ -56,15 +45,7 @@ const GamepadUIPopupToast: FC<Omit<ToastProps, 'newIndicator'>> = memo(({ toast 
     >
       {/* the short toast is 40 px high: Steam's own short logo box, the standard 44 px one stuck out */}
       {toast.logo && (
-        <div
-          className={
-            popupClasses.ShortLogoDimensions ??
-            templateClasses.ShortLogoDimensions ??
-            templateClasses.StandardLogoDimensions
-          }
-        >
-          {toast.logo}
-        </div>
+        <div className={toastClasses.ShortLogoDimensions ?? toastClasses.StandardLogoDimensions}>{toast.logo}</div>
       )}
       <div className={joinClassNames(popupClasses.Content, toast.contentClassName || '')}>
         <div className={popupClasses.Header}>
@@ -86,30 +67,30 @@ const GamepadUIQAMToast: FC<ToastProps> = memo(({ toast, newIndicator }) => {
         Navigation.CloseSideMenus();
       }}
       className={joinClassNames(
-        templateClasses.StandardTemplateContainer,
+        toastClasses.StandardTemplateContainer,
         toast.className || '',
         'DeckyGamepadUIQAMToast',
       )}
     >
-      <div className={templateClasses.StandardTemplate}>
-        {toast.logo && <div className={templateClasses.StandardLogoDimensions}>{toast.logo}</div>}
-        <div className={joinClassNames(templateClasses.Content, toast.contentClassName || '')}>
-          <div className={templateClasses.Header}>
-            {toast.icon && <div className={templateClasses.Icon}>{toast.icon}</div>}
-            {toast.title && <div className={templateClasses.Title}>{toast.title}</div>}
+      <div className={toastClasses.StandardTemplate}>
+        {toast.logo && <div className={toastClasses.StandardLogoDimensions}>{toast.logo}</div>}
+        <div className={joinClassNames(toastClasses.Content, toast.contentClassName || '')}>
+          <div className={toastClasses.Header}>
+            {toast.icon && <div className={toastClasses.Icon}>{toast.icon}</div>}
+            {toast.title && <div className={toastClasses.Title}>{toast.title}</div>}
             {/* timestamp should always be defined by toaster */}
             {/* TODO check how valve does this */}
             {toast.timestamp && (
-              <div className={templateClasses.Timestamp}>
+              <div className={toastClasses.Timestamp}>
                 {toast.timestamp.toLocaleTimeString(i18n.language, { timeStyle: 'short' })}
               </div>
             )}
           </div>
-          {toast.body && <div className={templateClasses.StandardNotificationDescription}>{toast.body}</div>}
-          {toast.subtext && <div className={templateClasses.StandardNotificationSubText}>{toast.subtext}</div>}
+          {toast.body && <div className={toastClasses.StandardNotificationDescription}>{toast.body}</div>}
+          {toast.subtext && <div className={toastClasses.StandardNotificationSubText}>{toast.subtext}</div>}
         </div>
         {newIndicator && (
-          <div className={templateClasses.NewIndicator}>
+          <div className={toastClasses.NewIndicator}>
             <svg xmlns="http://www.w3.org/2000/svg" width="50" height="50" viewBox="0 0 50 50" fill="none">
               <circle fill="currentColor" cx="25" cy="25" r="25"></circle>
             </svg>

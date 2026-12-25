@@ -65,7 +65,7 @@ async fn main() -> ExitCode {
 
     let place = drl_core::updater::Place::from_env(&public);
     if let Some(place) = &place {
-        drl_core::rescue::write_shortcut_once(&place.dir);
+        drl_core::rescue::write_shortcuts_once(&place.dir);
     }
     let copy = place.as_ref().map(|place| place.dir.join("blocked.json"));
     let blocklist = std::env::var("DRL_BLOCKLIST_TEST_URL");
@@ -79,7 +79,6 @@ async fn main() -> ExitCode {
     let mut cmd = Command::new(program);
     cmd.args(program_args).kill_on_drop(true);
     cmd.env_remove("DRL_PLUGINS_PATH"); // the core's own: plugins see `~/homebrew/plugins`, as in Decky
-    cmd.env("DRL_FEATURES", drl_core::FEATURES.join(",")); // the host gives it to backends in Rust only
     #[cfg(unix)]
     let channel_dir = match drl_core::host::socket_dir() {
         Ok(dir) => dir,

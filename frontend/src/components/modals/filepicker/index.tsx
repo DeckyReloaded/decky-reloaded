@@ -149,6 +149,12 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
   const [sort, setSort] = useState<SortOptions>(SortOptions.name_desc);
   const [selectedExts, setSelectedExts] = useState<string[] | undefined>(validFileExtensions);
 
+  // Another listing starts at its first page
+  const openPath = (path: string) => {
+    setPath(path);
+    setPage(1);
+  };
+
   const validExtsOptions = useMemo(() => {
     let validExt: { label: string; value: string }[] = [];
     if (validFileExtensions) {
@@ -166,6 +172,7 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
   }
 
   const handleExtsSelect = useCallback((val: any) => {
+    setPage(1);
     // unselect other options if "All Files" is checked
     if (allowAllFiles && val.includes('all_files')) {
       setSelectedExts(['all_files']);
@@ -179,6 +186,7 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
   }, []);
 
   useEffect(() => {
+    let current = true;
     (async () => {
       setLoading(true);
       try {
@@ -193,6 +201,7 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
           page,
           max,
         );
+        if (!current) return;
         setRawError(null);
         setError(FileErrorTypes.None);
         setFiles(listing.files);
@@ -200,6 +209,7 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
         setListing(listing);
         logger.log('reloaded', path, listing);
       } catch (theError: any) {
+        if (!current) return;
         const message = theError instanceof Error ? theError.message : `${theError}`;
         setListing({ files: [], realpath: path, total: 0 });
         setFiles([]);
@@ -214,6 +224,9 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
         return;
       }
     })();
+    return () => {
+      current = false;
+    };
   }, [error, path, includeFiles, includeFolders, showHidden, sort, selectedExts, page]);
 
   return (
@@ -239,7 +252,7 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
                 if (lastPath?.match(/^\/\s*$/) != null) newPathArr.pop();
                 let newPath = newPathArr.join('/');
                 if (newPath == '') newPath = '/';
-                setPath(newPath);
+                openPath(newPath);
               }}
             >
               <FaArrowUp />
@@ -248,7 +261,7 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
               <TextField
                 value={path}
                 onChange={(e) => {
-                  e.target.value && setPath(e.target.value);
+                  e.target.value && openPath(e.target.value);
                 }}
                 style={{ height: '100%' }}
               />
@@ -260,9 +273,19 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
               label={t('FilePickerIndex.files.show_hidden')}
               bottomSeparator="none"
               checked={showHidden}
-              onChange={() => setShowHidden((x) => !x)}
+              onChange={() => {
+                setShowHidden((x) => !x);
+                setPage(1);
+              }}
             />
-            <Dropdown rgOptions={sortOptions} selectedOption={sort} onChange={(x) => setSort(x.data)} />
+            <Dropdown
+              rgOptions={sortOptions}
+              selectedOption={sort}
+              onChange={(x) => {
+                setSort(x.data);
+                setPage(1);
+              }}
+            />
             {validFileExtensions && (
               <DropdownMultiselect
                 label={t('FilePickerIndex.files.file_type')}
@@ -288,7 +311,7 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
                     style={{ borderRadius: 'unset', margin: '0', padding: '10px' }}
                     onClick={() => {
                       const fullPath = `${path}${path.endsWith('/') ? '' : '/'}${file.name}`;
-                      if (file.isdir) setPath(fullPath);
+                      if (file.isdir) openPath(fullPath);
                       else {
                         onSubmit({ path: fullPath, realpath: file.realpath });
                         closeModal?.();

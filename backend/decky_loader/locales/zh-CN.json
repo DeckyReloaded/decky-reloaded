@@ -397,6 +397,7 @@
         "restore_label": "恢复",
         "restore_now": "恢复并重启",
         "restored": "备份已恢复",
+        "skipped": "以下插件的设置不在备份中：{{names}}。",
         "will_install": "随后安装：{{names}}。"
     },
     "CrashScreen": {
@@ -482,7 +483,6 @@
         "arch": "此插件为 {{arch}} 制作，而这台设备是 {{device}}，很可能无法运行。",
         "blocked": "此插件有害，已被拦截。",
         "cancel": "取消",
-        "changes": "更改：{{list}}",
         "checking": "正在检查文件…",
         "close": "关闭",
         "downloads_other": "还会从 {{hosts}} 下载 {{count}} 个文件",
@@ -502,40 +502,17 @@
         },
         "information": "信息",
         "more_title_other": "{{count}} 个插件要求的权限比之前更多",
-        "needs": "此插件为 DeckyReloaded {{min}} 或更新版本制作，当前是 {{current}}。部分功能可能无法使用。",
-        "new_permissions": "新增：{{list}}",
         "outside": "不是来自某个来源，没有人检查过此文件。",
-        "permission": {
-            "games": "游戏",
-            "hardware": "硬件",
-            "network": "网络"
-        },
-        "permission_desc": {
-            "games": "游戏：可以更改游戏文件和启动选项",
-            "hardware": "硬件：可以更改设备设置，例如功耗和风扇",
-            "network": "网络：可以访问互联网"
-        },
         "refused": "无法安装",
         "replaces": "将取代 {{name}} {{version}}",
         "replaces_from": "将取代 {{name}} {{version}}（{{place}}）",
-        "resource": {
-            "brightness": "亮度",
-            "fan": "风扇",
-            "launch_options": "启动选项",
-            "rgb": "灯效",
-            "tdp": "TDP"
-        },
         "root": "完全访问系统（root）",
         "root_desc_other": "它们可以更改或删除这台设备上的任何内容。只有信任作者时才安装。",
         "root_title_other": "{{count}} 个插件将获得完全访问权限",
-        "shared": "{{names}} 也会更改{{resource}}，它们可能互相干扰。",
         "skip_other": "跳过",
-        "undeclared": "作者不再说明此插件会用到什么",
         "updates_also": "也从此处更新：{{place}}",
         "updates_change": "更新将来自另一处：{{place}}（原来是：{{before}}）",
         "updates_from": "更新来自：{{place}}",
-        "uses": "会用到：{{list}}",
-        "uses_unknown": "作者没有说明此插件会用到什么",
         "same_folder": "将取代使用同一文件夹的另一个插件 {{name}} {{version}}。",
         "same_folder_no_version": "将取代使用同一文件夹的另一个插件 {{name}}。",
         "same_folder_unknown": "将取代使用同一文件夹的另一个插件。"
@@ -556,8 +533,6 @@
     },
     "PluginUninstall": {
         "elsewhere": "插件保存在别处的文件会保留。",
-        "elsewhere_decky": "{{list}} 会保留：Decky Loader 也有这个插件并在使用它。",
-        "elsewhere_named": "同时会删除 {{list}}。插件保存在别处的其他文件会保留。",
         "incomplete": "{{name}} 没有卸载干净",
         "incomplete_left": "剩余：{{list}}",
         "incomplete_unknown": "它的部分文件无法删除。详情见日志。",
@@ -661,7 +636,6 @@
         "switch_none": "没有保留可切换的其他版本。现在使用的版本会在下次更新后保留。",
         "no_systemd": "此处的 DeckyReloaded 没有在 systemd 下运行，所以此页面无法切换版本，也无法回到 Decky Loader。",
         "busy": "正在安装更新。请几分钟后再试；没有做任何更改。",
-        "parked": "~/homebrew-reloaded 已存在。请先把它移走；没有做任何更改。",
         "decky": "回到 Decky Loader",
         "report": "保存问题报告",
         "report_saved": "报告已保存：{{file}}。其中包含你的插件日志：转交给他人前请先检查。",
@@ -674,6 +648,15 @@
         "switching": "正在切换版本。此页面将在 20 秒后重新加载；如果没有恢复，请在大约两分钟后手动重新加载。",
         "to_decky": "正在回到 Decky Loader。DeckyReloaded 现在停止，所以此页面不会再回来。请返回游戏模式使用 Decky Loader。",
         "update_failed": "版本 {{version}} 没有启动，所以它之前的版本再次运行。",
-        "rescue_failed": "上次切换没有完成。其日志：journalctl -u decky-reloaded-rescue"
+        "rescue_failed": "上次切换没有完成。其日志：journalctl -u decky-reloaded-rescue",
+        "update_error": "操作失败：{{reason}}。没有做任何更改。请确认设备已联网，然后重试。"
+    },
+    "SteamUpdate": {
+        "title": "DeckyReloaded 暂时还不能在此版本的 Steam 上运行。您的游戏不受影响。",
+        "fix": "版本 {{version}} 已发布。没有游戏运行时会自动安装，届时 Steam 界面会重新启动。",
+        "no_fix": "目前还没有修复版本。DeckyReloaded 会继续检查并自动安装。",
+        "unknown": "DeckyReloaded 无法检查或安装修复版本。",
+        "off": "自动检查更新已关闭，因此 DeckyReloaded 没有检查修复版本。",
+        "rescue": "在桌面模式中打开“DeckyReloaded – rescue”，可以检查更新、切换版本或回到 Decky Loader。"
     }
 }

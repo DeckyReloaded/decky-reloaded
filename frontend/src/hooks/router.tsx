@@ -1,14 +1,4 @@
-import {
-  EUIMode,
-  Patch,
-  afterPatch,
-  findInReactTree,
-  findInTree,
-  findModuleByExport,
-  getReactRoot,
-  sleep,
-} from '@decky/ui';
-import { findVar } from '@decky/ui-esm';
+import { EUIMode, Patch, afterPatch, findInReactTree, findInTree, findVar, getReactRoot, sleep } from '@decky/ui';
 import { FC, JSX, ReactElement, ReactNode, cloneElement, createElement } from 'react';
 import type { Route } from 'react-router';
 
@@ -60,14 +50,7 @@ class RouterHook extends Logger {
     window.__ROUTER_HOOK_INSTANCE = this;
 
     const isRoute = (e: any) => typeof e == 'function' && /routePath:[\w$]+\.match\?\.path./.test(e.toString());
-    const isOldRoute = (e: any) => typeof e == 'function' && /routePath:null===\(.=.\.match\)/.test(e.toString());
-    const routerStackModule = () =>
-      Object.values(findModuleByExport((e) => typeof e == 'string' && e == 'router-backstack', 20));
-    this.Route = findInSteam('route', [
-      () => findVar(isRoute),
-      () => routerStackModule().find(isRoute),
-      () => routerStackModule().find(isOldRoute),
-    ]);
+    this.Route = findInSteam('route', [() => findVar(isRoute)]);
     // An undefined Route rendered into Steam's router would crash all of Steam's interface
     if (!this.Route) this.error('Without Route the store, settings and plugin pages are not added');
 

@@ -423,6 +423,7 @@
         "restore_label": "Ripristina",
         "restore_now": "Ripristina e riavvia",
         "restored": "Backup ripristinato",
+        "skipped": "Le impostazioni di questi plugin non sono nel backup: {{names}}.",
         "will_install": "Poi verranno installati: {{names}}."
     },
     "CrashScreen": {
@@ -508,7 +509,6 @@
         "arch": "Creato per {{arch}}, questo dispositivo è {{device}}. Probabilmente non funzionerà.",
         "blocked": "Questo plugin è bloccato perché dannoso.",
         "cancel": "Annulla",
-        "changes": "Modifiche: {{list}}",
         "checking": "Controllo il file…",
         "close": "Chiudi",
         "downloads_one": "Scarica {{count}} altro file da {{hosts}}",
@@ -532,29 +532,10 @@
         "more_title_one": "{{name}} chiede più di prima",
         "more_title_many": "{{count}} plugin chiedono più di prima",
         "more_title_other": "{{count}} plugin chiedono più di prima",
-        "needs": "Creato per DeckyReloaded {{min}} o successivo, questo è {{current}}. Alcune parti potrebbero non funzionare.",
-        "new_permissions": "Nuovo: {{list}}",
         "outside": "Non proviene da un'origine. Nessuno ha controllato questo file.",
-        "permission": {
-            "games": "giochi",
-            "hardware": "hardware",
-            "network": "rete"
-        },
-        "permission_desc": {
-            "games": "Giochi: può modificarne i file e le opzioni di avvio",
-            "hardware": "Hardware: può modificare le impostazioni del dispositivo, come alimentazione e ventola",
-            "network": "Rete: può comunicare con internet"
-        },
         "refused": "Impossibile installare",
         "replaces": "Sostituisce {{name}} {{version}}",
         "replaces_from": "Sostituisce {{name}} {{version}} ({{place}})",
-        "resource": {
-            "brightness": "luminosità",
-            "fan": "ventola",
-            "launch_options": "opzioni di avvio",
-            "rgb": "illuminazione",
-            "tdp": "TDP"
-        },
         "root": "Accesso completo al sistema (root)",
         "root_desc_one": "Può modificare o eliminare qualsiasi cosa su questo dispositivo. Installalo solo se ti fidi dell'autore.",
         "root_desc_many": "Possono modificare o eliminare qualsiasi cosa su questo dispositivo. Installali solo se ti fidi degli autori.",
@@ -562,16 +543,12 @@
         "root_title_one": "{{name}} ottiene l'accesso completo",
         "root_title_many": "{{count}} plugin ottengono l'accesso completo",
         "root_title_other": "{{count}} plugin ottengono l'accesso completo",
-        "shared": "{{resource}} viene modificato anche da {{names}}. Possono ostacolarsi a vicenda.",
         "skip_one": "Salta questo plugin",
         "skip_many": "Salta questi plugin",
         "skip_other": "Salta questi plugin",
-        "undeclared": "L'autore non dice più cosa usa il plugin",
         "updates_also": "Aggiornamenti anche da: {{place}}",
         "updates_change": "Gli aggiornamenti arriveranno da un'altra origine: {{place}} (prima: {{before}})",
         "updates_from": "Aggiornamenti da: {{place}}",
-        "uses": "Usa: {{list}}",
-        "uses_unknown": "L'autore non ha detto cosa usa il plugin",
         "same_folder": "Sostituisce un altro plugin, {{name}} {{version}}, che usa la stessa cartella.",
         "same_folder_no_version": "Sostituisce un altro plugin, {{name}}, che usa la stessa cartella.",
         "same_folder_unknown": "Sostituisce un altro plugin che usa la stessa cartella."
@@ -592,8 +569,6 @@
     },
     "PluginUninstall": {
         "elsewhere": "I file che il plugin ha salvato altrove restano.",
-        "elsewhere_decky": "{{list}} resta: anche Decky Loader ha questo plugin e lo usa.",
-        "elsewhere_named": "Elimina anche {{list}}. Gli altri file salvati altrove restano.",
         "incomplete": "{{name}} non è stato rimosso del tutto",
         "incomplete_left": "Rimasti: {{list}}",
         "incomplete_unknown": "Alcuni file non si sono potuti eliminare. I dettagli sono nel registro.",
@@ -693,7 +668,6 @@
         "switch_none": "Non è conservata un'altra versione a cui passare. La versione in uso ora verrà conservata dopo il prossimo aggiornamento.",
         "no_systemd": "Qui DeckyReloaded funziona senza systemd, quindi questa pagina non può cambiare versione né tornare a Decky Loader.",
         "busy": "È in corso l'installazione di un aggiornamento. Riprova tra qualche minuto; non è stato cambiato nulla.",
-        "parked": "~/homebrew-reloaded esiste già. Spostalo prima; non è stato cambiato nulla.",
         "decky": "Torna a Decky Loader",
         "report": "Salva una segnalazione del problema",
         "report_saved": "Segnalazione salvata: {{file}}. Contiene i log dei tuoi plugin: controllala prima di condividerla.",
@@ -706,6 +680,15 @@
         "switching": "Cambio di versione in corso. Questa pagina si ricarica tra 20 secondi; se non torna, ricaricala a mano tra circa due minuti.",
         "to_decky": "Ritorno a Decky Loader. DeckyReloaded si ferma ora, quindi questa pagina non tornerà. Torna alla modalità Gioco per usare Decky Loader.",
         "update_failed": "La versione {{version}} non si è avviata, quindi è di nuovo in funzione la versione precedente.",
-        "rescue_failed": "L'ultimo cambio non è terminato. Il suo log: journalctl -u decky-reloaded-rescue"
+        "rescue_failed": "L'ultimo cambio non è terminato. Il suo log: journalctl -u decky-reloaded-rescue",
+        "update_error": "Non ha funzionato: {{reason}}. Non è stato cambiato nulla. Controlla che il dispositivo sia online, poi riprova."
+    },
+    "SteamUpdate": {
+        "title": "DeckyReloaded non funziona ancora con questa versione di Steam. I tuoi giochi non ne risentono.",
+        "fix": "È uscita la versione {{version}}. Si installa da sola appena non c'è nessun gioco in esecuzione; poi l'interfaccia di Steam si riavvia.",
+        "no_fix": "Non c'è ancora una correzione. DeckyReloaded continua a cercarla e la installerà da solo.",
+        "unknown": "DeckyReloaded non è riuscito a cercare una correzione o a installarla.",
+        "off": "La ricerca automatica degli aggiornamenti è disattivata, quindi DeckyReloaded non ha cercato una correzione.",
+        "rescue": "«DeckyReloaded – rescue» in modalità Desktop apre una pagina dove puoi cercare aggiornamenti, cambiare versione o tornare a Decky Loader."
     }
 }

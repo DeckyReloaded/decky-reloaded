@@ -17,6 +17,7 @@
         "restore_label": "Restore",
         "restore_now": "Restore and restart",
         "restored": "Backup restored",
+        "skipped": "The settings of these plugins are not in the backup: {{names}}.",
         "will_install": "Then installed: {{names}}."
     },
     "BranchSelect": {
@@ -201,7 +202,6 @@
         "arch": "Made for {{arch}}, this device is {{device}}. It will probably not work.",
         "blocked": "This plugin is blocked because it is harmful.",
         "cancel": "Cancel",
-        "changes": "Changes: {{list}}",
         "checking": "Checking the file…",
         "close": "Close",
         "downloads_one": "Downloads {{count}} more file from {{hosts}}",
@@ -223,43 +223,20 @@
         "information": "Information",
         "more_title_one": "{{name}} wants more than before",
         "more_title_other": "{{count}} plugins want more than before",
-        "needs": "Made for DeckyReloaded {{min}} or newer, this is {{current}}. Some of it may not work.",
-        "new_permissions": "New: {{list}}",
         "outside": "Not from a source. Nobody has checked this file.",
-        "permission": {
-            "games": "games",
-            "hardware": "hardware",
-            "network": "network"
-        },
-        "permission_desc": {
-            "games": "Games: it can change their files and launch options",
-            "hardware": "Hardware: it can change settings of the device, such as power and fan",
-            "network": "Network: it can talk to the internet"
-        },
         "refused": "Cannot be installed",
         "replaces": "Takes the place of {{name}} {{version}}",
         "replaces_from": "Takes the place of {{name}} {{version}} ({{place}})",
-        "resource": {
-            "brightness": "brightness",
-            "fan": "fan",
-            "launch_options": "launch options",
-            "rgb": "lighting",
-            "tdp": "TDP"
-        },
         "root": "Full access to the system (root)",
         "root_desc_one": "It can change or delete anything on this device. Only install it if you trust the author.",
         "root_desc_other": "They can change or delete anything on this device. Only install them if you trust the authors.",
         "root_title_one": "{{name}} gets full access",
         "root_title_other": "{{count}} plugins get full access",
-        "shared": "{{resource}} is also changed by {{names}}. They can get in each other's way.",
         "skip_one": "Skip this plugin",
         "skip_other": "Skip these plugins",
-        "undeclared": "The author no longer says what the plugin uses",
         "updates_also": "Updates also from: {{place}}",
         "updates_change": "Updates will come from another place: {{place}} (before: {{before}})",
         "updates_from": "Updates from: {{place}}",
-        "uses": "Uses: {{list}}",
-        "uses_unknown": "The author did not say what the plugin uses",
         "same_folder": "Takes the place of another plugin, {{name}} {{version}}, which uses the same folder.",
         "same_folder_no_version": "Takes the place of another plugin, {{name}}, which uses the same folder.",
         "same_folder_unknown": "Takes the place of another plugin that uses the same folder."
@@ -410,8 +387,6 @@
     },
     "PluginUninstall": {
         "elsewhere": "Files the plugin saved elsewhere stay.",
-        "elsewhere_decky": "{{list}} stays: Decky Loader has this plugin too and uses it.",
-        "elsewhere_named": "It also deletes {{list}}. Other files it saved elsewhere stay.",
         "incomplete": "{{name}} was not uninstalled completely",
         "incomplete_left": "Left: {{list}}",
         "incomplete_unknown": "Some of its files could not be removed. The details are in the log.",
@@ -677,7 +652,6 @@
         "switch_none": "No other version is kept to switch to. The version in use now is kept after the next update.",
         "no_systemd": "DeckyReloaded runs without systemd here, so this page cannot switch versions or go back to Decky Loader.",
         "busy": "An update is being installed. Try again in a few minutes; nothing was changed.",
-        "parked": "~/homebrew-reloaded already exists. Move it away first; nothing was changed.",
         "decky": "Go back to Decky Loader",
         "report": "Save a problem report",
         "report_saved": "Report saved: {{file}}. It has your plugins' logs: look through it before you pass it on.",
@@ -690,6 +664,15 @@
         "switching": "Switching versions. This page loads again in 20 seconds; if it does not come back, load it again by hand in about two minutes.",
         "to_decky": "Going back to Decky Loader. DeckyReloaded stops now, so this page does not come back. Return to Game Mode to use Decky Loader.",
         "update_failed": "Version {{version}} did not start, so the version before it runs again.",
-        "rescue_failed": "The last switch did not finish. Its log: journalctl -u decky-reloaded-rescue"
+        "rescue_failed": "The last switch did not finish. Its log: journalctl -u decky-reloaded-rescue",
+        "update_error": "That did not work: {{reason}}. Nothing was changed. Check that this device is online, then try again."
+    },
+    "SteamUpdate": {
+        "title": "DeckyReloaded does not work with this Steam version yet. Your games are not affected.",
+        "fix": "Version {{version}} is out. It is installed by itself as soon as no game is running; Steam's interface restarts then.",
+        "no_fix": "No fix is out yet. DeckyReloaded keeps looking and installs it by itself.",
+        "unknown": "DeckyReloaded could not look for a fix or install one.",
+        "off": "Looking for updates automatically is turned off, so DeckyReloaded did not look for a fix.",
+        "rescue": "“DeckyReloaded – rescue” in Desktop Mode opens a page where you can look for updates, switch versions or go back to Decky Loader."
     }
 }

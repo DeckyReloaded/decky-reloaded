@@ -427,6 +427,7 @@
         "restore_label": "Obnovit",
         "restore_now": "Obnovit a restartovat",
         "restored": "Záloha obnovena",
+        "skipped": "Nastavení těchto pluginů v záloze není: {{names}}.",
         "will_install": "Poté se nainstalují: {{names}}."
     },
     "CrashScreen": {
@@ -512,7 +513,6 @@
         "arch": "Vytvořeno pro {{arch}}, toto zařízení je {{device}}. Pravděpodobně nebude fungovat.",
         "blocked": "Tento plugin je zablokovaný, protože je škodlivý.",
         "cancel": "Zrušit",
-        "changes": "Změny: {{list}}",
         "checking": "Kontroluji soubor…",
         "close": "Zavřít",
         "downloads_one": "Stáhne ještě {{count}} soubor z {{hosts}}",
@@ -538,29 +538,10 @@
         "more_title_few": "{{count}} pluginy chtějí víc než dřív",
         "more_title_many": "{{count}} pluginu chce víc než dřív",
         "more_title_other": "{{count}} pluginů chce víc než dřív",
-        "needs": "Vytvořeno pro DeckyReloaded {{min}} nebo novější, tento je {{current}}. Něco z toho nemusí fungovat.",
-        "new_permissions": "Nové: {{list}}",
         "outside": "Není ze zdroje. Tento soubor nikdo nezkontroloval.",
-        "permission": {
-            "games": "hry",
-            "hardware": "hardware",
-            "network": "síť"
-        },
-        "permission_desc": {
-            "games": "Hry: může měnit jejich soubory a parametry spuštění",
-            "hardware": "Hardware: může měnit nastavení zařízení, například napájení a ventilátor",
-            "network": "Síť: může komunikovat s internetem"
-        },
         "refused": "Nelze nainstalovat",
         "replaces": "Nahradí {{name}} {{version}}",
         "replaces_from": "Nahradí {{name}} {{version}} ({{place}})",
-        "resource": {
-            "brightness": "jas",
-            "fan": "ventilátor",
-            "launch_options": "parametry spuštění",
-            "rgb": "osvětlení",
-            "tdp": "TDP"
-        },
         "root": "Plný přístup k systému (root)",
         "root_desc_one": "Může na tomto zařízení cokoli změnit nebo smazat. Instalujte ho, jen pokud autorovi věříte.",
         "root_desc_few": "Mohou na tomto zařízení cokoli změnit nebo smazat. Instalujte je, jen pokud autorům věříte.",
@@ -570,17 +551,13 @@
         "root_title_few": "{{count}} pluginy získají plný přístup",
         "root_title_many": "{{count}} pluginu získá plný přístup",
         "root_title_other": "{{count}} pluginů získá plný přístup",
-        "shared": "{{resource}} mění také {{names}}. Mohou si navzájem překážet.",
         "skip_one": "Přeskočit tento plugin",
         "skip_few": "Přeskočit tyto pluginy",
         "skip_many": "Přeskočit tyto pluginy",
         "skip_other": "Přeskočit tyto pluginy",
-        "undeclared": "Autor už neuvádí, co plugin používá",
         "updates_also": "Aktualizace také z: {{place}}",
         "updates_change": "Aktualizace budou přicházet z jiného místa: {{place}} (dříve: {{before}})",
         "updates_from": "Aktualizace z: {{place}}",
-        "uses": "Používá: {{list}}",
-        "uses_unknown": "Autor neuvedl, co plugin používá",
         "same_folder": "Nahradí jiný plugin, {{name}} {{version}}, který používá stejnou složku.",
         "same_folder_no_version": "Nahradí jiný plugin, {{name}}, který používá stejnou složku.",
         "same_folder_unknown": "Nahradí jiný plugin, který používá stejnou složku."
@@ -601,8 +578,6 @@
     },
     "PluginUninstall": {
         "elsewhere": "Soubory, které plugin uložil jinam, zůstanou.",
-        "elsewhere_decky": "{{list}} zůstane: Decky Loader má tento plugin také a používá ho.",
-        "elsewhere_named": "Smaže také {{list}}. Ostatní soubory uložené jinam zůstanou.",
         "incomplete": "{{name}} nebyl odinstalován úplně",
         "incomplete_left": "Zbylo: {{list}}",
         "incomplete_unknown": "Některé jeho soubory se nepodařilo odstranit. Podrobnosti jsou v logu.",
@@ -709,7 +684,6 @@
         "switch_none": "Není uložená žádná jiná verze, na kterou přepnout. Nyní používaná verze se uloží po příští aktualizaci.",
         "no_systemd": "DeckyReloaded tu běží bez systemd, takže tato stránka nemůže přepínat verze ani se vrátit k Decky Loaderu.",
         "busy": "Instaluje se aktualizace. Zkuste to znovu za pár minut; nic se nezměnilo.",
-        "parked": "~/homebrew-reloaded už existuje. Nejdřív ho přesuňte; nic se nezměnilo.",
         "decky": "Vrátit se k Decky Loaderu",
         "report": "Uložit hlášení o problému",
         "report_saved": "Hlášení uloženo: {{file}}. Obsahuje logy vašich pluginů: projděte si ho, než ho někomu předáte.",
@@ -722,6 +696,15 @@
         "switching": "Přepínání verze. Tato stránka se znovu načte za 20 sekund; pokud se nevrátí, načtěte ji ručně asi za dvě minuty.",
         "to_decky": "Návrat k Decky Loaderu. DeckyReloaded se teď zastaví, takže se tato stránka nevrátí. Pro použití Decky Loaderu se vraťte do herního režimu.",
         "update_failed": "Verze {{version}} se nespustila, takže znovu běží verze před ní.",
-        "rescue_failed": "Poslední přepnutí se nedokončilo. Jeho log: journalctl -u decky-reloaded-rescue"
+        "rescue_failed": "Poslední přepnutí se nedokončilo. Jeho log: journalctl -u decky-reloaded-rescue",
+        "update_error": "Nepovedlo se to: {{reason}}. Nic se nezměnilo. Zkontrolujte, zda je zařízení online, a zkuste to znovu."
+    },
+    "SteamUpdate": {
+        "title": "DeckyReloaded s touto verzí Steamu zatím nefunguje. Vašich her se to netýká.",
+        "fix": "Vyšla verze {{version}}. Nainstaluje se sama, jakmile nepoběží žádná hra; rozhraní Steamu se pak restartuje.",
+        "no_fix": "Oprava zatím nevyšla. DeckyReloaded ji dál hledá a sám ji nainstaluje.",
+        "unknown": "DeckyReloaded nemohl opravu vyhledat nebo nainstalovat.",
+        "off": "Automatická kontrola aktualizací je vypnutá, takže DeckyReloaded opravu nehledal.",
+        "rescue": "„DeckyReloaded – rescue“ v režimu plochy otevře stránku, kde můžete zkontrolovat aktualizace, přepnout verzi nebo se vrátit k Decky Loaderu."
     }
 }

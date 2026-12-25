@@ -8,7 +8,6 @@ export const LOOKUPS_MAX_BYTES = 256 * 1024;
 
 const FINDS = ['var', 'export', 'moduleByExport', 'scopeByVar', 'module'] as const;
 const SOURCES = ['fn', 'type', 'render', 'value'] as const;
-const BUILDS = ['webpack', 'esm'] as const;
 
 export interface Matcher {
   of?: (typeof SOURCES)[number];
@@ -24,12 +23,11 @@ export interface Way {
   minExports?: number;
   pick?: Matcher;
   get?: string;
-  builds?: (typeof BUILDS)[number][];
 }
 
 export type Lookups = Record<string, Way[]>;
 
-/** The @decky/ui functions a way can use; missing ones (e.g. findVar on webpack Steam) make the way fail. */
+/** The @decky/ui functions a way can use; missing ones make the way fail. */
 export interface Finder {
   findVar?: (f: (v: any) => boolean) => any;
   findModuleExport?: (f: (v: any) => boolean) => any;
@@ -37,10 +35,6 @@ export interface Finder {
   findModuleScopeByVar?: (f: (v: any) => boolean) => any;
   findModule?: (f: (v: any) => boolean) => any;
 }
-
-// Lookups whose result is not one found thing (toast-classes is a pair of class tables): a way from data would give
-// them the wrong shape, so data cannot add ways for them.
-export const CODE_ONLY_LOOKUPS = ['toast-classes'];
 
 const isString = (v: unknown): v is string => typeof v == 'string' && v.length > 0 && v.length <= 1000;
 
@@ -69,8 +63,6 @@ function checkWay(w: any, where: string): string | null {
   if (w.minExports !== undefined && !(Number.isInteger(w.minExports) && w.minExports >= 0))
     return `${where}: bad minExports`;
   if (w.get !== undefined && !isString(w.get)) return `${where}: bad get`;
-  if (w.builds !== undefined && !(Array.isArray(w.builds) && w.builds.every((b: any) => BUILDS.includes(b))))
-    return `${where}: bad builds`;
   return (
     checkMatcher(w.match, `${where}.match`) ?? (w.pick === undefined ? null : checkMatcher(w.pick, `${where}.pick`))
   );
@@ -85,10 +77,6 @@ export function parseLookups(data: any): { lookups: Lookups; errors: string[] } 
   for (const [id, ways] of Object.entries<any>(data.lookups)) {
     if (!Array.isArray(ways)) {
       errors.push(`${id}: not a list`);
-      continue;
-    }
-    if (CODE_ONLY_LOOKUPS.includes(id)) {
-      errors.push(`${id}: only the loader can find this`);
       continue;
     }
     ways.forEach((w, i) => {
@@ -125,12 +113,11 @@ export function compileMatcher(m: Matcher): (v: any) => boolean {
   };
 }
 
-/** A way as a function for findInSteam; it throws when its @decky/ui function does not exist on this Steam. */
-export function compileWay(way: Way, dfl: Finder, build: (typeof BUILDS)[number]): () => any {
+/** A way as a function for findInSteam; it throws when its @decky/ui function does not exist. */
+export function compileWay(way: Way, dfl: Finder): () => any {
   const match = compileMatcher(way.match);
   const pick = way.pick && compileMatcher(way.pick);
   return () => {
-    if (way.builds && !way.builds.includes(build)) return undefined;
     let found;
     switch (way.find) {
       case 'var':

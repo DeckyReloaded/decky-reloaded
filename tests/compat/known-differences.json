@@ -1,0 +1,16 @@
+[
+{"plugins": ["SteamU"],
+ "fields": ["home_files"],
+ "why": "It ends its own process 1.5 s after the request to stop. On Decky Loader that is before its _unload and _uninstall run, so its files stay behind; DeckyReloaded runs both."},
+{"plugins": ["Legion Go 2 Controller"],
+ "fields": ["enabled.programs", "reloaded.programs"],
+ "why": "Its _unload starts a clean-up program that runs for some seconds; Decky Loader kills the plugin before _unload gets that far."},
+{"plugins": ["AI Deck", "Deck Localize", "DeckFAQs", "Decky Easytier", "Decky Trailers", "DeckyDiscordIntegration", "Jelly Tunes", "Roku Remote", "SpeedHack", "SpoofDPI Armada", "Wake on Controller"],
+ "fields": ["disable.error", "disabled.plugins", "esm", "events", "failed", "iife", "reload.error",
+  "loaded.backend", "loaded.call", "loaded.call.error.message", "loaded.call.error.name", "loaded.legacy_call", "loaded.legacy_call.error", "loaded.legacy_call.result", "loaded.plugins", "loaded.programs",
+  "reloaded.backend", "reloaded.call", "reloaded.call.error.message", "reloaded.call.error.name", "reloaded.legacy_call", "reloaded.legacy_call.error", "reloaded.legacy_call.result", "reloaded.plugins", "reloaded.programs"],
+ "why": "They have no package.json, which Decky Loader treats as a failed download of extra files: it does not load them after the install, only later. DeckyReloaded loads them at once."},
+{"plugins": ["Ally Companion"],
+ "fields": ["plugin_log_errors"],
+ "why": "In some runs Decky Loader reports the empty line at the end of what the plugin's process sends as an error."}
+]

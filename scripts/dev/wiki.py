@@ -28,12 +28,15 @@ def relink(text, source):
             return m.group(0)
         path, _, anchor = target.partition("#")
         rel = (DOCS / source).parent.joinpath(path).resolve()
+        if not rel.exists():
+            sys.exit(f"FAIL: docs/{source} links to {target}, which does not exist")
         try:
             key = rel.relative_to(DOCS).as_posix()
         except ValueError:
             key = None
-        if key in PAGES:
-            return f"]({PAGES[key]}{'#' + anchor if anchor else ''})"
+        page = Path(key).stem if key and key.startswith("wiki/") else PAGES.get(key)
+        if page:
+            return f"]({page}{'#' + anchor if anchor else ''})"
         repo_path = rel.relative_to(DOCS.parent).as_posix()
         return f"]({BLOB}{repo_path}{'#' + anchor if anchor else ''})"
 
@@ -43,7 +46,7 @@ def relink(text, source):
 def main(out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    pages = {p.name: p.read_text(encoding="utf-8") for p in (DOCS / "wiki").glob("*.md")}
+    pages = {p.name: relink(p.read_text(encoding="utf-8"), f"wiki/{p.name}") for p in (DOCS / "wiki").glob("*.md")}
     for doc, page in PAGES.items():
         pages[page + ".md"] = relink((DOCS / doc).read_text(encoding="utf-8"), doc)
     known = {Path(n).stem for n in pages}

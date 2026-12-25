@@ -3,7 +3,7 @@
 
 Run as root on the device, with the loader installed and running:
 
-    sudo python3 measure-loader.py --unit plugin_loader --label "Decky 3.3.1" --runs 3 [--no-plugins]
+    sudo python3 measure-loader.py --unit plugin_loader --label "Decky <its version>" --runs 3 [--no-plugins]
 
 Each run stops the service (stop time), starts it and waits until 127.0.0.1:1337 answers (ready) and until every
 enabled plugin is logged as loaded (plugins), lets it settle, then reads the memory of every process in the

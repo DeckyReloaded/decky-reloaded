@@ -12,13 +12,14 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 import aiohttp
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from run import Client, free_port, normalize, stop, wait_http  # noqa: E402
+from run import Client, free_port, installed_layout, normalize, stop, wait_http  # noqa: E402
 
 MISSING = "drl_compat_missing_method"  # no plugin has it, so the plugin's own process must answer with an error
 SETTLE = float(os.environ.get("DRL_FULL_SETTLE", "5"))  # seconds a plugin gets for `_main`
@@ -41,11 +42,15 @@ def processes() -> dict[int, tuple[int, str]]:
 
 
 def backends(plugins: Path) -> set[int]:
-    """Plugin processes: the loader titles them `<name> (<path>/main.py)`."""
-    titled = {pid: parent for pid, (parent, cmd) in processes().items()
+    """Plugin processes: the loader titles them `<name> (<path>/main.py)`. A backend in Rust, which DeckyReloaded runs in
+    the place of that process, is the program in the plugin's folder that its host started."""
+    all = processes()
+    titled = {pid: parent for pid, (parent, cmd) in all.items()
               if re.search(rf"\({re.escape(str(plugins))}/.+/main\.py\)$", cmd)}
+    native = {pid for pid, (parent, cmd) in all.items()
+              if cmd.startswith(f"{plugins}/") and "(plugin host)" in all.get(parent, (0, ""))[1]}
     # A program the plugin starts carries the plugin's title for a moment, between fork and exec.
-    return {pid for pid, parent in titled.items() if parent not in titled}
+    return {pid for pid, parent in titled.items() if parent not in titled} | native
 
 
 def others(plugins: Path) -> dict[int, str]:
@@ -158,6 +163,14 @@ async def main() -> None:
     if os.geteuid() == 0:
         for path in (user_home, home, plugins, home / "services"):
             os.chown(path, user.pw_uid, user.pw_gid)
+    cwd = home / "services"
+    if Path(command[0]).name == "drl-core":  # as installed: its own folder and the plugins' files outside ~/homebrew
+        installed = Path(tempfile.mkdtemp(prefix="drl-installed-"))
+        installed.chmod(0o755)
+        cwd = installed / "var"
+        cwd.mkdir()
+        plugins = installed_layout(home, installed / "beside")
+        os.environ["DRL_PLUGINS_PATH"] = str(plugins)
     port = free_port()
     env = dict(os.environ, HOME=pwd.getpwuid(os.getuid()).pw_dir, UNPRIVILEGED_PATH=str(home),
                PRIVILEGED_PATH=str(home), UNPRIVILEGED_USER=user.pw_name, SERVER_PORT=str(port), LOG_LEVEL="INFO")
@@ -167,7 +180,7 @@ async def main() -> None:
         env["CHOWN_PLUGIN_PATH"] = "0"
     log_path = Path(kept_log)
     with open(log_path, "wb") as log:
-        proc = subprocess.Popen(command, env=env, stdout=log, stderr=subprocess.STDOUT, cwd=home / "services",
+        proc = subprocess.Popen(command, env=env, stdout=log, stderr=subprocess.STDOUT, cwd=cwd,
                                 start_new_session=True)
         base = f"http://127.0.0.1:{port}"
         try:
@@ -188,13 +201,14 @@ async def main() -> None:
     for kind in ("settings", "data", "logs"):  # DeckyReloaded removes the empty folders of an uninstalled plugin
         for folder in (p for p in (home / kind).glob("*/") if not p.is_symlink() and not any(p.iterdir())):
             folder.rmdir()
-    result["files"] = tree(home)
+    result["files"] = sorted(tree(home) + ([f"plugins/{p}" for p in tree(plugins)] if (home / "plugins").is_symlink() else []))
     result["home_files"] = [p for p in tree(user_home) if not p.startswith("homebrew")]
     settings = home / "settings" / "loader.json"
     result["loader_settings"] = json.loads(settings.read_text()) if settings.exists() else None
     if result["loader_settings"]:
         result["loader_settings"].pop("drl_plugin_origins", None)  # only DeckyReloaded writes it
-    subs = [(str(home), "$HOMEBREW"), (str(user_home), "$USER_HOME"), (str(port), "<port>")]
+        result["loader_settings"].pop("branch", None)  # the update channel, by the loader's own version
+    subs = [(str(plugins), "$HOMEBREW/plugins"), (str(home), "$HOMEBREW"), (str(user_home), "$USER_HOME"), (str(port), "<port>")]
     Path(out).write_text(json.dumps(normalize(result, subs), sort_keys=True), encoding="utf-8")
 
 

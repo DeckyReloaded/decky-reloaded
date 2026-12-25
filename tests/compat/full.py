@@ -1,12 +1,16 @@
-"""Full compatibility test: real plugins on unmodified Decky Loader and on DeckyReloaded (docs/design/full-compat-test.md).
+"""Full compatibility test: real plugins on the newest stable Decky Loader and on DeckyReloaded
+(docs/design/full-compat-test.md).
 
 Linux only, Python 3.14 with requirements.txt. Every run of a plugin gets its own sandbox: no network, no home folder,
 no other mounts or processes. The plugins are other people's programs, never run them outside it.
 
     python full.py --out <folder> [--zips <folder>] [--part-b] [--jobs 8] [--only NAME]… [--limit N] [--redo]
 
-full-plugins.json pins the plugins: release, address and SHA-256. ZIPs are kept in --zips and downloaded when missing.
-Results are kept per plugin in --out, so an interrupted run continues where it stopped; report.json has the verdicts.
+full-plugins.json pins the plugins: release, address and SHA-256 (made by plugin_list.py). ZIPs are kept in --zips and
+downloaded when missing. Results are kept per plugin in --out, so an interrupted run continues where it stopped; a
+result of other loaders, another test or another ZIP is not used again. report.json has the verdicts. Differences listed
+in known-differences.json do not fail the test, any other one does. A plugin whose ZIP is no longer published is counted
+and left out.
 Run as root (sudo -E) only on a disposable machine: root plugins then really run as root.
 """
 
@@ -14,21 +18,27 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import pwd
 import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-DECKY = "374ac9b"
+sys.path.insert(0, str(REPO / "scripts"))  # not there with python -I
+import decky_release  # noqa: E402
+
 CORE = REPO / "target/x86_64-unknown-linux-musl/release/drl-core"
 TIMEOUT = 300
 LIST = HERE / "full-plugins.json"
+KNOWN = {name: entry["fields"] for entry in json.loads((HERE / "known-differences.json").read_text(encoding="utf-8"))
+         for name in entry["plugins"]}
 # Seconds a plugin gets after each start. A difference counts only when every repeat shows it; the repeats wait longer,
 # because DeckyReloaded starts plugins faster and something a plugin does after 5 s is then seen on one side only.
 SETTLE = (5, 8, 12)
@@ -68,21 +78,25 @@ def sandboxed(stage: Path, out: Path, venv: Path, command: list[str]) -> list[st
 
 def prepare_stage(stage: Path) -> None:
     """The two loaders and the probe; compiled once, because the sandbox sees them read-only."""
-    for name, ref in (("decky", DECKY), ("drl", None)):
-        target = stage / name
-        if ref:
-            target.mkdir()
-            archive = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(REPO), "archive", ref, "backend"],
-                                     check=True, stdout=subprocess.PIPE).stdout
-            subprocess.run(["tar", "-x", "-C", str(target)], input=archive, check=True)
-        else:
-            shutil.copytree(REPO / "backend", target / "backend", ignore=shutil.ignore_patterns("__pycache__", "*.log"))
-        (target / "backend/decky_loader/static").mkdir(exist_ok=True)
+    decky_release.source(stage / "decky")
+    ours = stage / "drl/backend"
+    shutil.copytree(REPO / "backend", ours, ignore=shutil.ignore_patterns("__pycache__", "*.log"))
+    (ours / "decky_loader/static").mkdir(exist_ok=True)
+    (ours / "build.json").write_text(json.dumps({"DECKY_VERSION": decky_release.release()["version"]}))
     shutil.copy(CORE, stage / "drl-core")
     (stage / "drl-core").chmod(0o755)
-    for script in HERE.glob("*.py"):  # the probe imports run.py, which imports most of the others
+    # the probe imports run.py, which imports most of the others
+    for script in (*HERE.glob("*.py"), REPO / "scripts/decky_release.py"):
         shutil.copy(script, stage)
     subprocess.run([sys.executable, "-m", "compileall", "-q", str(stage)], check=True)
+
+
+def loaders_of(stage: Path) -> str:
+    """Changes with the loaders and the test: a result of another state says nothing about these."""
+    digest = hashlib.sha256()
+    for path in sorted(p for p in stage.rglob("*") if p.is_file() and p.suffix != ".pyc"):
+        digest.update(f"{path.relative_to(stage)} {hashlib.sha256(path.read_bytes()).hexdigest()}\n".encode())
+    return digest.hexdigest()
 
 
 def fetch(plugin: dict, zips: Path) -> None:
@@ -158,6 +172,10 @@ def unintended(decky: dict, drl: dict) -> dict:
     plugins = decky.get("disabled", {}).get("plugins")
     if "disabled.plugins" in diff and isinstance(plugins, list) and diff["disabled.plugins"][1] == [{**p, "disabled": True} for p in plugins]:
         del diff["disabled.plugins"]
+    # A backend in Rust is a program of the plugin's main.py on Decky; DeckyReloaded runs it in the place of main.py.
+    for key in ("loaded.programs", "reloaded.programs", "enabled.programs"):
+        if diff.get(key) == [[f"backend-{platform.machine()}"], []]:
+            del diff[key]
     # DeckyReloaded ends the programs a plugin leaves running.
     for key in ("uninstalled.programs", "after_stop"):
         if key in diff and not diff[key][1]:
@@ -181,6 +199,13 @@ def in_every_run(diffs: list[dict]) -> dict:
     return out
 
 
+def unknown(name: str, different: dict) -> list[str]:
+    """The fields of a difference that known-differences.json does not have. A backend that DeckyReloaded alone cannot
+    keep running is never known."""
+    return [field for field, sides in different.items()
+            if field not in KNOWN.get(name, []) or (field.endswith(".backend") and sides[1] == "dead")]
+
+
 def verdict(decky: dict) -> str:
     if "probe_error" in decky:
         return "not testable"
@@ -189,7 +214,7 @@ def verdict(decky: dict) -> str:
     return "broken at source" if decky["loaded"]["backend"] == "dead" or not decky["loaded"]["plugins"] else "works"
 
 
-def test_plugin(plugin: dict, stage: Path, work: Path, folder: Path, zips: Path) -> dict:
+def test_plugin(plugin: dict, stage: Path, work: Path, folder: Path, zips: Path, tested: str) -> dict:
     fetch(plugin, zips)
     folder.mkdir(parents=True, exist_ok=True)
     runs = []
@@ -206,7 +231,7 @@ def test_plugin(plugin: dict, stage: Path, work: Path, folder: Path, zips: Path)
     # Same on both in any run: the plugin itself is not repeatable there. Only what differs every time is ours.
     stable = in_every_run(diffs)
     varies = sorted({k for d in diffs for k in d} - stable.keys())
-    result = {"name": plugin["name"], "version": plugin["version"], "decky": verdict(runs[0]["decky"]),
+    result = {"name": plugin["name"], "version": plugin["version"], "tested": tested, "decky": verdict(runs[0]["decky"]),
               "killed_by_decky": all(r["decky"].get("killed") and not r["drl"].get("killed") for r in runs),
               "after_kill": after_kill, "different": stable, "varies": varies, "runs": runs}
     (folder / "result.json").write_text(json.dumps(result, indent=1, sort_keys=True), encoding="utf-8")
@@ -237,29 +262,48 @@ def main() -> int:
         stage.mkdir()
         work.mkdir()
         prepare_stage(stage)
+        loaders = loaders_of(stage)
         todo = {}
         for p in plugins:
             folder = args.out / hashlib.sha256(p["name"].encode()).hexdigest()[:12]
-            if (folder / "result.json").is_file() and not args.redo:
-                results.append(json.loads((folder / "result.json").read_text(encoding="utf-8")))
+            tested = f"{loaders} {p['sha256']}"
+            kept = json.loads((folder / "result.json").read_text(encoding="utf-8")) if (folder / "result.json").is_file() else {}
+            if kept.get("tested") == tested and not args.redo:
+                results.append(kept)
             else:
-                todo[pool.submit(test_plugin, p, stage, work, folder, args.zips)] = p["name"]
+                todo[pool.submit(test_plugin, p, stage, work, folder, args.zips, tested)] = p["name"]
         for n, future in enumerate(as_completed(todo), 1):
             try:
                 result = future.result()
+            except urllib.error.HTTPError as e:
+                state = "no longer published" if e.code in (404, 410) else "not testable"
+                result = {"name": todo[future], "decky": state, "different": {}, "varies": [], "error": str(e)}
             except Exception as e:  # one unreadable plugin must not end an hour of work
                 result = {"name": todo[future], "decky": "not testable", "different": {"test": str(e)}, "varies": []}
             results.append(result)
-            mark = "DIFFERENT " + ", ".join(result["different"]) if result["different"] else result["decky"]
+            new = unknown(result["name"], result["different"])
+            mark = result["decky"]
+            if result["different"]:
+                mark = "DIFFERENT " + ", ".join(new) if new else "known difference"
             print(f"[{n}/{len(todo)}] {result['name']}: {mark}", flush=True)
     report = sorted(({k: v for k, v in r.items() if k != "runs"} for r in results), key=lambda r: r["name"])
     (args.out / "report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
-    different = [r for r in report if r["different"]]
-    for state in ("works", "needs the network to install", "broken at source", "not testable"):
+    different = [r["name"] for r in report if unknown(r["name"], r["different"])]
+    known = [r["name"] for r in report if r["different"] and r["name"] not in different]
+    for state in ("works", "needs the network to install", "broken at source", "no longer published", "not testable"):
         print(f"{state}: {sum(r['decky'] == state for r in report)}")
     print(f"killed by Decky on stop, not by DeckyReloaded: {sum(r.get('killed_by_decky', False) for r in report)}")
-    print(f"DIFFERENT: {len(different)}" if different else f"IDENTICAL ({len(report)} plugins)")
-    return bool(different) or any(r["decky"] == "not testable" for r in report)
+    print(f"known differences: {len(known)}" + "".join(f", {name}" for name in known))
+    print(decky_release.describe())
+    untested = [r["name"] for r in report if r["decky"] == "not testable"]
+    compared = sum(r["decky"] not in ("not testable", "no longer published") for r in report)
+    if different:
+        print(f"DIFFERENT: {len(different)}: {', '.join(different)}")
+    elif untested or not compared:
+        print(f"NOT TESTED: {len(untested)}: {', '.join(untested)}" if untested else "NOT TESTED: no plugin was compared")
+    else:
+        print(f"IDENTICAL ({compared} plugins)")
+    return bool(different or untested or not compared)
 
 
 if __name__ == "__main__":

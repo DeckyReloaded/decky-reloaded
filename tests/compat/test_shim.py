@@ -8,6 +8,7 @@ import asyncio
 import fcntl
 import importlib.util
 import json
+import multiprocessing
 import os
 import platform
 import shutil
@@ -34,9 +35,10 @@ class Sandbox:
 
 def fake_decky(log: Path, sandbox: Sandbox) -> types.ModuleType:
     decky = types.ModuleType("decky")
-    decky.logger = types.SimpleNamespace(error=lambda *a: None, info=lambda *a: None)
+    decky.errors, decky.events = [], []
+    decky.logger = types.SimpleNamespace(error=decky.errors.append, info=lambda *a: None)
     decky.DECKY_PLUGIN_LOG = str(log)
-    events = []
+    events = decky.events
 
     def make_emit(plugin):
         async def emit(event, *args):
@@ -45,6 +47,27 @@ def fake_decky(log: Path, sandbox: Sandbox) -> types.ModuleType:
 
     decky.emit = make_emit(sandbox)
     return decky
+
+
+def load_shim(folder: Path, log: Path, sandbox: Sandbox):
+    """A fresh shim in a fresh Decky process: its own import of main.py."""
+    sys.modules["decky"] = fake_decky(log, sandbox)
+    spec = importlib.util.spec_from_file_location(f"shim_{time.monotonic_ns()}", folder / "main.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.Plugin()
+
+
+def plugin_process(folder: str, log: str):
+    asyncio.run(load_shim(Path(folder), Path(log), Sandbox())._main())
+
+
+def decky_process(method: str, folder: str, log: str):
+    """Decky, which starts the plugin's process and is then killed."""
+    context = multiprocessing.get_context(method)
+    context.Process(target=plugin_process, args=(folder, log)).start()
+    context.Process(target=time.sleep, args=(60,)).start()  # another plugin: forked, it keeps the first one's sentinel open
+    time.sleep(60)
 
 
 @unittest.skipUnless(sys.platform == "linux", "Linux only")
@@ -77,13 +100,14 @@ class Shim(unittest.TestCase):
         self.lock = Path("/run/drl-plugin/Shim_Test.lock") if os.geteuid() == 0 else self.tmp / "data" / ".drl-backend.lock"
 
     def shim(self):
-        """A fresh shim in a fresh Decky process: its own import of main.py."""
-        sys.modules["decky"] = fake_decky(self.log, self.sandbox)
         self.addCleanup(sys.modules.pop, "decky", None)
-        spec = importlib.util.spec_from_file_location(f"shim_{time.monotonic_ns()}", self.plugin / "main.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module.Plugin()
+        return load_shim(self.plugin, self.log, self.sandbox)
+
+    def program(self, text):
+        """A script in the place of the backend."""
+        path = self.plugin / "bin" / f"backend-{platform.machine()}"
+        path.write_text(text)
+        path.chmod(0o755)
 
     def steps(self):
         path = self.settings / "lifecycle.log"
@@ -147,7 +171,9 @@ class Shim(unittest.TestCase):
             await p.slow_unload(4600)  # longer than the shim waits for it
             self.sandbox.uninstalling = True
             await p._unload()
+            self.assertIn("unload step: TimeoutError", sys.modules["decky"].errors[-1], "a timeout is named in the log")
             await p._uninstall()
+            self.assertEqual(len(sys.modules["decky"].errors), 1, "the late answer did not end the relay")
             self.kill(p, main)
             steps = await self.wait_steps(["main", "unload", "uninstall"])
             self.assertTrue(await self.wait_backends_gone())
@@ -214,6 +240,142 @@ class Shim(unittest.TestCase):
         self.assertEqual(self.steps(), [], "neither ran a step")
         self.assertFalse((self.tmp / "waiting.sock").exists())
 
+    def test_a_shim_gone_before_it_connected_leaves_no_backend(self):
+        program = self.plugin / "bin" / f"backend-{platform.machine()}"
+        program.chmod(0o755)
+        env = {**os.environ, "DRL_PLUGIN_SOCKET": str(self.tmp / "alone.sock")}
+        subprocess.run(["sh", "-c", '"$0" & sleep 0.5', program], env=env, check=True)  # the parent goes
+        self.addCleanup(subprocess.run, ["pkill", "-f", str(program)])
+        self.assertTrue(asyncio.run(self.wait_backends_gone(5)))
+        self.assertEqual(self.steps(), ["main", "unload"], "it ran, then ended as at a stop")
+
+    def test_a_line_over_64_kib_passes(self):
+        async def run():
+            p = self.shim()
+            main = asyncio.create_task(p._main())
+            large = "ż" * 1_000_000
+            self.assertIs(await asyncio.wait_for(p.emit(large), 10), True)
+            self.assertEqual(sys.modules["decky"].events, [(False, "rust_event", (large, "from Rust"))])
+            self.assertEqual(await p.add(2, 3), 5, "and the plugin goes on")
+            self.kill(p, main)
+            self.assertTrue(await self.wait_backends_gone())
+
+        asyncio.run(run())
+
+    def test_calls_are_answered_while_decky_takes_no_more_events(self):
+        async def run():
+            p = self.shim()
+            main = asyncio.create_task(p._main())
+            self.assertEqual(await p.add(1, 1), 2)
+
+            async def closed(*_):
+                raise ConnectionResetError
+
+            sys.modules["decky"].emit = closed  # Decky closed its side: it is stopping the plugin
+            self.assertIs(await asyncio.wait_for(p.emit("x"), 5), True)
+            self.kill(p, main)
+            self.assertTrue(await self.wait_backends_gone())
+
+        asyncio.run(run())
+
+    def test_calls_to_a_backend_that_ended_say_so_at_once(self):
+        self.program("#!/bin/sh\nexit 3\n")
+
+        async def run():
+            p = self.shim()
+            await asyncio.wait_for(p._main(), 5)
+            with self.assertRaisesRegex(RuntimeError, "backend stopped. Restart Decky"):
+                await asyncio.wait_for(p.add(1, 1), 2)
+
+        asyncio.run(run())
+
+    def test_a_backend_that_cannot_start_says_why(self):
+        manifest = self.plugin / "plugin.json"
+        manifest.write_text(json.dumps({"name": "Shim Test", "decky_reloaded": {"backend": {"other": "bin/x"}}}))
+
+        async def run():
+            p = self.shim()
+            with self.assertRaises(RuntimeError):
+                await p._main()
+            with self.assertRaisesRegex(RuntimeError, "no backend for this processor"):
+                await asyncio.wait_for(p.add(1, 1), 2)
+
+        asyncio.run(run())
+
+    def test_a_backend_that_does_not_serve_in_time_is_not_ready(self):
+        self.program("#!/bin/sh\nexec sleep 11\n")
+
+        async def run():
+            p = self.shim()
+            main = asyncio.create_task(p._main())
+            with self.assertRaisesRegex(RuntimeError, "not ready yet"):
+                await p.add(1, 1)
+            await main
+
+        asyncio.run(run())
+
+    def test_a_backend_killed_with_a_call_unread_answers_it(self):
+        self.program(f"#!{sys.executable}\n" + """import os, socket
+server = socket.socket(socket.AF_UNIX)
+server.bind(os.environ["DRL_PLUGIN_SOCKET"])
+server.listen()
+connection, _ = server.accept()
+connection.recv(1, socket.MSG_PEEK)  # the call is here and stays unread
+os._exit(1)
+""")
+
+        async def run():
+            p = self.shim()
+            main = asyncio.create_task(p._main())
+            for _ in range(2):  # the call the program never read, and the next one
+                with self.assertRaisesRegex(RuntimeError, "backend stopped"):
+                    await asyncio.wait_for(p.add(1, 1), 5)
+            await main
+
+        asyncio.run(run())
+
+    def test_a_backend_killed_in_the_middle_of_an_answer_answers_it(self):
+        self.program(f"#!{sys.executable}\n" + """import os, socket
+server = socket.socket(socket.AF_UNIX)
+server.bind(os.environ["DRL_PLUGIN_SOCKET"])
+server.listen()
+connection, _ = server.accept()
+connection.recv(1 << 16)
+connection.sendall(b'{"type": 1, "id": "0", "su')
+os._exit(1)
+""")
+
+        async def run():
+            p = self.shim()
+            main = asyncio.create_task(p._main())
+            with self.assertRaisesRegex(RuntimeError, "backend stopped"):
+                await asyncio.wait_for(p.add(1, 1), 5)
+            await main
+
+        asyncio.run(run())
+
+    def test_a_killed_decky_takes_the_plugin_with_it(self):
+        for method in ("fork", "forkserver"):  # the plugin's parent is Decky, or a fork server that outlives it
+            with self.subTest(method=method):
+                shutil.rmtree(self.settings, True)
+                decky = subprocess.Popen([sys.executable, __file__, "--decky", method, self.plugin, self.log],
+                                         start_new_session=True)
+                try:
+                    self.assertEqual(asyncio.run(self.wait_steps(["main"])), ["main"])
+                    decky.kill()
+                    decky.wait()
+                    self.assertTrue(asyncio.run(self.wait_backends_gone(8)))
+                    self.assertEqual(self.steps(), ["main", "unload"], "its backend ended as at a stop")
+                finally:
+                    try:
+                        os.killpg(decky.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    decky.wait()
+
 
 if __name__ == "__main__":
-    unittest.main()
+    if sys.argv[1:2] == ["--decky"]:
+        decky_process(*sys.argv[2:])
+    else:
+        unittest.main()

@@ -3,16 +3,20 @@
 Linux only. The same run against unmodified Decky Loader gives the baseline; any other loader must
 produce an identical normalized result.
 
-    python run.py [--out result.json] [--compare baseline/<file>.json] --core <drl-core>
+    python run.py [--out result.json] [--compare] --core <drl-core>
+    python run.py […] --released
     python run.py […] -- <command of another loader…>
 
 With --core it is DeckyReloaded: the core with the Python host of this repository, which runs in this Python (needs
-the packages in requirements.txt). Run as root (sudo -E) to cover the root/non-root split; as a normal user
-both run as that user, which is recorded in the result's `mode`.
+the packages in requirements.txt), in the folders the installer makes. --compare runs the newest stable Decky Loader
+(scripts/decky_release.py) the same way first and compares; its result is kept until Decky or this test changes.
+--released runs that Decky as released and compares the plugin in Rust (released_decky.py). Run as root (sudo -E) to
+cover the root/non-root split; as a normal user both run as that user, which is recorded in the result's `mode`.
 """
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import platform
@@ -30,19 +34,22 @@ from pathlib import Path
 import aiohttp
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))  # not there with python -I
+REPO = HERE.parents[1]
+sys.path[:0] = [str(HERE), str(REPO / "scripts")]  # not there with python -I
+import decky_release  # noqa: E402
 import files  # noqa: E402
 import install  # noqa: E402
 import legacy  # noqa: E402
 import network  # noqa: E402
 import steam  # noqa: E402
+from released_decky import extra_starts, rust_part  # noqa: E402
 
-REPO = HERE.parents[1]
 V1, V0, ROOT, IIFE, PASSIVE, NOVER, NATIVE, RUST = (
     "DRL Compat V1", "DRL Compat V0", "DRL Compat Root", "DRL Compat IIFE", "DRL Compat Passive",
     "DRL Compat NoVersion", "DRL Compat Native", "DRL Compat Rust",
 )
 EXPECTED = [V1, V0, ROOT, IIFE, PASSIVE, NATIVE, RUST]
+RUST_SHIM = REPO / "crates" / "drl-plugin" / "shim" / "main.py"
 # built before the test: cargo build --release -p compat-rust-backend --target <cpu>-unknown-linux-musl
 RUST_BACKEND = REPO / "target" / f"{platform.machine()}-unknown-linux-musl" / "release" / "compat-rust-backend"
 
@@ -102,7 +109,7 @@ def prepare(home: Path, user: pwd.struct_passwd) -> None:
     rust = plugins / "compat-rust"
     (rust / "bin").mkdir()
     shutil.copy(RUST_BACKEND, rust / "bin" / f"backend-{platform.machine()}")
-    shutil.copy(REPO / "crates" / "drl-plugin" / "shim" / "main.py", rust)
+    shutil.copy(RUST_SHIM, rust)
     (home / "services").mkdir()  # an installed Decky Loader has it: its program lives there, and its service runs there
     for main in plugins.glob("*/main.py"):
         (main.parent / "py_modules").mkdir()
@@ -110,6 +117,18 @@ def prepare(home: Path, user: pwd.struct_passwd) -> None:
     if os.geteuid() == 0:
         for path in [home.parent, home, *home.rglob("*")]:
             os.chown(path, user.pw_uid, user.pw_gid)
+
+
+def installed_layout(home: Path, beside: Path) -> Path:
+    """Moves the plugins where dist/decky-reloaded.sh (own_plugins) has them, `beside` ~/homebrew, with its links both
+    ways. Returns their real folder, the core's DRL_PLUGINS_PATH."""
+    beside.mkdir()
+    plugins = beside / "plugins"
+    shutil.move(home / "plugins", plugins)
+    (home / "plugins").symlink_to(plugins)
+    for name in ("settings", "data", "logs", "services"):
+        (beside / name).symlink_to(home / name)
+    return plugins
 
 
 async def wait_http(base: str, proc: subprocess.Popen, seconds: float = 60) -> str:
@@ -261,7 +280,6 @@ def leftovers(home: Path, seconds: float = 5) -> list[str]:
 def collect_files(home: Path) -> dict:
     tree = sorted(str(p.relative_to(home)) for p in home.rglob("*")
                   if "__pycache__" not in p.parts and p.parts[len(home.parts)] != "plugins"
-                  and p.parts[len(home.parts)] != ".drl-previous"  # only DeckyReloaded keeps old versions
                   and p.suffix != ".log")
     plugins = sorted(p.name for p in (home / "plugins").iterdir())
     # DeckyReloaded removes the empty folders of an uninstalled plugin
@@ -295,6 +313,7 @@ def loader_log_summary(log: str) -> dict:
         "failed_to_start": sorted(set(re.findall(r"Failed to start (.+?)!", log))),
         "killed_after_5s": len(re.findall(r"still alive 5 seconds", log)),
         "could_not_load": len(re.findall(r"Could not load", log)),
+        "extra_starts": extra_starts(log),
     }
 
 
@@ -312,11 +331,15 @@ async def main_async(args) -> dict:
         # watcher takes that for a change and loads the plugin again, without end.
         env["LIVE_RELOAD"] = "0"
     cmd = args.command
+    plugins = home / "plugins"
     if args.core:
+        plugins = installed_layout(home, tmp / "beside")
+        env["DRL_PLUGINS_PATH"] = str(plugins)
         # Private copy of the host; `static/` (the built frontend) is not needed here.
         backend = shutil.copytree(REPO / "backend", tmp / "backend",
                                   ignore=shutil.ignore_patterns("__pycache__"))
         (backend / "decky_loader" / "static").mkdir(exist_ok=True)
+        (backend / "build.json").write_text(json.dumps({"DECKY_VERSION": decky_release.release()["version"]}))
         cmd = [str(args.core.resolve()), "--", sys.executable, str(backend / "drl_host.py")]  # it runs with cwd=tmp
     window = steam.FakeSteam()
     await window.start()
@@ -345,7 +368,7 @@ async def main_async(args) -> dict:
     result["log"] = loader_log_summary(log_path.read_text(errors="replace"))
     result["mode"] = "root" if os.geteuid() == 0 else "user"
     root_home = pwd.getpwuid(0).pw_dir
-    subs = [(str(home), "$HOMEBREW"), (user.pw_dir, "$USER_HOME"), (root_home + "/", "$ROOT_HOME/"),
+    subs = [(str(plugins), "$HOMEBREW/plugins"), (str(home), "$HOMEBREW"), (user.pw_dir, "$USER_HOME"), (root_home + "/", "$ROOT_HOME/"),
             (f"/tmp/plugin_socket_", "<socket>")]
     result = normalize(result, subs)
     for key in ("v1_probe", "v0_probe", "root_probe"):
@@ -353,8 +376,6 @@ async def main_async(args) -> dict:
         if isinstance(probe, dict):
             probe = probe.get("result", probe)  # legacy calls wrap the value
             for part in ("env", "decky"):
-                for k in ("DECKY_VERSION",):
-                    probe[part][k] = "<loader version>" if probe[part].get(k) else probe[part].get(k)
                 for k in ("USER", "DECKY_USER"):
                     if probe[part].get(k) == user.pw_name:
                         probe[part][k] = "$USER"
@@ -362,6 +383,33 @@ async def main_async(args) -> dict:
         print(f"kept {tmp}", file=sys.stderr)
     else:
         shutil.rmtree(tmp, ignore_errors=True)
+    return result
+
+
+def decky_result() -> dict:
+    """What unchanged Decky Loader does in the same run, from the last time when neither it nor this test changed."""
+    state = hashlib.sha256()
+    for path in sorted([*HERE.glob("*.py"), *HERE.glob("common/*.py"), *HERE.glob("plugins/**/*"), RUST_SHIM, RUST_BACKEND]):
+        if path.is_file():
+            state.update(path.read_bytes())
+    mode = "root" if os.geteuid() == 0 else "user"
+    kept = decky_release.CACHE / f"baseline-{decky_release.release()['commit'][:12]}-{mode}-{state.hexdigest()[:12]}.json"
+    if not kept.exists():
+        with tempfile.TemporaryDirectory(prefix="drl-decky-") as tmp:
+            decky_release.source(Path(tmp))
+            Path(tmp).chmod(0o755)  # as root: plugins without root import from it
+            out = Path(tmp, "result.json")
+            for _ in range(3):
+                subprocess.run([sys.executable, "-I", __file__, "--out", str(out), "--", sys.executable,
+                                str(Path(tmp, "backend/main.py"))], check=True)
+                if not json.loads(out.read_text(encoding="utf-8"))["log"]["killed_after_5s"]:
+                    break  # a run in which Decky killed plugins (without_decky_faults) compares less
+            decky_release.keep(kept, out.read_bytes())
+    print(f"Decky's result: {kept}", file=sys.stderr)
+    result = json.loads(kept.read_text(encoding="utf-8"))
+    if result["log"]["killed_after_5s"]:
+        print("NOTE: Decky killed plugins in that run, so what they do at their end is not compared; delete the file to "
+              "record it again", file=sys.stderr)
     return result
 
 
@@ -386,23 +434,32 @@ def without_decky_faults(expected: dict, result: dict) -> tuple[dict, dict]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path)
-    ap.add_argument("--compare", type=Path)
+    ap.add_argument("--compare", action="store_true", help="with the newest stable Decky Loader")
     ap.add_argument("--keep", action="store_true", help="keep the temporary homebrew and loader log")
     ap.add_argument("--core", type=Path, help="DeckyReloaded, with this drl-core binary")
+    ap.add_argument("--released", action="store_true", help="the newest stable Decky Loader's own program")
     ap.add_argument("command", nargs="*")
     args = ap.parse_args()
-    if bool(args.core) == bool(args.command):
-        ap.error("give either --core or the command of a loader")
+    if bool(args.core) + bool(args.command) + args.released != 1:
+        ap.error("give one of --core, --released and the command of a loader")
+    if args.released:
+        args.command = [str(decky_release.loader())]
+    decky = decky_result() if args.compare or args.released else None
     result = asyncio.run(main_async(args))
     text = json.dumps(result, indent=2, sort_keys=True) + "\n"
     if args.out:
         args.out.write_text(text, encoding="utf-8", newline="\n")
     else:
         sys.stdout.write(text)
-    if args.compare:
-        expected, compared = without_decky_faults(json.loads(args.compare.read_text(encoding="utf-8")), result)
+    if decky:
+        expected, compared = ((rust_part(decky), rust_part(result)) if args.released
+                              else without_decky_faults(decky, result))
         diff = [k for k in sorted(set(expected) | set(compared)) if expected.get(k) != compared.get(k)]
+        print(decky_release.describe(), file=sys.stderr)
         if diff:
+            for k in diff:
+                print(f"{k}: expected {json.dumps(expected.get(k))[:300]}\n   got {json.dumps(compared.get(k))[:300]}",
+                      file=sys.stderr)
             print("DIFFERENT: " + ", ".join(diff), file=sys.stderr)
             return 1
         print("IDENTICAL", file=sys.stderr)

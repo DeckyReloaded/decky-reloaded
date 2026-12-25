@@ -34,6 +34,9 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "scripts"))  # not there with python -I
+import decky_release  # noqa: E402
+
 SIDE = HERE / "diff_side.py"
 SANDBOX = Path(tempfile.gettempdir()) / f"drl-diff-{os.getuid()}"
 
@@ -70,7 +73,7 @@ def prepare(case: dict, base: Path) -> dict:
            "DECKY_PLUGIN_NAME": name, "DECKY_HOME": str(brew), "DECKY_USER_HOME": str(home),
            "DECKY_PLUGIN_SETTINGS_DIR": str(brew / "settings" / name), "DECKY_PLUGIN_RUNTIME_DIR": str(brew / "data" / name),
            "DECKY_PLUGIN_LOG_DIR": str(brew / "logs" / name), "DECKY_PLUGIN_DIR": str(SANDBOX / "plugin"),
-           "DECKY_USER": os.environ.get("USER", ""), "DECKY_VERSION": "v3.3.1",
+           "DECKY_USER": os.environ.get("USER", ""), "DECKY_VERSION": decky_release.release()["version"],
            "DRL_DIFF_PROGRAMS": str(SANDBOX / "programs.log")}
     for d in ("DECKY_PLUGIN_SETTINGS_DIR", "DECKY_PLUGIN_RUNTIME_DIR", "DECKY_PLUGIN_LOG_DIR"):
         Path(env[d]).mkdir(parents=True, exist_ok=True)

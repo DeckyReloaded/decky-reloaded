@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared by the WSL scripts: the repository root and a Python 3.14 venv with the backend's dependencies and pyright.
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 VENV="${DRL_DEV_VENV:-$HOME/.cache/drl-dev-venv}"
@@ -17,7 +18,7 @@ fresh_core() {
         local sources="${built#*:}" built="${built%%:*}"
         [ -f "$built" ] || { echo "build $built first: cargo build --release -p drl-core -p compat-rust-backend --target x86_64-unknown-linux-musl"; exit 1; }
         # shellcheck disable=SC2086 # two folders
-        newer=$(find $sources Cargo.toml Cargo.lock -newer "$built" -type f | head -1)
+        newer=$(find $sources Cargo.toml Cargo.lock -newer "$built" -type f -not -path 'crates/*/tests/*' | head -1)
         [ -z "$newer" ] || { echo "$built is older than $newer: build it again (cargo build --release ...)"; exit 1; }
     done
 }

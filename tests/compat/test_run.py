@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from run import leftovers, without_decky_faults  # noqa: E402
+from run import installed_layout, leftovers, without_decky_faults  # noqa: E402
 
 LOAD = {"args": ["Zip", "1.1.0"], "event": "loader/import_plugin"}
 DONE = {"args": ["Zip"], "event": "loader/plugin_download_finish"}
@@ -34,6 +34,19 @@ class DeckyFaults(unittest.TestCase):
         self.assertNotEqual(*without_decky_faults(decky, result([LOAD], {"a": ["main"]}, 2)))
         # Decky killed a plugin, but DeckyReloaded started another one twice
         self.assertNotEqual(*without_decky_faults(decky, result([LOAD], {"a": ["main", "main", "unload"]}, 0)))
+
+
+@unittest.skipUnless(sys.platform == "linux", "Linux only")
+class InstalledLayout(unittest.TestCase):
+    def test_a_plugin_is_found_both_ways_and_finds_its_settings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, beside = Path(tmp, "homebrew"), Path(tmp, "beside")
+            for folder in ("plugins/x", "settings/x"):
+                (home / folder).mkdir(parents=True)
+            plugins = installed_layout(home, beside)
+            self.assertFalse(plugins.is_relative_to(home))
+            self.assertTrue((plugins / "x").samefile(home / "plugins/x"))
+            self.assertTrue(Path(f"{plugins}/x/../../settings/x").samefile(home / "settings/x"))
 
 
 @unittest.skipUnless(sys.platform == "linux", "Linux only")

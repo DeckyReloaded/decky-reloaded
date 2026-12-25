@@ -1,15 +1,28 @@
-"""The verdict logic of the full compatibility test (full.py); no plugin is run here."""
+"""The full compatibility test (full.py): its verdicts, and a whole run of two of the contract test's plugins.
 
+The run needs the core and the contract test's Rust backend (scripts/dev/README.md) and user namespaces; without them it
+is skipped, unless DRL_REQUIRE_RUST_BACKEND is set (CI and compat.sh).
+"""
+
+import contextlib
 import hashlib
+import io
+import json
+import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.error
+import zipfile
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import full  # noqa: E402
 from full_probe import exceptions  # noqa: E402
+from run import RUST_BACKEND, host_user, prepare  # noqa: E402
 
 ALIVE = {"loaded": {"backend": "alive", "plugins": [{"name": "X"}]}, "files": ["a", "b"]}
 
@@ -48,6 +61,95 @@ class Intended(unittest.TestCase):
         self.assertTrue(full.unintended({**decky, "loaded": {"plugins": [{"name": "X"}]}}, drl))
 
 
+    def test_a_backend_in_rust_is_no_program_of_its_plugin(self):
+        name = f"backend-{full.platform.machine()}"
+        decky, drl = {"loaded": {"programs": [name]}}, {"loaded": {"programs": []}}
+        self.assertEqual(full.unintended(decky, drl), {})
+        self.assertIn("loaded.programs", full.unintended({"loaded": {"programs": ["mpv"]}}, drl))
+        self.assertIn("loaded.programs", full.unintended(drl, decky))
+
+
+class Known(unittest.TestCase):
+    def run_all(self, **results):
+        """main() with stored results: each plugin's `different`, or an error of its test."""
+        def test_plugin(plugin, *_):
+            result = results[plugin["name"]]
+            if isinstance(result, Exception):
+                raise result
+            return {"name": plugin["name"], "decky": "works", "different": result, "varies": []}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "list.json").write_text(json.dumps([{"name": name, "root": False, "source": "x", "sha256": "0"} for name in results]))
+            said = io.StringIO()
+            with mock.patch.multiple(full, LIST=Path(tmp, "list.json"), CORE=Path(__file__), KNOWN={"Old": ["files", "loaded.backend"]},
+                                     test_plugin=test_plugin, prepare_stage=lambda _: None), \
+                    mock.patch.object(full.decky_release, "describe", lambda: ""), \
+                    mock.patch.object(sys, "argv", ["full.py", "--out", tmp + "/out", "--zips", tmp]), contextlib.redirect_stdout(said):
+                return full.main(), said.getvalue()
+
+    def test_a_known_difference_does_not_fail(self):
+        failed, said = self.run_all(Old={"files": [["a"], []]}, Same={})
+        self.assertFalse(failed, said)
+        self.assertIn("known differences: 1, Old", said)
+        self.assertIn("IDENTICAL (2 plugins)", said)
+
+    def test_a_known_plugin_may_be_the_same(self):
+        self.assertFalse(self.run_all(Old={})[0])
+
+    def test_another_field_or_plugin_fails(self):
+        for results in ({"Old": {"files": [["a"], []], "events": [["x"], []]}}, {"New": {"files": [["a"], []]}},
+                        {"Old": {"loaded.backend": ["alive", "dead"]}}):
+            with self.subTest(results):
+                failed, said = self.run_all(**results)
+                self.assertTrue(failed)
+                self.assertIn(f"DIFFERENT: 1: {next(iter(results))}", said)
+
+    def test_a_release_taken_down_is_counted_and_a_changed_one_fails(self):
+        gone = urllib.error.HTTPError("https://x", 404, "Not Found", None, None)  # pyright: ignore[reportArgumentType]
+        self.addCleanup(gone.close)
+        failed, said = self.run_all(Gone=gone, Same={})
+        self.assertFalse(failed, said)
+        self.assertIn("no longer published: 1", said)
+        self.assertIn("IDENTICAL (1 plugins)", said)
+        for nothing in ({"Gone": gone}, {}):
+            failed, said = self.run_all(**nothing)
+            self.assertTrue(failed, said)
+            self.assertNotIn("IDENTICAL", said)
+        self.assertTrue(self.run_all(Changed=ValueError("SHA-256 differs"))[0])
+
+    def test_plugins_that_could_not_be_tested_are_never_identical(self):
+        refused = urllib.error.HTTPError("https://x", 500, "error", None, None)  # pyright: ignore[reportArgumentType]
+        self.addCleanup(refused.close)
+        failed, said = self.run_all(X=refused)
+        self.assertTrue(failed)
+        self.assertNotIn("IDENTICAL", said)
+
+
+class Kept(unittest.TestCase):
+    def test_a_result_is_used_again_only_for_the_same_loaders(self):
+        runs = []
+        core = [b"one"]
+
+        def test_plugin(plugin, stage, work, folder, zips, tested):
+            runs.append(plugin["name"])
+            folder.mkdir(exist_ok=True)
+            result = {"name": plugin["name"], "tested": tested, "decky": "works", "different": {}, "varies": []}
+            (folder / "result.json").write_text(json.dumps(result))
+            return result
+
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), \
+                mock.patch.multiple(full, LIST=Path(tmp, "list.json"), CORE=Path(__file__), test_plugin=test_plugin,
+                                    prepare_stage=lambda stage: (stage / "drl-core").write_bytes(core[0])), \
+                mock.patch.object(full.decky_release, "describe", lambda: ""), \
+                mock.patch.object(sys, "argv", ["full.py", "--out", tmp + "/out", "--zips", tmp]):
+            full.LIST.write_text(json.dumps([{"name": "A", "root": False, "source": "x", "sha256": "0"}]))
+            self.assertFalse(full.main() or full.main())
+            self.assertEqual(runs, ["A"], "an interrupted run goes on")
+            core[0] = b"two"
+            self.assertFalse(full.main())
+            self.assertEqual(runs, ["A", "A"])
+
+
 class Repeats(unittest.TestCase):
     def run_with(self, *drl_runs):
         """Decky always answers ALIVE, DeckyReloaded the given results in turn."""
@@ -56,7 +158,7 @@ class Repeats(unittest.TestCase):
             plugin = {"name": "X", "version": "1", "sha256": "0"}
             Path(tmp, "0.zip").write_bytes(b"zip")
             with mock.patch.object(full, "run_once", lambda p, loader, *_: ALIVE if loader == "decky" else next(answers)):
-                return full.test_plugin(plugin, Path(tmp), Path(tmp), Path(tmp, "out"), Path(tmp))
+                return full.test_plugin(plugin, Path(tmp), Path(tmp), Path(tmp, "out"), Path(tmp), "")
 
     def test_same_result_needs_one_run(self):
         result = self.run_with(ALIVE)
@@ -118,6 +220,34 @@ class Exceptions(unittest.TestCase):
 
     def test_only_the_plugins(self):
         self.assertEqual(exceptions(self.LOG, "/p/"), ["json.JSONDecodeError"])
+
+
+@unittest.skipUnless(sys.platform == "linux", "Linux only")
+class Run(unittest.TestCase):
+    def test_plugins_in_python_and_in_rust_are_the_same_on_both(self):
+        missing = [str(p) for p in (full.CORE, RUST_BACKEND) if not p.is_file()]
+        if not missing and subprocess.run(["unshare", "--user", "--map-root-user", "--mount", "true"], capture_output=True).returncode:
+            missing = ["user namespaces"]
+        if missing:
+            (self.fail if os.environ.get("DRL_REQUIRE_RUST_BACKEND") else self.skipTest)(f"missing: {', '.join(missing)}")
+        with tempfile.TemporaryDirectory(prefix="drl-full-") as tmp:
+            stage, work, home = (Path(tmp, name) for name in ("stage", "work", "home"))
+            for folder in (stage, work, home):
+                folder.mkdir()
+            full.prepare_stage(stage)
+            prepare(home, host_user())
+            for folder, name in (("compat-v1", "DRL Compat V1"), ("compat-rust", "DRL Compat Rust")):
+                with self.subTest(name):
+                    archive = Path(tmp, folder + ".zip")
+                    with zipfile.ZipFile(archive, "w") as z:
+                        for path in (home / "plugins" / folder).rglob("*"):
+                            if path.is_file():
+                                z.write(path, path.relative_to(home / "plugins"))
+                    plugin = {"name": name, "version": "1.0.0", "zip": str(archive)}
+                    decky, drl = (full.run_once(plugin, loader, stage, work, Path(tmp), 3) for loader in ("decky", "drl"))
+                    self.assertEqual(full.verdict(decky), "works", decky)
+                    self.assertEqual(full.unintended(decky, drl), {})
+            shutil.rmtree(stage)
 
 
 if __name__ == "__main__":

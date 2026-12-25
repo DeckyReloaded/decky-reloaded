@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Backend and installer unit tests (like CI), then the pyright error count of the working tree against HEAD.
-# Fails when a test fails or the count grew.
+# Fails when a test fails or the count grew. The tests of tests/compat need the core: compat.sh.
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 dev_venv
 cd "$REPO"
 failed=()
-for dir in tests/backend tests/installer tests/compat; do
+for dir in tests/backend tests/installer; do
     out=$("$VENV/bin/python" -W error -m unittest discover -s "$dir" 2>&1) || failed+=("$dir")
     echo "$dir: $(echo "$out" | tail -3 | tr '\n' ' ')"
 done

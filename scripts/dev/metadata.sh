@@ -16,7 +16,7 @@ done
 [ -n "$test_binary" ] || { echo "FAIL: no fresh test binary, see the top of this script"; exit 1; }
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-git archive 374ac9b backend | tar -x -C "$dir"
+python3.14 scripts/decky_release.py source "$dir"
 CHOWN_PLUGIN_PATH=0 UNPRIVILEGED_PATH="$dir/home" "$VENV/bin/python" -I tests/compat/metadata.py "$dir/plugins" "$dir/backend"
 DRL_METADATA_DIR="$dir/plugins" "$test_binary" --ignored --nocapture same_as_decky | grep -E "Decky|compared|result" \
     || { echo "FAIL: see above"; exit 1; }

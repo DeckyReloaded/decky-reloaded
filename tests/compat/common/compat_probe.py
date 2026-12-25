@@ -42,7 +42,10 @@ def probe(module_name: str) -> dict:
         "decky_plugin_alias": sys.modules.get("decky_plugin") is sys.modules.get("decky"),
         "module_name": module_name,
         "is_root": os.geteuid() == 0,
-        "py_modules_on_path": os.path.join(plugin_dir, "py_modules") in sys.path,
+        "py_modules_on_path": os.path.realpath(os.path.join(plugin_dir, "py_modules")) in map(os.path.realpath, sys.path),
+        # plugins look for ~/homebrew/settings from their own file, and that is not always below ~/homebrew
+        "settings_from_own_file": os.path.realpath(os.path.join(os.path.dirname(__file__), "../../../settings"))
+        == os.path.realpath(os.path.join(os.environ.get("DECKY_HOME", ""), "settings")),
         "plugin_dir_on_path": plugin_dir in sys.path,
         "legacy_imports": {n: _importable(n) for n in ("helpers", "settings", "localplatform")},
         "start_method": multiprocessing.get_start_method(allow_none=True),

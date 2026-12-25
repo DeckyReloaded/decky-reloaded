@@ -1,7 +1,8 @@
 """Translations of the panel: what each language still needs, and putting translations back.
 
   python scripts/dev/i18n.py todo OUT_DIR [BASE_REF]   one <lang>.todo.json per language: keys missing there or whose
-                                                     English changed since BASE_REF (default 374ac9b, Decky's main)
+                                                     English changed since the git ref BASE_REF (default: the
+                                                     newest stable Decky Loader's texts)
   python scripts/dev/i18n.py merge IN_DIR             reads <lang>.json (flat {"a.b.c": text}) and writes it into the
                                                      locale; a plural key replaces ALL forms of its group, so give
                                                      every form the language uses
@@ -15,7 +16,11 @@ Plural keys follow i18next: `name_one`, `name_other`, plus `_zero`/`_two`/`_few`
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import decky_release  # noqa: E402
 
 LOCALES = Path(__file__).resolve().parents[2] / "backend/decky_loader/locales"
 PLURAL = ("_zero", "_one", "_two", "_few", "_many", "_other")
@@ -48,11 +53,15 @@ def todo(out_dir, base_ref):
     out_dir.mkdir(parents=True, exist_ok=True)
     en = flat(load(LOCALES / "en-US.json"))
     pl = flat(load(LOCALES / "pl-PL.json"))
-    old_raw = subprocess.run(
-        ["git", "show", f"{base_ref}:backend/decky_loader/locales/en-US.json"],
-        cwd=LOCALES, capture_output=True, text=True, encoding="utf-8", check=True,
-    ).stdout
-    old = flat(json.loads(old_raw))
+    if base_ref:
+        old = flat(json.loads(subprocess.run(
+            ["git", "show", f"{base_ref}:backend/decky_loader/locales/en-US.json"],
+            cwd=LOCALES, capture_output=True, text=True, encoding="utf-8", check=True,
+        ).stdout))
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            decky_release.source(Path(tmp))
+            old = flat(load(Path(tmp, "backend/decky_loader/locales/en-US.json")))
     for path in sorted(LOCALES.glob("*.json")):
         lang = path.stem
         if lang in ("en-US", "pl-PL"):
@@ -110,7 +119,7 @@ def merge(in_dir):
 
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "todo":
-        todo(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "374ac9b")
+        todo(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
     elif len(sys.argv) == 3 and sys.argv[1] == "merge":
         merge(sys.argv[2])
     else:

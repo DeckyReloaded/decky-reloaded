@@ -149,9 +149,7 @@
             "off": "Poista kaikki käytöstä",
             "on": "Ota kaikki käyttöön",
             "off_title": "Poistetaanko kaikki laajennukset käytöstä ({{count}})?",
-            "off_desc": "Ne pysyvät asennettuina asetuksineen. Ota ne takaisin käyttöön täällä, kaikki kerralla tai yksi kerrallaan.",
-            "blocked": "Yhä pois käytöstä: {{names}}",
-            "blocked_desc": "Estolistalla. Ota ne käyttöön yksi kerrallaan, jos haluat."
+            "off_desc": "Ne pysyvät asennettuina asetuksineen. Ota ne takaisin käyttöön täällä, kaikki kerralla tai yksi kerrallaan."
         },
         "disable": "Poista käytöstä",
         "enable": "Ota käyttöön",
@@ -194,10 +192,6 @@
             "desc": "Se kaatoi Steamin käyttöliittymän kaksi kertaa peräkkäin. Voit ottaa sen takaisin käyttöön DeckyReloadedin asetuksissa.",
             "title": "{{name}} poistettiin käytöstä"
         },
-        "plugin_blocked": {
-            "desc": "Se on haitallisten laajennusten listalla.",
-            "title": "Poistettu käytöstä: {{name}}"
-        },
         "plugin_disable": {
             "button": "Poista käytöstä",
             "desc": "Haluatko varmasti poistaa laajennuksen {{name}} käytöstä?",
@@ -213,7 +207,6 @@
             "download": "{{name}}: lataus epäonnistui. Tarkista yhteys ja yritä uudelleen.",
             "checksum": "{{name}}: ladattu tiedosto ei ole se, joka julkaistiin.",
             "unpack": "{{name}}: laajennuksen tiedostot ovat rikki.",
-            "blocked": "{{name}} on haitallisten laajennusten listalla: {{detail}}",
             "remote_binary": "{{name}}: laajennuksen tarvitsemaa tiedostoa ei voitu ladata.",
             "other": "{{name}}: {{detail}}"
         },
@@ -491,7 +484,6 @@
     },
     "PluginFacts": {
         "arch": "Tehty alustalle {{arch}}, tämä laite on {{device}}. Se ei todennäköisesti toimi.",
-        "blocked": "Tämä laajennus on estetty, koska se on haitallinen.",
         "cancel": "Peruuta",
         "checking": "Tarkistetaan tiedostoa…",
         "close": "Sulje",

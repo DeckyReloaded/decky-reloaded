@@ -84,8 +84,6 @@ attach it to an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues).
   another address for updates. In "Update all" those plugins can be skipped, the others are updated.
 - An update from another author than the installed plugin, or over one installed from a ZIP file, is shown separately and left
   out of "Update all"; the install window says who wrote the installed and the new version.
-- A public list of harmful plugins: one that is on it cannot be installed, and an installed one is turned off once, with a
-  notification that says why. The loader only reads the list and sends nothing.
 - The plugin list says where each plugin comes from: its source, a ZIP file or its GitHub repository.
 - A GitHub repository can be added as a source of its own: one plugin, from its releases.
 - An optional connection to GitHub, in the settings under "Sources" and in the store: 5000 questions about plugins in an hour
@@ -149,7 +147,7 @@ attach it to an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues).
 - A plugin is updated from the source that has its newest version, and from the one it was installed from when several have it.
   Only files of the same author count. When a release has no file, the next source with the same plugin is used.
 - Default plugin sources are DeckyHub and Decky Extended; Decky Loader's store is on the list, turned off. DeckyReloaded keeps
-  no plugin list of its own any more, and drops it from the sources of those who had it.
+  no plugin list of its own.
 - When a plugin cannot be installed, a notification says why. Before, the window just closed.
 - Large plugins install on slow connections too: a download fails only after a minute without any data. A plugin's ZIP is no
   longer held in memory.

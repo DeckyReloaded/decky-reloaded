@@ -56,21 +56,13 @@ impl Core {
     }
 
     async fn start_in(test: &str, names: &[&str]) -> Self {
-        Self::start_with(test, names, |routes, _| routes).await
-    }
-
-    async fn start_with(
-        test: &str,
-        names: &[&str],
-        set_up: impl FnOnce(Routes, &std::path::Path) -> Routes,
-    ) -> Self {
         let dir = std::env::temp_dir().join(format!("drl-plugins-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         for name in names {
             install(&dir, name, "[]");
         }
-        let routes = set_up(Routes::new(dir.clone()), &dir);
+        let routes = Routes::new(dir.clone());
         let manager = routes.manager();
         let (listener, path) = drl_core::host::bind(&dir).unwrap();
         tokio::spawn(drl_core::host::serve(listener, manager.clone()));
@@ -1274,6 +1266,28 @@ async fn installs_updates_and_uninstalls() {
     std::fs::remove_dir_all(&broken).unwrap();
     assert_eq!(core.folders(), ["looked", "new-one"]);
 
+    // the yes to a file the window refused: each problem with its step, for the panel to say in its language
+    let zip = zip_of(&core.dir, "Other", "other", "1.0");
+    let wrong = "0".repeat(64);
+    page.route(
+        90,
+        "utilities/install_plugin",
+        json!([zip, "Other", "1.0", wrong]),
+    )
+    .await;
+    let id = page.message().await["args"][2].clone();
+    page.until_answer(90).await;
+    page.route(91, "drl/check_install", json!([id])).await;
+    let error = page.until_answer(91).await.1["result"][0]["error"].clone();
+    assert_eq!(error["code"], "checksum", "{error}");
+    page.route(92, "drl/confirm_install", json!([id, []])).await;
+    let answer = page.until_answer(92).await.1;
+    let problems = answer["error"]["message"].as_str().unwrap();
+    let problems: Value = serde_json::from_str(problems).unwrap();
+    assert_eq!(problems[0]["name"], "Other", "{problems}");
+    assert_eq!(problems[0]["step"], "other", "{problems}");
+    assert_eq!(core.folders(), ["looked", "new-one"]);
+
     // an unknown plugin and an unknown request
     page.route(60, "utilities/uninstall_plugin", json!(["Off"]))
         .await;
@@ -1379,92 +1393,6 @@ async fn files_of_plugins_and_nothing_else() {
             .contains("content-security-policy: sandbox\r\n");
         assert_eq!(csp, sandboxed, "{path}: {answer}");
     }
-}
-
-#[tokio::test]
-async fn blocked_plugins_are_turned_off_once_and_not_installed() {
-    let blocked = json!({"format": "decky-reloaded-blocked", "version": 1, "blocked": [
-        {"name": "Bad", "author": "x", "reason": {"en": "Steals.", "pl": "Kradnie."}},
-    ]});
-    let names = ["Bad", "Good"];
-    // nobody answers there, so the copy counts
-    let nobody = "http://127.0.0.1:1/blocked.json";
-    let mut core = Core::start_with("blocklist", &names, |routes, dir| {
-        let copy = dir.join("blocked.json");
-        std::fs::write(&copy, blocked.to_string()).unwrap();
-        let routes = routes.with_blocklist(nobody, Some(copy));
-        routes.check_blocklist_regularly();
-        routes
-    })
-    .await;
-    for _ in names {
-        let start = core.asked().await;
-        core.done(&start).await;
-    }
-    core.ready().await;
-    let stop = core.asked().await;
-    assert_eq!(stop["type"], "stop");
-    assert_eq!(core.name_of(&stop["pid"]), "Bad");
-    core.done(&stop).await;
-    let mut page = core.frontend().await;
-    // the panel may come before or after the event
-    let mut id = 0;
-    let news = loop {
-        id += 1;
-        page.route(id, "drl/blocked_plugins", json!([])).await;
-        let news = page.until_answer(id).await.1["result"].clone();
-        if news != json!([]) {
-            break news;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    };
-    let reason = json!({"en": "Steals.", "pl": "Kradnie."});
-    assert_eq!(news, json!([{"name": "Bad", "reason": reason}]));
-    assert_eq!(core.disabled(), json!(["Bad"]));
-    page.route(100, "drl/blocked_plugins", json!([])).await;
-    let answer = page.until_answer(100).await.1;
-    assert_eq!(answer["result"], json!([]), "told once");
-    page.route(101, "drl/plugin_info", json!(["Bad"])).await;
-    let info = page.until_answer(101).await.1;
-    assert_eq!(info["result"]["blocked"], reason);
-
-    // the user turns it on again
-    let host = agree(core, 1);
-    page.route(102, "utilities/enable_plugin", json!(["Bad"]))
-        .await;
-    page.until_answer(102).await;
-    let (mut core, _) = host.await.unwrap();
-
-    // an update is refused, in the window and without it
-    let zip = zip_of(&core.dir, "Bad", "bad", "2.0");
-    page.route(
-        103,
-        "utilities/install_plugin",
-        json!([zip, "Bad", "2.0", "", 2]),
-    )
-    .await;
-    let question = page.message().await["args"][2].clone();
-    page.until_answer(103).await;
-    page.route(104, "drl/check_install", json!([question]))
-        .await;
-    let error = page.until_answer(104).await.1["result"][0]["error"].clone();
-    assert_eq!(error["code"], "blocked", "{error}");
-    assert_eq!(error["reason"], reason);
-    let (_, answer) = page.install(105, json!([zip, "Bad", "2.0", "", 2])).await;
-    let message = answer["error"]["message"].as_str().unwrap();
-    assert!(message.contains("Steals."), "{answer}");
-    // the window's yes: each problem with its step, for the panel to say in its language
-    page.route(107, "drl/confirm_install", json!([question, []]))
-        .await;
-    let answer = page.until_answer(107).await.1;
-    let problems: Value =
-        serde_json::from_str(answer["error"]["message"].as_str().unwrap()).unwrap();
-    assert_eq!(problems[0]["name"], "Bad", "{problems}");
-    assert_eq!(problems[0]["step"], "other");
-    assert!(problems[0]["detail"].as_str().unwrap().contains("Steals."));
-    core.asks_nothing().await;
-    assert_eq!(core.folders(), ["bad", "good"]);
-    assert_eq!(core.disabled(), json!([]), "and it stays on");
 }
 
 #[tokio::test]

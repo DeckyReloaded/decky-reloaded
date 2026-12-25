@@ -1,7 +1,6 @@
 import { FC, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  FaBan,
   FaDownload,
   FaExchangeAlt,
   FaExclamationTriangle,
@@ -13,14 +12,13 @@ import {
 
 import {
   PluginOrigin,
-  blockReason,
   placeOfArtifact,
   repoOfUrl,
   sourceLabel,
   updatesElsewhere,
   wantsMore,
 } from '../../sources/sources';
-import { BlockReason, CheckedPlugin, PluginInfo } from '../../store';
+import { CheckedPlugin, PluginInfo } from '../../store';
 
 export const WARNING = '#fee75c';
 
@@ -30,16 +28,6 @@ export const FactLine: FC<{ icon: ReactNode; color?: string; children: ReactNode
     <div style={{ overflowWrap: 'anywhere' }}>{children}</div>
   </div>
 );
-
-// On the list of harmful plugins. The reason is in the user's language or in English.
-export const BlockedLine: FC<{ reason: BlockReason }> = ({ reason }) => {
-  const { t, i18n } = useTranslation();
-  return (
-    <FactLine icon={<FaBan />} color="#ff6b6b">
-      {t('PluginFacts.blocked')} {blockReason(reason, i18n.language)}
-    </FactLine>
-  );
-};
 
 // "DeckyHub", "github.com/owner/name" or undefined for a file
 export const originPlace = (origin: PluginOrigin) =>
@@ -64,7 +52,6 @@ const PluginFacts: FC<PluginFactsProps> = ({ info, outside }) => {
   const oldPlace = installedFrom && (originPlace(installedFrom) ?? zip);
   return (
     <div>
-      {info.blocked !== undefined && info.blocked !== null && <BlockedLine reason={info.blocked} />}
       {outside && (
         <FactLine icon={<FaExclamationTriangle />} color={WARNING}>
           {t('PluginFacts.outside')}

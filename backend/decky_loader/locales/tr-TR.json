@@ -143,9 +143,7 @@
             "off": "Tümünü kapat",
             "on": "Tümünü aç",
             "off_title": "Tüm eklentiler ({{count}}) kapatılsın mı?",
-            "off_desc": "Ayarlarıyla birlikte yüklü kalırlar. Buradan hepsini birden ya da tek tek tekrar açabilirsiniz.",
-            "blocked": "Hâlâ kapalı: {{names}}",
-            "blocked_desc": "Engel listesinde. İsterseniz tek tek açın."
+            "off_desc": "Ayarlarıyla birlikte yüklü kalırlar. Buradan hepsini birden ya da tek tek tekrar açabilirsiniz."
         },
         "disable": "Devre dışı bırak",
         "enable": "Etkinleştir",
@@ -188,10 +186,6 @@
             "desc": "Steam arayüzünü art arda iki kez çökertti. DeckyReloaded ayarlarından tekrar açabilirsiniz.",
             "title": "{{name}} kapatıldı"
         },
-        "plugin_blocked": {
-            "desc": "Zararlı eklentiler listesinde.",
-            "title": "Kapatıldı: {{name}}"
-        },
         "plugin_disable": {
             "button": "Devre dışı bırak",
             "desc": "{{name}} eklentisini devre dışı bırakmak istediğinizden emin misiniz?",
@@ -208,7 +202,6 @@
             "download": "{{name}}: indirme başarısız oldu. Bağlantıyı kontrol edip tekrar deneyin.",
             "checksum": "{{name}}: indirilen dosya, yayımlanan dosya değil.",
             "unpack": "{{name}}: eklentinin dosyaları bozuk.",
-            "blocked": "{{name}} zararlı eklentiler listesinde: {{detail}}",
             "remote_binary": "{{name}}: eklentinin ihtiyaç duyduğu bir dosya indirilemedi.",
             "other": "{{name}}: {{detail}}"
         },
@@ -480,7 +473,6 @@
     },
     "PluginFacts": {
         "arch": "{{arch}} için yapılmış, bu cihaz ise {{device}}. Büyük olasılıkla çalışmaz.",
-        "blocked": "Bu eklenti zararlı olduğu için engellendi.",
         "cancel": "İptal",
         "checking": "Dosya kontrol ediliyor…",
         "close": "Kapat",

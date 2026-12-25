@@ -156,9 +156,7 @@
             "off": "Dezactivați toate",
             "on": "Activați toate",
             "off_title": "Dezactivați toate pluginurile ({{count}})?",
-            "off_desc": "Rămân instalate, cu setările lor. Reactivați-le aici, toate odată sau pe rând.",
-            "blocked": "Încă dezactivate: {{names}}",
-            "blocked_desc": "Sunt pe lista de blocare. Activați-le pe rând, dacă doriți."
+            "off_desc": "Rămân instalate, cu setările lor. Reactivați-le aici, toate odată sau pe rând."
         },
         "disable": "Dezactivați",
         "enable": "Activați",
@@ -202,10 +200,6 @@
             "desc": "A blocat interfața Steam de două ori la rând. Îl puteți reactiva în setările DeckyReloaded.",
             "title": "{{name}} a fost dezactivat"
         },
-        "plugin_blocked": {
-            "desc": "Este pe lista pluginurilor dăunătoare.",
-            "title": "Dezactivat: {{name}}"
-        },
         "plugin_disable": {
             "button": "Dezactivați",
             "desc": "Sigur doriți să dezactivați {{name}}?",
@@ -221,7 +215,6 @@
             "download": "{{name}}: descărcarea a eșuat. Verificați conexiunea și încercați din nou.",
             "checksum": "{{name}}: fișierul descărcat nu este cel publicat.",
             "unpack": "{{name}}: fișierele pluginului sunt defecte.",
-            "blocked": "{{name}} este pe lista pluginurilor dăunătoare: {{detail}}",
             "remote_binary": "{{name}}: un fișier necesar pluginului nu a putut fi descărcat.",
             "other": "{{name}}: {{detail}}"
         },
@@ -501,7 +494,6 @@
     },
     "PluginFacts": {
         "arch": "Făcut pentru {{arch}}, acest dispozitiv este {{device}}. Probabil nu va funcționa.",
-        "blocked": "Acest plugin este blocat deoarece este dăunător.",
         "cancel": "Anulați",
         "checking": "Se verifică fișierul…",
         "close": "Închideți",

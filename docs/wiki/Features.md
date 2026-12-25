@@ -14,7 +14,7 @@ Everything Decky Loader does, DeckyReloaded does the same way. On top of that:
 
 The install window looks into the file first and shows where it is from, whether it wants full access (root), whether it fits the
 device, what else it downloads, where its updates come from and which plugin it replaces. Downloads are checked
-against their checksum. Plugins on the block list of harmful plugins are refused.
+against their checksum.
 
 ## Plugins that misbehave
 

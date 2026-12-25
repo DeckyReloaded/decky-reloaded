@@ -6,8 +6,8 @@ Settings → General → Backup. One file holds what is needed to set DeckyReloa
 
 `~/drl-backups/drl-backup-<time>.json`, readable only by the user (0600):
 
-- `settings`: the loader's settings (`loader.json`) without what belongs to this device or moment: `user_info.*`, the
-  cached list of blocked plugins and the list of plugins still to install after a restore.
+- `settings`: the loader's settings (`loader.json`) without what belongs to this device or moment: `user_info.*` and
+  the list of plugins still to install after a restore.
 - `plugins`: each installed plugin with its folder, version and origin record (`drl_plugin_origins`: where it was
   installed from, with the file's SHA-256).
 - `files`: each plugin's folder in `settings`, file by file, as text or in hex, with its mode. Links are not followed,

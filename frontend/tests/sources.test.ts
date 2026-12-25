@@ -8,8 +8,6 @@ import {
   DECKY_STORE_URL,
   GithubRateLimitError,
   RELEASE_FRESH_MS,
-  RETIRED_SOURCES,
-  blockReason,
   detectFormat,
   fetchHubRelease,
   findSourcePlugin,
@@ -288,7 +286,6 @@ test('sources: defaults, saved order, legacy custom store URL', () => {
   const saved = [
     { url: DECKYHUB_URL, enabled: false },
     { url: 'https://mine.example/list.json', enabled: true },
-    { url: RETIRED_SOURCES[0], enabled: true },
     { url: 'ftp://bad.example', enabled: true },
     { url: 'https://mine.example/list.json', enabled: false },
     { url: DECKY_STORE_URL, enabled: true },
@@ -301,7 +298,6 @@ test('sources: defaults, saved order, legacy custom store URL', () => {
     { url: DECKY_EXTENDED_URL, enabled: true, builtin: true },
     { url: 'https://custom.example/plugins', enabled: true, legacy: true },
   ]);
-  // The old DeckyReloaded list is gone from the setting when it is saved again.
   assert.deepEqual(sourcesToSetting(list), [
     { url: DECKYHUB_URL, enabled: false },
     { url: 'https://mine.example/list.json', enabled: true },
@@ -660,14 +656,6 @@ test('a repository renamed on GitHub is not another author', async () => {
   assert.equal(update('Hub App', origin, lists), `${DECKYHUB_URL} owner/new-name moved`);
   nameHubRepos([plugin], storage);
   assert.equal(update('Hub App', origin, lists), `${DECKYHUB_URL} owner/new-name`);
-});
-
-test('the reason for blocking a plugin is in the language of the user, or in English', () => {
-  const reason = { en: 'Steals logins.', pl: 'Wykrada loginy.' };
-  assert.equal(blockReason(reason, 'pl-PL'), 'Wykrada loginy.');
-  assert.equal(blockReason(reason, 'de-DE'), 'Steals logins.');
-  assert.equal(blockReason(null, 'pl-PL'), '');
-  assert.equal(blockReason({ en: { not: 'a text' } }, 'en-US'), '');
 });
 
 test('updates: a source the plugin names itself', async () => {

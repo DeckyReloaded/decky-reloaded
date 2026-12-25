@@ -142,9 +142,7 @@
             "off": "全部关闭",
             "on": "全部开启",
             "off_title": "关闭所有插件（{{count}} 个）？",
-            "off_desc": "插件及其设置仍会保留。你可以在这里重新开启，全部或逐个都行。",
-            "blocked": "仍然关闭：{{names}}",
-            "blocked_desc": "在拦截名单上。需要的话，请逐个开启。"
+            "off_desc": "插件及其设置仍会保留。你可以在这里重新开启，全部或逐个都行。"
         },
         "disable": "停用",
         "enable": "启用",
@@ -186,10 +184,6 @@
             "desc": "它连续两次导致 Steam 界面崩溃。你可以在 DeckyReloaded 设置中重新开启。",
             "title": "{{name}} 已被关闭"
         },
-        "plugin_blocked": {
-            "desc": "它在有害插件名单上。",
-            "title": "已关闭：{{name}}"
-        },
         "plugin_disable": {
             "button": "停用",
             "desc": "确定要停用 {{name}} 吗？",
@@ -205,7 +199,6 @@
             "download": "{{name}}：下载失败。请检查网络连接后重试。",
             "checksum": "{{name}}：下载的文件与发布的不一致。",
             "unpack": "{{name}}：插件文件已损坏。",
-            "blocked": "{{name}} 在有害插件名单上：{{detail}}",
             "remote_binary": "{{name}}：无法下载插件所需的文件。",
             "other": "{{name}}：{{detail}}"
         },
@@ -481,7 +474,6 @@
     },
     "PluginFacts": {
         "arch": "此插件为 {{arch}} 制作，而这台设备是 {{device}}，很可能无法运行。",
-        "blocked": "此插件有害，已被拦截。",
         "cancel": "取消",
         "checking": "正在检查文件…",
         "close": "关闭",

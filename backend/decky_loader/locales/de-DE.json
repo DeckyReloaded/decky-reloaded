@@ -149,9 +149,7 @@
             "off": "Alle ausschalten",
             "on": "Alle einschalten",
             "off_title": "Alle Plugins ausschalten ({{count}})?",
-            "off_desc": "Sie bleiben mit ihren Einstellungen installiert. Schalte sie hier wieder ein, alle auf einmal oder einzeln.",
-            "blocked": "Weiter aus: {{names}}",
-            "blocked_desc": "Auf der Sperrliste. Schalte sie einzeln ein, wenn du möchtest."
+            "off_desc": "Sie bleiben mit ihren Einstellungen installiert. Schalte sie hier wieder ein, alle auf einmal oder einzeln."
         },
         "disable": "Ausschalten",
         "enable": "Einschalten",
@@ -194,10 +192,6 @@
             "desc": "Es hat die Oberfläche von Steam zweimal hintereinander zum Absturz gebracht. Du kannst es in den Einstellungen von DeckyReloaded wieder einschalten.",
             "title": "{{name}} wurde ausgeschaltet"
         },
-        "plugin_blocked": {
-            "desc": "Es steht auf der Liste schädlicher Plugins.",
-            "title": "Ausgeschaltet: {{name}}"
-        },
         "plugin_disable": {
             "button": "Ausschalten",
             "desc": "Bist du sicher, dass du {{name}} ausschalten möchtest?",
@@ -213,7 +207,6 @@
             "download": "{{name}}: Der Download ist fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
             "checksum": "{{name}}: Die heruntergeladene Datei ist nicht die veröffentlichte.",
             "unpack": "{{name}}: Die Dateien des Plugins sind defekt.",
-            "blocked": "{{name}} steht auf der Liste schädlicher Plugins: {{detail}}",
             "remote_binary": "{{name}}: Eine Datei, die das Plugin braucht, konnte nicht heruntergeladen werden.",
             "other": "{{name}}: {{detail}}"
         },
@@ -491,7 +484,6 @@
     },
     "PluginFacts": {
         "arch": "Gebaut für {{arch}}, dieses Gerät ist {{device}}. Es läuft wahrscheinlich nicht.",
-        "blocked": "Dieses Plugin ist gesperrt, weil es schädlich ist.",
         "cancel": "Abbrechen",
         "checking": "Datei wird geprüft…",
         "close": "Schließen",

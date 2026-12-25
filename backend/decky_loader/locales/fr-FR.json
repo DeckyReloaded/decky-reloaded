@@ -156,9 +156,7 @@
             "off": "Tout désactiver",
             "on": "Tout activer",
             "off_title": "Désactiver tous les plugins ({{count}}) ?",
-            "off_desc": "Ils restent installés avec leurs réglages. Réactivez-les ici, tous à la fois ou un par un.",
-            "blocked": "Toujours désactivés : {{names}}",
-            "blocked_desc": "Sur la liste de blocage. Activez-les un par un, si vous le souhaitez."
+            "off_desc": "Ils restent installés avec leurs réglages. Réactivez-les ici, tous à la fois ou un par un."
         },
         "disable": "Désactiver",
         "enable": "Activer",
@@ -202,10 +200,6 @@
             "desc": "Il a fait planter l'interface de Steam deux fois de suite. Vous pouvez le réactiver dans les paramètres de DeckyReloaded.",
             "title": "{{name}} a été désactivé"
         },
-        "plugin_blocked": {
-            "desc": "Il figure sur la liste des plugins dangereux.",
-            "title": "Désactivé : {{name}}"
-        },
         "plugin_disable": {
             "button": "Désactiver",
             "desc": "Voulez-vous vraiment désactiver {{name}} ?",
@@ -221,7 +215,6 @@
             "download": "{{name}} : le téléchargement a échoué. Vérifiez la connexion et réessayez.",
             "checksum": "{{name}} : le fichier téléchargé n'est pas celui qui a été publié.",
             "unpack": "{{name}} : les fichiers du plugin sont endommagés.",
-            "blocked": "{{name}} figure sur la liste des plugins dangereux : {{detail}}",
             "remote_binary": "{{name}} : un fichier nécessaire au plugin n'a pas pu être téléchargé.",
             "other": "{{name}} : {{detail}}"
         },
@@ -501,7 +494,6 @@
     },
     "PluginFacts": {
         "arch": "Conçu pour {{arch}}, cet appareil est {{device}}. Il ne fonctionnera probablement pas.",
-        "blocked": "Ce plugin est bloqué car il est dangereux.",
         "cancel": "Annuler",
         "checking": "Vérification du fichier…",
         "close": "Fermer",

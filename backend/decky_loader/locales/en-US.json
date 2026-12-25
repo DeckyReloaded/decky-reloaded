@@ -200,7 +200,6 @@
     },
     "PluginFacts": {
         "arch": "Made for {{arch}}, this device is {{device}}. It will probably not work.",
-        "blocked": "This plugin is blocked because it is harmful.",
         "cancel": "Cancel",
         "checking": "Checking the file…",
         "close": "Close",
@@ -280,9 +279,7 @@
             "off": "Turn all off",
             "on": "Turn all on",
             "off_title": "Turn off all plugins ({{count}})?",
-            "off_desc": "They stay installed with their settings. Turn them on again here, all at once or one by one.",
-            "blocked": "Still off: {{names}}",
-            "blocked_desc": "On the block list. Turn them on one by one, if you want to."
+            "off_desc": "They stay installed with their settings. Turn them on again here, all at once or one by one."
         },
         "disable": "Disable",
         "enable": "Enable",
@@ -326,10 +323,6 @@
             "desc": "It crashed Steam's interface twice in a row. You can turn it back on in DeckyReloaded settings.",
             "title": "{{name}} was turned off"
         },
-        "plugin_blocked": {
-            "desc": "It is on the list of harmful plugins.",
-            "title": "Turned off: {{name}}"
-        },
         "plugin_disable": {
             "button": "Disable",
             "desc": "Are you sure you want to disable {{name}}?",
@@ -346,7 +339,6 @@
             "download": "{{name}}: the download failed. Check the connection and try again.",
             "checksum": "{{name}}: the downloaded file is not the one that was published.",
             "unpack": "{{name}}: the plugin's files are broken.",
-            "blocked": "{{name}} is on the list of harmful plugins: {{detail}}",
             "remote_binary": "{{name}}: a file the plugin needs could not be downloaded.",
             "other": "{{name}}: {{detail}}"
         },

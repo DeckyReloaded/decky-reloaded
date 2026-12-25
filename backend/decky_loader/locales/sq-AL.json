@@ -122,9 +122,7 @@
             "off": "Fik të gjitha",
             "on": "Ndiz të gjitha",
             "off_title": "Të fiken të gjitha shtesat ({{count}})?",
-            "off_desc": "Mbeten të instaluara me cilësimet e tyre. Ndiza përsëri këtu, të gjitha së bashku ose një nga një.",
-            "blocked": "Ende të fikura: {{names}}",
-            "blocked_desc": "Janë në listën e bllokimit. Ndiza një nga një, nëse do."
+            "off_desc": "Mbeten të instaluara me cilësimet e tyre. Ndiza përsëri këtu, të gjitha së bashku ose një nga një."
         },
         "disable": "Çaktivizo",
         "enable": "Aktivizo",
@@ -163,10 +161,6 @@
             "desc": "Rrëzoi ndërfaqen e Steam dy herë radhazi. Mund ta ndizësh përsëri te cilësimet e DeckyReloaded.",
             "title": "{{name}} u fik"
         },
-        "plugin_blocked": {
-            "desc": "Është në listën e shtesave të dëmshme.",
-            "title": "U fik: {{name}}"
-        },
         "plugin_disable": {
             "button": "Çaktivizo",
             "desc": "Të çaktivizohet {{name}}?",
@@ -182,7 +176,6 @@
             "download": "{{name}}: shkarkimi dështoi. Kontrollo lidhjen dhe provo përsëri.",
             "checksum": "{{name}}: skedari i shkarkuar nuk është ai që u botua.",
             "unpack": "{{name}}: skedarët e shtesës janë të prishur.",
-            "blocked": "{{name}} është në listën e shtesave të dëmshme: {{detail}}",
             "remote_binary": "{{name}}: një skedar që i duhet shtesës nuk u shkarkua dot.",
             "other": "{{name}}: {{detail}}"
         },
@@ -448,7 +441,6 @@
     },
     "PluginFacts": {
         "arch": "Krijuar për {{arch}}, kjo pajisje është {{device}}. Ka gjasa të mos punojë.",
-        "blocked": "Kjo shtesë është bllokuar sepse është e dëmshme.",
         "cancel": "Anulo",
         "checking": "Po kontrollohet skedari…",
         "close": "Mbyll",

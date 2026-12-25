@@ -4,7 +4,6 @@ use std::path::PathBuf;
 use std::pin::Pin;
 
 use crate::backup;
-use crate::blocklist::Blocklist;
 use crate::installer::{DATA, Installer, size_of};
 use crate::manager::{Manager, settings_result};
 use crate::plugins::Processes;
@@ -71,7 +70,7 @@ impl Routes {
         let manager = Manager::new(root);
         let (updater, client) = (Updater::new(manager.clone(), None), net::Client::new());
         Self {
-            installer: Installer::new(manager.clone(), Blocklist::new(manager.clone(), None, None)),
+            installer: Installer::new(manager.clone()),
             steam: Steam::new(manager.clone(), updater.clone(), client.clone()),
             updater,
             manager,
@@ -270,18 +269,6 @@ impl Routes {
         self
     }
 
-    /// Makes the core refuse the plugins on the list at `url`; `file` keeps a copy for when it cannot be reached.
-    pub fn with_blocklist(mut self, url: &str, file: Option<PathBuf>) -> Self {
-        let blocklist = Blocklist::new(self.manager.clone(), Some(url.to_owned()), file);
-        self.installer = Installer::new(self.manager.clone(), blocklist);
-        self
-    }
-
-    pub fn check_blocklist_regularly(&self) {
-        let blocklist = self.installer.blocklist.clone();
-        tokio::spawn(blocklist.check_regularly(self.client.clone()));
-    }
-
     pub(crate) fn updater(&self) -> &Updater {
         &self.updater
     }
@@ -311,7 +298,6 @@ impl Routes {
     pub fn call(&self, route: &str, args: &[Value]) -> Option<Result<Value, RouteError>> {
         match (route, args) {
             ("utilities/ping", []) => Some(Ok(Value::from("pong"))),
-            ("drl/blocked_plugins", []) => Some(Ok(self.installer.blocklist.news())),
             ("drl/github", []) => Some(Ok(self.updater.github.value())),
             ("drl/github_cancel", []) => {
                 self.updater.github.cancel();
@@ -331,14 +317,14 @@ impl Routes {
 
             ("utilities/settings/get", [Value::String(key), default]) => {
                 let found = |s: &mut Settings| Ok(s.get(key).unwrap_or(default).clone());
-                match key == crate::blocklist::ORIGINS {
+                match key == crate::manager::ORIGINS {
                     true => Some(settings_result(self.manager.trusted(found))),
                     false => Some(settings_result(self.manager.settings(found))),
                 }
             }
             // where updates may come from: only the core writes it, when the user agrees in its window
             ("utilities/settings/set", [Value::String(key), _])
-                if key == crate::blocklist::ORIGINS =>
+                if key == crate::manager::ORIGINS =>
             {
                 Some(Err(RouteError::io(std::io::Error::other(
                     "the core keeps this one",

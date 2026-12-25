@@ -48,7 +48,7 @@ ending the programs it leaves, telling the core when it ended.
 - Plus `DRL_PLUGIN_SOCKET` (the socket to serve), `DRL_VERSION` and `DRL_PLUGIN_PROTOCOL`. These are for
   Rust backends only; Python plugins get no `DRL_*`.
 - The same supervision as Python plugins: crash restarts (2 s, 10 s, 30 s, then stop), crash screen, safe mode, SIGTERM and
-  SIGKILL after 5 s, memory warning, its log in the report, updates, going back, backups, the block list.
+  SIGKILL after 5 s, memory warning, its log in the report, updates, going back, backups.
 - The core connects to the socket like it does to a Python plugin's, so calls, events and `loader/plugin_event` need no
   new route.
 - **Restart on its own request:** a backend that exits with code 75 (`EX_TEMPFAIL`) is started again at once and it does not

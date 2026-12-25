@@ -24,7 +24,7 @@ DeckyReloaded keeps your choice: a plugin you turned off stays off after an upda
 
 **Does DeckyReloaded collect data?**
 No. It sends nothing about you or your device. It goes online only to fetch plugin lists, plugins and
-their release notes, its own updates, fixes for new Steam versions and the block list of harmful plugins. One exception:
+their release notes, its own updates and fixes for new Steam versions. One exception:
 when you install or update a plugin from Decky Loader's store, that store's download counter is told the plugin's name
 and version, as Decky Loader does.
 

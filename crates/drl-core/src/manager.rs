@@ -9,10 +9,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use drl_settings::Settings;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use tokio::sync::{mpsc, oneshot};
 
-use crate::blocklist::ORIGINS;
 use crate::host_user;
 use crate::installed::{self, Plugin};
 use crate::installer;
@@ -26,6 +25,8 @@ use crate::system::Task;
 
 /// A loader that runs this long with its plugins has not failed to start.
 const WORKS_AFTER: Duration = Duration::from_secs(60);
+/// In the trusted settings (`Manager::trusted`): where a plugin was installed from, by its name.
+pub(crate) const ORIGINS: &str = "drl_plugin_origins";
 const GONE: &str = "the Python host is gone";
 /// The exit code a backend in Rust ends with to be started again at once (`EX_TEMPFAIL`).
 pub const RESTART_CODE: i64 = 75;
@@ -33,6 +34,13 @@ const RESTART_AGAIN: Duration = Duration::from_secs(10);
 
 type Pending = HashMap<u64, oneshot::Sender<Result<(), String>>>;
 type Job = Pin<Box<dyn Future<Output = ()> + Send>>;
+
+pub(crate) fn object(settings: &Settings, key: &str) -> Map<String, Value> {
+    match settings.get(key) {
+        Some(Value::Object(object)) => object.clone(),
+        _ => Map::new(),
+    }
+}
 
 /// The connection to the Python host.
 pub struct Host {

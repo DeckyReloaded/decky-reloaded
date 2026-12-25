@@ -149,9 +149,7 @@
             "off": "Alles uitschakelen",
             "on": "Alles inschakelen",
             "off_title": "Alle plug-ins uitschakelen ({{count}})?",
-            "off_desc": "Ze blijven geïnstalleerd met hun instellingen. Schakel ze hier weer in, allemaal tegelijk of één voor één.",
-            "blocked": "Nog uit: {{names}}",
-            "blocked_desc": "Op de blokkeerlijst. Schakel ze één voor één in als je dat wilt."
+            "off_desc": "Ze blijven geïnstalleerd met hun instellingen. Schakel ze hier weer in, allemaal tegelijk of één voor één."
         },
         "disable": "Uitschakelen",
         "enable": "Inschakelen",
@@ -194,10 +192,6 @@
             "desc": "De plug-in heeft de interface van Steam twee keer achter elkaar laten crashen. Je kunt hem weer inschakelen in de instellingen van DeckyReloaded.",
             "title": "{{name}} is uitgeschakeld"
         },
-        "plugin_blocked": {
-            "desc": "Hij staat op de lijst met schadelijke plug-ins.",
-            "title": "Uitgeschakeld: {{name}}"
-        },
         "plugin_disable": {
             "button": "Uitschakelen",
             "desc": "Weet je zeker dat je {{name}} wilt uitschakelen?",
@@ -213,7 +207,6 @@
             "download": "{{name}}: het downloaden is mislukt. Controleer de verbinding en probeer het opnieuw.",
             "checksum": "{{name}}: het gedownloade bestand is niet het gepubliceerde bestand.",
             "unpack": "{{name}}: de bestanden van de plug-in zijn kapot.",
-            "blocked": "{{name}} staat op de lijst met schadelijke plug-ins: {{detail}}",
             "remote_binary": "{{name}}: een bestand dat de plug-in nodig heeft, kon niet worden gedownload.",
             "other": "{{name}}: {{detail}}"
         },
@@ -491,7 +484,6 @@
     },
     "PluginFacts": {
         "arch": "Gemaakt voor {{arch}}, dit apparaat is {{device}}. Het werkt waarschijnlijk niet.",
-        "blocked": "Deze plug-in is geblokkeerd omdat hij schadelijk is.",
         "cancel": "Annuleren",
         "checking": "Bestand controleren…",
         "close": "Sluiten",

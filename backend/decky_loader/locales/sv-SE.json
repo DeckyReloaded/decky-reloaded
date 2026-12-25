@@ -149,9 +149,7 @@
             "off": "Stäng av alla",
             "on": "Slå på alla",
             "off_title": "Stänga av alla insticksmoduler ({{count}})?",
-            "off_desc": "De förblir installerade med sina inställningar. Slå på dem igen här, alla på en gång eller en i taget.",
-            "blocked": "Fortfarande av: {{names}}",
-            "blocked_desc": "Finns på blockeringslistan. Slå på dem en i taget om du vill."
+            "off_desc": "De förblir installerade med sina inställningar. Slå på dem igen här, alla på en gång eller en i taget."
         },
         "disable": "Stäng av",
         "enable": "Slå på",
@@ -194,10 +192,6 @@
             "desc": "Den kraschade Steams gränssnitt två gånger i rad. Du kan slå på den igen i inställningarna för DeckyReloaded.",
             "title": "{{name}} stängdes av"
         },
-        "plugin_blocked": {
-            "desc": "Den finns på listan över skadliga insticksmoduler.",
-            "title": "Avstängd: {{name}}"
-        },
         "plugin_disable": {
             "button": "Stäng av",
             "desc": "Är du säker på att du vill stänga av {{name}}?",
@@ -213,7 +207,6 @@
             "download": "{{name}}: hämtningen misslyckades. Kontrollera anslutningen och försök igen.",
             "checksum": "{{name}}: den hämtade filen är inte den som publicerades.",
             "unpack": "{{name}}: insticksmodulens filer är trasiga.",
-            "blocked": "{{name}} finns på listan över skadliga insticksmoduler: {{detail}}",
             "remote_binary": "{{name}}: en fil som insticksmodulen behöver kunde inte hämtas.",
             "other": "{{name}}: {{detail}}"
         },
@@ -491,7 +484,6 @@
     },
     "PluginFacts": {
         "arch": "Gjord för {{arch}}, den här enheten är {{device}}. Den fungerar troligen inte.",
-        "blocked": "Den här insticksmodulen är blockerad eftersom den är skadlig.",
         "cancel": "Avbryt",
         "checking": "Kontrollerar filen…",
         "close": "Stäng",

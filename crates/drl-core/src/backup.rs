@@ -9,10 +9,9 @@ use std::path::{Component, Path, PathBuf};
 use regex_lite::Regex;
 use serde_json::{Map, Value, json};
 
-use crate::blocklist::{ORIGINS, object};
 use crate::installed;
 use crate::installer::flush;
-use crate::manager::Manager;
+use crate::manager::{Manager, ORIGINS, object};
 use crate::report::open_below;
 
 const FORMAT: i64 = 1;
@@ -22,12 +21,7 @@ const PENDING: &str = ".drl-restore.json";
 /// What the panel installs after the start that restored a backup.
 pub(crate) const MISSING: &str = "drl_restore_missing";
 /// Of this device or of this moment: not taken to another.
-const NOT_KEPT: [&str; 4] = [
-    "user_info.user_name",
-    "user_info.user_home",
-    "drl_blocked_plugins",
-    MISSING,
-];
+const NOT_KEPT: [&str; 3] = ["user_info.user_name", "user_info.user_home", MISSING];
 /// All settings folders together; they are small, and a backup is read whole.
 const MOST: u64 = 50 * 1024 * 1024;
 const LARGEST_FILE: u64 = 2 * MOST;

@@ -3,7 +3,6 @@
 //! plugin (`plugins.rs`).
 
 mod backup;
-pub mod blocklist;
 mod filepicker;
 mod files;
 mod github;

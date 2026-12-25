@@ -3,12 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { FaTimesCircle } from 'react-icons/fa';
 
 import { InstallProblem } from '../../store';
-import { BlockedLine, FactLine } from './PluginFacts';
+import { FactLine } from './PluginFacts';
 
 // Why the core cannot install a file; the details are in its log.
-const InstallError: FC<{ error: InstallProblem }> = ({ error: { code, reason } }) => {
+const InstallError: FC<{ error: InstallProblem }> = ({ error: { code } }) => {
   const { t } = useTranslation();
-  if (code === 'blocked') return <BlockedLine reason={reason} />;
   return (
     <FactLine icon={<FaTimesCircle />} color="#ff6b6b">
       {

@@ -32,7 +32,7 @@ test('any other answer is shown as it is', () => {
 
 test('every step has a text in English and Polish', () => {
   for (const language of ['en-US', 'pl-PL']) {
-    for (const step of ['expired', 'download', 'checksum', 'unpack', 'blocked', 'remote_binary', 'other']) {
+    for (const step of ['expired', 'download', 'checksum', 'unpack', 'remote_binary', 'other']) {
       assert.equal(typeof texts(language)[step], 'string', `${language} ${step}`);
     }
   }

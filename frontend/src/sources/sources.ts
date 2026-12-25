@@ -61,8 +61,6 @@ export interface SourceEntry {
 export const DECKYHUB_URL = 'https://raw.githubusercontent.com/mazillka/deckyhub-registry/main/registry/apps.json';
 export const DECKY_EXTENDED_URL = 'https://decky-extended-plugins.beallio.com/plugins.json';
 export const DECKY_STORE_URL = 'https://plugins.deckbrew.xyz/plugins';
-// DeckyReloaded keeps no plugin list of its own (since 1.0.0); a saved copy of the old default is dropped.
-export const RETIRED_SOURCES = ['https://raw.githubusercontent.com/DeckyReloaded/plugin-list/list/plugins.json'];
 
 export const DEFAULT_SOURCES: { url: string; name: string; enabled: boolean }[] = [
   { url: DECKYHUB_URL, name: 'DeckyHub', enabled: true },
@@ -121,7 +119,7 @@ export function resolveSources(stored: unknown, legacyStore: unknown, legacyUrl:
   const list: SourceEntry[] = [];
   const has = (url: string) => list.some((s) => s.url === url);
   for (const entry of Array.isArray(stored) ? stored : []) {
-    if (!isObject(entry) || !isHttpUrl(entry.url) || has(entry.url) || RETIRED_SOURCES.includes(entry.url)) continue;
+    if (!isObject(entry) || !isHttpUrl(entry.url) || has(entry.url)) continue;
     list.push({ url: entry.url, enabled: entry.enabled !== false });
   }
   for (const def of DEFAULT_SOURCES) if (!has(def.url)) list.push({ url: def.url, enabled: def.enabled });
@@ -262,13 +260,6 @@ export function placeOfArtifact(artifact: string): string | undefined {
 // A list can hold versions of two authors under one name, so the newest version decides.
 export function pluginRepo(plugin: SourcePlugin): string | undefined {
   return plugin.hubRepo ?? plugin.hub?.repo ?? repoOfUrl(plugin.versions[0]?.artifact);
-}
-
-// From the list of harmful plugins, so it can be anything: the user's language ("pl" for "pl-PL"), else English.
-export function blockReason(reason: unknown, language: string): string {
-  const texts = (reason ?? {}) as Record<string, unknown>;
-  const text = texts[language] ?? texts[language.split('-')[0]] ?? texts.en;
-  return typeof text === 'string' ? text : '';
 }
 
 // An unknown repository differs from none.

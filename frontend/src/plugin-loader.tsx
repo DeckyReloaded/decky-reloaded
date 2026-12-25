@@ -15,7 +15,7 @@ import {
 } from '@decky/ui';
 import i18n from 'i18next';
 import { FC, lazy } from 'react';
-import { FaBan, FaDownload, FaExclamationCircle, FaExclamationTriangle, FaPlug } from 'react-icons/fa';
+import { FaDownload, FaExclamationCircle, FaExclamationTriangle, FaPlug } from 'react-icons/fa';
 
 import { installRestored } from './backup';
 import { DeckyToastLogo } from './components/DeckyIcon';
@@ -39,10 +39,9 @@ import VRDashboardBarHook from './hooks/vr-dashboard-bar';
 import Logger from './logger';
 import { NotificationService } from './notification-service';
 import { InstallType, Plugin, PluginLoadType } from './plugin';
-import { blockReason } from './sources/sources';
 import { refreshSteamLookups, startFeature } from './steam-ui';
 import { deinitSteamFixes, initSteamFixes } from './steamfixes';
-import { BlockReason, PluginUpdateMapping, checkForPluginUpdates } from './store';
+import { PluginUpdateMapping, checkForPluginUpdates } from './store';
 import { VerInfo, getVersionInfo } from './updater';
 import { installProblems } from './utils/install-problems';
 import { getPluginDisplayName } from './utils/pluginHelpers';
@@ -127,7 +126,6 @@ class PluginLoader extends Logger {
     });
     DeckyBackend.addEventListener(`loader/plugin_event`, this.pluginEventListener);
     DeckyBackend.addEventListener('drl/plugin_memory', this.notifyMemory.bind(this));
-    DeckyBackend.addEventListener('drl/plugins_blocked', this.notifyBlocked.bind(this));
 
     startFeature('Quick Access tab', () => this.tabsHook.init());
     startFeature('VR dashboard button', () => this.vrDashboardBarHook.init());
@@ -218,7 +216,6 @@ class PluginLoader extends Logger {
       .then(() => {
         this.notifySupportStatus();
         this.notifyFailedUpdate();
-        this.notifyBlocked();
         this.installRestored();
       }) // TODO safeguard this
       .then(() => sleep(30000)) // Internet might not immediately be up
@@ -354,34 +351,6 @@ class PluginLoader extends Logger {
       body: <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="update_undone.desc" />,
       icon: <FaExclamationCircle />,
     });
-  }
-
-  // Harmful plugins the core turned off; it names each one once, also when the panel was not there then
-  private async notifyBlocked() {
-    await this.routerHook.waitForUnlock();
-    const plugins = await DeckyBackend.call<[], { name: string; reason: BlockReason }[]>('drl/blocked_plugins').catch(
-      (e): [] => {
-        this.error('Could not ask about blocked plugins', e);
-        return [];
-      },
-    );
-    for (const { name, reason } of plugins) {
-      this.toaster.toast({
-        title: (
-          <TranslationHelper
-            transClass={TranslationClass.PLUGIN_LOADER}
-            transText="plugin_blocked.title"
-            i18nArgs={{ name }}
-          />
-        ),
-        body: blockReason(reason, i18n.language) || (
-          <TranslationHelper transClass={TranslationClass.PLUGIN_LOADER} transText="plugin_blocked.desc" />
-        ),
-        logo: <DeckyToastLogo />,
-        icon: <FaBan />,
-        onClick: () => Navigation.Navigate('/decky/settings/plugins'),
-      });
-    }
   }
 
   private notifyMemory(name: string, bytes: number) {

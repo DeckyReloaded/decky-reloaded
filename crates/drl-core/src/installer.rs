@@ -14,12 +14,11 @@ use graviola::hashing::{Hash, HashContext, Sha256};
 use hyper::Method;
 use serde_json::{Value, json};
 
-use crate::blocklist::{Blocklist, Entry, Known, ORIGINS, TURNED_OFF, object};
 use crate::github::STALLED;
 use crate::inspect::{declared, inspect, inspect_installed};
 use crate::installed::{self, Plugin};
 use crate::legacy::truthy;
-use crate::manager::Manager;
+use crate::manager::{Manager, ORIGINS, object};
 use crate::net::{Client, Url};
 use crate::owners::{self, has_flag};
 use crate::plugins::lock;
@@ -102,7 +101,6 @@ const EXPIRED: &str = "expired";
 const DOWNLOAD: &str = "download";
 const CHECKSUM: &str = "checksum";
 const UNPACK: &str = "unpack";
-const BLOCKED: &str = "blocked";
 const REMOTE_BINARY: &str = "remote_binary";
 const OTHER: &str = "other";
 
@@ -123,17 +121,15 @@ enum Checked {
 #[derive(Clone)]
 pub struct Installer {
     manager: Manager,
-    pub(crate) blocklist: Blocklist,
     /// Waiting for the user's yes, by the id sent with the question.
     requests: Arc<Mutex<HashMap<String, Vec<Waiting>>>>,
     stages: Arc<AtomicU64>,
 }
 
 impl Installer {
-    pub(crate) fn new(manager: Manager, blocklist: Blocklist) -> Self {
+    pub(crate) fn new(manager: Manager) -> Self {
         Self {
             manager,
-            blocklist,
             requests: Arc::default(),
             stages: Arc::default(),
         }
@@ -241,11 +237,6 @@ impl Installer {
                 let name = name.clone();
                 blocking(move || {
                     let found = inspect_installed(&me.manager.plugins_dir(), &name);
-                    let found = found.map(|mut found| {
-                        let entry = me.blocklist.find_installed(&name, &found["author"]);
-                        found["blocked"] = entry.map_or(Value::Null, |entry| entry.reason);
-                        found
-                    });
                     Ok(found.unwrap_or_else(|e| {
                         eprintln!("core: cannot look into {name}: {e}");
                         Value::Null
@@ -366,27 +357,14 @@ impl Installer {
             };
             asked.iter().map(|w| w.request.clone()).collect()
         };
-        self.blocklist.refresh(client).await;
         let (mut answer, mut checked) = (vec![], vec![]);
         for request in &requests {
             let looked = self.look_into(client, agent, request).await;
-            let mut reason = Value::Null;
-            let looked = looked.and_then(|(found, stage)| {
-                let name = found["name"].as_str().unwrap_or_default();
-                let sum = found["sha256"].as_str().unwrap_or_default();
-                match self.blocked(request, name, &found["author"], sum) {
-                    Some(entry) => {
-                        reason = entry.reason.clone();
-                        Err(Refusal("blocked", entry.text()))
-                    }
-                    None => Ok((found, stage)),
-                }
-            });
             let (mut found, state) = match looked {
                 Ok((found, stage)) => (found, Checked::Ready(Arc::new(stage), Instant::now())),
                 Err(Refusal(code, text)) => {
                     eprintln!("core: {} cannot be installed: {text}", request.name);
-                    let error = json!({"code": code, "text": text, "reason": reason});
+                    let error = json!({"code": code, "text": text});
                     let found = json!({
                         "name": request.name, "version": request.version, "error": error,
                     });
@@ -407,21 +385,6 @@ impl Installer {
             }
             None => Value::Null, // answered meanwhile; the files go with `checked`
         }
-    }
-
-    fn blocked(
-        &self,
-        request: &Request,
-        name: &str,
-        author: &Value,
-        sha256: &str,
-    ) -> Option<Entry> {
-        self.blocklist.find(&Known {
-            name,
-            author,
-            artifact: &request.artifact,
-            sha256,
-        })
     }
 
     /// Where the loader may look for updates of the plugin in `dir`, besides the lists: what it declared when the user agreed
@@ -577,11 +540,6 @@ impl Installer {
             plugin_folder(&stage.new_dir(), name, &request.version).map_err(|e| (UNPACK, e.1))?;
         let plugin = installed::read(&stage.new_dir(), &folder)
             .map_err(|e| (UNPACK, format!("the plugin's files are wrong: {e}")))?;
-        // also without the window: some plugins confirm their own update
-        self.blocklist.refresh(client).await;
-        if let Some(entry) = self.blocked(request, &plugin.name, &plugin.author, &sum) {
-            return Err((BLOCKED, entry.text()));
-        }
 
         self.progress(78, "download_remote");
         let dir = stage.new_dir().join(&folder);
@@ -785,27 +743,9 @@ impl Installer {
                 eprintln!("core: cannot keep the old version of {name} again: {e}");
             }
         };
-        let plugin = match installed::read(&stage.new_dir(), &folder) {
-            Ok(plugin) if plugin.name == name => plugin,
-            _ => {
-                back();
-                return Err("the kept version is broken".into());
-            }
-        };
-        // going back is an install of the kept files: the block list counts as for any other
-        let origin = &about["origin"];
-        let entry = self.blocklist.find(&Known {
-            name,
-            author: &plugin.author,
-            artifact: origin["artifact"].as_str().unwrap_or_default(),
-            sha256: origin["sha256"].as_str().unwrap_or_default(),
-        });
-        if let Some(entry) = entry {
+        if !installed::read(&stage.new_dir(), &folder).is_ok_and(|plugin| plugin.name == name) {
             back();
-            return Err(format!(
-                "the kept version is on the block list: {}",
-                entry.text()
-            ));
+            return Err("the kept version is broken".into());
         }
         let now = installed::find(&plugins, name);
         if now.is_some() {
@@ -883,11 +823,9 @@ impl Installer {
                     s.set(key, list.into())?;
                 }
             }
-            for key in [TURNED_OFF, SKIPPED] {
-                let mut plugins = object(s, key);
-                if plugins.shift_remove(name).is_some() {
-                    s.set(key, plugins.into())?;
-                }
+            let mut skipped = object(s, SKIPPED);
+            if skipped.shift_remove(name).is_some() {
+                s.set(SKIPPED, skipped.into())?;
             }
             Ok(())
         });

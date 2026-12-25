@@ -212,7 +212,6 @@
     },
     "PluginFacts": {
         "arch": "Zbudowany dla {{arch}}, a to urządzenie ma {{device}}. Raczej nie zadziała.",
-        "blocked": "Ten plugin jest zablokowany, bo jest szkodliwy.",
         "cancel": "Anuluj",
         "checking": "Sprawdzanie pliku…",
         "close": "Zamknij",
@@ -302,9 +301,7 @@
             "off": "Wyłącz wszystkie",
             "on": "Włącz wszystkie",
             "off_title": "Wyłączyć wszystkie pluginy ({{count}})?",
-            "off_desc": "Zostaną zainstalowane razem z ustawieniami. Włączysz je tutaj, wszystkie naraz albo po jednym.",
-            "blocked": "Nadal wyłączone: {{names}}",
-            "blocked_desc": "Są na liście blokad. Możesz włączyć je pojedynczo, jeśli chcesz."
+            "off_desc": "Zostaną zainstalowane razem z ustawieniami. Włączysz je tutaj, wszystkie naraz albo po jednym."
         },
         "disable": "Wyłącz",
         "enable": "Włącz",
@@ -350,10 +347,6 @@
             "desc": "Dwa razy z rzędu zawiesił interfejs Steama. Możesz go z powrotem włączyć w ustawieniach DeckyReloaded.",
             "title": "Wyłączono {{name}}"
         },
-        "plugin_blocked": {
-            "desc": "Jest na liście szkodliwych pluginów.",
-            "title": "Wyłączono: {{name}}"
-        },
         "plugin_disable": {
             "button": "Wyłącz",
             "desc": "Czy na pewno chcesz wyłączyć {{name}}?",
@@ -370,7 +363,6 @@
             "download": "{{name}}: pobieranie się nie udało. Sprawdź połączenie i spróbuj ponownie.",
             "checksum": "{{name}}: pobrany plik nie jest tym, który został opublikowany.",
             "unpack": "{{name}}: pliki pluginu są uszkodzone.",
-            "blocked": "{{name}} jest na liście szkodliwych pluginów: {{detail}}",
             "remote_binary": "{{name}}: nie udało się pobrać pliku, którego plugin potrzebuje.",
             "other": "{{name}}: {{detail}}"
         },

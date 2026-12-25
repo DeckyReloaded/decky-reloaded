@@ -142,9 +142,7 @@
             "off": "全部關閉",
             "on": "全部開啟",
             "off_title": "關閉所有外掛程式（{{count}} 個）？",
-            "off_desc": "外掛程式及其設定仍會保留。您可以在這裡重新開啟，全部或逐一都可以。",
-            "blocked": "仍然關閉：{{names}}",
-            "blocked_desc": "在封鎖名單上。需要的話，請逐一開啟。"
+            "off_desc": "外掛程式及其設定仍會保留。您可以在這裡重新開啟，全部或逐一都可以。"
         },
         "disable": "停用",
         "enable": "啟用",
@@ -186,10 +184,6 @@
             "desc": "它連續兩次造成 Steam 介面當機。您可以在 DeckyReloaded 設定中重新開啟。",
             "title": "{{name}} 已被關閉"
         },
-        "plugin_blocked": {
-            "desc": "它在有害外掛程式名單上。",
-            "title": "已關閉：{{name}}"
-        },
         "plugin_disable": {
             "button": "停用",
             "desc": "您確定要停用 {{name}} 嗎？",
@@ -205,7 +199,6 @@
             "download": "{{name}}：下載失敗。請檢查網路連線後再試一次。",
             "checksum": "{{name}}：下載的檔案與發行的不一致。",
             "unpack": "{{name}}：外掛程式的檔案已損壞。",
-            "blocked": "{{name}} 在有害外掛程式名單上：{{detail}}",
             "remote_binary": "{{name}}：無法下載外掛程式所需的檔案。",
             "other": "{{name}}：{{detail}}"
         },
@@ -481,7 +474,6 @@
     },
     "PluginFacts": {
         "arch": "此外掛程式是為 {{arch}} 製作，而這台裝置是 {{device}}，很可能無法運作。",
-        "blocked": "此外掛程式有害，已被封鎖。",
         "cancel": "取消",
         "checking": "正在檢查檔案…",
         "close": "關閉",

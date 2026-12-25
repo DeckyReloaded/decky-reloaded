@@ -43,7 +43,7 @@ you install it. Going back to Decky Loader takes a few clicks and no internet.
 |---|---|
 | **[Your plugins, unchanged](docs/wiki/FAQ.md)** | Every Decky Loader plugin, its settings and folders work as they are; checked against unchanged Decky Loader, its newest stable release, with every plugin of the plugin lists before 1.0.0-pre.1 and every stable release, and with the plugin contract on every change |
 | **[Sources and store](docs/wiki/Features.md#where-plugins-come-from)** | DeckyHub and Decky Extended by default, Decky Loader's store when you turn it on, any list or GitHub repository; each plugin shown once |
-| **[Install window](docs/wiki/Features.md#before-you-install)** | Where the file is from, whether it wants root and fits the device, what else it downloads and which plugin it replaces; checked downloads and a block list |
+| **[Install window](docs/wiki/Features.md#before-you-install)** | Where the file is from, whether it wants root and fits the device, what else it downloads and which plugin it replaces; downloads are checked |
 | **[Crash protection](docs/wiki/Features.md#plugins-that-misbehave)** | Crashed plugins restart; a crash screen names the plugin that broke Steam's interface; safe mode after 3 crashes |
 | **[Updates you can undo](docs/wiki/Features.md#updates)** | Updates only from the same author, from the source with the newest version; **Back to x.y** restores the previous version and its settings |
 | **[Backup and report](docs/wiki/Features.md#settings-and-data)** | Settings and plugins in one file to restore on any device; a problem report that sends nothing |

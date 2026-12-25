@@ -159,9 +159,7 @@
             "off": "Vypnout vše",
             "on": "Zapnout vše",
             "off_title": "Vypnout všechny pluginy ({{count}})?",
-            "off_desc": "Zůstanou nainstalované se svým nastavením. Znovu je zapnete tady, všechny najednou nebo jednotlivě.",
-            "blocked": "Stále vypnuto: {{names}}",
-            "blocked_desc": "Jsou na seznamu blokovaných. Zapněte je jednotlivě, pokud chcete."
+            "off_desc": "Zůstanou nainstalované se svým nastavením. Znovu je zapnete tady, všechny najednou nebo jednotlivě."
         },
         "disable": "Vypnout",
         "enable": "Zapnout",
@@ -206,10 +204,6 @@
             "desc": "Dvakrát po sobě zhroutil rozhraní Steamu. Znovu ho můžete zapnout v nastavení DeckyReloaded.",
             "title": "{{name}} byl vypnut"
         },
-        "plugin_blocked": {
-            "desc": "Je na seznamu škodlivých pluginů.",
-            "title": "Vypnuto: {{name}}"
-        },
         "plugin_disable": {
             "button": "Vypnout",
             "desc": "Opravdu chcete vypnout {{name}}?",
@@ -225,7 +219,6 @@
             "download": "{{name}}: stahování selhalo. Zkontrolujte připojení a zkuste to znovu.",
             "checksum": "{{name}}: stažený soubor není ten, který byl zveřejněn.",
             "unpack": "{{name}}: soubory pluginu jsou poškozené.",
-            "blocked": "{{name}} je na seznamu škodlivých pluginů: {{detail}}",
             "remote_binary": "{{name}}: soubor, který plugin potřebuje, se nepodařilo stáhnout.",
             "other": "{{name}}: {{detail}}"
         },
@@ -511,7 +504,6 @@
     },
     "PluginFacts": {
         "arch": "Vytvořeno pro {{arch}}, toto zařízení je {{device}}. Pravděpodobně nebude fungovat.",
-        "blocked": "Tento plugin je zablokovaný, protože je škodlivý.",
         "cancel": "Zrušit",
         "checking": "Kontroluji soubor…",
         "close": "Zavřít",

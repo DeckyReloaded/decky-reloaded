@@ -21,7 +21,7 @@ Settings → General, or run `bash decky-reloaded.sh install`.
 
 - The core and its routes on `127.0.0.1:1337`, the installer `decky-reloaded.sh`, updates of DeckyReloaded and of plugins,
   the install window, backups, and anything that lets a user or a plugin get more access than it was given.
-- How DeckyReloaded treats data from the network (plugin lists, releases, the block list) and plugin ZIP files.
+- How DeckyReloaded treats data from the network (plugin lists, releases) and plugin ZIP files.
 
 Plugins themselves are out of scope: report a problem in a plugin to its author. A plugin that asks for root can do
 anything on the device; DeckyReloaded shows that before installing and cannot limit it afterwards.

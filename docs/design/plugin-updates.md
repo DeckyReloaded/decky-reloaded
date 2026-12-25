@@ -49,7 +49,7 @@ The own source is one more list, which only exists for the plugin that names it.
   (decided 2026-12-10).
 - It counts as the same author's, because the installed plugin itself names it. A list cannot do that for somebody else's plugin.
 - Where it is the repository a list already asks about, there is one request and one update, not two.
-- The block list, the checksum and the install window hold as for every other source.
+- The checksum and the install window hold as for every other source.
 - It does not answer: the lists count alone. Only a plugin installed from it shows `… is not answering`.
 
 ### The user's yes

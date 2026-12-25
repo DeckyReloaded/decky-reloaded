@@ -649,7 +649,8 @@
         "to_decky": "正在回到 Decky Loader。DeckyReloaded 现在停止，所以此页面不会再回来。请返回游戏模式使用 Decky Loader。",
         "update_failed": "版本 {{version}} 没有启动，所以它之前的版本再次运行。",
         "rescue_failed": "上次切换没有完成。其日志：journalctl -u decky-reloaded-rescue",
-        "update_error": "操作失败：{{reason}}。没有做任何更改。请确认设备已联网，然后重试。"
+        "update_error": "操作失败。没有做任何更改。请确认设备已联网，然后重试。（{{reason}}）",
+        "github_limit": "GitHub 目前不允许更多检查。没有做任何更改。请一小时后再试。"
     },
     "SteamUpdate": {
         "title": "DeckyReloaded 暂时还不能在此版本的 Steam 上运行。您的游戏不受影响。",

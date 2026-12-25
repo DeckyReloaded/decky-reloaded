@@ -776,6 +776,10 @@ impl<'a> Progress<'a> {
     }
 }
 
+/// The rescue page has its own text for it.
+pub(crate) const GITHUB_LIMIT: &str =
+    "GitHub allows no more requests for now, try again in an hour";
+
 fn not_readable(e: serde_json::Error) -> String {
     format!("GitHub's answer is not readable: {e}")
 }
@@ -787,7 +791,7 @@ async fn get_json<T: DeserializeOwned>(
 ) -> Result<T, String> {
     let Answer { status, data, .. } = github.get(client, url, None).await?;
     if status == 403 || status == 429 {
-        return Err("GitHub allows no more requests for now, try again in an hour".into());
+        return Err(GITHUB_LIMIT.into());
     }
     if status != 200 {
         return Err(format!("GitHub answered {status}"));

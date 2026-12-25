@@ -48,8 +48,9 @@ to `::1` first still reaches the port.
 - `rollback`, `decky` and `update` first check whether a version is being changed (`?failed=busy`), `rollback` also whether one
   is kept (`none`). So a refusal is shown at once and never depends on reading the journal. An old `~/homebrew-reloaded` is no
   reason to refuse: the script renames it.
-- `check` and `update` show the reason when they fail (`?failed=update`); it is kept in the core, not in the URL. `update`
-  answers with the "switching" page below and does not ask first.
+- `check` and `update` show the reason when they fail (`?failed=update`); it is kept in the core, not in the URL.
+  The core's reasons are English, so the page puts them in brackets after its own text; GitHub's limit on requests has a text
+  of its own. `update` answers with the "switching" page below and does not ask first.
 - Without `sure=1` `rollback` and `decky` answer with a confirmation page. That page holds the same form with `sure=1` and says what will
   happen.
 - With `sure=1` they answer with a "switching" page and start the action 1 s later, so the reply is sent before the

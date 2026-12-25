@@ -70,6 +70,9 @@ async fn read_head(s: &mut TcpStream) -> String {
     String::from_utf8(head).unwrap()
 }
 
+/// What the server answers with 403, as GitHub does over its limit.
+const LIMIT: &[u8] = b"over the limit";
+
 /// Answers every request with what `body` has for its path, else 404.
 async fn serve(body: impl Fn(&str) -> Option<Vec<u8>> + Send + Sync + 'static) -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -79,7 +82,8 @@ async fn serve(body: impl Fn(&str) -> Option<Vec<u8>> + Send + Sync + 'static) -
             let (mut s, _) = listener.accept().await.unwrap();
             let head = read_head(&mut s).await;
             let found = body(head.split(' ').nth(1).unwrap());
-            let status = match found {
+            let status = match found.as_deref() {
+                Some(LIMIT) => "403 Forbidden",
                 Some(_) => "200 OK",
                 None => "404 Not Found",
             };
@@ -1329,6 +1333,12 @@ async fn the_rescue_page_looks_for_updates_and_installs_them() {
             .await
             .contains("GitHub answered")
     );
+    // GitHub's limit has a text of its own, that does not blame the network
+    me.publish("/repos/o/r/releases", LIMIT);
+    me.rescue("do=check").await;
+    let page = get("/rescue?failed=update").await;
+    assert!(page.contains("GitHub allows no more checks"), "{page}");
+    assert!(!page.contains("online"), "{page}");
     // nothing to update to
     let answer = me.rescue("do=update").await;
     assert!(answer.contains("/rescue?failed=failed\r\n"), "{answer}");

@@ -681,7 +681,8 @@
         "to_decky": "Voltando ao Decky Loader. O DeckyReloaded para agora, então esta página não volta. Volte ao modo de jogo para usar o Decky Loader.",
         "update_failed": "A versão {{version}} não iniciou, então a versão anterior voltou a rodar.",
         "rescue_failed": "A última mudança não terminou. O log dela: journalctl -u decky-reloaded-rescue",
-        "update_error": "Não funcionou: {{reason}}. Nada foi alterado. Verifique se o dispositivo está conectado à internet e tente de novo."
+        "update_error": "Não funcionou. Nada foi alterado. Verifique se o dispositivo está conectado à internet e tente de novo. ({{reason}})",
+        "github_limit": "O GitHub não permite mais verificações por enquanto. Nada foi alterado. Tente de novo em uma hora."
     },
     "SteamUpdate": {
         "title": "O DeckyReloaded ainda não funciona com esta versão da Steam. Seus jogos não são afetados.",

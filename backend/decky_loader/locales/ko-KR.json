@@ -649,7 +649,8 @@
         "to_decky": "Decky Loader로 돌아가는 중입니다. DeckyReloaded가 지금 멈추므로 이 페이지는 돌아오지 않습니다. Decky Loader를 쓰려면 게임 모드로 돌아가세요.",
         "update_failed": "버전 {{version}}이(가) 시작되지 않아 그 이전 버전이 다시 실행됩니다.",
         "rescue_failed": "마지막 전환이 끝나지 않았습니다. 로그: journalctl -u decky-reloaded-rescue",
-        "update_error": "작동하지 않았습니다: {{reason}}. 아무것도 바뀌지 않았습니다. 기기가 인터넷에 연결되어 있는지 확인한 후 다시 시도하세요."
+        "update_error": "작동하지 않았습니다. 아무것도 바뀌지 않았습니다. 기기가 인터넷에 연결되어 있는지 확인한 후 다시 시도하세요. ({{reason}})",
+        "github_limit": "지금은 GitHub에서 더 이상 확인할 수 없습니다. 아무것도 바뀌지 않았습니다. 한 시간 후에 다시 시도하세요."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded가 아직 이 Steam 버전에서 작동하지 않습니다. 게임에는 영향이 없습니다.",

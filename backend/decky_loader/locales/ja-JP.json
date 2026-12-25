@@ -649,7 +649,8 @@
         "to_decky": "Decky Loaderに戻しています。DeckyReloadedは今停止するため、このページは戻りません。Decky Loaderを使うにはゲームモードに戻ってください。",
         "update_failed": "バージョン {{version}} が起動しなかったため、その前のバージョンが再び動いています。",
         "rescue_failed": "前回の切り替えが完了しませんでした。ログ: journalctl -u decky-reloaded-rescue",
-        "update_error": "うまくいきませんでした: {{reason}}。何も変更されていません。デバイスがインターネットに接続されていることを確認して、もう一度お試しください。"
+        "update_error": "うまくいきませんでした。何も変更されていません。デバイスがインターネットに接続されていることを確認して、もう一度お試しください。（{{reason}}）",
+        "github_limit": "現在、GitHubでこれ以上確認できません。何も変更されていません。1時間後にもう一度お試しください。"
     },
     "SteamUpdate": {
         "title": "DeckyReloadedはこのバージョンのSteamではまだ動作しません。ゲームに影響はありません。",

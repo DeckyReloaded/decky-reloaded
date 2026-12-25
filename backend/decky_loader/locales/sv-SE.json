@@ -665,7 +665,8 @@
         "to_decky": "Tillbaka till Decky Loader. DeckyReloaded stängs av nu, så den här sidan kommer inte tillbaka. Gå tillbaka till spelläget för att använda Decky Loader.",
         "update_failed": "Version {{version}} startade inte, så versionen före den körs igen.",
         "rescue_failed": "Det senaste bytet blev inte klart. Dess logg: journalctl -u decky-reloaded-rescue",
-        "update_error": "Det gick inte: {{reason}}. Inget ändrades. Kontrollera att enheten är online och försök igen."
+        "update_error": "Det gick inte. Inget ändrades. Kontrollera att enheten är online och försök igen. ({{reason}})",
+        "github_limit": "GitHub tillåter inga fler kontroller just nu. Inget ändrades. Försök igen om en timme."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded fungerar inte med den här versionen av Steam än. Dina spel påverkas inte.",

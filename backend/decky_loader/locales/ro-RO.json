@@ -681,7 +681,8 @@
         "to_decky": "Revenire la Decky Loader. DeckyReloaded se oprește acum, deci această pagină nu va reveni. Reveniți în modul Joc pentru a folosi Decky Loader.",
         "update_failed": "Versiunea {{version}} nu a pornit, deci rulează din nou versiunea dinaintea ei.",
         "rescue_failed": "Ultima schimbare nu s-a încheiat. Jurnalul ei: journalctl -u decky-reloaded-rescue",
-        "update_error": "Nu a mers: {{reason}}. Nu s-a schimbat nimic. Verificați dacă dispozitivul este online, apoi încercați din nou."
+        "update_error": "Nu a mers. Nu s-a schimbat nimic. Verificați dacă dispozitivul este online, apoi încercați din nou. ({{reason}})",
+        "github_limit": "GitHub nu mai permite verificări deocamdată. Nu s-a schimbat nimic. Încercați din nou peste o oră."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded nu funcționează încă cu această versiune de Steam. Jocurile dumneavoastră nu sunt afectate.",

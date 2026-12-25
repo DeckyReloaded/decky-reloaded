@@ -665,7 +665,8 @@
         "to_decky": "Going back to Decky Loader. DeckyReloaded stops now, so this page does not come back. Return to Game Mode to use Decky Loader.",
         "update_failed": "Version {{version}} did not start, so the version before it runs again.",
         "rescue_failed": "The last switch did not finish. Its log: journalctl -u decky-reloaded-rescue",
-        "update_error": "That did not work: {{reason}}. Nothing was changed. Check that this device is online, then try again."
+        "update_error": "That did not work. Nothing was changed. Check that this device is online, then try again. ({{reason}})",
+        "github_limit": "GitHub allows no more checks for now. Nothing was changed. Try again in an hour."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded does not work with this Steam version yet. Your games are not affected.",

@@ -665,7 +665,8 @@
         "to_decky": "Palataan Decky Loaderiin. DeckyReloaded pysähtyy nyt, joten tämä sivu ei palaa. Palaa pelitilaan käyttääksesi Decky Loaderia.",
         "update_failed": "Versio {{version}} ei käynnistynyt, joten sitä edeltävä versio on taas käytössä.",
         "rescue_failed": "Viimeisin vaihto ei valmistunut. Sen loki: journalctl -u decky-reloaded-rescue",
-        "update_error": "Se ei onnistunut: {{reason}}. Mitään ei muutettu. Tarkista, että laite on verkossa, ja yritä uudelleen."
+        "update_error": "Se ei onnistunut. Mitään ei muutettu. Tarkista, että laite on verkossa, ja yritä uudelleen. ({{reason}})",
+        "github_limit": "GitHub ei salli nyt enempää tarkistuksia. Mitään ei muutettu. Yritä uudelleen tunnin päästä."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded ei toimi vielä tämän Steam-version kanssa. Tämä ei vaikuta peleihisi.",

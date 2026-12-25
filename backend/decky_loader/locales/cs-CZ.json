@@ -697,7 +697,8 @@
         "to_decky": "Návrat k Decky Loaderu. DeckyReloaded se teď zastaví, takže se tato stránka nevrátí. Pro použití Decky Loaderu se vraťte do herního režimu.",
         "update_failed": "Verze {{version}} se nespustila, takže znovu běží verze před ní.",
         "rescue_failed": "Poslední přepnutí se nedokončilo. Jeho log: journalctl -u decky-reloaded-rescue",
-        "update_error": "Nepovedlo se to: {{reason}}. Nic se nezměnilo. Zkontrolujte, zda je zařízení online, a zkuste to znovu."
+        "update_error": "Nepovedlo se to. Nic se nezměnilo. Zkontrolujte, zda je zařízení online, a zkuste to znovu. ({{reason}})",
+        "github_limit": "GitHub teď další kontroly nepovoluje. Nic se nezměnilo. Zkuste to znovu za hodinu."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded s touto verzí Steamu zatím nefunguje. Vašich her se to netýká.",

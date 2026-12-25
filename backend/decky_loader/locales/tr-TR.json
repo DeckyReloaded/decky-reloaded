@@ -665,7 +665,8 @@
         "to_decky": "Decky Loader'a dönülüyor. DeckyReloaded şimdi duruyor, bu yüzden bu sayfa geri gelmeyecek. Decky Loader'ı kullanmak için Oyun Moduna dönün.",
         "update_failed": "{{version}} sürümü başlamadı, bu yüzden ondan önceki sürüm yeniden çalışıyor.",
         "rescue_failed": "Son geçiş tamamlanmadı. Günlüğü: journalctl -u decky-reloaded-rescue",
-        "update_error": "Olmadı: {{reason}}. Hiçbir şey değiştirilmedi. Cihazın internete bağlı olduğunu kontrol edip tekrar deneyin."
+        "update_error": "Olmadı. Hiçbir şey değiştirilmedi. Cihazın internete bağlı olduğunu kontrol edip tekrar deneyin. ({{reason}})",
+        "github_limit": "GitHub şu anda daha fazla kontrole izin vermiyor. Hiçbir şey değiştirilmedi. Bir saat sonra tekrar deneyin."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded bu Steam sürümüyle henüz çalışmıyor. Oyunlarınız etkilenmez.",

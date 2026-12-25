@@ -313,8 +313,12 @@ fn result_line(routes: &Routes, texts: &Texts, query: &str) -> Option<(bool, Str
             }
         },
         ("failed", "update") => {
-            let reason = crate::plugins::lock(&LAST_ERROR).take();
-            texts.with("Rescue.update_error", "reason", &reason?)
+            let reason = crate::plugins::lock(&LAST_ERROR).take()?;
+            if reason == crate::updater::GITHUB_LIMIT {
+                texts.get("Rescue.github_limit")
+            } else {
+                texts.with("Rescue.update_error", "reason", &reason)
+            }
         }
         ("done", "off" | "on" | "all_off" | "all_on" | "safe_on" | "safe_off") => {
             let action = texts.get(&format!("Rescue.{}", button(code)));

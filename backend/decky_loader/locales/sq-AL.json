@@ -665,7 +665,8 @@
         "to_decky": "Po kthehemi te Decky Loader. DeckyReloaded ndalet tani, ndaj kjo faqe nuk kthehet. Kthehu në modalitetin e lojës për të përdorur Decky Loader.",
         "update_failed": "Versioni {{version}} nuk u nis, ndaj punon sërish versioni para tij.",
         "rescue_failed": "Ndërrimi i fundit nuk përfundoi. Regjistri i tij: journalctl -u decky-reloaded-rescue",
-        "update_error": "Nuk funksionoi: {{reason}}. Asgjë nuk u ndryshua. Kontrollo që pajisja të jetë në internet dhe provo sërish."
+        "update_error": "Nuk funksionoi. Asgjë nuk u ndryshua. Kontrollo që pajisja të jetë në internet dhe provo sërish. ({{reason}})",
+        "github_limit": "GitHub nuk lejon më kontrolle për momentin. Asgjë nuk u ndryshua. Provo sërish pas një ore."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded ende nuk punon me këtë version të Steam. Lojërat e tua nuk preken.",

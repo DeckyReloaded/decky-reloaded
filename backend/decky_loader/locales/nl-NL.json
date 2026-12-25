@@ -665,7 +665,8 @@
         "to_decky": "Terug naar Decky Loader. DeckyReloaded stopt nu, dus deze pagina komt niet terug. Ga terug naar de gamemodus om Decky Loader te gebruiken.",
         "update_failed": "Versie {{version}} is niet gestart, dus de versie daarvoor draait weer.",
         "rescue_failed": "De laatste wissel is niet afgerond. Het log: journalctl -u decky-reloaded-rescue",
-        "update_error": "Dat is niet gelukt: {{reason}}. Er is niets veranderd. Controleer of het apparaat online is en probeer het opnieuw."
+        "update_error": "Dat is niet gelukt. Er is niets veranderd. Controleer of het apparaat online is en probeer het opnieuw. ({{reason}})",
+        "github_limit": "GitHub staat nu geen controles meer toe. Er is niets veranderd. Probeer het over een uur opnieuw."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded werkt nog niet met deze versie van Steam. Je games hebben er geen last van.",

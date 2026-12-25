@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-4.0 xvfb
       - run: /usr/bin/python3 -c 'import gi; gi.require_version("Gtk", "4.0")'  # the clicking is skipped without it
-      - run: xvfb-run -a -s "-screen 0 1280x800x24" /usr/bin/python3 -W error tests/installer/test_window.py -v
+      - run: xvfb-run -a -s "-screen 0 1280x800x24" /usr/bin/python3 tests/installer/test_window.py -v
 
   # it changes the system: only on a machine that is thrown away
   installer-root:

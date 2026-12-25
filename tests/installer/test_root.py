@@ -83,7 +83,7 @@ class RootTest(unittest.TestCase):
 
     def start(self, *args, **env):
         env = {"DRL_WINDOW": "1", "DRL_TEMP_PASSWORD": "yes", **env}
-        return subprocess.Popen(["runuser", "-u", USER, "--", "env", f"HOME={HOME}", *(f"{k}={v}" for k, v in env.items()),
+        return subprocess.Popen(["runuser", "-u", USER, "--", "env", "-u", "SUDO_USER", f"HOME={HOME}", *(f"{k}={v}" for k, v in env.items()),
                                  "bash", str(self.script), *args], cwd=HOME, stdin=subprocess.DEVNULL, text=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
 

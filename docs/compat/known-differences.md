@@ -47,7 +47,8 @@ These are left out of the comparison because DeckyReloaded does them differently
   as the user cannot swap a plugin's code. `~/homebrew/plugins` leads there and every `DECKY_*` path stays the same, but
   a backend without root cannot write into its own plugin folder, and `__file__`, with every path made from it, is in
   `/home/.decky-reloaded/plugins`: going up from it does not lead to `~/homebrew`, `DECKY_HOME` does
-  ([for plugin authors](../for-plugin-authors.md)).
+  ([for plugin authors](../for-plugin-authors.md)). Of 1195 plugins tested, one for SteamOS is hurt by this: the daemon of
+  Cornerman 0.1.2 does not start.
 - **A plugin without root has none of root's groups.** Decky Loader leaves it the groups of its own process.
 - **`DECKY_VERSION` is the version of Decky Loader** that DeckyReloaded is compared with, not DeckyReloaded's own: plugins
   compare it with the Decky they need. `current` in the answer of `updater/get_version_info` is the same version; the

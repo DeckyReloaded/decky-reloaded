@@ -12,5 +12,14 @@
  "why": "They have no package.json, which Decky Loader treats as a failed download of extra files: it does not load them after the install, only later. DeckyReloaded loads them at once."},
 {"plugins": ["Ally Companion"],
  "fields": ["plugin_log_errors"],
- "why": "In some runs Decky Loader reports the empty line at the end of what the plugin's process sends as an error."}
+ "why": "In some runs Decky Loader reports the empty line at the end of what the plugin's process sends as an error."},
+{"plugins": ["Screen Recorder"],
+ "fields": ["errors", "plugin_log_errors"],
+ "why": "Decky Loader closes its end of the socket while the plugin still sends, which is logged as a BrokenPipeError. DeckyReloaded logs no error."},
+{"plugins": ["Launch Curtain"],
+ "fields": ["errors", "failed", "files", "plugin_log_errors"],
+ "why": "Made for Windows only. It looks for homebrew's data folder by going up from __file__ and refuses the link there."},
+{"plugins": ["Cornerman"],
+ "fields": ["enabled.programs", "loaded.programs", "reloaded.programs"],
+ "why": "Does not work fully: its daemon takes its own folder out of sys.path by a path that is not resolved. Behind the link ~/homebrew/plugins Python has the real one there, so the daemon's http package hides Python's. os.path.realpath instead of os.path.abspath in daemon/cornerman.py fixes it."}
 ]

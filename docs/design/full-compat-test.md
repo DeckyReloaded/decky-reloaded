@@ -18,8 +18,8 @@ counted as "no longer published" and does not fail the run; one that could not b
 
 ## Plugins
 
-Survey of 2026-12-09: 1139 plugins with a downloadable release (118 from the official store, 1021 only on DeckyHub),
-1116 with a backend, 312 with the root flag. One is left out: `decky-windows-tool` ships the WinRing0 driver, which
+List of 2026-12-25: 1195 plugins with a downloadable release (121 from the official store, 1074 only on DeckyHub), 322
+with the root flag. One is left out: `decky-windows-tool` ships the WinRing0 driver, which
 Windows Defender quarantines. The list, addresses and SHA-256 are pinned in
 `tests/compat/full-plugins.json`, so both loaders get the same ZIPs and a run can be repeated.
 `tests/compat/plugin_list.py` makes the list again from both public lists, with each plugin's newest stable release.
@@ -28,8 +28,8 @@ Windows Defender quarantines. The list, addresses and SHA-256 are pinned in
 
 | Part | Where | Plugins | Covers |
 |---|---|---|---|
-| A. Backend, user mode | WSL, in a sandbox | all 1138 (root plugins run as the user) | install, load, calls, reload, disable, uninstall |
-| B. Backend, root mode | disposable GitHub Actions machine, started by hand | the 312 root plugins and the 118 official ones (401 together) | the same, with real root and the switch to the normal user |
+| A. Backend, user mode | WSL, in a sandbox | all 1195 (root plugins run as the user) | install, load, calls, reload, disable, uninstall |
+| B. Backend, root mode | disposable GitHub Actions machine, started by hand | the 322 root plugins and the 121 official ones (414 together) | the same, with real root and the switch to the normal user |
 | C. Panel | Legion, in Steam | about 30 picked official plugins and my own | the panel opens, no new errors |
 
 **Sandbox (A, B).** These are other people's programs, so no network, no Windows drives, no home folder, no access to
@@ -185,6 +185,16 @@ Part A at the stage 2b checkpoint, 2026-12-12, DeckyReloaded `4a79ee3` (DRL dete
 1026 work, 50 need the network to install, 62 are broken at source. The same 13 differ as at stage 2a, in the same fields. No regression.
 Part B on the same code (run 49002338896): 361 work, 17 need the network to install, 23 are broken at source; the same five differ. No
 regression.
+
+Part A before 1.0.0-pre.1, 2026-12-25, on the code without the list of blocked plugins, compared with Decky Loader 4.0.0: a new list of
+1195 plugins. 1117 work on Decky, 50 need the network to install, 28 are broken at source; Decky had to kill 237 on stop, DeckyReloaded none
+of those. SteamU and the 11 plugins without a `package.json` differ as before, and three more:
+
+- Screen Recorder: only Decky logs an error, a `BrokenPipeError`, because it closes the socket while the plugin still sends.
+- Launch Curtain is for Windows only. It refuses to write through the link to `homebrew/data`.
+- **Cornerman does not work fully on DeckyReloaded**: its daemon does not start. It takes its own folder out of `sys.path` by the path it was
+  started with, but Python resolves the link `~/homebrew/plugins` there, so its `http` package hides Python's. One word in the plugin fixes
+  it (`realpath` for `abspath`).
 
 ## What it does not prove
 

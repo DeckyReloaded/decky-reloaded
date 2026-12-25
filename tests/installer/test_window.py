@@ -270,6 +270,8 @@ class WindowTest(Case):
         """Waits for the page; every button on it is big enough."""
         self.until(lambda: self.title() == self.ui.say(title) if title else self.title() != self.ui.words["loading"])
         self.settle()
+        # a slow machine shows a page before it gives the buttons their size
+        self.until(lambda: all(b.get_width() for b in self.widgets(drl.Gtk.Button) if b.get_mapped()))
         for button in self.widgets(drl.Gtk.Button):
             if button.get_mapped():
                 self.assertGreaterEqual(min(button.get_width(), button.get_height()), 48,

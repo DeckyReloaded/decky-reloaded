@@ -756,7 +756,8 @@ class Window:
         first = next((child for child in (*actions, *content) if isinstance(child, Gtk.Button)), None)
         if first:
             first.grab_focus()
-        if hasattr(self.window, "announce"):  # GTK 4.14
+        # GTK 4.14; without an accessibility service GTK 4.22 has a stand-in that crashes on it
+        if hasattr(self.window, "announce") and type(self.window.get_at_context()).__name__ != "GtkTestATContext":
             self.window.announce(self.say(title), Gtk.AccessibleAnnouncementPriority.MEDIUM)
 
     def details(self):

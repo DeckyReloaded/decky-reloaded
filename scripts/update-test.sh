@@ -105,7 +105,7 @@ async def main():
             # once kept, the old version stays as the one to go back to (docs/design/rescue.md)
             try:
                 with open("/var/lib/decky-reloaded/previous") as f:
-                    kept = f.read().strip() == old_app
+                    kept = f.read().strip() == old_app and not os.path.exists("/var/lib/decky-reloaded/trial")
             except FileNotFoundError:
                 kept = False
             done = kept or not os.path.exists(f"/var/lib/decky-reloaded/{old_app}")

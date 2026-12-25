@@ -3,9 +3,10 @@
 #   scripts/pack.sh x86_64|arm64 <drl-core for that CPU> <version, e.g. 0.1.0> <output folder>
 # decky-reloaded-<cpu>.tar.gz   the core, the Python host, the panel (built before: frontend, `pnpm run build`)
 # python-<version>-<id>-<cpu>.tar.gz   CPython with the packages plugins find; <id> changes with what is inside
-# Runs on Linux x86_64 for both. Build info from DECKY_REPO, DECKY_BRANCH and DECKY_PR.
+# Runs on Linux x86_64 for both. Build info from DECKY_REPO and DECKY_BRANCH. Plugins are told the version of the
+# newest stable Decky Loader (scripts/decky_release.py).
 set -euo pipefail
-[ $# = 4 ] || { sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# = 4 ] || { sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 CPU=$1 CORE=$(realpath "$2") VERSION=$3
 mkdir -p "$4"; OUT=$(realpath "$4")
 cd "$(dirname "$0")/.."
@@ -69,22 +70,26 @@ compile "$W/$NAME/lib/python3.14" /opt/decky-reloaded
 A=$W/app
 mkdir -p "$A/backend"
 install -m 755 "$CORE" "$A/drl-core"
-cp dist/decky-reloaded.service dist/decky-reloaded-rescue.desktop LICENSE NOTICE dist/THIRD-PARTY.txt "$A/"
+cp dist/decky-reloaded.service dist/decky-reloaded-rescue.desktop dist/io.github.deckyreloaded.installer.desktop \
+    dist/icon.svg LICENSE NOTICE dist/THIRD-PARTY.txt "$A/"
 # the installer this version switches back and goes back to Decky Loader with, also offline (docs/design/rescue.md); as
-# released, so its menu still takes a newer installer when one is out
-sed "s/^INSTALLER_RELEASE=\"\"$/INSTALLER_RELEASE=\"v$VERSION\"/" dist/decky-reloaded.sh > "$A/decky-reloaded.sh"
+# released (the Release workflow takes it from here), so it still takes a newer installer when one is out. Its window is in the
+# same file: one download, one checksum, always the same version
+{ sed "s/^INSTALLER_RELEASE=\"\"$/INSTALLER_RELEASE=\"v$VERSION\"/" dist/decky-reloaded.sh; echo "#WINDOW"; cat dist/installer-window.py; } \
+    > "$A/decky-reloaded.sh"
 grep -qxF "INSTALLER_RELEASE=\"v$VERSION\"" "$A/decky-reloaded.sh" || { echo "the installer has no INSTALLER_RELEASE line"; exit 1; }
 cp backend/drl_host.py "$A/backend/"
 tar -c -C backend --exclude=__pycache__ --exclude='*.map' decky_loader | tar -x -C "$A/backend"
 mkdir "$A/backend/decky_loader-$VERSION.dist-info"
 printf 'Metadata-Version: 2.1\nName: decky_loader\nVersion: %s\n' "$VERSION" \
     > "$A/backend/decky_loader-$VERSION.dist-info/METADATA"
-tool - > "$A/backend/build.json" <<'EOF'
+DECKY_VERSION=$(tool scripts/decky_release.py version)
+DECKY_VERSION=$DECKY_VERSION tool - > "$A/backend/build.json" <<'EOF'
 import json, os
 get = os.environ.get
 info = {"DECKY_PACKAGED_BUILD": "1", "DECKY_NOCONSOLE": "0", "DECKY_REPO": get("DECKY_REPO") or "DeckyReloaded/decky-reloaded",
-        "DECKY_BRANCH": get("DECKY_BRANCH") or "main"}
-print(json.dumps(info | ({"DECKY_PR": get("DECKY_PR")} if get("DECKY_PR") else {})))
+        "DECKY_BRANCH": get("DECKY_BRANCH") or "main", "DECKY_VERSION": os.environ["DECKY_VERSION"]}
+print(json.dumps(info))
 EOF
 compile "$A/backend" /var/lib/decky-reloaded
 echo "$NAME" > "$A/python"

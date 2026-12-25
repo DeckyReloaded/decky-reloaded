@@ -2,7 +2,7 @@
 [Desktop Entry]
 Name=DeckyReloaded – rescue
 Comment=Turn plugins off, switch version or go back to Decky Loader
-Exec=bash /var/lib/decky-reloaded/app/decky-reloaded.sh rescue
+Exec=bash -c 'for f in /var/lib/decky-reloaded/app/decky-reloaded.sh /var/lib/decky-reloaded/app-a/decky-reloaded.sh /var/lib/decky-reloaded/app-b/decky-reloaded.sh /home/.decky-reloaded/decky-reloaded.sh; do grep -qs "^main " "$f" && exec bash "$f" rescue; done; echo "The files of DeckyReloaded are missing or damaged. Download the installer from github.com/DeckyReloaded/decky-reloaded/releases and open it: it repairs DeckyReloaded or goes back to Decky Loader."; read -rp "Press Enter to close. "'
 Icon=help-browser
 Terminal=true
 Type=Application

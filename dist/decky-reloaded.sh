@@ -3,14 +3,15 @@
 #
 #   decky-reloaded.sh install [--beta | --version TAG]   TAG: a release, also an older one to go back to
 #   decky-reloaded.sh install --file PATH --python-file PATH [--sha256 HASH] [--python-sha256 HASH]   local build
-#   decky-reloaded.sh uninstall [--keep-files]   go back to Decky Loader
+#   decky-reloaded.sh uninstall [--keep-files] [--anyway]   go back to Decky Loader; --anyway: also when that one does not start
 #   decky-reloaded.sh rollback                   switch to the version kept before (offline)
 #   decky-reloaded.sh status
 #   decky-reloaded.sh report                     a problem report, when the panel or the loader does not start
-#   decky-reloaded.sh menu                       interactive (used by the desktop launcher)
+#   decky-reloaded.sh window                     the installer's window, else the menu in a terminal (its shortcut)
+#   decky-reloaded.sh menu                       the menu in this terminal
 #   decky-reloaded.sh rescue                     the rescue page in the browser, else the menu (its shortcut)
 #
-# One-line install:  curl -fsSL <release>/decky-reloaded.sh | sudo bash -s -- install
+# One-line install:  curl -fsSLO <release>/decky-reloaded.sh && bash decky-reloaded.sh install
 #
 # The active loader always owns the real ~/homebrew, so plugins find their usual paths. Switching to
 # DeckyReloaded parks Decky Loader's folder untouched as ~/homebrew-decky and gives DeckyReloaded a copy;
@@ -29,8 +30,9 @@ PORT="${DRL_PORT:-1337}"
 # As the loader's own updates have it: it must answer this many times in a row, within this many seconds.
 HEALTH_STEADY="${DRL_HEALTH_STEADY:-10}"
 HEALTH_TIMEOUT="${DRL_HEALTH_TIMEOUT:-90}"
-UNIT=decky-reloaded.service
+UNIT="decky-reloaded.service"
 DECKY_UNIT=plugin_loader.service
+WORK_UNIT="decky-reloaded-work.service"
 UNIT_DIR="$SYSROOT/etc/systemd/system"
 DRL_DIR="$SYSROOT/var/lib/decky-reloaded"
 # As the loader's own updates have it (crates/drl-core/src/updater.rs): `app` leads to the version in use, app-a or
@@ -42,8 +44,9 @@ PYTHONS="$SYSROOT/opt/decky-reloaded"
 # file names it too.
 BESIDE="$SYSROOT/home/.decky-reloaded"
 PLUGINS_DIR="$BESIDE/plugins"
-# The rescue page and its shortcut (docs/design/rescue.md).
-SHORTCUT=decky-reloaded-rescue.desktop
+# The shortcuts to the rescue page (docs/design/rescue.md) and to the installer's window, named as the window's program is.
+SHORTCUT="decky-reloaded-rescue.desktop"
+WINDOW_SHORTCUT=io.github.deckyreloaded.installer.desktop
 # Browsers not from Flatpak, for the rescue page when the default one is none.
 NATIVE_BROWSERS="firefox chromium google-chrome-stable brave vivaldi-stable microsoft-edge-stable"
 [ -z "$SYSROOT" ] || NATIVE_BROWSERS="${DRL_NATIVE_BROWSERS-$NATIVE_BROWSERS}"  # tests only
@@ -51,10 +54,11 @@ PROC_NET_TCP=/proc/net/tcp
 [ -z "$SYSROOT" ] || PROC_NET_TCP="${DRL_PROC_NET_TCP:-/proc/net/tcp}"  # tests only
 
 find_pythons() {
-    [ -d "$PYTHONS" ] || mkdir -p "$PYTHONS" 2>/dev/null || PYTHONS="$SYSROOT/var/opt/decky-reloaded"
+    [ -d "$PYTHONS" ] || [ ! -d "$SYSROOT/var/opt/decky-reloaded" ] || PYTHONS="$SYSROOT/var/opt/decky-reloaded"
 }
 
-# Releases are signed offline with this key (docs/design/installer.md, "Signed releases"); the same as dist/release-key.pem.
+# Releases are signed offline with one of these keys, now one (docs/design/installer.md, "Signed releases"); the same as
+# dist/release-key.pem.
 RELEASE_KEY='-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAGL6/1/tiM+cf6wzqKmf41NIn81G3gjr6Yfsfi9MY1hU=
 -----END PUBLIC KEY-----'
@@ -63,61 +67,239 @@ MCowBQYDK2VwAyEAGL6/1/tiM+cf6wzqKmf41NIn81G3gjr6Yfsfi9MY1hU=
 
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+exists() { [ -e "$1" ] || [ -L "$1" ]; }
+
+# For the installer's window (docs/design/installer-window.md): the step that starts now, of STEPS, and an error it knows.
+next_step() { AT=$((AT + 1)); [ -z "${DRL_WINDOW:-}" ] || echo "@step $AT/$STEPS"; }
+error_code() { [ -z "${DRL_WINDOW:-}" ] || echo "@error $1"; }
 
 TEMP_PASS='Decky!'
 
+# What root runs first, from its own argument and not from a file: it takes a copy of the installer that only root can
+# change, and only the one that asked for root. 3 means that the work itself has said what went wrong.
+ROOT_START='set -eu; PATH=/usr/sbin:/usr/bin:/sbin:/bin; umask 077; d=/run/decky-reloaded-work; mkdir -p "$d"
+cp -- "$1" "$d/new.$$"
+[ "$(sha256sum <"$d/new.$$")" = "$2" ] || { rm -f "$d/new.$$"; echo "Error: the installer was changed while it started. Download it again; nothing was changed."; exit 3; }
+mv -f "$d/new.$$" "$d/decky-reloaded.sh"
+export DRL_WINDOW="$3" DRL_TEMPORARY="$4"; shift 4
+bash "$d/decky-reloaded.sh" work "$@" || exit 3'
+
+# Runs this command again as root, as a service of the system (cmd_work), and ends with its result. Without a password on
+# the account (SteamOS default) it sets a temporary one, like Decky Loader. The service removes it; the note says that it
+# is set, for the next run when the device was turned off or everything was killed.
 become_root() {
     [ -n "$SYSROOT" ] || [ "$(id -u)" -eq 0 ] && return 0
     [ -f "$0" ] || die "download it first: curl -fsSLO <url> && bash decky-reloaded.sh $*"
-    local me
+    local me sum temporary="" answer run rc=0
+    find_user
     me="$(id -un)"
-    if [ "$(passwd -S "$me" 2>/dev/null | cut -d' ' -f2)" != NP ]; then
-        exec sudo bash "$0" "$@"
+    sum="$(sha256sum <"$0")"
+    if [ "$(passwd -S "$me" 2>/dev/null | cut -d' ' -f2)" = NP ]; then
+        if [ "${DRL_TEMP_PASSWORD:-}" != yes ]; then
+            answer=""
+            [ -n "${DRL_WINDOW:-}" ] || read -rp "You have no admin password. Set the temporary password '$TEMP_PASS' and remove it when done? [y/N] " answer || true
+            case "$answer" in
+                [yY]*) ;;
+                *) die "an admin password is needed. Set one with 'passwd', then run this again." ;;
+            esac
+        fi
+        remove_password_at_exit
+        { touch "$PASSWORD_NOTE" && sync "$PASSWORD_NOTE"; } || { rm -f "$PASSWORD_NOTE"; die "could not write to $USER_HOME."; }
+        printf '%s\n%s\n' "$TEMP_PASS" "$TEMP_PASS" | passwd "$me" >/dev/null 2>&1 \
+            || { rm -f "$PASSWORD_NOTE"; die "could not set the temporary password."; }
+        temporary=yes
+    elif [ -e "$PASSWORD_NOTE" ]; then  # an earlier run did not get to remove it
+        if has_temp_pass; then temporary=yes; remove_password_at_exit; else rm -f "$PASSWORD_NOTE"; fi
     fi
-    # No admin password (SteamOS default): like Decky Loader, set a temporary one and remove it afterwards.
-    local answer
-    read -rp "You have no admin password. Set the temporary password '$TEMP_PASS' and remove it when done? [y/N] " answer
-    case "$answer" in
-        [yY]*) ;;
-        *) die "an admin password is needed. Set one with 'passwd', then run this again." ;;
+    run=(/usr/bin/bash -c "$ROOT_START" start "$(realpath -- "$0")" "$sum" "${DRL_WINDOW:-}" "$temporary" "$@")
+    if [ -n "$temporary" ]; then
+        with_temp_pass "${run[@]}" || rc=$?
+    elif [ -n "${DRL_WINDOW:-}" ]; then
+        command -v pkexec >/dev/null || die "pkexec is needed to ask for your password."
+        pkexec "${run[@]}" || rc=$?
+        [ "$rc" != 126 ] || exit 126  # its password window was closed
+    else
+        sudo "${run[@]}" || rc=$?
+    fi
+    case "$rc" in
+        0) exit 0 ;;
+        3) exit 1 ;;
+        1 | 126 | 127) die "the system did not give administrator rights; nothing was changed." ;;
+        *) die "this program was stopped; its work may still go on. See: bash decky-reloaded.sh status" ;;
     esac
-    printf '%s\n%s\n' "$TEMP_PASS" "$TEMP_PASS" | passwd "$me" >/dev/null 2>&1 \
-        || die "could not set the temporary password."
-    trap 'printf "%s\n" "$TEMP_PASS" | sudo -S -p "" passwd -d "'"$me"'" >/dev/null 2>&1 || true; sudo -k; echo "==> Temporary password removed."' EXIT
-    trap 'exit 130' INT TERM
-    printf '%s\n' "$TEMP_PASS" | sudo -S -p "" -v || die "sudo did not accept the temporary password."
-    local rc=0
-    sudo bash "$0" "$@" || rc=$?
-    exit "$rc"
 }
 
-resolve_user() {
-    TARGET_USER="${DRL_USER:-${SUDO_USER:-}}"
-    [ -n "$TARGET_USER" ] && [ "$TARGET_USER" != root ] \
-        || die "run this with sudo from your normal user account, not as root."
+with_temp_pass() { printf '%s\n' "$TEMP_PASS" | sudo -S -k -p "" "$@"; }
+
+# Is the account's password still the temporary one, and not one the user has set since? sudo cannot tell: its rules may ask
+# for no password, or refuse this user.
+has_temp_pass() { printf '%s\n' "$TEMP_PASS" | as_user su "$TARGET_USER" -c true >/dev/null 2>&1; }
+
+remove_password_at_exit() {
+    trap remove_temp_pass EXIT
+    trap 'exit 130' INT TERM
+}
+
+# When the service did not come to it.
+remove_temp_pass() {
+    [ -e "$PASSWORD_NOTE" ] || return 0
+    if ! has_temp_pass; then
+        rm -f "$PASSWORD_NOTE"
+    elif with_temp_pass passwd -d "$TARGET_USER" >/dev/null 2>&1; then
+        rm -f "$PASSWORD_NOTE"
+        say "Temporary password removed."
+    else
+        say "The temporary password '$TEMP_PASS' is still set. Run this again to remove it, or set your own with: passwd"
+    fi
+}
+
+# As root, from root's own copy: the command as a service of the system, which goes on when this terminal or window closes,
+# the user logs out or this script is killed. One at a time: the service has one name. Its output is shown here.
+cmd_work() {
+    local log rc=0 waiter options=()
+    find_user
+    if systemctl is-active --quiet "$WORK_UNIT"; then
+        error_code busy
+        die "DeckyReloaded is being changed by another installer right now. Try again in a few minutes; nothing was changed."
+    fi
+    log="$(mktemp "${0%/*}/log.XXXXXX")"
+    [ -z "${DRL_TEMPORARY:-}" ] || options=(-p "ExecStopPost=/usr/bin/bash $0 forget-password")
+    trap 'systemctl stop "$WORK_UNIT"' INT
+    systemd-run --unit="$WORK_UNIT" --collect --wait --quiet --same-dir -p "StandardOutput=append:$log" \
+        -p "StandardError=append:$log" "${options[@]}" --setenv=SUDO_USER="$TARGET_USER" \
+        --setenv=DRL_WINDOW="${DRL_WINDOW:-}" --setenv=DRL_INSTALLER_UPDATED=1 /usr/bin/bash "$0" "$@" </dev/null &
+    waiter=$!
+    tail -n +1 -f -s 0.2 --pid="$waiter" "$log" || true
+    wait "$waiter" || rc=$?
+    [ "$rc" = 0 ] || grep -q '^Error: ' "$log" || echo "Error: the work stopped before its end. Run this again to finish it."
+    rm -f "$log"
+    [ "$rc" = 0 ]
+}
+
+# After the service has ended, however it did.
+cmd_forget_password() {
+    find_user
+    if has_temp_pass; then
+        passwd -d "$TARGET_USER" >/dev/null
+        say "Temporary password removed."
+    fi
+    rm -f "$PASSWORD_NOTE"
+}
+
+# Whose device this is, and their folders. Changes nothing.
+find_user() {
+    TARGET_USER="${DRL_USER:-${SUDO_USER:-$(id -nu "${PKEXEC_UID:-$(id -u)}")}}"
     USER_HOME="${DRL_USER_HOME:-$(getent passwd "$TARGET_USER" | cut -d: -f6)}"
-    [ -d "$USER_HOME" ] || die "home folder of $TARGET_USER not found."
     HOMEBREW="$USER_HOME/homebrew"
     PARK_DECKY="$USER_HOME/homebrew-decky"
     PARK_DRL="$USER_HOME/homebrew-reloaded"
     MARKER="$HOMEBREW/.decky-reloaded"  # present only in DeckyReloaded's folder
-    if [ ! -e "$HOMEBREW" ] && [ -e "$PARK_DECKY" ]; then
+    PASSWORD_NOTE="$USER_HOME/.decky-reloaded-password"
+}
+
+resolve_user() {
+    find_user
+    [ "$TARGET_USER" != root ] || die "run this with sudo from your normal user account, not as root."
+    [ -d "$USER_HOME" ] || die "home folder of $TARGET_USER not found."
+}
+
+# What a switch that was cut off left half done, so that this one can start.
+finish_cut_switch() {
+    rm -rf "$HOMEBREW.drl-copy"
+    [ -f "$MARKER" ] || ! is_ours || as_user touch "$MARKER"
+    if ! exists "$HOMEBREW" && exists "$PARK_DECKY"; then
         say "The last switch was interrupted: putting Decky Loader's folder back first"
-        mv "$PARK_DECKY" "$HOMEBREW"
+        mv -T "$PARK_DECKY" "$HOMEBREW"
     fi
+}
+
+# Is ~/homebrew DeckyReloaded's? Also when the user deleted it and the loader began a new one, which has no marker: Decky
+# Loader's is parked then.
+is_ours() {
+    [ -f "$MARKER" ] || { [ -d "$PLUGINS_DIR" ] && exists "$PARK_DECKY" && [ -d "$HOMEBREW" ] \
+        && ! exists "$HOMEBREW/services/PluginLoader"; }
+}
+
+# Is DeckyReloaded the loader in use? Its folder is in place and its service is there.
+in_place() { [ -f "$UNIT_DIR/$UNIT" ] && is_ours; }
+
+# Is there a service file of Decky Loader's own, not our other name? An empty one is what a power cut can leave.
+has_decky_unit() { [ -s "$UNIT_DIR/$DECKY_UNIT" ] && ! has_decky_name; }
+
+# The file that Decky Loader's service comes back from: its own, the one saved at the install, or the one in its folder $1.
+decky_service() {
+    local file files=("$BESIDE/$DECKY_UNIT.decky" "$DRL_DIR/$DECKY_UNIT.decky"
+        "$1"/services/.systemd/plugin_loader-{release,prerelease,testing,backup}.service)
+    ! has_decky_unit || files=("$UNIT_DIR/$DECKY_UNIT")
+    for file in "${files[@]}"; do
+        [ ! -s "$file" ] || { echo "$file"; return 0; }
+    done
+    return 1
+}
+
+# Sets what the installer's window and the menu show (docs/design/installer-window.md): DRL, DECKY, BACK (yes or no) and WHY
+# Decky Loader could not start again. Changes nothing and needs no root.
+look() {
+    local folder="" program=""
+    DRL=none DECKY=none BACK=no WHY=""
+    if in_place; then
+        DRL=stopped
+        ! runs "$UNIT" || DRL=running
+    fi
+    if exists "$PARK_DECKY" && { is_ours || ! exists "$HOMEBREW"; }; then
+        folder="$PARK_DECKY" DECKY=parked
+    elif ! is_ours || has_decky_unit || exists "$HOMEBREW/services/PluginLoader"; then  # installed later, over ours
+        folder="$HOMEBREW" DECKY=stopped
+    fi
+    if [ -n "$folder" ]; then
+        program="$(find -L "$folder/services/PluginLoader" -maxdepth 0 -type f -perm /111 2>/dev/null || true)"
+        if [ -z "$program" ]; then
+            WHY="Decky Loader cannot start again: its program $folder/services/PluginLoader is missing. If it is on an SD card, insert the card. Otherwise Decky Loader has to be installed again after going back (https://decky.xyz)."
+            decky_service "$folder" >/dev/null || DECKY=none
+        elif ! decky_service "$folder" >/dev/null; then
+            WHY="Decky Loader cannot start again: its service file is lost. It has to be installed again after going back (https://decky.xyz); its plugins and settings stay."
+        fi
+    fi
+    if [ "$DECKY" = none ]; then
+        WHY="Decky Loader is not installed."
+    elif { [ "$DRL" != none ] || [ "$DECKY" = stopped ]; } && has_decky_unit && runs "$DECKY_UNIT"; then
+        DECKY=running
+    fi
+    [ -z "$WHY" ] || return 0
+    # only a switch that did not finish leaves the note behind; Decky Loader may also just be off
+    if [ "$DRL" != none ] || [ "$DECKY" = parked ] \
+        || { [ "$DECKY" = stopped ] && [ "$(cat "$DRL_DIR/decky-was-enabled" 2>/dev/null)" = yes ]; }; then
+        BACK=yes
+    fi
+}
+
+cmd_state() {
+    local version kept
+    find_user
+    look
+    printf 'drl=%s\ndecky=%s\ncan_go_back=%s\n' "$DRL" "$DECKY" "$BACK"
+    [ -z "$WHY" ] || printf 'why_not=%s\n' "$WHY"
+    version="$(version_in "$APP")"
+    [ "$DRL" = none ] || [ -z "$version" ] || printf 'drl_version=%s\n' "$version"
+    version="$(cat "$PARK_DECKY/services/.loader.version" 2>/dev/null || cat "$HOMEBREW/services/.loader.version" 2>/dev/null || true)"
+    [ "$DECKY" = none ] || [ -z "$version" ] || printf 'decky_version=%s\n' "${version#v}"
+    kept="$(other_version)"
+    [ -z "$kept" ] || printf 'kept_version=%s\n' "$kept"
+    [ ! -e "$PASSWORD_NOTE" ] || echo "temp_password=left"
 }
 
 # Checks that switching to DeckyReloaded can finish, before anything is stopped or moved.
 check_switch_to_drl() {
     [ -f "$MARKER" ] && return 0
-    [ -e "$PARK_DECKY" ] && die "$PARK_DECKY already exists. Move it away and run this again; nothing was changed."
+    exists "$PARK_DECKY" && die "$PARK_DECKY already exists. Move it away and run this again; nothing was changed."
     if [ -d "$HOMEBREW" ] && mountpoint -q "$HOMEBREW" 2>/dev/null; then
-        die "~/homebrew is a mount point and cannot be moved aside for Decky Loader. Mount it inside instead (e.g. ~/homebrew/plugins); nothing was changed."
+        die "$HOMEBREW is a mount point and cannot be moved aside for Decky Loader. Mount it inside instead (e.g. ~/homebrew/plugins); nothing was changed."
     fi
     [ -e "$PARK_DRL" ] || [ ! -d "$HOMEBREW" ] && return 0
     local need free
     need=$(( $(du -skcH "$HOMEBREW" "$HOMEBREW"/{plugins,settings,data,logs} 2>/dev/null | tail -1 | cut -f1) + 102400 ))
     free="${DRL_FREE_KB:-$(df -Pk "$USER_HOME" | awk 'NR==2 {print $4}')}"
+    [ "$free" -gt "$need" ] || error_code no-space
     [ "$free" -gt "$need" ] \
         || die "not enough free space to copy ~/homebrew (needs $(( need / 1024 )) MB); nothing was changed."
 }
@@ -134,8 +316,8 @@ copy_homebrew() {  # copy
     # Decky Loader's update channel is about its own releases: DeckyReloaded takes one from the version it installs
     local settings="$1/settings/loader.json"
     if [ -f "$settings" ] && [ ! -L "$settings" ] && command -v jq >/dev/null; then
-        jq 'del(.branch)' "$settings" >"$settings.drl" && cat "$settings.drl" >"$settings"
-        rm -f "$settings.drl"
+        # as the user: a link put there cannot lead root's write elsewhere
+        as_user bash -c 'rm -f "$1.drl"; jq "del(.branch)" "$1" >"$1.drl" && mv -f "$1.drl" "$1" || rm -f "$1.drl"' _ "$settings" || true
     fi
     as_user touch "$1/${MARKER##*/}"
 }
@@ -144,28 +326,43 @@ switch_to_drl() {
     [ -f "$MARKER" ] && return 0
     if [ -d "$PARK_DRL" ]; then
         say "Restoring DeckyReloaded's plugins and settings"
-        if [ -d "$HOMEBREW" ]; then mv "$HOMEBREW" "$PARK_DECKY" || return 1; fi
-        mv "$PARK_DRL" "$HOMEBREW" || return 1
+        as_user touch "$PARK_DRL/${MARKER##*/}" || return 1
+        if [ -d "$HOMEBREW" ]; then mv -T "$HOMEBREW" "$PARK_DECKY" || return 1; fi
+        mv -T "$PARK_DRL" "$HOMEBREW" || return 1
     elif [ -d "$HOMEBREW" ]; then
         say "Copying ~/homebrew for DeckyReloaded; Decky Loader keeps the original"
         rm -rf "$HOMEBREW.drl-copy"
-        if ! copy_homebrew "$HOMEBREW.drl-copy"; then
+        # whole on the disk before it takes the original's place
+        if ! copy_homebrew "$HOMEBREW.drl-copy" || ! sync -f "$HOMEBREW.drl-copy"; then
             rm -rf "$HOMEBREW.drl-copy"
             return 1
         fi
-        mv "$HOMEBREW" "$PARK_DECKY" || { rm -rf "$HOMEBREW.drl-copy"; return 1; }
-        mv "$HOMEBREW.drl-copy" "$HOMEBREW" || return 1
+        mv -T "$HOMEBREW" "$PARK_DECKY" || { rm -rf "$HOMEBREW.drl-copy"; return 1; }
+        mv -T "$HOMEBREW.drl-copy" "$HOMEBREW" || return 1
+        COPIED=1
     else
-        as_user mkdir -p "$HOMEBREW" || return 1
+        as_user mkdir -p "$HOMEBREW.drl-copy" && as_user touch "$HOMEBREW.drl-copy/${MARKER##*/}" || return 1
+        mv -T "$HOMEBREW.drl-copy" "$HOMEBREW" || return 1
     fi
-    as_user touch "$MARKER"
 }
 
 switch_to_decky() {
     [ -f "$MARKER" ] || return 0
-    mv "$HOMEBREW" "$PARK_DRL"
-    if [ -d "$PARK_DECKY" ]; then
-        mv "$PARK_DECKY" "$HOMEBREW"
+    if ! exists "$PARK_DECKY" && [ -x "$HOMEBREW/services/PluginLoader" ] && decky_service "$HOMEBREW" >/dev/null; then
+        rm "$MARKER"  # Decky Loader was installed later, into this folder: it is its folder now
+        return 0
+    fi
+    if exists "$PARK_DRL"; then
+        local old
+        old="$PARK_DRL-$(date '+%Y-%m-%d_%H.%M.%S')"
+        mv -T "$PARK_DRL" "$old" || return 1
+        say "An older $PARK_DRL is kept as $old."
+    fi
+    mv -T "$HOMEBREW" "$PARK_DRL" || return 1
+    if exists "$PARK_DECKY"; then
+        mv -T "$PARK_DECKY" "$HOMEBREW" || return 1
+        # A copy made by this run, which did not start: the next install copies Decky Loader's folder as it is then
+        [ -z "${COPIED:-}" ] || rm -rf "$PARK_DRL"
     fi
 }
 
@@ -202,14 +399,19 @@ own_plugins() {
 
 # Before going back to Decky Loader: the plugins are files in ~/homebrew/plugins again, as Decky Loader has them.
 give_plugins_back() {
-    local link="$HOMEBREW/plugins"
-    [ -d "$PLUGINS_DIR" ] && [ -L "$link" ] || return 0
-    rm "$link"
-    mv "$PLUGINS_DIR" "$link" || return 1
+    local link="$HOMEBREW/plugins" entry
+    [ -d "$PLUGINS_DIR" ] && [ -f "$MARKER" ] || return 0
+    [ ! -L "$link" ] || rm "$link"
+    if [ ! -d "$link" ]; then
+        mv "$PLUGINS_DIR" "$link" || return 1
+    else  # own_plugins was cut off half way
+        for entry in "$PLUGINS_DIR"/* "$PLUGINS_DIR"/.[!.]*; do
+            exists "$link/${entry##*/}" || ! exists "$entry" || mv "$entry" "$link/" || return 1
+        done
+    fi
     if [ -d "$BESIDE/.drl-previous" ] && [ ! -e "$HOMEBREW/.drl-previous" ]; then
         mv "$BESIDE/.drl-previous" "$HOMEBREW/" || return 1
     fi
-    rm -rf "$BESIDE"
 }
 
 as_user() {
@@ -237,23 +439,53 @@ find_slots() {
     [ "$OLD" != app-a ] || NEW=app-b
 }
 
+# A delete that is cut off leaves no half of the folder under its name.
+remove_whole() {
+    rm -rf "$1.removed"
+    ! exists "$1" || mv -T "$1" "$1.removed" || return 1
+    rm -rf "$1.removed"
+}
+
 use_slot() {
     rm -f "$APP.new"
     ln -s "$1" "$APP.new"
     mv -fT "$APP.new" "$APP"
 }
 
+# A service file of the user's own stays, as the loader's own updates leave it.
+keeps_own_unit() { grep -q '^Environment=KEEP_SYSTEMD_SERVICE=1' "$UNIT_DIR/$UNIT" 2>/dev/null; }
+
+# Puts version NEW in use in place of OLD, which ran. Until NEW works, `previous` leads back to OLD, also when the device
+# is turned off now; `trial` says that NEW has not shown yet that it works (as crates/drl-core/src/updater.rs, `replace`).
+start_trial() {
+    rm -f "$DRL_DIR/$UNIT.prev"
+    keeps_own_unit || cp "$UNIT_DIR/$UNIT" "$DRL_DIR/$UNIT.prev"
+    echo "$OLD" >"$DRL_DIR/previous"
+    sync "$DRL_DIR/previous" || true  # the loader is stopped here: go on
+    touch "$DRL_DIR/trial"
+    use_slot "$NEW"
+}
+
+# The device was turned off during the trial of the version in use, and that one does not answer: the one before is in use
+# again, so the next version does not take its place. Sets OLD and NEW again.
+leave_broken_trial() {
+    [ -f "$DRL_DIR/trial" ] && [ -n "$(kept_version)" ] && ! answers || return 0
+    use_slot "$NEW"
+    [ ! -f "$DRL_DIR/$UNIT.prev" ] || keeps_own_unit || mv -f "$DRL_DIR/$UNIT.prev" "$UNIT_DIR/$UNIT"
+    find_slots
+}
+
 # Puts the version before back after the new one did not start; fails when that one does not start either.
 back_to_previous() {
     "$SYSTEMCTL" stop "$UNIT" >/dev/null 2>&1 || true
-    use_slot "$OLD"
+    use_slot "$OLD" || return 1
     [ ! -f "$DRL_DIR/$UNIT.prev" ] || mv -f "$DRL_DIR/$UNIT.prev" "$UNIT_DIR/$UNIT"
     "$SYSTEMCTL" reset-failed "$UNIT" >/dev/null 2>&1 || true
     "$SYSTEMCTL" daemon-reload
     "$SYSTEMCTL" start "$UNIT" >/dev/null 2>&1 || true
     rm -rf "${DRL_DIR:?}/$NEW" "$DRL_DIR/previous"  # only a version that ran is kept
     remove_unused
-    healthy
+    healthy "$UNIT" "$HEALTH_STEADY"
 }
 
 # Leaves the version in use and its Python, and the other version with its Python as `previous` when it can switch back
@@ -263,7 +495,7 @@ remove_unused() {
     used="$(readlink "$APP")"
     python="$(cat "$APP/python")"
     other=app-a; [ "$used" != app-a ] || other=app-b
-    rm -f "$DRL_DIR/$UNIT.prev"
+    rm -f "$DRL_DIR/$UNIT.prev" "$DRL_DIR/trial"
     if [ -f "$DRL_DIR/$other/decky-reloaded.sh" ] && kept="$(cat "$DRL_DIR/$other/python" 2>/dev/null)" && [ -n "$kept" ]; then
         echo "$other" >"$DRL_DIR/previous"
     else
@@ -271,7 +503,7 @@ remove_unused() {
         rm -rf "${DRL_DIR:?}/$other" "$DRL_DIR/previous"
     fi
     for dir in "$PYTHONS"/*; do
-        [ "${dir##*/}" = "$python" ] || [ "${dir##*/}" = "$kept" ] || rm -rf "$dir"
+        [ "${dir##*/}" = "$python" ] || [ "${dir##*/}" = "$kept" ] || remove_whole "$dir"
     done
 }
 
@@ -280,32 +512,49 @@ version_in() {
     sed -n 's/^Version: //p' "$1"/backend/decky_loader-*.dist-info/METADATA 2>/dev/null | head -1 || true
 }
 
-# The version kept to switch to, when it is whole (empty: none).
-kept_version() {
-    local slot python version
-    slot="$(cat "$DRL_DIR/previous" 2>/dev/null || true)"
-    { [ "$slot" = app-a ] || [ "$slot" = app-b ]; } && [ "$slot" != "$(readlink "$APP" 2>/dev/null)" ] \
-        && [ -f "$DRL_DIR/$slot/decky-reloaded.sh" ] && python="$(cat "$DRL_DIR/$slot/python" 2>/dev/null)" \
-        && [ -n "$python" ] && [ -d "$PYTHONS/$python" ] || return 0
-    version="$(version_in "$DRL_DIR/$slot")"
+# The version in $1 (app-a or app-b), when it is whole and can go back by itself (empty: not).
+whole_version() {
+    local python version
+    { [ "$1" = app-a ] || [ "$1" = app-b ]; } && [ -f "$DRL_DIR/$1/decky-reloaded.sh" ] \
+        && python="$(cat "$DRL_DIR/$1/python" 2>/dev/null)" && [ -n "$python" ] && [ -d "$PYTHONS/$python" ] || return 0
+    version="$(version_in "$DRL_DIR/$1")"
     echo "${version:-?}"
 }
 
+# The user goes back from version $1: the core does not put it in again by itself (crates/drl-core/src/updater.rs, `tried`).
+note_left() { [ -z "$1" ] || echo "$1" >>"$DRL_DIR/.tried-for-steam" || true; }
+
+# The version kept to switch to (empty: none).
+kept_version() {
+    local slot
+    slot="$(cat "$DRL_DIR/previous" 2>/dev/null || true)"
+    [ "$slot" = "$(readlink "$APP" 2>/dev/null)" ] || whole_version "$slot"
+}
+
+# Can the version be switched while DeckyReloaded stays the loader in use? Not when Decky Loader was installed over it.
+can_switch() { in_place && ! has_decky_unit; }
+
+# What `rollback` starts: the version kept or, while DeckyReloaded is not the loader in use (going back to Decky Loader did
+# not finish, or Decky Loader was installed over it), the version that was in use.
+other_version() { if can_switch; then kept_version; else whole_version "$(readlink "$APP" 2>/dev/null)"; fi; }
+
 # One change of the versions' folders at a time: the loader's own update holds the same lock until its watcher runs, and
-# the watcher until it has decided (crates/drl-core/src/updater.rs, `lock_slots`). Nothing installed: nothing to wait for.
+# the watcher until it has decided (crates/drl-core/src/updater.rs, `lock_slots`).
 slot_lock() {
-    [ -z "${SLOT_LOCKED:-}" ] && [ -L "$APP" ] || return 0
+    [ -z "${SLOT_LOCKED:-}" ] && [ -d "$DRL_DIR" ] || return 0
     exec 9>"$DRL_DIR/.slots.lock"
     if ! flock -n 9 || "$SYSTEMCTL" is-active --quiet decky-reloaded-update 2>/dev/null; then
+        error_code busy
         die "DeckyReloaded is installing an update right now. Try again in a few minutes; nothing was changed."
     fi
     SLOT_LOCKED=1
 }
 
 fail_new() { drop_new; die "$@"; }
-# The new version's folder is the kept one until `previous` is gone: then it is the new version's.
+# The new version's folder is the kept one until `previous` is gone: then it is the new version's. One that is in use
+# already was not made by this run (cmd_rollback).
 drop_new() {
-    [ -f "$DRL_DIR/previous" ] || rm -rf "${DRL_DIR:?}/$NEW"
+    [ -f "$DRL_DIR/previous" ] || [ "$(readlink "$APP")" = "$NEW" ] || rm -rf "${DRL_DIR:?}/$NEW"
     rm -rf "$DRL_DIR"/*.tar.gz "$PYTHONS"/*.new
 }
 
@@ -313,6 +562,7 @@ unpack() {  # packed file, folder
     rm -rf "$2"
     mkdir -p "$2"
     tar -xzf "$1" -C "$2" --strip-components=1 --no-same-owner || fail_new "could not unpack $(basename "$1")."
+    sync -f "$2" || fail_new "could not write $(basename "$1") to the disk."  # whole before anything leads there
     rm -f "$1"
 }
 
@@ -341,15 +591,17 @@ prepare_new() {
             check_sha "$DRL_DIR/python.tar.gz" "${3:-}"
         fi
     fi
+    leave_broken_trial
     rm -f "$DRL_DIR/previous"
     unpack "$DRL_DIR/program.tar.gz" "$DRL_DIR/$NEW"
     used="$(cat "$APP/python" 2>/dev/null || true)"
     for dir in "$PYTHONS"/*; do  # the kept version's
-        [ ! -d "$dir" ] || [ "${dir##*/}" = "$used" ] || [ "${dir##*/}" = "$python" ] || rm -rf "$dir"
+        [ ! -d "$dir" ] || [ "${dir##*/}" = "$used" ] || [ "${dir##*/}" = "$python" ] || remove_whole "$dir"
     done
     [ "$fetched" = true ] || return 0
     unpack "$DRL_DIR/python.tar.gz" "$PYTHONS/$python.new"
     mv "$PYTHONS/$python.new" "$PYTHONS/$python"
+    sync -f "$PYTHONS" || fail_new "could not write $python to the disk."  # the new name too
 }
 
 # The highest release in GitHub's list on stdin, not the last published: a stable one, or of any kind when $1 is true.
@@ -371,6 +623,7 @@ get_releases() {
         | curl -sSL --max-time 30 -H @- -D "$headers" -w '\n%{http_code}' \
             "https://api.github.com/repos/$REPO/releases?per_page=100" 2>/dev/null)"; then
         rm -f "$headers"
+        FAILED_CODE=download
         FAILED="could not reach GitHub: there is no network connection, or GitHub does not answer."
         return 1
     fi
@@ -413,7 +666,7 @@ pick_release() {
 find_release() {
     local prerelease="$1" wanted="${2:-}"
     command -v jq >/dev/null || die "jq is required."
-    get_releases || die "$FAILED"
+    get_releases || { [ -z "${FAILED_CODE:-}" ] || error_code "$FAILED_CODE"; die "$FAILED"; }
     if ! pick_release "$prerelease" "$wanted"; then
         [ -z "$wanted" ] || die "release v${wanted#v} not found in $REPO."
         die "no release found in $REPO."
@@ -423,9 +676,9 @@ find_release() {
     signed_sums || die "$FAILED"
 }
 
-# Sets SUMS to RELEASE's SHA256SUMS when it is signed with RELEASE_KEY; otherwise says why in FAILED.
+# Sets SUMS to RELEASE's SHA256SUMS when it is signed with a key in RELEASE_KEY; otherwise says why in FAILED.
 signed_sums() {
-    local name url files ok=true
+    local name url files line key="" ok=true
     command -v openssl >/dev/null || { FAILED="openssl is required."; return 1; }
     files="$(mktemp -d)"
     for name in SHA256SUMS SHA256SUMS.sig; do
@@ -434,10 +687,20 @@ signed_sums() {
         curl -fsSL --max-time 30 -o "$files/$name" "$url" || { FAILED="download of $name failed."; ok=false; break; }
     done
     if [ "$ok" = true ]; then
-        printf '%s\n' "$RELEASE_KEY" >"$files/key.pem"
-        openssl pkeyutl -verify -pubin -inkey "$files/key.pem" -rawin -in "$files/SHA256SUMS" \
-            -sigfile "$files/SHA256SUMS.sig" >/dev/null 2>&1 && SUMS="$(cat "$files/SHA256SUMS")" \
-            || { FAILED="release $TAG is not signed with DeckyReloaded's key, nothing was changed."; ok=false; }
+        ok=false
+        while IFS= read -r line; do  # openssl reads one key from a file
+            key+="$line"$'\n'
+            [ "$line" = "-----END PUBLIC KEY-----" ] || continue
+            printf '%s' "$key" >"$files/key.pem"
+            key=""
+            ! openssl pkeyutl -verify -pubin -inkey "$files/key.pem" -rawin -in "$files/SHA256SUMS" \
+                -sigfile "$files/SHA256SUMS.sig" >/dev/null 2>&1 || { ok=true; break; }
+        done <<<"$RELEASE_KEY"
+        if [ "$ok" = true ]; then
+            SUMS="$(cat "$files/SHA256SUMS")"
+        else
+            FAILED="release $TAG is not signed with DeckyReloaded's key, nothing was changed."
+        fi
     fi
     rm -rf "$files"
     [ "$ok" = true ]
@@ -445,9 +708,11 @@ signed_sums() {
 
 # The installer of the release the command would use, when that release is newer than this copy's: it has the fixes
 # made since. It is checked like a release's files, runs in place of this copy with the same arguments, and does not do
-# this again. Before anything is changed; with --version or --file, offline, or without such a release, this copy goes on.
+# this again. Before anything is changed, and as the user; with --version or --file, offline, or without such a release,
+# this copy goes on.
 update_myself() {
-    local prerelease=false arg sha url dir rc=0
+    local prerelease arg sha url dir rc=0
+    prerelease="$(on_beta)"
     [ -n "$INSTALLER_RELEASE" ] && [ -z "${DRL_INSTALLER_UPDATED:-}" ] && command -v jq >/dev/null || return 0
     for arg in "$@"; do
         case "$arg" in
@@ -463,14 +728,15 @@ update_myself() {
     [[ "$sha" =~ ^[0-9a-f]{64}$ ]] && [ -n "$url" ] || return 0
     dir="$(mktemp -d)"
     if curl -fsSL --max-time 30 -o "$dir/decky-reloaded.sh" "$url" \
-        && [ "$(sha256sum "$dir/decky-reloaded.sh" | cut -d' ' -f1)" = "$sha" ]; then
+        && [ "$(sha256sum "$dir/decky-reloaded.sh" | cut -d' ' -f1)" = "$sha" ] \
+        && grep -qxF "INSTALLER_RELEASE=\"$TAG\"" "$dir/decky-reloaded.sh"; then  # not an old signed one under a new tag
         say "Using the installer of $TAG, newer than this one ($INSTALLER_RELEASE)"
         DRL_INSTALLER_UPDATED=1 bash "$dir/decky-reloaded.sh" "$@" || rc=$?
         rm -rf "$dir"
         exit "$rc"
     fi
     rm -rf "$dir"
-    say "Could not download the installer of $TAG; going on with this one."
+    say "Could not get the installer of $TAG; going on with this one."
 }
 
 # Is DeckyReloaded's version $1 newer than $2? Tags as find_release reads them; anything else (dev, local) is never newer.
@@ -479,6 +745,9 @@ is_newer_release() {
         | capture("^(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)(-(pre|rc\\.?)(?<p>[0-9]+))?$")
         | [.a, .b, .c, (.p // "1e18")] | map(tonumber); ($a | k) > ($b | k)' >/dev/null 2>&1
 }
+
+# `true` when the version in use is a beta: then "the newest" is the newest beta or stable release.
+on_beta() { [[ "$(version_in "$APP")" == *-* ]] && echo true || echo false; }
 
 check_sha() {  # file, expected sha256 (empty: no check)
     [ -z "$2" ] || [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] \
@@ -493,7 +762,9 @@ fetch_asset() {
     [ -n "$url" ] || fail_new "release $TAG has no $name build."
     sha="$(awk -v n="$name" '$2 == n || $2 == "*" n { print tolower($1); exit }' <<<"$SUMS")"
     [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || fail_new "$name is not in the signed checksums of release $TAG."
-    curl -fL --max-time 600 -o "$dest" "$url" || fail_new "download of $name failed."
+    # shellcheck disable=SC2086  # no progress bar in the window's log
+    curl -fL ${DRL_WINDOW:+-sS} --connect-timeout 20 --speed-limit 1000 --speed-time 60 -o "$dest" "$url" \
+        || { error_code download; fail_new "download of $name failed."; }
     [ "$(stat -c %s "$dest")" = "$size" ] || fail_new "download of $name is incomplete."
     check_sha "$dest" "$sha"
 }
@@ -507,36 +778,51 @@ write_unit() {
 # Is plugin_loader.service our other name, not Decky Loader's own service?
 has_decky_name() { [ "$(readlink "$UNIT_DIR/$DECKY_UNIT" 2>/dev/null)" = "$UNIT" ]; }
 
+# The service file of Decky Loader is saved next to the plugins, on /home: SteamOS updates do not reach that.
 take_decky_name() {
     has_decky_name && return 0
-    if [ -e "$UNIT_DIR/$DECKY_UNIT" ] || [ -L "$UNIT_DIR/$DECKY_UNIT" ]; then
-        mv -f "$UNIT_DIR/$DECKY_UNIT" "$DRL_DIR/$DECKY_UNIT.decky"
+    local link="$UNIT_DIR/$DECKY_UNIT" saved="$BESIDE/$DECKY_UNIT.decky"
+    if has_decky_unit; then
+        cp --preserve=mode,timestamps "$link" "$saved.new" && sync "$saved.new" && mv -f "$saved.new" "$saved" || return 1
     fi
-    ln -s "$UNIT" "$UNIT_DIR/$DECKY_UNIT"
+    ln -sfn "$UNIT" "$link.new"
+    mv -fT "$link.new" "$link"
 }
 
 give_decky_name_back() {
-    ! has_decky_name || rm -f "$UNIT_DIR/$DECKY_UNIT"
-    [ -e "$UNIT_DIR/$DECKY_UNIT" ] || [ ! -e "$DRL_DIR/$DECKY_UNIT.decky" ] \
-        || mv -f "$DRL_DIR/$DECKY_UNIT.decky" "$UNIT_DIR/$DECKY_UNIT"
+    local link="$UNIT_DIR/$DECKY_UNIT" saved
+    rm -f "$UNIT_DIR/$UNIT" "$link.new" || return 1
+    ! has_decky_name || rm -f "$link"
+    if ! has_decky_unit && saved="$(decky_service "$HOMEBREW")"; then
+        cp --preserve=mode,timestamps "$saved" "$link.new" && sync "$link.new" && mv -fT "$link.new" "$link" \
+            && sync -f "$UNIT_DIR"  # the saved one goes soon
+    fi
 }
 
+answers() { curl -fs --max-time 2 "http://127.0.0.1:$PORT/auth/token" >/dev/null 2>&1; }
+
+runs() { "$SYSTEMCTL" is-active --quiet "$1" && answers; }
+
+# Waits until service $1 has answered $2 times in a row; fails when it does not.
 healthy() {
-    local end=$((SECONDS + HEALTH_TIMEOUT)) answers=0
+    local end=$((SECONDS + HEALTH_TIMEOUT)) in_a_row=0
     while [ "$SECONDS" -lt "$end" ]; do
-        if curl -fs --max-time 2 "http://127.0.0.1:$PORT/auth/token" >/dev/null 2>&1; then
-            answers=$((answers + 1))
-            [ "$answers" -lt "$HEALTH_STEADY" ] || return 0
+        if runs "$1"; then
+            in_a_row=$((in_a_row + 1))
+            [ "$in_a_row" -lt "$2" ] || return 0
         else
-            answers=0
+            in_a_row=0
         fi
+        # systemd has given up on it, so waiting longer only leaves the user without plugins
+        ! "$SYSTEMCTL" is-failed --quiet "$1" 2>/dev/null || return 1
         sleep 1
     done
     return 1
 }
 
 cmd_install() {
-    local prerelease=false version="" file="" sha="" python_file="" python_sha="" tag
+    local prerelease version="" file="" sha="" python_file="" python_sha="" tag installed
+    prerelease="$(on_beta)"
     while [ $# -gt 0 ]; do
         case "$1" in
             --beta | --prerelease) prerelease=true ;;  # --prerelease: the old name
@@ -549,146 +835,213 @@ cmd_install() {
         esac
         shift
     done
+    STEPS=5 AT=0
+    next_step
     resolve_user
     find_cpu
-    mkdir -p "$DRL_DIR" "$PYTHONS"
+    mkdir -p "$DRL_DIR"
+    mkdir -p "$PYTHONS" 2>/dev/null || { PYTHONS="$SYSROOT/var/opt/decky-reloaded"; mkdir -p "$PYTHONS"; }
     [ -n "$SYSROOT" ] || { chown root:root "$DRL_DIR" "$PYTHONS"; chmod 755 "$DRL_DIR" "$PYTHONS"; }
     slot_lock
+    finish_cut_switch
     find_slots
     (check_switch_to_drl) || { drop_new; exit 1; }
 
     if [ -n "$file" ]; then
         [ -f "$file" ] || die "$file not found."
         tag="local"
+        next_step
         cp -f "$file" "$DRL_DIR/program.tar.gz"
         check_sha "$DRL_DIR/program.tar.gz" "$sha"
         prepare_new file "$python_file" "$python_sha"
     else
         find_release "$prerelease" "$version"
         tag="$TAG"
-        local installed
-        installed="$(sed -n 's/^Version: //p' "$DRL_DIR"/app/backend/decky_loader-*.dist-info/METADATA 2>/dev/null | head -1)" || true
+        installed="$(version_in "$APP")"
         if [ -z "$version" ] && [ -n "$installed" ] && is_newer_release "$installed" "$tag"; then
-            say "DeckyReloaded $installed is installed, newer than $tag: this goes back to $tag."
-            # without a terminal no one can be asked: going back takes a release named on purpose
-            [ -t 0 ] || die "nothing goes back without asking. To go back, run: install --version $tag"
-            local answer
-            read -rp "Go back to $tag? [y/N] " answer
-            case "$answer" in [yY]*) ;; *) say "Nothing was changed."; exit 0 ;; esac
+            say "DeckyReloaded $installed is installed and there is nothing newer. To go back to $tag, run: install --version $tag"
+            runs "$UNIT" || die "DeckyReloaded $installed does not run, and there is no newer version."
+            exit 0
         fi
+        next_step
         say "Downloading DeckyReloaded $tag"
         fetch_asset "decky-reloaded-$CPU.tar.gz" "$DRL_DIR/program.tar.gz"
         prepare_new release
+        ! is_newer_release "$installed" "$tag" || note_left "$installed"
     fi
 
-    # Remember once whether Decky Loader was in use, so going back restores exactly that.
-    if [ ! -f "$DRL_DIR/decky-was-enabled" ]; then
-        if "$SYSTEMCTL" is-enabled --quiet "$DECKY_UNIT" 2>/dev/null; then echo yes; else echo no; fi \
-            >"$DRL_DIR/decky-was-enabled"
+    turn_on "$tag"
+}
+
+# Makes version NEW the loader in use, called $1 in the messages. OLD, when it ran, comes back if NEW does not start.
+turn_on() {
+    local steam cef kept was=""
+    # Remember whether Decky Loader was in use, so going back restores exactly that.
+    if has_decky_unit && "$SYSTEMCTL" is-enabled --quiet "$DECKY_UNIT" 2>/dev/null; then
+        was=yes
+    elif [ ! -f "$DRL_DIR/decky-was-enabled" ]; then
+        # DeckyReloaded's folder without this note: the system was installed again and /home kept, so systemd knows nothing
+        # of Decky Loader any more
+        was=no
+        [ ! -f "$MARKER" ] || [ ! -x "$PARK_DECKY/services/PluginLoader" ] || was=yes
+    fi
+    if [ -n "$was" ]; then
+        echo "$was" >"$DRL_DIR/decky-was-enabled.new"
+        mv "$DRL_DIR/decky-was-enabled.new" "$DRL_DIR/decky-was-enabled"
     fi
 
-    # Ctrl+C or a closed window while ~/homebrew is copied: Decky Loader comes back as it was
-    trap 'rm -rf "$HOMEBREW.drl-copy"; drop_new; start_decky_if_it_was_on; exit 130' INT TERM HUP
+    next_step
+    UPDATING=false
+    [ -z "$OLD" ] || ! in_place || UPDATING=true
+    trap 'put_back "DeckyReloaded could not be put in use."' EXIT
+    trap 'exit 130' INT TERM HUP
     if ! has_decky_name; then
         say "Stopping Decky Loader"
         "$SYSTEMCTL" stop "$DECKY_UNIT" >/dev/null 2>&1 || true  # still enabled: it is back if the device turns off now
     fi
     "$SYSTEMCTL" stop "$UNIT" >/dev/null 2>&1 || true
 
-    if ! switch_to_drl; then
-        drop_new
-        start_decky_if_it_was_on
-        die "could not copy ~/homebrew; Decky Loader is back as it was."
-    fi
-    trap - INT TERM HUP
+    switch_to_drl || put_back "could not copy ~/homebrew."
+    trap 'trap - EXIT; exit 130' INT TERM HUP  # the device may be turning off: a second run finishes this
 
-    local updating=false
-    if [ -n "$OLD" ] && [ -f "$UNIT_DIR/$UNIT" ]; then
-        updating=true
-        cp -f "$UNIT_DIR/$UNIT" "$DRL_DIR/$UNIT.prev"
-    fi
     if [ -z "$SYSROOT" ] && command -v getenforce >/dev/null && [ "$(getenforce)" = Enforcing ]; then
         chcon -t bin_t "$DRL_DIR/$NEW/drl-core"
     fi
-    use_slot "$NEW"
+    if [ "$UPDATING" = true ]; then start_trial; else use_slot "$NEW"; fi
 
-    own_plugins || die "could not move the plugins to $PLUGINS_DIR."
-    if [ ! -f "$DRL_DIR/trusted.json" ] && [ -f "$HOMEBREW/settings/.drl-trusted.json" ]; then
-        mv -f "$HOMEBREW/settings/.drl-trusted.json" "$DRL_DIR/trusted.json"
-        [ -n "$SYSROOT" ] || chown root:root "$DRL_DIR/trusted.json"
+    own_plugins || put_back "could not move the plugins to $PLUGINS_DIR."
+    write_shortcuts  # before the start: they are the way back when this is cut off
+    kept="$HOMEBREW/settings/.drl-trusted.json"
+    if [ ! -f "$DRL_DIR/trusted.json" ] && [ -f "$kept" ]; then  # read as the user: it may be a link by now
+        as_user cat "$kept" >"$DRL_DIR/trusted.json.new" && mv -f "$DRL_DIR/trusted.json.new" "$DRL_DIR/trusted.json" \
+            && as_user rm -f "$kept" || rm -f "$DRL_DIR/trusted.json.new"
     fi
     for steam in "$USER_HOME/.steam/steam" "$USER_HOME/.var/app/com.valvesoftware.Steam/data/Steam"; do
-        [ -d "$steam" ] && as_user touch "$steam/.cef-enable-remote-debugging"
+        cef="$steam/.cef-enable-remote-debugging"
+        [ -d "$steam" ] && [ ! -e "$cef" ] || continue
+        echo "$cef" >>"$DRL_DIR/cef-made"
+        as_user touch "$cef" || say "Could not turn on Steam's remote debugging ($cef): without it the panel does not show."
     done
 
-    write_unit
+    keeps_own_unit || write_unit
     has_decky_name || "$SYSTEMCTL" disable "$DECKY_UNIT" >/dev/null 2>&1 || true
-    take_decky_name
+    take_decky_name || put_back "could not save Decky Loader's service file."
     "$SYSTEMCTL" daemon-reload
+    next_step
     say "Starting DeckyReloaded"
-    "$SYSTEMCTL" enable --now "$UNIT" >/dev/null
+    "$SYSTEMCTL" enable --now "$UNIT" >/dev/null || true  # healthy tells
 
-    if ! healthy; then
-        if [ "$updating" = true ] && back_to_previous; then
-            die "DeckyReloaded $tag did not start. The version before is running again."
-        fi
-        printf 'DeckyReloaded did not start. Going back to Decky Loader.\n' >&2
-        cmd_uninstall --keep-files
-        exit 1
+    next_step
+    if ! healthy "$UNIT" "$HEALTH_STEADY"; then
+        error_code not-started
+        put_back "DeckyReloaded $1 did not start."
     fi
+    trap - EXIT INT TERM HUP
     remove_unused
-    write_shortcuts
-    say "DeckyReloaded $tag is running."
-    [ -d "$PARK_DECKY" ] && say "Decky Loader's folder is kept unchanged in $PARK_DECKY."
-    true
+    say "DeckyReloaded $1 is running."
+    ! exists "$PARK_DECKY" || say "Decky Loader's folder is kept unchanged in $PARK_DECKY."
+}
+
+# The end of an install or a switch that cannot go on, also when just a command of it failed: the version before runs again,
+# or else Decky Loader.
+put_back() {  # why
+    trap - EXIT INT TERM HUP
+    if [ "$UPDATING" = true ] && back_to_previous; then
+        die "$1 The version before is running again."
+    fi
+    printf 'Error: %s Putting back what was there before.\n' "$1" >&2
+    drop_new
+    cmd_uninstall --keep-files
+    exit 1
+}
+
+# Before anything changes, and before root is asked for: Decky Loader could not start again. The choice is the user's.
+ask_before_leaving() {
+    local answer=""
+    find_user
+    look
+    [ -n "$WHY" ] && [ "$DECKY" != none ] || return 0
+    [[ " $* " != *" --anyway "* ]] || return 0
+    if [ -t 0 ] && [ -z "${DRL_WINDOW:-}" ]; then
+        say "$WHY"
+        read -rp "Go on? Then no plugin loader runs. [y/N] " answer || true
+        [[ "$answer" == [yY]* ]] || { say "Nothing was changed."; exit 0; }
+        LEAVE=--anyway
+    elif [ "$(id -u)" -ne 0 ]; then
+        die "$WHY Nothing was changed. To go on all the same, run: uninstall --anyway"
+    else
+        say "$WHY"  # the rescue page has asked
+    fi
 }
 
 cmd_uninstall() {
-    local keep=false
-    [ "${1:-}" = --keep-files ] && keep=true
+    local keep=false cef
+    [[ " $* " != *" --keep-files "* ]] || keep=true
+    STEPS=3 AT=0
+    next_step
     resolve_user
-    if [ -f "$MARKER" ] && [ -e "$PARK_DRL" ]; then
-        die "$PARK_DRL already exists. Move it away and run this again; nothing was changed."
+    rm -rf "$DRL_DIR.removed" "$SYSROOT"/{opt,var/opt}/decky-reloaded.removed
+    if ! is_ours && [ ! -d "$DRL_DIR" ] && ! { exists "$PARK_DECKY" && ! exists "$HOMEBREW"; }; then
+        remove_shortcuts
+        remove_whole "$PYTHONS"
+        say "DeckyReloaded is not installed."
+        return 0
     fi
     slot_lock
+    finish_cut_switch
     tell_what_decky_lacks
     say "Stopping DeckyReloaded"
     "$SYSTEMCTL" disable --now "$UNIT" >/dev/null 2>&1 || true
-    rm -f "$UNIT_DIR/$UNIT"
-    give_decky_name_back
-    "$SYSTEMCTL" daemon-reload
+    if has_decky_unit && "$SYSTEMCTL" is-active --quiet "$DECKY_UNIT"; then  # started or installed since: in the folder that moves
+        [ ! -d "$DRL_DIR" ] || echo yes >"$DRL_DIR/decky-was-enabled"
+        "$SYSTEMCTL" stop "$DECKY_UNIT" >/dev/null 2>&1 || true
+    fi
+
+    next_step
     give_plugins_back || say "Could not move the plugins back to ~/homebrew/plugins: they are in $PLUGINS_DIR."
     # where plugins' updates may come from goes with their settings, for a later install of DeckyReloaded
-    if [ -f "$DRL_DIR/trusted.json" ] && [ -d "$HOMEBREW/settings" ]; then
-        cp -f "$DRL_DIR/trusted.json" "$HOMEBREW/settings/.drl-trusted.json" || true
+    if [ -f "$MARKER" ] && [ -f "$DRL_DIR/trusted.json" ] && [ -d "$HOMEBREW/settings" ]; then
+        as_user bash -c 'rm -f "$1"; cat >"$1"' _ "$HOMEBREW/settings/.drl-trusted.json" <"$DRL_DIR/trusted.json" || true
     fi
-    switch_to_decky
+    switch_to_decky || die "could not move ~/homebrew. Run this again to finish."
+    give_decky_name_back || die "could not write Decky Loader's service file. Run this again to finish."
+    "$SYSTEMCTL" daemon-reload
+
+    next_step
+    # nothing of DeckyReloaded goes before Decky Loader runs: `uninstall` can try again, `rollback` turns DeckyReloaded on
+    if ! start_decky_if_it_was_on; then
+        [[ " $* " == *" --anyway "* ]] \
+            || die "Decky Loader is back in its place, but it does not start. Nothing was deleted: try again (uninstall), or return to DeckyReloaded (rollback). Both work without internet. To remove DeckyReloaded all the same: uninstall --anyway"
+        say "Decky Loader does not start. Its folder is as it was."
+    fi
+    if [ ! -e "$HOMEBREW/services/PluginLoader" ] && [ -f "$DRL_DIR/cef-made" ]; then
+        while IFS= read -r cef; do as_user rm -f "$cef"; done <"$DRL_DIR/cef-made"
+    fi
     remove_shortcuts  # also with --keep-files: DeckyReloaded is no longer the loader
-    start_decky_if_it_was_on
-    if [ "$keep" = false ]; then
-        rm -rf "$DRL_DIR" "$PYTHONS"
+    sync -f "$USER_HOME" || true  # Decky Loader's folder is back on the disk before the way to finish this goes
+    rmdir "$PLUGINS_DIR" 2>/dev/null || true
+    [ -d "$PLUGINS_DIR" ] || rm -rf "$BESIDE"  # still there: plugins that could not be moved
+    if [ "$keep" = true ]; then
+        rm -f "$DRL_DIR/decky-was-enabled"
+    else
+        remove_whole "$PYTHONS"
+        remove_whole "$DRL_DIR"
     fi
-    [ -d "$PARK_DRL" ] && say "DeckyReloaded's plugins and settings are kept in $PARK_DRL."
+    [ ! -d "$PARK_DRL" ] || say "DeckyReloaded's plugins and settings are kept in $PARK_DRL."
     say "Done."
 }
 
+# Fails when Decky Loader should run and does not answer.
 start_decky_if_it_was_on() {
-    local was=yes
-    [ -f "$DRL_DIR/decky-was-enabled" ] && was="$(cat "$DRL_DIR/decky-was-enabled")"
-    if [ ! -f "$UNIT_DIR/$DECKY_UNIT" ]; then
-        local saved
-        saved="$(ls "$HOMEBREW"/services/.systemd/plugin_loader-*.service 2>/dev/null | grep -v backup | head -1 || true)"
-        [ -n "$saved" ] && cp "$saved" "$UNIT_DIR/$DECKY_UNIT" && "$SYSTEMCTL" daemon-reload
-    fi
-    if [ -x "$HOMEBREW/services/PluginLoader" ] && [ -f "$UNIT_DIR/$DECKY_UNIT" ]; then
-        if [ "$was" = yes ]; then
-            say "Starting Decky Loader"
-            "$SYSTEMCTL" enable --now "$DECKY_UNIT" >/dev/null
-        else
-            say "Decky Loader is installed but was off before; left off."
-        fi
-    else
+    if [ ! -x "$HOMEBREW/services/PluginLoader" ] || [ ! -f "$UNIT_DIR/$DECKY_UNIT" ]; then
         say "Decky Loader is not installed. Install it from https://decky.xyz to get it back."
+    elif [ "$(cat "$DRL_DIR/decky-was-enabled" 2>/dev/null)" = no ]; then
+        say "Decky Loader is installed but was off before; left off."
+    else
+        say "Starting Decky Loader"
+        "$SYSTEMCTL" reset-failed "$DECKY_UNIT" >/dev/null 2>&1 || true
+        "$SYSTEMCTL" enable --now "$DECKY_UNIT" >/dev/null || return 1
+        healthy "$DECKY_UNIT" 3
     fi
 }
 
@@ -696,10 +1049,9 @@ cmd_status() {
     "$SYSTEMCTL" is-active --quiet "$UNIT" && echo "DeckyReloaded: running" || echo "DeckyReloaded: not running"
     ! has_decky_name && "$SYSTEMCTL" is-active --quiet "$DECKY_UNIT" && echo "Decky Loader: running" || echo "Decky Loader: not running"
     # Decky Loader's installer (also `ujust setup-decky` on Bazzite) writes its own service over our other name and
-    # installs into the folder in use, ours. No resolve_user: status runs without root and changes nothing.
-    local user="${DRL_USER:-${SUDO_USER:-$(id -un)}}" home
-    home="${DRL_USER_HOME:-$(getent passwd "$user" | cut -d: -f6)}"
-    if [ -f "$UNIT_DIR/$UNIT" ] && ! has_decky_name && [ -f "$UNIT_DIR/$DECKY_UNIT" ] && [ -f "$home/homebrew/.decky-reloaded" ]; then
+    # installs into the folder in use, ours.
+    find_user
+    if in_place && has_decky_unit; then
         echo "Decky Loader was installed over DeckyReloaded and uses DeckyReloaded's folder; its own is in ~/homebrew-decky."
         echo "Run 'install' to use DeckyReloaded again; to go back to Decky Loader with its own folder, then run 'uninstall'."
     fi
@@ -747,9 +1099,8 @@ tell_what_decky_lacks() {
 # Like the panel's report (docs/design/report.md), for when the panel or the loader does not start: written to the
 # user's ~/homebrew/logs (or home), sent nowhere. Steam's and the hardware's details only the panel can add.
 cmd_report() {
-    TARGET_USER="${DRL_USER:-${SUDO_USER:-$(id -un)}}"
-    local home logs out dir log disabled="" installed name version folder
-    home="${DRL_USER_HOME:-$(getent passwd "$TARGET_USER" | cut -d: -f6)}"
+    find_user
+    local home="$USER_HOME" logs out dir log disabled="" installed name version folder
     logs="$home/homebrew/logs"
     [ -d "$logs" ] && [ ! -L "$logs" ] && [ ! -L "$home/homebrew" ] || logs="$home"
     out="$logs/report-$(date '+%Y-%m-%d %H.%M.%S').txt"
@@ -772,6 +1123,8 @@ cmd_report() {
         echo
         echo "Loader log, this boot:"
         journalctl -u "$UNIT" -b -o short-iso --no-pager -q -n 2000 2>&1 || echo "(cannot read the journal)"
+        log="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/decky-reloaded/installer.log"
+        [ ! -f "$log" ] || { printf '\nThe last work of the installer'"'"'s window:\n'; tail -n 200 "$log"; }
         for dir in "$home"/homebrew/logs/*/; do
             [ ! -L "${dir%/}" ] || continue
             log="$(ls -t "$dir"*.log 2>/dev/null | head -1 || true)"
@@ -786,59 +1139,89 @@ cmd_report() {
 }
 
 cmd_menu() {
-    local choice kept
-    if [ -f "$UNIT_DIR/$UNIT" ]; then
-        kept="$(kept_version)"
+    local choice="" kept
+    find_user
+    look
+    if [ "$DRL" != none ] || [ "$BACK" = yes ]; then
+        kept="$(other_version)"
         printf '1) Update DeckyReloaded\n2) Update to the latest beta\n3) Go back to Decky Loader\n4) Save a problem report\n'
         [ -z "$kept" ] || printf '5) Switch to version %s (works offline)\n' "$kept"
         printf '%s) Cancel\n' "$([ -z "$kept" ] && echo 5 || echo 6)"
-        read -rp 'Choose: ' choice
+        read -rp 'Choose: ' choice || true
         case "$choice" in
-            1) cmd_install ;; 2) cmd_install --beta ;; 3) cmd_uninstall ;; 4) cmd_report ;;
-            5) [ -n "$kept" ] && cmd_rollback || exit 0 ;;
-            *) exit 0 ;;
+            1) main install ;; 2) main install --beta ;; 3) main uninstall ;; 4) main report ;;
+            5) [ -z "$kept" ] || main rollback ;;
         esac
     else
         printf '1) Install DeckyReloaded\n2) Install the latest beta\n3) Cancel\n'
-        read -rp 'Choose: ' choice
+        read -rp 'Choose: ' choice || true
         case "$choice" in
-            1) cmd_install ;; 2) cmd_install --beta ;; *) exit 0 ;;
+            1) main install ;; 2) main install --beta ;;
         esac
     fi
+}
+
+# The installer's window. It is a Python program at the end of this file (scripts/pack.sh), or next to it in the
+# repository. Whatever keeps it from opening, the menu in a terminal does the same.
+cmd_window() {
+    local script code=0 terminal
+    script="$(realpath -s -- "$0")"
+    { if [ -f "${script%/*}/installer-window.py" ]; then cat "${script%/*}/installer-window.py"
+        else sed '1,/^#WINDOW$/d' "$script"; fi; } | /usr/bin/python3 -I - "$script" || code=$?
+    [ "$code" != 0 ] || return 0
+    [ ! -t 0 ] || { cmd_menu; return; }
+    for terminal in "konsole -e" "ptyxis --" "gnome-terminal --" "xterm -e"; do
+        command -v "${terminal%% *}" >/dev/null || continue
+        # shellcheck disable=SC2086,SC2016  # a command and its option; $0 is for the new shell
+        exec $terminal bash -c 'bash "$0" menu; read -rp "Press Enter to close. " _' "$script"
+    done
+    die "no window and no terminal can be opened. In a terminal, run: bash $script menu"
 }
 
 # Switches to the version kept before (docs/design/rescue.md), offline. The version left is kept in its place, so a second
 # switch goes forward again. A version that does not start is dropped, and the one before runs again.
 cmd_rollback() {
-    local version keep_unit=false
+    local version
+    STEPS=3 AT=0
     resolve_user
     slot_lock
     find_slots
-    version="$(kept_version)"
-    [ -n "$version" ] && [ "$(cat "$DRL_DIR/previous")" = "$NEW" ] \
+    version="$(other_version)"
+    [ -n "$version" ] && { ! can_switch || [ "$(cat "$DRL_DIR/previous")" = "$NEW" ]; } \
         || die "no other version is kept to switch to; nothing was changed."
-    # a service file of the user's own stays, as the loader's own updates leave it
-    grep -q '^Environment=KEEP_SYSTEMD_SERVICE=1' "$UNIT_DIR/$UNIT" 2>/dev/null && keep_unit=true
+    if ! can_switch; then
+        finish_cut_switch
+        check_switch_to_drl
+        NEW="$OLD" OLD=""
+        say "Turning DeckyReloaded $version on again"
+        turn_on "$version"
+        return 0
+    fi
+    next_step
     say "Switching to DeckyReloaded $version"
+    note_left "$(version_in "$APP")"
+    UPDATING=true
+    trap 'put_back "The other version could not be put in use."' EXIT
+    trap 'trap - EXIT; exit 130' INT TERM HUP
     "$SYSTEMCTL" stop "$UNIT" >/dev/null 2>&1 || true
-    [ "$keep_unit" = true ] || cp -f "$UNIT_DIR/$UNIT" "$DRL_DIR/$UNIT.prev"
-    use_slot "$NEW"
-    [ "$keep_unit" = true ] || write_unit
+    next_step
+    start_trial
+    keeps_own_unit || write_unit
     "$SYSTEMCTL" daemon-reload
     "$SYSTEMCTL" start "$UNIT" >/dev/null 2>&1 || true
-    if healthy; then
+    next_step
+    if healthy "$UNIT" "$HEALTH_STEADY"; then
+        trap - EXIT INT TERM HUP
         remove_unused
         say "DeckyReloaded $version is running. The version before is kept: switching again goes back to it."
         return 0
     fi
+    error_code not-started
     echo "$version" >"$DRL_DIR/.update-failed"  # the panel tells about it at its next start
-    if back_to_previous; then
-        die "DeckyReloaded $version did not start. The version before is running again."
-    fi
-    die "DeckyReloaded $version did not start, and the version before does not either. Install it again: install"
+    put_back "DeckyReloaded $version did not start."
 }
 
-# The shortcut to the rescue page: from the desktop or the application menu, also offline.
+# Where the shortcuts go: the application menu and the desktop.
 shortcut_places() {
     local desktop
     printf '%s\n' "$USER_HOME/.local/share/applications"
@@ -847,19 +1230,24 @@ shortcut_places() {
     [ ! -d "$desktop" ] || printf '%s\n' "$desktop"
 }
 
-# Written as the user, so a link put there cannot lead root's write elsewhere.
+# Written as the user, so a link put there cannot lead root's write elsewhere. The installer's window has its shortcut in the
+# application menu only. Both look for the script in more places than `app`: a copy stays next to the plugins.
 write_shortcuts() {
     local dir
     [ -f "$APP/$SHORTCUT" ] && [ -f "$APP/decky-reloaded.sh" ] || { remove_shortcuts; return 0; }
+    cp "$APP/decky-reloaded.sh" "$BESIDE/decky-reloaded.sh.new" && mv -f "$BESIDE/decky-reloaded.sh.new" "$BESIDE/decky-reloaded.sh" || true
     while IFS= read -r dir; do
         as_user mkdir -p "$dir" && as_user install -m 755 "$APP/$SHORTCUT" "$dir/$SHORTCUT" \
             || say "Could not put the rescue shortcut into $dir."
     done < <(shortcut_places)
+    dir="$USER_HOME/.local/share/applications"
+    [ ! -f "$APP/$WINDOW_SHORTCUT" ] || as_user install -m 755 "$APP/$WINDOW_SHORTCUT" "$dir/$WINDOW_SHORTCUT" \
+        || say "Could not put the installer's shortcut into $dir."
 }
 
 remove_shortcuts() {
     local dir
-    while IFS= read -r dir; do rm -f "$dir/$SHORTCUT"; done < <(shortcut_places)
+    while IFS= read -r dir; do rm -f "$dir/$SHORTCUT" "$dir/$WINDOW_SHORTCUT"; done < <(shortcut_places)
 }
 
 # Does the loader itself answer on its port? Root listens there and its service runs: while it is down, another program
@@ -927,17 +1315,24 @@ cmd_rescue() {
 }
 
 main() {
-    local cmd="${1:-}"
+    local cmd="${1:-}" LEAVE=""
     [ $# -gt 0 ] && shift
+    find_pythons
     case "$cmd" in
-        install|uninstall|menu) become_root "$cmd" "$@"; update_myself "$cmd" "$@"; find_pythons; "cmd_$cmd" "$@" ;;
-        # never replaced by a downloaded installer: it works offline, with this version's own
-        rollback) become_root "$cmd" "$@"; find_pythons; cmd_rollback ;;
-        rescue) cmd_rescue ;;
+        install) update_myself "$cmd" "$@"; become_root "$cmd" "$@"; cmd_install "$@" ;;
+        # never replaced by a downloaded installer: these work offline
+        uninstall) ask_before_leaving "$@"; become_root "$cmd" "$@" ${LEAVE:+"$LEAVE"}; cmd_uninstall "$@" ;;
+        rollback) become_root "$cmd" "$@"; cmd_rollback ;;
+        work) cmd_work "$@" ;;
+        forget-password) cmd_forget_password ;;
+        state) cmd_state ;;
         status) cmd_status ;;
         report) cmd_report ;;
-        *) sed -n '2,11p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 2 ;;
+        menu) cmd_menu ;;
+        window) cmd_window ;;
+        rescue) cmd_rescue ;;
+        *) sed -n '2,13p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 2 ;;
     esac
 }
 
-main "$@"
+main "$@"; exit

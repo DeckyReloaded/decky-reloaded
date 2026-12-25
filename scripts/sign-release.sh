@@ -3,7 +3,9 @@
 #   scripts/sign-release.sh <tag, e.g. v1.0.0-rc.1> <private key file>
 # Needs gh (signed in) and openssl 3. The key never goes to GitHub: only SHA256SUMS.sig does.
 # A new key (once, kept offline): openssl genpkey -algorithm ed25519 -out drl-release.key
-#   and its public half in the repository: openssl pkey -in drl-release.key -pubout -out dist/release-key.pem
+#   and its public half in the repository: openssl pkey -in drl-release.key -pubout >> dist/release-key.pem
+#   and the same lines in RELEASE_KEY of dist/decky-reloaded.sh. A version takes releases signed with any key it has, so
+#   a spare key helps only those who have a version with it: add it before the first one is lost.
 set -euo pipefail
 TAG="${1:?tag}" KEY="${2:?private key file}"
 REPO="${DRL_REPO:-DeckyReloaded/decky-reloaded}"
@@ -21,8 +23,10 @@ sort "$W/SHA256SUMS" | diff - "$W/github" || { echo "SHA256SUMS does not match t
 cat "$W/SHA256SUMS"
 
 openssl pkeyutl -sign -inkey "$KEY" -rawin -in "$W/SHA256SUMS" -out "$W/SHA256SUMS.sig"
-openssl pkeyutl -verify -pubin -inkey "$PUBLIC" -rawin -in "$W/SHA256SUMS" -sigfile "$W/SHA256SUMS.sig" >/dev/null \
-    || { echo "this key is not the one in dist/release-key.pem"; exit 1; }
+public="$(openssl pkey -in "$KEY" -pubout)"
+[[ "$(<"$PUBLIC")"$'\n' == *"$public"$'\n'* ]] || { echo "this key is not in dist/release-key.pem"; exit 1; }
+printf '%s\n' "$public" >"$W/public.pem"
+openssl pkeyutl -verify -pubin -inkey "$W/public.pem" -rawin -in "$W/SHA256SUMS" -sigfile "$W/SHA256SUMS.sig" >/dev/null
 read -rp "Publish $TAG? [y/N] " answer
 [[ "$answer" = [yY]* ]] || exit 1
 gh release upload "$TAG" -R "$REPO" "$W/SHA256SUMS.sig"

@@ -24,6 +24,7 @@ REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "dist" / "decky-reloaded.sh"
 DRL, DECKY = "decky-reloaded.service", "plugin_loader.service"
 SHORTCUT = "decky-reloaded-rescue.desktop"
+WINDOW_SHORTCUT = "io.github.deckyreloaded.installer.desktop"
 
 STUB = """#!/usr/bin/env bash
 # systemctl stub: state in $STUB_STATE/{enabled,active}/<unit>, calls in $STUB_STATE/calls
@@ -35,6 +36,7 @@ mkdir -p "$STUB_STATE/enabled" "$STUB_STATE/active"
 case "$cmd" in
   is-enabled) [ -f "$STUB_STATE/enabled/$unit" ] ;;
   is-active) [ -f "$STUB_STATE/active/$unit" ] ;;
+  is-failed) [ -f "$STUB_STATE/failed" ] ;;
   enable) touch "$STUB_STATE/enabled/$unit"; [ $now = 1 ] && touch "$STUB_STATE/active/$unit"; true ;;
   disable) rm -f "$STUB_STATE/enabled/$unit"; [ $now = 1 ] && rm -f "$STUB_STATE/active/$unit"; true ;;
   start) touch "$STUB_STATE/active/$unit" ;;
@@ -75,7 +77,8 @@ def program(core: bytes, python="python-1", version="0.1.0", rescue=False) -> by
     files = {"drl-core": core, "python": f"{python}\n".encode(), DRL: (REPO / "dist" / DRL).read_bytes(),
              meta: f"Metadata-Version: 2.1\nName: decky_loader\nVersion: {version}\n".encode()}
     if rescue:
-        files |= {"decky-reloaded.sh": SCRIPT.read_bytes(), SHORTCUT: (REPO / "dist" / SHORTCUT).read_bytes()}
+        files |= {"decky-reloaded.sh": SCRIPT.read_bytes()}
+        files |= {name: (REPO / "dist" / name).read_bytes() for name in (SHORTCUT, WINDOW_SHORTCUT)}
     return packed(files)
 
 
@@ -106,9 +109,13 @@ class InstallerTest(unittest.TestCase):
         cpuinfo.write_text("processor : 0\nflags\t\t: fpu aes avx avx2 adx bmi1 bmi2 pclmulqdq\n")
         self.port = free_port()
         self.server = None
-        self.env = {**os.environ, "DRL_SYSROOT": str(self.root), "DRL_SYSTEMCTL": str(stub),
+        (self.tmp / "fast").mkdir()
+        sleep = self.tmp / "fast/sleep"  # the installer asks the loader once a second
+        sleep.write_text("#!/bin/sh\nexec /usr/bin/sleep 0.02\n")
+        sleep.chmod(0o755)
+        self.env = {**os.environ, "PATH": f"{sleep.parent}:{os.environ['PATH']}", "DRL_SYSROOT": str(self.root), "DRL_SYSTEMCTL": str(stub),
                     "STUB_STATE": str(self.state), "DRL_ARCH": "x86_64", "DRL_CPUINFO": str(cpuinfo), "DRL_USER": "deck", "DRL_USER_HOME": str(self.home),
-                    "DRL_PORT": str(self.port), "DRL_HEALTH_TIMEOUT": "3", "DRL_HEALTH_STEADY": "2"}
+                    "DRL_PORT": str(self.port), "DRL_HEALTH_TIMEOUT": "6", "DRL_HEALTH_STEADY": "2"}
 
     def tearDown(self):
         if self.server:
@@ -126,10 +133,12 @@ class InstallerTest(unittest.TestCase):
         return sorted(p.name for p in (self.root / "opt/decky-reloaded").iterdir())
 
     def assert_nothing_left(self):
-        self.assertEqual(list(self.drl_dir.iterdir()) + self.pythons(), [])
+        self.assertEqual([p for p in self.drl_dir.iterdir() if p.name != ".slots.lock"] + self.pythons(), [])
 
     def serve_token(self):
-        self.server = http.server.HTTPServer(("127.0.0.1", self.port), Token)
+        self.server = http.server.HTTPServer(("127.0.0.1", 0), Token)
+        self.port = self.server.server_address[1]
+        self.env["DRL_PORT"] = str(self.port)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def install_decky(self, enabled=True):
@@ -156,6 +165,10 @@ class InstallerTest(unittest.TestCase):
     def drl_dir(self):
         return self.root / "var/lib/decky-reloaded"
 
+    @property
+    def beside(self):
+        return self.root / "home/.decky-reloaded"
+
     def test_install_replaces_decky_and_keeps_data(self):
         self.install_decky()
         self.serve_token()
@@ -166,7 +179,8 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"fake core")
         self.assertTrue(os.access(self.drl_dir / "app/drl-core", os.X_OK))
         self.assertEqual(sorted(p.name for p in self.drl_dir.iterdir()),
-                         ["app", "app-a", "decky-was-enabled", DECKY + ".decky"])
+                         [".slots.lock", "app", "app-a", "cef-made", "decky-was-enabled"])
+        self.assertTrue((self.beside / (DECKY + ".decky")).exists())
         self.assertEqual((self.root / "opt/decky-reloaded/python-1/bin/python3.14").read_bytes(), b"python-1")
         self.assertEqual((self.drl_dir / "decky-was-enabled").read_text().strip(), "yes")
         unit = (self.root / "etc/systemd/system" / DRL).read_text()
@@ -259,7 +273,7 @@ class InstallerTest(unittest.TestCase):
         (bin_dir / "curl").write_text(f"""#!/usr/bin/env bash
 all=("$@"); out=""; url=""; dump=/dev/null; write=""
 while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; -D) dump="$2"; shift ;; -w) write="$2"; shift ;;
-  -H|--max-time) shift ;; -*) ;; *) url="$1" ;; esac; shift; done
+  -H|--max-time|--connect-timeout|--speed-limit|--speed-time) shift ;; -*) ;; *) url="$1" ;; esac; shift; done
 case "$url" in
   http://127.0.0.1*) exec {real} "${{all[@]}}" ;;
 esac
@@ -347,21 +361,31 @@ esac
                 self.assert_nothing_left()
 
     @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
-    def test_without_a_terminal_nothing_goes_back(self):
+    def test_nothing_goes_back_to_an_older_version_by_itself(self):
         self.serve_token()
-        tags = ("v1.1.0-rc.1", "v1.0.0")
-        for version in ("1.1.0-rc.1", "1.0.0"):
+        python = self.python.read_bytes()
+
+        def releases(version, *tags):
             self.fake_github({"decky-reloaded-x86_64.tar.gz": program(b"core", version=version),
-                              "python-1-x86_64.tar.gz": self.python.read_bytes()}, tags=tags)
-            if version != "1.0.0":
-                self.assertEqual(self.run_script("install", "--beta").returncode, 0)
+                              "python-1-x86_64.tar.gz": python}, tags=tags)
+        releases("1.1.0-rc.1", "v1.1.0-rc.1", "v1.0.0")
+        self.assertEqual(self.run_script("install", "--beta").returncode, 0)
+        r = self.run_script("install")  # a beta gets the newest beta, here the same one
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Downloading DeckyReloaded v1.1.0-rc.1\n", r.stdout)
+        releases("1.0.0", "v1.0.0")
         r = self.run_script("install")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("nothing goes back without asking. To go back, run: install --version v1.0.0", r.stderr)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("there is nothing newer. To go back to v1.0.0, run: install --version v1.0.0", r.stdout)
         self.assertTrue(list(self.drl_dir.glob("app/backend/decky_loader-1.1.0-rc.1.dist-info")))
+        (self.state / "active" / DRL).unlink()
+        self.assertEqual(self.run_script("install").returncode, 1)
+        self.assertFalse((self.drl_dir / ".tried-for-steam").exists())
         r = self.run_script("install", "--version", "v1.0.0")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(list(self.drl_dir.glob("app/backend/decky_loader-1.0.0.dist-info")))
+        # the version left does not come back by itself (crates/drl-core/src/updater.rs, `tried`)
+        self.assertEqual((self.drl_dir / ".tried-for-steam").read_text(), "1.1.0-rc.1\n")
 
     def stamped(self, tag):
         """This installer as the Release workflow publishes it in release `tag`."""
@@ -373,7 +397,7 @@ esac
 
     @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
     def test_a_newer_release_brings_its_own_installer(self):
-        newer = b'#!/usr/bin/env bash\necho "newer installer: $DRL_INSTALLER_UPDATED $*"\n'
+        newer = b'#!/usr/bin/env bash\nINSTALLER_RELEASE="v1.0.1-rc.1"\necho "newer installer: $DRL_INSTALLER_UPDATED $*"\n'
         old = self.stamped("v1.0.0")
 
         def run(*args, **env):
@@ -387,19 +411,25 @@ esac
         self.assertIn("Using the installer of v1.0.1-rc.1, newer than this one (v1.0.0)", r.stdout)
         self.assertIn("newer installer: 1 install --beta\n", r.stdout)
         # this copy goes on: stable has nothing newer, it ran once already, a release is chosen, a wrong checksum
-        for args, env in [(("uninstall", "--keep-files"), {}), (("uninstall",), {"DRL_INSTALLER_UPDATED": "1"}),
+        for args, env in [(("install",), {}), (("install", "--beta"), {"DRL_INSTALLER_UPDATED": "1"}),
                           (("install", "--beta", "--version", "v1.0.0"), {})]:
             with self.subTest(args=args, env=env):
                 r = run(*args, **env)
                 self.assertNotIn("newer installer", r.stdout + r.stderr)
-        self.fake_github({"decky-reloaded.sh": newer}, {"decky-reloaded.sh": "1" * 64}, tags=tags)
-        r = run("uninstall", "--beta")
-        self.assertIn("Could not download the installer of v1.0.1-rc.1; going on with this one.", r.stdout)
-        self.assertNotIn("newer installer", r.stdout)
+        # nor does it take a wrong checksum, or an old installer, signed at its time, under a newer tag
+        for script, digests in ((newer, {"decky-reloaded.sh": "1" * 64}), (newer.replace(b"v1.0.1-rc.1", b"v0.9.0"), None)):
+            self.fake_github({"decky-reloaded.sh": script}, digests, tags=tags)
+            r = run("install", "--beta")
+            self.assertIn("Could not get the installer of v1.0.1-rc.1; going on with this one.", r.stdout)
+            self.assertNotIn("newer installer", r.stdout)
         (self.tmp / "gh/offline").touch()
+        r = run("install", DRL_WINDOW="1")
+        self.assertIn("Could not look for a newer installer: could not reach GitHub", r.stdout)
+        self.assertIn("@error download\n", r.stdout)
+        # going back never looks for one: a bad connection would only make it wait
         r = run("uninstall")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("Could not look for a newer installer: could not reach GitHub", r.stdout)
+        self.assertNotIn("GitHub", r.stdout)
         self.assertIn("Done.", r.stdout)
 
     @unittest.skipUnless(shutil.which("jq"), "the channel is left out with jq, as on SteamOS")
@@ -465,6 +495,55 @@ esac
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("Downloading DeckyReloaded v1.0.0\n", r.stdout + r.stderr)
 
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_any_of_the_release_keys_will_do(self):
+        good = {"decky-reloaded-x86_64.tar.gz": program(b"core"), "python-1-x86_64.tar.gz": self.python.read_bytes()}
+        self.serve_token()
+        for signed_with, taken in [("release", True), ("spare", True), ("other", False)]:
+            with self.subTest(signed_with):
+                self.fake_github(good, signed_with=signed_with)
+                self.env["DRL_TEST_RELEASE_KEY"] = (self.key("release")[1] + self.key("spare")[1]).strip()
+                r = self.run_script("install")
+                self.assertEqual(r.returncode == 0, taken, r.stderr)
+                self.assertEqual("not signed with DeckyReloaded's key" in r.stderr, not taken)
+
+    def test_a_draft_is_signed_only_with_a_release_key(self):
+        for folder in ("scripts", "dist", "bin", "draft"):
+            (self.tmp / folder).mkdir()
+        script = self.tmp / "scripts/sign-release.sh"
+        shutil.copy(REPO / "scripts/sign-release.sh", script)
+        (self.tmp / "dist/release-key.pem").write_text(self.key("release")[1] + self.key("spare")[1])
+        sums = f"{'a' * 64}  file\n"
+        draft = self.tmp / "draft"
+        (draft / "SHA256SUMS").write_text(sums)
+        gh = self.tmp / "bin/gh"
+        gh.write_text(f"""#!/usr/bin/env bash
+case "$*" in
+  *isDraft*) echo true ;;
+  *"release download"*) cp {draft}/SHA256SUMS "${{@: -1}}" ;;
+  *"--json assets"*) cat {draft}/SHA256SUMS ;;
+  *"release upload"*) cp "${{@: -1}}" {draft} ;;
+  *--draft=false) touch {draft}/published ;;
+esac
+""")
+        gh.chmod(0o755)
+        env = {**self.env, "PATH": f"{self.tmp}/bin:{self.env['PATH']}"}
+        for name, taken in [("other", False), ("release", True), ("spare", True)]:
+            with self.subTest(name):
+                private, public = self.key(name)
+                (self.tmp / "public.pem").write_text(public)
+                r = subprocess.run(["bash", str(script), "v1.0.0", str(private)], env=env, input="y\n",
+                                   capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode == 0, taken, r.stdout + r.stderr)
+                self.assertEqual((draft / "published").exists(), taken)
+                if taken:
+                    subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", str(self.tmp / "public.pem"),
+                                    "-rawin", "-in", str(draft / "SHA256SUMS"), "-sigfile",
+                                    str(draft / "SHA256SUMS.sig")], check=True, capture_output=True)
+                    (draft / "published").unlink()
+                else:
+                    self.assertIn("not in dist/release-key.pem", r.stdout)
+
     def test_the_built_in_key_is_the_release_key(self):
         key = (REPO / "dist" / "release-key.pem").read_text().strip()
         self.assertIn(f"RELEASE_KEY='{key}'\n", SCRIPT.read_text())
@@ -498,6 +577,39 @@ esac
         calls = (self.state / "calls").read_text().splitlines()
         self.assertLess(calls.index(f"disable --now {DRL}"), calls.index(f"enable --now {DECKY}"))
 
+    def test_a_service_systemd_gave_up_on_is_not_waited_for(self):
+        self.install_decky()
+        self.env["DRL_HEALTH_TIMEOUT"] = "50"
+        (self.state / "failed").touch()
+        start = time.monotonic()
+        r = self.run_script("install", *self.local)
+        self.assertLess(time.monotonic() - start, 25)
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(self.unit_state(DECKY), (True, True))
+
+    def test_everything_is_on_the_disk_before_it_is_used(self):
+        self.install_decky()
+        self.serve_token()
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "sync").write_text(f"""#!/usr/bin/env bash
+echo "$* $(readlink {self.drl_dir}/app) $([ -e {self.home}/homebrew-decky ] && echo parked)" >> {self.tmp}/synced
+""")
+        (bin_dir / "sync").chmod(0o755)
+        self.env["PATH"] = f"{bin_dir}:{self.env['PATH']}"
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        pythons = self.root / "opt/decky-reloaded"
+        # none of it after ~/homebrew is parked or `app` leads to the new version
+        self.assertEqual([line.split() for line in (self.tmp / "synced").read_text().splitlines()],
+                         [["-f", f"{self.drl_dir}/app-a"], ["-f", f"{pythons}/python-1.new"], ["-f", str(pythons)],
+                          ["-f", f"{self.home}/homebrew.drl-copy"],
+                          [f"{self.beside}/{DECKY}.decky.new", "app-a", "parked"]])
+        (self.tmp / "synced").unlink()
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        self.assertEqual([line.split() for line in (self.tmp / "synced").read_text().splitlines()],
+                         [["-f", f"{self.drl_dir}/app-b", "app-a", "parked"],
+                          [f"{self.drl_dir}/previous", "app-a", "parked"]])
+
     def test_failed_update_goes_back_to_the_version_before(self):
         self.install_decky()
         self.serve_token()
@@ -518,7 +630,7 @@ esac
         self.assertEqual(self.unit_state(DRL), (True, True))
         self.assertEqual(self.unit_state(DECKY), (False, False))
         self.assertEqual(sorted(p.name for p in self.drl_dir.iterdir()),
-                         [".slots.lock", "app", "app-a", "decky-was-enabled", DECKY + ".decky"])
+                         [".slots.lock", "app", "app-a", "cef-made", "decky-was-enabled"])
         self.assertEqual(self.pythons(), ["python-1"])
 
     def test_update_replaces_the_version_and_its_python(self):
@@ -589,7 +701,8 @@ esac
         self.assertEqual(os.readlink(link), str(real))
         self.assertTrue((real / "a/plugin.json").is_file())
         self.assertTrue((real.parent / ".drl-previous/old").is_dir())
-        self.assertEqual(os.readlink(real.parent / "data"), str(self.home / "homebrew/data"))
+        for name in ("settings", "data", "logs", "services"):
+            self.assertEqual(os.readlink(real.parent / name), str(self.home / "homebrew" / name))
         # an update leaves it as it is
         self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         self.assertEqual(os.readlink(link), str(real))
@@ -741,12 +854,8 @@ exec /usr/bin/cp "$@"
         self.assertEqual((self.park("decky") / "settings/SomePlugin/settings.json").read_text(), '{"keep": true}')
         self.assertFalse(self.park("reloaded").exists())
 
-    def test_status_tells_when_decky_was_installed_over_drl_and_install_repairs_it(self):
-        self.install_decky()
-        self.serve_token()
-        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
-        self.assertNotIn("installed over", self.run_script("status").stdout)
-        # what Decky Loader's installer does: its own unit over our other name, Decky in the folder in use, ours
+    def install_decky_over_drl(self):
+        """What Decky Loader's installer does: its own unit over our other name, Decky in the folder in use, ours."""
         units = self.root / "etc/systemd/system"
         (units / DECKY).unlink()
         (units / DECKY).write_text("[Service]\nExecStart=decky\n")
@@ -754,11 +863,19 @@ exec /usr/bin/cp "$@"
         (self.state / "active" / DRL).unlink()
         for kind in ("enabled", "active"):
             (self.state / kind / DECKY).touch()
+        return units
+
+    def test_status_tells_when_decky_was_installed_over_drl_and_install_repairs_it(self):
+        self.install_decky()
+        self.serve_token()
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        self.assertNotIn("installed over", self.run_script("status").stdout)
+        units = self.install_decky_over_drl()
         self.assertIn("Decky Loader was installed over DeckyReloaded", self.run_script("status").stdout)
 
         self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         self.assertEqual(os.readlink(units / DECKY), DRL)
-        self.assertEqual((self.drl_dir / (DECKY + ".decky")).read_text(), "[Service]\nExecStart=decky\n")
+        self.assertEqual((self.beside / (DECKY + ".decky")).read_text(), "[Service]\nExecStart=decky\n")
         status = self.run_script("status").stdout
         self.assertIn("DeckyReloaded: running", status)
         self.assertNotIn("installed over", status)
@@ -811,6 +928,29 @@ exec /usr/bin/cp "$@"
         self.assertEqual(self.user_file.read_text(), '{"keep": true}')
         self.assertFalse(self.park("decky").exists())
 
+    def test_a_failed_first_install_leaves_no_old_copy(self):
+        self.install_decky()
+        r = self.run_script("install", *self.local)
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn("are kept in", r.stdout)
+        self.assertFalse(self.park("reloaded").exists())
+        self.user_file.write_text('{"later": "under Decky"}')
+        self.serve_token()
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        self.assertEqual(self.user_file.read_text(), '{"later": "under Decky"}')
+
+    def test_decky_comes_back_after_the_system_was_installed_again(self):
+        self.install_decky()
+        self.serve_token()
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        shutil.rmtree(self.root)  # /home stays
+        shutil.rmtree(self.state)
+        self.state.mkdir()
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
+        r = self.run_script("uninstall")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.unit_state(DECKY), (True, True))
+
     def test_install_without_decky_starts_empty(self):
         subprocess.run(["rm", "-rf", str(self.hb)], check=True)
         self.serve_token()
@@ -822,52 +962,126 @@ exec /usr/bin/cp "$@"
 
     # Temporary admin password when the user has none (SteamOS default), like Decky Loader's installer.
 
-    def run_unprivileged(self, answer, has_password=False, inner_rc=0):
-        bin_dir = self.tmp / "bin"
+    def run_unprivileged(self, answer="", command=("install", "--file", "x"), password=None, root_part="exit 0", sudo="",
+                         passwd="", **env):
+        """Runs the script as a user whose `password` is in a file, with stand-ins for what asks for it. `root_part` is what
+        root does, with the note of the temporary password as $note and the password's file as $secret; `sudo` comes
+        before what sudo does, `passwd` after what passwd does."""
+        bin_dir, secret, log = self.tmp / "bin", self.tmp / "secret", self.tmp / "auth.log"
         bin_dir.mkdir(exist_ok=True)
-        log = self.tmp / "auth.log"
+        if password is not None:
+            secret.write_text(password)
+        root = f"""note={self.home}/.decky-reloaded-password; secret={secret}
+case "$1" in
+  passwd) rm {secret}; echo "password removed" >>{log} ;;
+  /usr/bin/bash)
+    [ "$2" = -c ] && [ "$4 $5 $6" = "start {SCRIPT} $(sha256sum <"{SCRIPT}")" ] || exit 99
+    echo "root: window=$7 temporary=$8 ${{*:9}}" >>{log}; {root_part} ;;
+esac
+"""
         stubs = {
-            "id": 'case "$1" in -u) echo 1000 ;; -un) echo deck ;; *) /usr/bin/id "$@" ;; esac',
-            "passwd": f'''if [ "$1" = -S ]; then echo "deck {"P" if has_password else "NP"} 2026-01-01"; exit 0; fi
-read -r p1; read -r p2; echo "passwd set $* $p1 $p2" >> {log}''',
-            "sudo": f'''echo "sudo $*" >> {log}
-case " $* " in *" -S "*) read -r p; echo "sudo-stdin $p" >> {log} ;; esac
-case " $* " in *" bash "*) exit {inner_rc} ;; esac
-exit 0''',
+            "id": 'case "$1" in -u) echo 1000 ;; -un | -nu) echo deck ;; *) /usr/bin/id "$@" ;; esac',
+            "passwd": f"""if [ "$1" = -S ]; then echo "deck $([ -e {secret} ] && echo P || echo NP) 2026-01-01"; exit 0; fi
+read -r p1; read -r p2; [ "$p1" = "$p2" ] && printf %s "$p1" >{secret}; echo "password set" >>{log}
+{passwd}""",
+            "sudo": f"""{sudo}
+if [ "$1" = -S ]; then
+  read -r p; [ "$p" = "$(cat {secret} 2>/dev/null)" ] || exit 1
+  shift 4
+else echo "sudo asks" >>{log}; fi
+{root}""",
+            "pkexec": f'echo "window asks" >>{log}\n{root}',
+            "su": f'[ "$*" = "deck -c true" ] && read -r p && [ "$p" = "$(cat {secret} 2>/dev/null)" ]',
         }
         for name, body in stubs.items():
             (bin_dir / name).write_text("#!/usr/bin/env bash\n" + body + "\n")
             (bin_dir / name).chmod(0o755)
-        env = {k: v for k, v in self.env.items() if k != "DRL_SYSROOT"}
+        log.unlink(missing_ok=True)
+        env = {**{k: v for k, v in self.env.items() if k != "DRL_SYSROOT"}, **env}
         env["PATH"] = f"{bin_dir}:{env['PATH']}"
-        r = subprocess.run(["bash", str(SCRIPT), "install", "--file", "x"], env=env, input=answer + "\n",
-                           capture_output=True, text=True, timeout=30)
+        r = subprocess.run(["bash", str(SCRIPT), *command], env=env, input=answer + "\n", capture_output=True, text=True,
+                           timeout=30)
         return r, (log.read_text().splitlines() if log.exists() else [])
 
-    def test_temporary_password_is_set_and_removed(self):
-        r, calls = self.run_unprivileged("y")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(calls[0], "passwd set deck Decky! Decky!")
-        self.assertEqual(calls[1:3], ['sudo -S -p  -v', "sudo-stdin Decky!"])
-        self.assertEqual(calls[3], f"sudo bash {SCRIPT} install --file x")
-        self.assertEqual(calls[4:6], ["sudo -S -p  passwd -d deck", "sudo-stdin Decky!"])
-        self.assertIn("Temporary password removed", r.stdout)
+    @property
+    def password_note(self):
+        return self.home / ".decky-reloaded-password"
 
-    def test_temporary_password_is_removed_after_a_failure(self):
-        r, calls = self.run_unprivileged("y", inner_rc=1)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("sudo -S -p  passwd -d deck", calls)
+    def test_temporary_password_is_set_and_removed(self):
+        ran = "root: window= temporary=yes install --file x"
+        # by the root part; by this script when that failed early or was killed before it began
+        for root_part, code in (("rm $note $secret", 0), ("exit 3", 1), ("kill -9 $$", 1), ("exit 1", 1)):
+            with self.subTest(root_part):
+                r, calls = self.run_unprivileged("y", root_part=root_part)
+                self.assertEqual(r.returncode, code, r.stderr)
+                self.assertEqual(calls, ["password set", ran] + ["password removed"] * bool(code))
+                self.assertFalse((self.tmp / "secret").exists() or self.password_note.exists())
+
+    def test_the_note_of_a_temporary_password_outlives_a_kill(self):
+        r, calls = self.run_unprivileged("y", root_part="kill -9 $PPID $$")
+        self.assertEqual((r.returncode, calls[-1]), (-9, "root: window= temporary=yes install --file x"))
+        self.assertTrue(self.password_note.exists())
+        # the next run, whatever it is, removes it and asks for nothing
+        r, calls = self.run_unprivileged(command=("rollback",), root_part="rm $note $secret", DRL_WINDOW="1")
+        self.assertEqual((r.returncode, calls), (0, ["root: window=1 temporary=yes rollback"]))
+        # the user has set a password since: that one stays
+        self.password_note.touch()
+        r, calls = self.run_unprivileged(password="mine", command=("rollback",))
+        self.assertEqual((r.returncode, calls), (0, ["sudo asks", "root: window= temporary= rollback"]))
+        self.assertEqual((self.tmp / "secret").read_text(), "mine")
+        self.assertFalse(self.password_note.exists())
+        # also where sudo asks for no password, and so takes any
+        self.password_note.touch()
+        r, calls = self.run_unprivileged(password="mine", command=("rollback",), sudo='[ "$1" != -S ] || { cat >/dev/null; shift 4; }')
+        self.assertEqual(calls[-1], "root: window= temporary= rollback")
+        self.assertEqual((self.tmp / "secret").read_text(), "mine")
+
+    def test_a_user_who_may_not_use_sudo(self):
+        """The temporary password cannot be removed: every run says so, and with what it can."""
+        for answer in ("y", ""):
+            r, calls = self.run_unprivileged(answer, sudo="exit 1")
+            self.assertEqual((r.returncode, calls), (1, ["password set"] if answer else []))
+            self.assertIn("The temporary password 'Decky!' is still set.", r.stdout)
+            self.assertIn("set your own with: passwd", r.stdout)
+            self.assertTrue(self.password_note.exists())
+
+    def test_a_password_set_while_the_work_runs_stays(self):
+        r, _ = self.run_unprivileged("y", root_part="echo mine >$secret; exit 3")
+        self.assertEqual((r.returncode, (self.tmp / "secret").read_text()), (1, "mine\n"))
+        self.assertFalse(self.password_note.exists())
+
+    def test_stopped_while_the_temporary_password_is_set(self):
+        r, calls = self.run_unprivileged("y", passwd="kill $PPID")
+        self.assertEqual((r.returncode, calls), (130, ["password set", "password removed"]))
+        self.assertFalse(self.password_note.exists())
 
     def test_declining_the_temporary_password_changes_nothing(self):
-        r, calls = self.run_unprivileged("n")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("admin password is needed", r.stderr)
-        self.assertEqual(calls, [])
+        for answer, env in (("n", {}), ("y", {"DRL_WINDOW": "1"})):  # the window never reads an answer
+            r, calls = self.run_unprivileged(answer, **env)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("Error: an admin password is needed", r.stderr)
+            self.assertEqual(calls, [])
+            self.assertFalse(self.password_note.exists())
+        r, calls = self.run_unprivileged(root_part="rm $note $secret", DRL_WINDOW="1", DRL_TEMP_PASSWORD="yes")
+        self.assertEqual((r.returncode, calls[0]), (0, "password set"))
 
     def test_existing_password_is_left_alone(self):
-        r, calls = self.run_unprivileged("", has_password=True)
+        r, calls = self.run_unprivileged(password="mine")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(calls, [f"sudo bash {SCRIPT} install --file x"])
+        self.assertEqual(calls, ["sudo asks", "root: window= temporary= install --file x"])
+
+    def test_the_desktops_password_window(self):
+        """126: closed, nothing was changed. Everything else that goes wrong has an `Error:` line."""
+        for root_part, code, told in (("exit 0", 0, ""), ("exit 126", 126, ""), ("exit 3", 1, ""),
+                                      ("exit 127", 1, "Error: the system did not give administrator rights"),
+                                      ("kill -9 $$", 1, "Error: this program was stopped")):
+            with self.subTest(root_part):
+                r, calls = self.run_unprivileged(password="mine", root_part=root_part, DRL_WINDOW="1",
+                                                 DRL_TEMP_PASSWORD="yes")
+                self.assertEqual((r.returncode, calls), (code, ["window asks",
+                                                                "root: window=1 temporary= install --file x"]))
+                self.assertIn(told, r.stderr)
+                self.assertEqual("Error:" in r.stderr, bool(told))
 
     def test_updater_never_names_decky_service(self):
         source = (REPO / "crates/drl-core/src/updater.rs").read_text()
@@ -930,6 +1144,7 @@ exit 0''',
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("Switching to DeckyReloaded 1.0.0", r.stdout)
         self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"one")
+        self.assertEqual((self.drl_dir / ".tried-for-steam").read_text(), "2.0.0\n")
         self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-b"))
         self.assertNotIn("# written by version 2", unit.read_text())  # the version's own
         self.assertFalse((self.drl_dir / f"{DRL}.prev").exists())
@@ -938,6 +1153,27 @@ exit 0''',
         self.assertEqual(self.run_script("rollback").returncode, 0)
         self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"two")
         self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-a"))
+
+    def test_rollback_after_decky_was_installed_over_drl_turns_drl_on_again(self):
+        self.install_decky()
+        self.two_versions()
+        units = self.install_decky_over_drl()
+        self.user_file.write_text('{"in": "use"}')
+        self.assertIn("kept_version=2.0.0\n", self.run_script("state").stdout)
+        # Decky Loader holds the port as long as it runs
+        Token.works = lambda: self.unit_state(DRL)[1] != self.unit_state(DECKY)[1]
+        try:
+            r = self.run_script("rollback")
+        finally:
+            Token.works = lambda: True
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.unit_state(DRL), self.unit_state(DECKY)), ((True, True), (False, False)))
+        self.assertEqual(os.readlink(units / DECKY), DRL)
+        self.assertEqual((self.beside / (DECKY + ".decky")).read_text(), "[Service]\nExecStart=decky\n")
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"two")
+        self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-a"))
+        self.assertEqual(self.user_file.read_text(), '{"in": "use"}')
+        self.assertEqual((self.park("decky") / "settings/SomePlugin/settings.json").read_text(), '{"keep": true}')
 
     def test_a_kept_version_that_does_not_start_is_dropped(self):
         self.two_versions()
@@ -976,7 +1212,7 @@ exit 0''',
         self.assertEqual(self.slots(), before)
         self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"two")
 
-    def test_rollback_keeps_the_users_own_service_file(self):
+    def test_the_users_own_service_file_is_kept(self):
         self.two_versions()
         unit = self.root / "etc/systemd/system" / DRL
         own = "[Service]\nEnvironment=KEEP_SYSTEMD_SERVICE=1\nExecStart=mine\n"
@@ -985,6 +1221,69 @@ exit 0''',
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"one")
         self.assertEqual(unit.read_text(), own)
+        self.install(b"three", "python-1", "3.0.0")
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"three")
+        self.assertEqual(unit.read_text(), own)
+
+    def off_during_the_trial(self):
+        """Version 2.0.0 does not start, and the device is turned off before the installer has gone back from it."""
+        self.serve_token()
+        self.install(b"one", "python-1", "1.0.0")
+        unit = self.root / "etc/systemd/system" / DRL
+        unit.write_text(unit.read_text() + "# written by version 1\n")
+        Token.works = lambda: (self.drl_dir / "app/drl-core").read_bytes() != b"two"
+        self.addCleanup(setattr, Token, "works", lambda: True)
+        self.build(b"two", "python-2", "2.0.0", rescue=True)
+        self.local = ["--file", str(self.program), "--python-file", str(self.python)]
+        sleep = self.tmp / "bin/sleep"  # the first wait for an answer ends the installer
+        sleep.parent.mkdir()
+        sleep.write_text("#!/usr/bin/env bash\nkill -9 $PPID\n")
+        sleep.chmod(0o755)
+        path = self.env["PATH"]
+        self.env["PATH"] = f"{sleep.parent}:{path}"
+        self.assertEqual(self.run_script("install", *self.local).returncode, -9)
+        self.env["PATH"] = path
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"two")
+        self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-a"))
+        self.assertTrue((self.drl_dir / "trial").exists())
+        return unit
+
+    def test_after_an_interrupted_trial_rollback_works(self):
+        self.off_during_the_trial()
+        r = self.run_script("rollback")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"one")
+        self.assertFalse((self.drl_dir / "trial").exists())
+
+    def test_after_an_interrupted_trial_a_bad_download_leaves_the_good_version(self):
+        self.off_during_the_trial()
+        self.assertNotEqual(self.run_script("install", *self.local, "--sha256", "0" * 64).returncode, 0)
+        self.assertEqual((self.drl_dir / "app-a/drl-core").read_bytes(), b"one")
+        self.assertEqual(self.run_script("rollback").returncode, 0)
+
+    def test_after_an_interrupted_trial_the_same_update_goes_back_to_the_good_version(self):
+        unit = self.off_during_the_trial()
+        r = self.run_script("install", *self.local)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("version before is running again", r.stderr)
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"one")
+        self.assertIn("# written by version 1", unit.read_text())
+        self.assertEqual(self.slots(), (["app", "app-a"], None))
+
+    def test_after_an_interrupted_trial_a_service_file_written_since_is_kept(self):
+        unit = self.off_during_the_trial()
+        own = "[Service]\nEnvironment=KEEP_SYSTEMD_SERVICE=1\nExecStart=mine\n"
+        unit.write_text(own)
+        self.install(b"three", "python-2", "3.0.0")
+        self.assertEqual(unit.read_text(), own)
+
+    def test_after_an_interrupted_trial_a_version_that_works_is_the_one_kept(self):
+        self.off_during_the_trial()
+        Token.works = lambda: True  # it only needed longer
+        self.install(b"three", "python-2", "3.0.0")
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"three")
+        self.assertEqual((self.drl_dir / "app-b/drl-core").read_bytes(), b"two")
+        self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-b"))
 
     def shortcuts(self):
         places = [self.home / ".local/share/applications" / SHORTCUT, self.home / "Desktop" / SHORTCUT]
@@ -999,7 +1298,6 @@ exit 0''',
         self.assertEqual(len(self.shortcuts()), 2)
         for shortcut in self.shortcuts():
             self.assertEqual(shortcut.stat().st_mode & 0o777, 0o755)
-            self.assertIn("Exec=bash /var/lib/decky-reloaded/app/decky-reloaded.sh rescue\n", shortcut.read_text())
         self.assertEqual(self.run_script("uninstall", "--keep-files").returncode, 0)
         self.assertEqual(self.shortcuts(), [])
 

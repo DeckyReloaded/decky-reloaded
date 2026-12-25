@@ -1,0 +1,11 @@
+#!/usr/bin/env xdg-open
+[Desktop Entry]
+Name=DeckyReloaded
+Comment=Update DeckyReloaded or go back to Decky Loader
+Exec=bash -c 'for f in /var/lib/decky-reloaded/app/decky-reloaded.sh /var/lib/decky-reloaded/app-a/decky-reloaded.sh /var/lib/decky-reloaded/app-b/decky-reloaded.sh /home/.decky-reloaded/decky-reloaded.sh; do grep -qs "^cmd_window()" "$f" && grep -qs "^main " "$f" && exec bash "$f" window; done; m="The files of DeckyReloaded are missing or damaged. Open github.com/DeckyReloaded/decky-reloaded/releases, download the installer and open it: it repairs DeckyReloaded or goes back to Decky Loader."; kdialog --title DeckyReloaded --error "$m" || zenity --error --text "$m" || notify-send DeckyReloaded "$m"'
+Icon=/var/lib/decky-reloaded/app/icon.svg
+Terminal=false
+Type=Application
+StartupNotify=true
+StartupWMClass=io.github.deckyreloaded.installer
+Categories=System;

@@ -31,9 +31,10 @@ class Plugin:
     async def probe(self):
         return {"name": __name__, "executable": os.path.basename(sys.executable), "argv": sys.argv[1:],
                 "library_path": [os.environ["LD_LIBRARY_PATH"], os.environ["LD_LIBRARY_PATH_ORIG"]],
-                "channel": os.environ.get("DRL_HOST_SOCKET"), "plugin": decky.DECKY_PLUGIN_NAME, "drl": [os.environ.get("DRL_VERSION"), os.environ.get("DRL_FEATURES")], "decky": os.environ.get("DECKY_VERSION"), "cwd": os.getcwd(),
+                "channel": os.environ.get("DRL_HOST_SOCKET"), "plugin": decky.DECKY_PLUGIN_NAME, "drl": os.environ.get("DRL_VERSION"), "decky": os.environ.get("DECKY_VERSION"), "cwd": os.getcwd(),
                 "handlers": signal.getsignal(signal.SIGCHLD) == signal.SIG_DFL,
-                "program": os.system("true"), "own_host_module": importlib.util.find_spec("host") is None, "settings": SettingsManager.__name__}
+                "program": os.system("true"), "huge_pages": "THP_enabled:\t1" in open("/proc/self/status").read(),
+                "memory_back": [h._callback.__name__ for h in asyncio.get_running_loop()._scheduled].count("give_memory_back"), "own_host_module": importlib.util.find_spec("host") is None, "settings": SettingsManager.__name__}
     async def child(self):
         context = multiprocessing.get_context("spawn")
         process = context.Process(target=time.sleep, args=[0])
@@ -58,10 +59,11 @@ class Plugin:
 
 @unittest.skipUnless(hasattr(os, "fork"), "processes are forked")
 class ForkHost(unittest.TestCase):
-    def setUp(self):
+    def setUp(self, homebrew=None, backend=BACKEND):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.home = Path(self.tmp.name) / "homebrew"
+        self.home = homebrew or Path(self.tmp.name) / "homebrew"
+        self.home.mkdir(exist_ok=True)
         listener = socket.socket(socket.AF_UNIX)
         self.addCleanup(listener.close)
         path = str(Path(self.tmp.name) / "core.sock")
@@ -71,7 +73,7 @@ class ForkHost(unittest.TestCase):
         env = {"DRL_HOST_SOCKET": path, **os.environ, "UNPRIVILEGED_PATH": str(self.home), "PRIVILEGED_PATH": str(self.home),
                "UNPRIVILEGED_USER": pwd.getpwuid(os.getuid()).pw_name}
         env.pop("LD_LIBRARY_PATH", None)
-        self.host = subprocess.Popen([sys.executable, str(BACKEND / "drl_host.py")], env=env)
+        self.host = subprocess.Popen([sys.executable, str(backend / "drl_host.py")], env=env)
         self.addCleanup(self.host.wait)
         self.addCleanup(self.host.terminate)  # not killed: that would leave the plugins running
         listener.settimeout(20)
@@ -125,25 +127,25 @@ class ForkHost(unittest.TestCase):
         backend.parent.mkdir(parents=True)
         out = self.home / "data" / "R" / "env"
         # any program stands in for one built from Rust: the core checks that it is one for the device
-        backend.write_text(f"#!{sys.executable}\nimport json, os\njson.dump(dict(os.environ), open({str(out)!r}, 'w'))\n")
-        backend.chmod(0o755)
+        backend.write_text(f"#!{sys.executable}\nimport json, os\njson.dump(dict(os.environ, status=open('/proc/self/status').read()), open({str(out)!r}, 'w'))\n")
+        backend.chmod(0o644)  # as unpacked: without root nobody makes it a program
         r = self.start("R", backend=str(backend), protocol=1)
         self.assertTrue(r["native"])
         self.assertEqual(self.read(), {"type": "plugin_exited", "name": "R", "pid": r["pid"], "code": 0, "expected": False})
         env = json.loads(out.read_text())
         self.assertEqual((env["DECKY_PLUGIN_NAME"], env["DRL_PLUGIN_SOCKET"], env["DRL_PLUGIN_PROTOCOL"]), ("R", r["socket"], "1"))
+        self.assertIn("THP_enabled:\t0", env["status"])
         self.assertRegex(env["DRL_VERSION"], r"^(dev|unknown|\d+\.\d+\.\d+.*)$")  # no "v", unlike DECKY_VERSION
-        self.assertIn("DRL_FEATURES", env)
 
     def test_plugins_run_apart_and_end_when_asked(self):
         a, b = self.start("A"), self.start("B")
         probe = self.call(a, "probe")
-        self.assertEqual(probe.pop("drl"), [None, None], "Python plugins get Decky's environment only")
-        self.assertEqual(probe.pop("decky"), "v3.3.1", "the Decky whose contract is kept, not DeckyReloaded's version")
+        self.assertIsNone(probe.pop("drl"), "Python plugins get Decky's environment only")
+        self.assertEqual(probe.pop("decky"), "dev", "from source, as Decky from source")
         self.assertEqual(probe.pop("cwd"), str(self.home / "services"), "Decky's working folder, made when it is missing")
         self.assertEqual(probe, {
             "name": "_", "executable": os.path.basename(sys.executable), "argv": [], "library_path": ["", ""], "channel": None,
-            "plugin": "A", "handlers": True, "program": 0, "own_host_module": True, "settings": "SettingsManager"})
+            "plugin": "A", "handlers": True, "program": 0, "huge_pages": False, "memory_back": 1, "own_host_module": True, "settings": "SettingsManager"})
         self.assertTrue(Path(f"/proc/{a['pid']}/cmdline").read_text().startswith(f"A ({self.home}/plugins/A/main.py)\0"))
         self.assertEqual(self.call(a, "child"), 0)
         self.send(type="something newer")
@@ -155,6 +157,17 @@ class ForkHost(unittest.TestCase):
         self.send(type="stop", pid=a["pid"])  # gone: nothing happens, also not to another process with its number
         self.call(b, "crash")
         self.assertEqual(self.read(), {"type": "plugin_exited", "name": "B", "pid": b["pid"], "code": 7, "expected": False})
+
+    def test_a_packed_build_tells_plugins_the_decky_it_was_compared_with(self):
+        packed = Path(self.tmp.name) / "packed"
+        packed.mkdir()
+        (packed / "drl_host.py").write_bytes((BACKEND / "drl_host.py").read_bytes())
+        (packed / "decky_loader").symlink_to(BACKEND / "decky_loader")
+        (packed / "build.json").write_text('{"DECKY_VERSION": "v9.8.7"}')  # scripts/pack.sh writes it
+        host = ForkHost()
+        self.addCleanup(host.doCleanups)
+        host.setUp(backend=packed)
+        self.assertEqual(host.call(host.start("A"), "probe")["decky"], "v9.8.7")
 
     def test_a_plugin_that_does_not_end_is_killed(self):
         a = self.start("A")
@@ -197,6 +210,18 @@ class ForkHost(unittest.TestCase):
         broken = self.start("Broken", "import no_such_module")
         self.assertEqual(self.read(), {"type": "plugin_exited", "name": "Broken", "pid": broken["pid"], "code": 0, "expected": False})
         self.assertEqual(self.call(self.start("A"), "probe")["plugin"], "A")
+
+    def test_plugins_start_only_after_those_of_the_host_before_have_ended(self):
+        slow = PLUGIN.replace("        import subprocess\n        with open(", "        time.sleep(1.5)\n        import subprocess\n        with open(")
+        self.assertNotEqual(slow, PLUGIN)
+        self.call(self.start("A", slow), "probe")
+        self.lines.close()
+        self.core.close()  # as when the core is killed
+        homebrew, second = self.home, ForkHost()
+        self.addCleanup(second.doCleanups)
+        second.setUp(homebrew)  # until its hello
+        self.assertTrue((self.home / "data/A/unloaded").exists())
+        self.assertEqual(self.host.wait(10), 0)
 
     def test_plugins_end_with_the_core_and_with_the_host(self):
         for way in ("core", "host"):

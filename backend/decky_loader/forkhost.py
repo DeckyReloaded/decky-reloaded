@@ -4,6 +4,7 @@ One thread without asyncio: a process can only be forked safely from one. Loggin
 would inherit the configuration. The core sends `start` and `stop`, one JSON object per line."""
 
 import atexit
+import ctypes
 import gc
 import multiprocessing
 import os
@@ -12,8 +13,9 @@ import signal
 import socket
 import sys
 import threading
+from fcntl import LOCK_EX, LOCK_NB, flock
 from json import dumps, load, loads
-from time import monotonic
+from time import monotonic, sleep
 from traceback import print_exc
 from typing import Any, NoReturn
 
@@ -26,12 +28,13 @@ from .plugin.sandboxed_plugin import SandboxedPlugin
 
 PROTOCOL = 4
 KILL_AFTER = 5  # seconds from SIGTERM to SIGKILL, as in Decky
+HOST_BEFORE = 8  # seconds the plugins of a host before this one get to end
 
 
 class Host:
-    def __init__(self, core: socket.socket, features: str = "") -> None:
+    def __init__(self, core: socket.socket) -> None:
         self.core = core
-        self.features = features  # DeckyReloaded's, for backends in Rust only (docs/design/rust-plugins.md)
+        self.lock = wait_for_host_before()
         self.plugins: dict[int, str] = {}  # running processes: pid and the plugin's name
         self.ending: dict[int, float] = {}  # those asked to end, and when they are killed
         self.clean: dict[int, dict[int, Program]] = {}  # the programs of those asked to end, to end with them
@@ -69,6 +72,8 @@ class Host:
             for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGCHLD):
                 signal.signal(signum, signal.SIG_DFL)
             self.core.close()
+            if self.lock is not None:
+                os.close(self.lock)
             # Decky's service runs in ~/homebrew/services, and plugins inherit it: relative paths land where they did
             # (in ~/homebrew itself Decky's SettingsManager would move a plugin's own .json files away)
             try:
@@ -77,8 +82,7 @@ class Host:
                 os.chdir("/")
             if backend is not None:
                 plugin.exec_native(plugin_socket, backend, {  # only returns by raising
-                    "DRL_VERSION": get_loader_version().removeprefix("v"), "DRL_FEATURES": self.features,
-                    "DRL_PLUGIN_PROTOCOL": str(protocol)})
+                    "DRL_VERSION": get_loader_version().removeprefix("v"), "DRL_PLUGIN_PROTOCOL": str(protocol)})
             plugin.initialize(plugin_socket)
             code = 0
         except SystemExit as e:
@@ -128,6 +132,33 @@ class Host:
     def wait_time(self) -> float | None:
         deadlines = [d for d in self.ending.values() if d != float("inf")]
         return max(0, min(deadlines) - monotonic()) if deadlines else None
+
+
+def no_huge_pages() -> None:
+    """For this process and all it starts. The kernel gives 2 MiB at once where a plugin needs a part of it: about 2 MiB more
+    for each one in Rust and up to 12 for one in Python."""
+    PR_SET_THP_DISABLE = 41
+    ctypes.CDLL(None).prctl(PR_SET_THP_DISABLE, *map(ctypes.c_ulong, (1, 0, 0, 0)))
+
+
+def wait_for_host_before() -> int | None:
+    """After the core was killed, its host still ends the plugins while the next core starts: the same plugin must not run
+    twice, or the old one undoes at its end what the new one set. Kept locked until this host is gone."""
+    try:
+        folder = os.open(get_homebrew_path(), os.O_RDONLY | os.O_DIRECTORY)
+    except OSError as e:
+        print(f"cannot look for a host before this one: {e}", file=sys.stderr)
+        return None
+    deadline = monotonic() + HOST_BEFORE
+    while True:
+        try:
+            flock(folder, LOCK_EX | LOCK_NB)
+            return folder
+        except OSError:
+            if monotonic() >= deadline:
+                print("a host before this one still runs, going on", file=sys.stderr, flush=True)
+                return folder
+            sleep(0.05)
 
 
 Program = tuple[str, str]  # when it started, so a number used again is noticed, and its name
@@ -221,11 +252,11 @@ def handle(host: Host, msg: dict[str, Any]) -> None:
 
 def main() -> None:
     setproctitle(f"DeckyReloaded {get_loader_version()} (plugin host)")  # before any change of the environment: it looks there
+    no_huge_pages()
     build = os.path.join(os.path.dirname(os.path.dirname(__file__)), "build.json")
     if os.path.exists(build):  # written by scripts/pack.sh; plugins see the same in Decky
         with open(build, encoding="utf-8") as f:
             os.environ.update(load(f))
-    features = os.environ.pop("DRL_FEATURES", "")  # Python plugins get Decky's environment only
     core = socket.socket(socket.AF_UNIX)
     # taken out, so plugins see the same environment as under Decky
     core.connect(os.environ.pop("DRL_HOST_SOCKET"))
@@ -234,12 +265,12 @@ def main() -> None:
         os.environ.setdefault(name, "")
     sys.path.extend(get_system_pythonpaths())
     multiprocessing.set_start_method("forkserver")  # as a plugin finds it in Decky
-    host = Host(core, features)
+    host = Host(core)
     # the panel's files, the token and the version are the core's; they are packed with the host
     host.report("hello", protocol=PROTOCOL, python=sys.version.split()[0], token=get_csrf_token(), user_agent=user_agent,
                 files=os.path.dirname(__file__), version=get_loader_version(),
                 repo=os.getenv("DECKY_REPO", "SteamDeckHomebrew/decky-loader"), branch=os.getenv("DECKY_BRANCH", "dirty"),
-                pr=os.getenv("DECKY_PR", ""))
+                pr=os.getenv("DECKY_PR", ""), decky=os.getenv("DECKY_VERSION", "dev"))
     gc.collect()
     gc.freeze()  # what plugins share stays out of garbage collection, so they do not copy its memory pages
     serve(host)

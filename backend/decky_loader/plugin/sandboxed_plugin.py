@@ -1,3 +1,4 @@
+import ctypes
 import sys
 import os
 from os import path, environ, execv
@@ -20,6 +21,14 @@ from .. import settings # pyright: ignore [reportUnusedImport]
 from typing import List, TypeVar, Any
 
 DataType = TypeVar("DataType")
+
+MEMORY_BACK_AFTER = 60  # seconds: most plugins have done what they do at their start
+
+
+def give_memory_back() -> None:
+    """glibc keeps what a plugin used only while it started: about 2 MiB in most of them."""
+    ctypes.CDLL(None).malloc_trim(0)
+
 
 class SandboxedPlugin:
     def __init__(self,
@@ -64,7 +73,9 @@ class SandboxedPlugin:
         # export a bunch of environment variables to help plugin developers
         environ["HOME"] = get_home_path(UserType.EFFECTIVE_USER if "root" in self.flags else UserType.HOST_USER)
         environ["USER"] = "root" if "root" in self.flags else get_username()
-        environ["DECKY_VERSION"] = helpers.DECKY_COMPAT_VERSION  # not DeckyReloaded's 1.x, which reads as an old Decky
+        # The Decky Loader a release was compared with, from build.json (scripts/pack.sh): DeckyReloaded's own 1.x would
+        # read as an old Decky. From source "dev", as Decky from source.
+        environ.setdefault("DECKY_VERSION", "dev")
         environ["DECKY_USER"] = get_username()
         environ["DECKY_USER_HOME"] = helpers.get_home_path()
         environ["DECKY_HOME"] = helpers.get_homebrew_path()
@@ -83,6 +94,8 @@ class SandboxedPlugin:
         setproctitle(f"{self.name} ({binary})")
         self._become_plugin()
         environ.update(more, DRL_PLUGIN_SOCKET=socket.socket_addr)
+        if not os.access(binary, os.X_OK):  # nobody set the modes of the plugin's files, as drl-plugin's main.py finds them
+            os.chmod(binary, os.stat(binary).st_mode | 0o100)
         execv(binary, [binary])
 
     def initialize(self, socket: LocalSocket):
@@ -153,6 +166,7 @@ class SandboxedPlugin:
             self.log.error(f"Failed to start {self.get_display_name()}!\n{format_exc()}")
             sys.exit(0)
         try:
+            get_event_loop().call_later(MEMORY_BACK_AFTER, give_memory_back)
             get_event_loop().run_forever()
         except SystemExit:
             pass

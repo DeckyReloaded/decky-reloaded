@@ -1,11 +1,7 @@
 # Where plugins come from and where they update from
 
-Part 1 of stage 1c. Status: built, tried on a Legion Go 2 on 2026-12-11.
-
-Before, the panel merged the plugin lists by name, and the first list that had a name won. An update could come from another
-list, or from another author, than the installed plugin did, and the plugin list in the settings showed the list that won,
-not the one the plugin came from. The core writes where each plugin was installed from (`drl_plugin_origins`,
-[installer.md](installer.md), "Where a plugin came from"); now the panel reads it.
+The core writes where each plugin was installed from (`drl_plugin_origins`, [installer.md](installer.md), "Where a plugin came
+from"). The panel reads it, so an update does not come from another author unnoticed.
 
 ## What the real lists look like
 
@@ -36,7 +32,7 @@ Two versions with the same name are:
 |---|---|
 | the same | the same plugin |
 | both known, different | different plugins |
-| one unknown | the same plugin, as today |
+| one unknown | the same plugin |
 
 The repository of an **installed** plugin comes from `artifact` in its origin. When that says nothing (Decky's CDN,
 a file, a plugin taken over from Decky), it is the first one that the enabled lists give for that name, in the user's order. This
@@ -48,7 +44,7 @@ lists. `shortcut:` two lists that each hold a different single plugin of one sha
 
 ## The store
 
-- One entry per plugin, from the first list that has it, as today. The name decides, then the repository (above).
+- One entry per plugin, from the first list that has it. The name decides, then the repository (above).
 - The entry's newest version decides which plugin it is, so the four names above show twice, each with its source and repository
   (`Source: Decky Extended · github.com/beallio/SDH-CssLoader`): the fork names `DeckThemes` as its author too.
 - For an installed plugin the entry from its own update source is shown, so "Update" and "Reinstall" in the store do not change the
@@ -74,7 +70,7 @@ The same holds when the installed plugin's repository has to come from a list (a
 
 A list that is gone for good therefore holds back updates until the user turns it off; the message names it.
 
-If no list loads at all, the check fails as a whole, as today.
+If no list loads at all, the check fails as a whole.
 
 ### A release without a file
 
@@ -118,32 +114,11 @@ offers that author's version or nothing.
 | The same, when the origin changes | `The author changes` (over a ZIP `The source changes`), `Installed: DeckThemes/SDH-CssLoader`, `New version: beallio/SDH-CssLoader` |
 | The same, without a checksum | `· No checksum` |
 
-That warning never showed for plugins from a list: both windows compared the checksum with `'False'`, but a list without one gives an
-empty string.
+"Reinstall" says so in a notification when the source no longer has the installed version.
 
-"Reinstall" did nothing, without a word, when the source no longer had the installed version. Now a notification says so.
-
-Texts and looks are my decision. The new look of these screens comes with parts 2 and 5; part 1 only adds lines to the
-windows that exist.
-
-## Where the code goes
-
-The lists stay in the panel, as decided in [installer.md](installer.md).
-
-| File | Change |
-|---|---|
-| `frontend/src/sources/sources.ts` | pure functions: repository of a version, same plugin or not, merging, `updateSource` with the answer `found`, `unavailable` or `none`, `newestUpdate`, `storeEntries` |
-| `frontend/src/store.tsx` | reads `drl_plugin_origins` with `getSetting`; `checkForPluginUpdates` uses `updateSource` and marks an update that changes the origin |
-| `plugin_list/index.tsx`, `PluginListLabel.tsx`, `Store.tsx`, `PluginCard.tsx`, `PluginFacts.tsx` in the two install windows | the lines above; all four places that call `findSourcePlugin` go through `updateSource` |
-| `crates/drl-core/src/installer.rs` | writes the origins |
-| `backend/decky_loader/locales` | new texts, English and Polish |
-
-Since part 2 the windows get both from `drl/check_install` instead ([install-window.md](install-window.md)).
-
-Nothing changes in `loader.json`: `artifact` and `source` are enough. Plugins call the same routes as before.
-
+The lists stay in the panel: the pure functions are in `frontend/src/sources/sources.ts`, what asks for them in `store.tsx`.
 This protects from mix-ups, not from plugins: a plugin shares the panel with the loader and can ask for any install. The
-user's yes stays the only gate until the permissions of part 2.
+user's yes stays the only gate.
 
 ## A GitHub repository as a source
 
@@ -154,14 +129,13 @@ repository's owner whatever the file says, and the files are those of its releas
 `sourceUrl` in `sources.ts`). Without a `plugin.json` with a name the source shows as not answering. Adding it gives the
 same warning as any source of the user's own (`WarnThirdParty`), and everything above holds for it as for a list.
 
-## Not in this part
+## What it does not do
 
 - Choosing another source for one plugin by hand. Turning a list off or moving it does it for all.
 - GitHub's attestations: checking one means checking a signature chain (Sigstore), a large dependency, and asking
   GitHub whether one exists proves nothing.
 - Following a repository that is renamed after the plugin was installed: the next update asks once, as for another author. One that
   DeckyHub lists under an old name (4 of 1108) is recognised, from the address of its last release.
-- The plugin's own update source: part 3, [plugin-updates.md](plugin-updates.md).
 
 ## Tests
 
@@ -179,9 +153,6 @@ In `frontend/tests/sources.test.ts`, with entries cut from the real lists:
 - a release without a file: the same plugin from the next list, never a fork, nothing past a list that did not load;
 - a setting of the wrong type counts as no origin.
 
-On the Legion: the plugin list with the real 19 plugins, one list made unreachable, an update of a harmless plugin,
-CSS Loader's window without confirming it.
-
 ## Decided
 
 - 2026-12-11: updates come from the list with the newest version; of equal ones from the plugin's own source or the first that has it.
@@ -189,4 +160,4 @@ CSS Loader's window without confirming it.
   release has no file.
 - 2026-12-10: an update from another author is shown separately and left out of "Update all"; the same goes for one over a ZIP.
 - 2026-12-11: a source that does not answer holds back its plugins' updates and is named in the list; forks of one name are
-  separate entries in the store; no attestations in 1c; the texts above.
+  separate entries in the store.

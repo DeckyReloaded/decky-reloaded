@@ -1,9 +1,8 @@
 # Plugin host and supervisor
 
-How DeckyReloaded runs plugin backends, where it is going in stage 1, and the steps there. The contract plugins see
-(docs/compat/CONTRACT.md §2) does not change at any step.
+How DeckyReloaded runs plugin backends. The contract plugins see is in [CONTRACT.md](../compat/CONTRACT.md), §2.
 
-## Target (end of stage 1)
+## Processes
 
 ```
 systemd ─ drl-core (Rust)          server, routes, settings, installer, CDP, supervisor
@@ -17,34 +16,10 @@ systemd ─ drl-core (Rust)          server, routes, settings, installer, CDP, s
 - The core's supervisor decides: restart after a crash (limited), resource limits, cleanup, plugin state for the
   panel, safe mode.
 
-## Today
-
-What runs where now: [../ARCHITECTURE.md](../ARCHITECTURE.md).
-
-## The way there
-
-Each step moved one responsibility from Decky's Python backend into the core, until only the host was left. "The
-backend" in the steps below is that one; its code is gone since step 7.
-
-| Step | Core | Backend | Status |
-|---|---|---|---|
-| 1 | supervisor: crash restart with limits | reports plugin exits | done |
-| 2 | plugin state in the panel (`drl/*` routes, events) | – | done |
-| 3 | plugin calls and events go core ↔ plugin process directly | tells the core where each plugin listens | done |
-| 4 | plugin list and load order, enable/disable, `loader/*` | starts/stops plugins when told | done |
-| 5 | installer, updater, sources, remaining `utilities/*` (incl. `http_request`/`/fetch`): [installer.md](installer.md) | the same as a fallback, until step 7 | done |
-| 6 | CDP injection into Steam, WebSocket auth, HTTP files of the frontend: [steam.md](steam.md) | the same as a fallback, until step 7 | done |
-| 7 | starts the host itself (embedded CPython), no PyInstaller: [python-host.md](python-host.md) | host only | done but the full test |
-
-Supervisor work not tied to a step: cleanup of plugins' child processes, memory warnings and safe mode (all done, below); they
-need the core to start plugin processes itself, so they come with or after step 4.
-
-Each step ends with the contract test identical to Decky.
-
 ## Channel
 
 - The core listens on a Unix socket in a folder only its user can open (`$RUNTIME_DIRECTORY` when systemd gives
-  one, which the unit does not today, else a new `/tmp/drl-core-<pid>` folder, mode 0700) and gives the path to the
+  one, which the unit does not, else a new `/tmp/drl-core-<pid>` folder, mode 0700) and gives the path to the
   host in `DRL_HOST_SOCKET`.
 - The host connects once, at its start. When the connection is gone, the host ends, and the core with it: systemd starts
   both again.
@@ -55,7 +30,7 @@ Each step ends with the contract test identical to Decky.
 Version 4, with every message: [python-host.md](python-host.md), "The host". Every message has `type`. Unknown types are
 ignored, so either side can be newer.
 
-## Plugin state for the panel (step 2)
+## Plugin state for the panel
 
 - `drl/plugin_states` (WebSocket route answered by the core): `{name: state}` for plugins that are not running
   normally; a running plugin has no entry.
@@ -64,10 +39,10 @@ ignored, so either side can be newer.
 - The plugin list in the settings shows one line under the plugin, like "disabled" or "hidden"; reloading stays in
   the plugin's menu.
 
-## Plugin calls and events (step 3)
+## Step 3: plugin calls and events
 
-Code: `crates/drl-core/src/plugins.rs`, `ws.rs`, `host.rs`. Measured
-before and after: [../measurements/2026-12-09-legion-calls.md](../measurements/2026-12-09-legion-calls.md).
+Code: `crates/drl-core/src/plugins.rs`, `ws.rs`, `host.rs`. Measured:
+[../measurements/2026-12-09-legion-calls.md](../measurements/2026-12-09-legion-calls.md).
 
 ### Path
 
@@ -76,7 +51,7 @@ way. The plugin socket's protocol (CONTRACT.md §2.6) stays as it is. Calls no p
 crashed plugin, method names starting with `_`, arguments of an unexpected type) are refused in Decky's words
 (`refusals.rs`).
 
-### Processes
+### Two processes of one plugin
 
 - `pid` tells two processes of one plugin apart: on a reload the exit of the old process can be reported after the
   start of the new one, and must not remove the new one.
@@ -174,22 +149,6 @@ Steam's interface reloads before that, the plugin is back in the panel without a
 `disabled: true` at once (decided 2026-12-09). It differs from CONTRACT.md
 §2.10 on purpose.
 
-### Risks
-
-- JSON that Python reads and Rust does not (`NaN`, a lone surrogate) in `plugin.json` would lose the plugin. The check
-  on all pinned plugins below shows whether that exists.
-
-### Done when
-
-- The metadata of every plugin in `tests/compat/full-plugins.json` is the same from Rust and from Decky's `PluginWrapper`
-  (`scripts/dev/metadata.sh`; 1102 plugins, no difference on 2026-12-09).
-- Tests: list order, broken and duplicate plugins; operations on one plugin in order; a restart dropped by a disable;
-  installs and file changes (`crates/drl-core/tests/plugins.rs`, `host.rs`).
-- The contract test is identical; the full test, which also disables and enables every plugin, shows
-  no new difference.
-- On the Legion: enable, disable, reload and crash of Brightness Bar, a Steam reload after a disable, install, update
-  and uninstall of a contract test plugin, start time not worse (2026-12-10: median 1.31 s for 19 plugins, 5 starts).
-
 ## Programs a plugin leaves running
 
 Decky leaves them running: music goes on after its plugin was turned off, and a plugin that starts again finds its old
@@ -236,13 +195,13 @@ After three failures in a row the loader runs with every plugin held back, so th
 - **Who was at fault:** after the second failure the panel loads the plugins one by one, a second apart, and tells the core which
   (`drl/careful`, `drl/loading_plugin`). What was loading at the third is named; it can be wrong when a plugin fails late.
 - Steam fails again with no plugin running: the fallback script, and the loader stops, as in Decky.
-- A new version on trial (installed less than 10 minutes ago, with the one before still there) is not counted: there failing means going back to the version before
+- A new version on trial (the file `trial`, younger than 10 minutes) is not counted: there failing means going back to the version before
   ([installer.md](installer.md), "Going back by itself").
 - Only where the loader is installed as a service; a loader run by hand has no safe mode.
 
 Routes: `drl/safe_mode` (null or `{reason, plugin}`; also an event), `drl/leave_safe_mode` (`[name or null]`).
 
-## Supervisor policy (step 1)
+## Supervisor policy
 
 - A plugin whose process ends unexpectedly is restarted after 2 s, then 10 s, then 30 s.
 - More than 3 unexpected exits within 10 minutes: the plugin stays stopped (state `stopped`) until the user reloads

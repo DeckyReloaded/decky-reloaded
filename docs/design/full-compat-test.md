@@ -1,13 +1,20 @@
 # Full compatibility test
 
 Status: part A is built (`tests/compat/full.py`, run with `scripts/dev/full-compat.sh`); so is B
-(`.github/workflows/full-compat.yml`, started by hand on GitHub); C is not.
+(`.github/workflows/full-compat.yml`, started by hand on GitHub); C is run by hand on a device
+(`scripts/dev/panels.py`), with a sample of the plugins.
 
-The contract test (`tests/compat/`, 6 minimal plugins) says whether the loader keeps its promises; this test says
-whether real plugins notice a difference. It runs before a stage checkpoint, not on every push.
+The contract test (`tests/compat/`, minimal plugins) says whether the loader keeps its promises; this test says
+whether real plugins notice a difference. It runs before a stable release, not on every push; two of the contract test's plugins go
+through it on every change (`tests/compat/test_full.py`), so it is known to work.
 
-Rule: every plugin is run the same way on unmodified Decky Loader (`main@374ac9b`) and on DeckyReloaded. Any
-repeatable difference is a DeckyReloaded bug. A plugin that fails the same way on both is "broken at source".
+Rule: every plugin is run the same way on unmodified Decky Loader, its newest stable release
+(`scripts/decky_release.py`), and on DeckyReloaded. Any repeatable difference is a DeckyReloaded bug, unless
+`tests/compat/known-differences.json` names the plugin, the field and the reason. A plugin that fails the same way on both
+is "broken at source".
+
+The run ends green (`IDENTICAL`) when nothing else differs. A plugin whose pinned release was taken down (HTTP 404) is
+counted as "no longer published" and does not fail the run; one that could not be tested for any other reason does.
 
 ## Plugins
 
@@ -15,6 +22,7 @@ Survey of 2026-12-09: 1139 plugins with a downloadable release (118 from the off
 1116 with a backend, 312 with the root flag. One is left out: `decky-windows-tool` ships the WinRing0 driver, which
 Windows Defender quarantines. The list, addresses and SHA-256 are pinned in
 `tests/compat/full-plugins.json`, so both loaders get the same ZIPs and a run can be repeated.
+`tests/compat/plugin_list.py` makes the list again from both public lists, with each plugin's newest stable release.
 
 ## Three parts
 
@@ -37,7 +45,8 @@ API 0) and new-style (ESM) panels, and plugins that use loader internals. Before
 
 ## One plugin, one run (A, B)
 
-1. Start the loader with an empty `homebrew` folder.
+1. Start the loader with an empty `homebrew` folder. DeckyReloaded gets the folders as it installs them: the plugins outside
+   `homebrew`, with links both ways, and a working folder of its own.
 2. Install the ZIP through the loader's own install route, from a local file.
 3. Wait for the plugin to load; record whether its process is alive.
 4. Call a method that does not exist, by the new and the old route: the error must come from the plugin's process.

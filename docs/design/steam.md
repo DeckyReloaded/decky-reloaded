@@ -1,13 +1,7 @@
 # Files, authorization and Steam's window in the core
 
-Step 6 of [plugin-host.md](plugin-host.md).
-Status: done (`files.rs`, `steam.rs`, `ws.rs`).
-
-| Piece | What | Needs |
-|---|---|---|
-| a. files | `GET /frontend`, `/static`, `/locales`, `/plugins/<name>/dist`, `assets`, `data`, `frontend_bundle` | list of plugins, token |
-| b. Steam's window (CDP) | putting the panel into Steam and again after Steam reloads, stopping after repeated crashes of Steam's window, `execute_in_tab`, `inject_css_into_tab`, `remove_css_from_tab`, `get_tab_id`, `instrumentation/resolve_scope`, React DevTools | a |
-| c. the panel's connection | `/auth/token` and `/ws` end in the core | a, b |
+The core serves the panel's and the plugins' files, ends the panel's connection and puts the panel into Steam's window over
+CDP: `files.rs`, `steam.rs`, `ws.rs`.
 
 ## The panel's connection
 
@@ -73,20 +67,54 @@ While Steam's browser does not answer at all, nothing is logged: Steam has not s
 The core checks the answer to the script that puts the panel in, and logs when it throws or Steam does not answer. The
 import in it runs later, so the panel tells the core it started:
 
-- The panel calls `drl/panel_ready` (no arguments, the answer is `null`) over its usual `/ws` connection, once per load
+- The panel calls `drl/panel_ready` (one argument: whether it found Steam's Quick Access menu; the answer is `null`) over its usual `/ws` connection, once per load
   of Steam's page, once its own interface is set up (the menu entry is there), without waiting for the plugins. It
   ignores an error: a core before this one does not know the route. The fallback script does not call it.
 - 60 s after putting the panel in without that call, the core logs `the panel did not start in Steam` with the reason
   it can tell: Steam did not ask for `/frontend/index.js` (the import was blocked or failed), or it did and the panel
-  did not finish (the error is in Steam's console). It is not a crash of Steam's window and changes nothing else.
-  A window that closes or reloads first is not checked.
+  did not finish (the error is in Steam's console). A window that closes or reloads first is not checked.
 - The full report from the settings ends with a line on Steam's window: whether the panel started, how often it was put
   in and did not start, how often Steam answered without the panel's tab, and the other tab it went into.
 
+### When the panel does not work
+
+A panel that did not start, or did not find the Quick Access menu, is most often a Steam update that DeckyReloaded does not
+know yet. The core keeps running, so it deals with it (`without_panel` in `steam.rs`):
+
+1. It waits until the panel should have been there: 60 s since it was put in, Steam's own `App` says that its start is done,
+   Game Mode, no lock screen, none of the panel's files read in the last 30 s, and no update or trial under way. All
+   of that twice in a row, 5 s apart (`steam_state.js`). So a slow disk or a slow start is no alarm.
+2. It looks for a newer version of the user's channel at once.
+3. It shows one message in Steam's window: DeckyReloaded does not work with this Steam yet, the games are not affected, what
+   happens next, and the rescue page. The message is plain DOM (`message.js`), because Steam's components and the panel are what may be
+   broken; A, B or a touch closes it. Once per start of Steam and of the core.
+4. When there is a newer version and no game runs, it installs it: the usual update with its signature, trial and going back
+   ([installer.md](installer.md), "Going back by itself"). Only one attempt per version, noted in `.tried-for-steam` once it is
+   unpacked and right before the switch to it. Without that note nothing is installed. A device turned off before that has not
+   tried it.
+
+What is not installed by itself, or only later:
+
+- **A game started meanwhile.** After the download and again after unpacking the core asks Steam once more. When a game
+  runs, or Steam is not as in point 1 any more, nothing is switched, the lock is given back and it is no attempt. The files are
+  downloaded again after the game.
+- **GitHub or a file of the release did not answer.** That is no attempt either. The core looks again after 5 minutes, then
+  after twice as long each time, up to an hour; also after a game, when that much time has passed.
+- **A version the user went back from**: with **Switch to version X** on the rescue page, `rollback`, `install --version`
+  with an older one, or the older stable version in the settings. Each writes the version it leaves into `.tried-for-steam`.
+- A version in `.update-failed`, and one whose files are wrong (signature, checksum, version).
+
+- With automatic update checks turned off nothing goes online; only the message is shown.
+- Until a newer version is out, the check every 6 hours goes on, and what it finds is installed in the same way.
+- A panel that starts late takes the message away. The watch ends with the window.
+- Known limits: a Steam that no longer says whether a game runs counts as no game. A game that starts in the second between
+  the last question and the restart is not noticed.
+
 ### lookups.json
 
-Finding things in Steam's interface is the panel's work: the ways built into the loader, and before them the ways of
-`lookups.json` from `DeckyReloaded/steam-watch` (`frontend/src/steam-lookups.ts`). The panel downloads it in the
+Finding things in Steam's interface is the panel's work: the ways built into the loader, and after them the ways of
+`lookups.json` from `DeckyReloaded/steam-watch` (`frontend/src/steam-lookups.ts`): data repairs a lookup that finds nothing
+and cannot change one that works; a built-in way that finds the wrong thing needs a release. The panel downloads it in the
 background with Steam's `fetch`, keeps it in Steam's `localStorage` (`drl.steamLookups`) and uses it from its next start;
 a way that is not valid is dropped and the built-in ways always stay. `steam-watch` checks those ways, with
 `needles.json`, against every stable and beta Steam and proposes new ones. The core neither reads nor checks it.

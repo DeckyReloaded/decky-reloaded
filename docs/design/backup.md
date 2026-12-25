@@ -11,11 +11,15 @@ Settings → General → Backup. One file holds what is needed to set DeckyReloa
 - `plugins`: each installed plugin with its folder, version and origin record (`drl_plugin_origins`: where it was
   installed from, with the file's SHA-256).
 - `files`: each plugin's folder in `settings`, file by file, as text or in hex, with its mode. Links are not followed,
-  and each file must still be below the folder once open. At most 50 MB in all.
+  and each file must still be below the folder once open. At most 50 MB in all. A plugin whose settings cannot be read, or
+  whose folder is hidden (a restore takes none), is left out by name: the panel says which (`skipped` in the answer of
+  `drl/backup`).
 
 Not in it: plugin `data` (it can be hundreds of MB), logs, the plugins' own files (they are installed again from where
 they came from), and the GitHub token, which is kept outside `~/homebrew` and never in the loader's settings. Plugin
 settings can hold passwords and tokens, so the panel says to keep the file private.
+
+The backup is checked as for a restore before it is written, so one that could not be restored is never saved.
 
 The folder is beside `~/homebrew`, not in it: the homebrew folders are swapped when the user moves between Decky Loader
 and DeckyReloaded, and a backup must stay.

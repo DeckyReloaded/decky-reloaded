@@ -1,45 +1,15 @@
 # The Python host: a whole CPython instead of PyInstaller
 
-Step 7 of [plugin-host.md](plugin-host.md). Status: pieces a, b and c are done: releases have the
-host (`forkhost.py`), and Decky's backend is deleted.
-
-After this step the core does everything but run plugins. Python is left with one small program, the host, which forks a
-process per plugin. `PluginLoader`, PyInstaller, `aiohttp`'s server and Decky's backend are gone.
-
-## Today, measured
-
-Legion Go 2, 2026-12-10, 19 plugins. PSS counts shared memory once.
-
-| Process | PSS | After this step |
-|---|---|---|
-| `drl-core` | 8 MiB | stays |
-| PyInstaller's launcher | 0 MiB | gone |
-| Python backend | 35 MiB | gone |
-| `multiprocessing` resource tracker | 15 MiB | gone |
-| forkserver, with the code plugins share | 9 MiB | becomes the host |
-| unpacked files in `/tmp/_MEI*` (in memory there) | 53 MiB on disk | gone |
-
-From the core's start to the backend's `hello` it takes 0.7 s, every time; the CPython below starts in 0.08 s on the
-development machine.
-
-`/var`, where the programs are, has 230 MiB on SteamOS, 126 MiB of them free. The whole standalone CPython takes 113 MiB, so it has
-to be cut, and two of them must not be kept without a need.
-
-The same with the host, 2026-12-10, CPython 3.14.10 from `python-build-standalone`, two runs:
-
-| | Backend | Host |
-|---|---|---|
-| all processes, PSS | 402 MiB | 323 and 338 MiB |
-| the host or backend says `hello` after | 0.70 s | 0.25 s |
-| all plugins started after | 1.87 s | 0.69 and 0.80 s |
+The core does everything but run plugins. Python is left with one small program, the host (`forkhost.py`), which forks a
+process per plugin.
 
 ## Files
 
-`scripts/pack.sh` packs both for each CPU (`x86_64`, `arm64`):
+`scripts/pack.sh` packs two files for each CPU (`x86_64`, `arm64`):
 
 | Release file | Size, unpacked | What |
 |---|---|---|
-| `decky-reloaded-<cpu>.tar.gz` | 3.7 MB, 11 MB | `drl-core`, `backend/` (the host's code, the panel, the translations, the version), the unit, and the name of the Python it needs |
+| `decky-reloaded-<cpu>.tar.gz` | 3.7 MB, 11 MB | `drl-core`, `backend/` (the host's code, the panel, the translations, the version), the unit, the installer with its shortcuts, the licenses, and the name of the Python it needs |
 | `python-<version>-<id>-<cpu>.tar.gz` | 23 to 27 MB, 72 to 87 MB | CPython with the packages below; `<id>` changes with what is inside |
 
 The files of the first have the date they were packed, because Steam keeps the panel's files and takes one of the same date and size
@@ -65,8 +35,8 @@ Installed:
 
 - The program and its Python are downloaded, checked and unpacked next to the version in use; a Python that is there already is not
   downloaded again, so most updates are 3.7 MB.
-- The version before and its Python stay until the new version has proved itself (`--watch-update`), so going back works without a
-  download. Then they are removed.
+- The version before and its Python stay, so going back works without a download ([rescue.md](rescue.md), "Keeping the version
+  before").
 - Free space is checked before each download; too little gives an error that says how much is missing.
 
 ## What plugins find
@@ -94,12 +64,13 @@ Also as in Decky: `multiprocessing` in a plugin works (the host's main module do
 short names for `decky_loader` modules, `__name__` is `_`, the process title, SIGTERM, then `_unload`, and SIGKILL after 5 s.
 The working folder is `~/homebrew/services` (Decky's service runs there and plugins inherit it); the host makes it, as
 the user, when it is missing (no Decky Loader was ever installed). Not `~/homebrew` itself: some plugins write a `.json`
-there by a relative path, and Decky's `SettingsManager` moves every `.json` of `~/homebrew` into its settings folder. `DECKY_VERSION` is `v3.3.1`, the Decky Loader whose contract is kept, not DeckyReloaded's own version
-([detection.md](detection.md)).
+there by a relative path, and Decky's `SettingsManager` moves every `.json` of `~/homebrew` into its settings folder. `DECKY_VERSION` comes
+from `build.json`, written by `scripts/pack.sh`: the newest stable Decky Loader at that time, not DeckyReloaded's own version;
+`dev` from source ([detection.md](detection.md)).
 
 A plugin with a backend in Rust ([rust-plugins.md](rust-plugins.md)) is forked the same way, and the child, once it has the
-plugin's user and environment, runs the program in its place (`exec`), with `DRL_PLUGIN_SOCKET`, `DRL_PLUGIN_PROTOCOL`,
-`DRL_VERSION` and `DRL_FEATURES` added. No Python stays in that process. Python plugins get none of the `DRL_*` variables.
+plugin's user and environment, runs the program in its place (`exec`), with `DRL_PLUGIN_SOCKET`, `DRL_PLUGIN_PROTOCOL`
+and `DRL_VERSION` added. No Python stays in that process. Python plugins get none of the `DRL_*` variables.
 
 Different on purpose: `sys._MEIPASS` and `sys.frozen` do not exist, and the standard library is complete.
 
@@ -110,7 +81,7 @@ from [plugin-host.md](plugin-host.md), "Channel", protocol 4:
 
 | direction | type | fields | effect |
 |---|---|---|---|
-| host → core | `hello` | `protocol: 4`, `python`, `token`, `user_agent`, `files`, `version`, `repo`, `branch`, `pr` | ready |
+| host → core | `hello` | `protocol: 4`, `python`, `token`, `user_agent`, `files`, `version`, `repo`, `branch`, `pr`, `decky` (`DECKY_VERSION`) | ready |
 | core → host | `start` | `id`, `name`, `flags`, `file` (its `main.py`), `folder`, `plugins` (the folder of all plugins), `version`, `author`, `api_version`, `backend` (a program to run instead of `main.py`, or null), `protocol` | forks the plugin |
 | core → host | `stop` | `pid`, `clean` (bool) | SIGTERM, SIGKILL after 5 s; `clean`: its programs end too ([plugin-host.md](plugin-host.md), "Programs a plugin leaves running") |
 | host → core | `plugin_started` | `id` of `start`, `name`, `pid`, `socket` (path), `label` (name with version, for logs), `native` (it runs `backend`) | calls can go to it |
@@ -122,27 +93,29 @@ from [plugin-host.md](plugin-host.md), "Channel", protocol 4:
 - Only the host signals plugin processes, because only it knows whether a pid was already reaped.
 - `uninstall` is still told through the plugin's own socket first; the core does that.
 - The core gone, or SIGTERM: the host ends every plugin, then itself. A host that was killed cannot do that, so the core ends them and starts over, and systemd starts the service again.
+- Before its `hello` a host locks the homebrew folder (`flock`), and keeps it locked until it ends. When the core was killed, its
+  host may still be ending plugins while the next one starts: that one waits for the lock, 8 s at most, so an old copy of a
+  plugin does not undo what the new one sets.
+- Memory: the host turns the kernel's huge pages off for itself, the plugins and the programs these start, because a plugin uses
+  only a part of each 2 MiB. A minute after its start each Python plugin
+  gives back what glibc kept from it. Both together save about 10% of the whole loader's memory with 16 plugins.
 - Each plugin starts as leader of its own process group, which tells its programs from those of others
   ([plugin-host.md](plugin-host.md), "Programs a plugin leaves running").
 
 ## What moved to the core
 
-| From the backend | Note |
+| From Decky's backend | Note |
 |---|---|
 | a plugin's folders in `settings`, `data`, `logs`, owners and modes | same owners and modes, checked by the contract and full tests |
 | watching the plugins folder | `inotify`; starts 10 s after the start, only `dist/index.js`, `main.py` and `plugin.json`; copied files make one reload, not one each (`watcher.rs`) |
 | remote debugging on or off at the start (`cef_forward`) | |
 | what the system's Python adds to `sys.path` | asked once, as the normal user |
-| every call it still answered | see below |
+| calls nothing else takes (`refusals.rs`) | see below |
 
-**Calls left to the backend before this step.** The core answers them itself: an unknown route with `RouteNotFoundError`, an unknown plugin or
-wrong arguments with an error of the same name as Python's. The text of an error may differ. Arguments Python accepts and the core
-does not (a number where it wants true or false) must work. In the full test of 2026-12-10 only
-refusals were left: operations on a plugin that is not loaded, and calls to one that is not loaded or has no `main.py`.
-The test calls few of the routes, so odd arguments need tests of their own.
-
-Done with piece a, because the contract test needs it: the refusals (`refusals.rs`), Steam's CORS questions, regular expressions
-in the file picker, `params` and forms in `http_request`. With piece b:
+**Refusals.** An unknown route gets `RouteNotFoundError`, an unknown plugin or
+wrong arguments an error of the same name as Python's. The text of an error may differ. Arguments Python accepts and the core
+does not (a number where it wants true or false) must work.
+The full test calls few of the routes, so odd arguments need tests of their own. Among them:
 
 - names the core's own resolver does not find, `.local` ones for example, are asked of the system's `getent`; addresses may have a
   password or be IPv6;
@@ -163,27 +136,5 @@ file's place meanwhile, and gives it back from the bottom.
 **CPUs without AVX2 or ADX** are no longer supported (decided 2026-12-10). The core says so in the log
 and stops; the installer checks before it changes anything.
 
-**Systems without systemd**, Windows and macOS: their parts of Decky's backend go. DeckyReloaded never had an installer for
-them.
-
-## Pieces
-
-| Piece | What | Works alone |
-|---|---|---|
-| a. host: done | host program, protocol 4, plugin folders, `sys.path`, refusals | contract test, full test on a sample |
-| b. the rest: done | file watcher, remote debugging at the start, calls left over | no call reaches Python any more |
-| c. packing: done | `scripts/pack.sh`, releases, installer, updater, unit; PyInstaller and Decky's backend are gone | install, update and going back on the Legion |
-| d. proof | memory and start before and after, the full test, parts A and B | |
-
-## Risks
-
-- A plugin that depends on something PyInstaller did. The full test starts every plugin both ways; what needs Steam or the
-  network it does not see.
-- `/var` on other systems may be smaller still. Measured only on the Legion.
-- Going back from a broken version needs the old Python, so it must not be removed too early.
-
-## Done when
-
-- The contract test is identical, and the full test shows no difference but the known ones.
-- On the Legion: all plugins load, panel, crash, reload, install, update and going back; less memory and a start that is not slower.
-- Nothing is left of `backend/` but the host and the modules plugins import.
+**Systems without systemd**, Windows and macOS: their parts of Decky's backend are gone. DeckyReloaded never had an installer
+for them.

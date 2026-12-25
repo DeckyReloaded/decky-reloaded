@@ -1,8 +1,9 @@
 # Known differences from Decky Loader
 
-DeckyReloaded runs Decky Loader plugins without changes. Two tests compare it with unchanged Decky Loader:
+DeckyReloaded runs Decky Loader plugins without changes. Two tests compare it with the
+newest stable Decky Loader, unchanged:
 
-- the **contract test** (`tests/compat`, six small plugins), on every change;
+- the **contract test** (`tests/compat`, small plugins made for it), on every change;
 - the **full compatibility test**: every plugin of the plugin lists, sandboxed, run the same way on both loaders
   ([how it works and every run](../design/full-compat-test.md)), before 1.0.0-rc.1 and before every stable release.
 
@@ -12,7 +13,8 @@ open an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues).
 ## Found by the full compatibility test
 
 Part A (1138 plugins, as the user) ends with 13 plugins that differ, part B (401 plugins, with root) with four, and in
-some runs a fifth. Each of them works on DeckyReloaded at least as well as on Decky Loader.
+some runs a fifth. Each of them works on DeckyReloaded at least as well as on Decky Loader. The list the
+test accepts is [known-differences.json](../../tests/compat/known-differences.json).
 
 | Plugin | Part | What is different | Why |
 |---|---|---|---|
@@ -30,17 +32,34 @@ These are left out of the comparison because DeckyReloaded does them differently
   calls in the meantime get an error.
 - **Plugins stop cleanly.** When the loader stops, Decky Loader kills many plugins before their `_unload` ends (171 of
   1138 in part A). DeckyReloaded waits for them.
+- **Programs a plugin leaves running are ended** (SIGTERM) when it is turned off, uninstalled, reloaded, updated or
+  crashes; Decky Loader leaves them running. A program with a session of its own (`start_new_session=True`) stays, and
+  so does every program when only the loader restarts ([design](../design/plugin-host.md#programs-a-plugin-leaves-running)).
+- **Plugins, and the programs they start, run without the kernel's huge pages**, which saves memory. A program that works
+  on a lot of memory can be slower. This includes Steam, and the games started from it, when a plugin itself starts Steam
+  again as its own program, until Steam is next started another way.
 - **A plugin that cannot be installed leaves nothing behind.** Decky Loader keeps its files and says nothing;
   DeckyReloaded removes them and says why. This also covers plugins whose extra downloads fail while they install.
 - **Messages a backend sends in its first 2 seconds reach the panel.** Decky Loader loses them.
 - **A plugin turned off stays off**, after an update or a reinstall as well, and is reported as off at once. Decky
   Loader turns it on again after an update, and reports a plugin turned off while it runs as on until it restarts.
 - **Plugin files are in `/home/.decky-reloaded/plugins`**, a folder only root can change, so another program running
-  as the user cannot swap a plugin's code. `~/homebrew/plugins` leads there and the paths plugins see stay the same, but
-  a backend without root cannot write into its own plugin folder
+  as the user cannot swap a plugin's code. `~/homebrew/plugins` leads there and every `DECKY_*` path stays the same, but
+  a backend without root cannot write into its own plugin folder, and `__file__`, with every path made from it, is in
+  `/home/.decky-reloaded/plugins`: going up from it does not lead to `~/homebrew`, `DECKY_HOME` does
   ([for plugin authors](../for-plugin-authors.md)).
-- **`@decky/ui` follows the Steam client:** 4.16 on stable Steam, 5.x on beta Steam. A 5.x-only finder such as `findVar`
-  gives an empty result on stable Steam instead of an error.
+- **A plugin without root has none of root's groups.** Decky Loader leaves it the groups of its own process.
+- **`DECKY_VERSION` is the version of Decky Loader** that DeckyReloaded is compared with, not DeckyReloaded's own: plugins
+  compare it with the Decky they need. `current` in the answer of `updater/get_version_info` is the same version; the
+  releases in that answer are DeckyReloaded's.
+- **A failed call to a backend tells the panel why.** The JavaScript error has the text of the Python exception in
+  `message`; on Decky Loader `message` is empty and the text is only in `stack`.
+- **Requests name DeckyReloaded.** `fetchNoCors`, `http_request` and `helpers.user_agent` send
+  `DeckyReloaded/<version> (…)` as `User-Agent` instead of `Decky/<version> (…)`, unless the plugin sets its own.
+- **Parts of the loader itself are gone from the modules `helpers` and `localplatform`**, which plugins can import: in
+  `helpers` the web server's middleware, the inject script and the names of the SSH and debugger services; in
+  `localplatform` `chmod`, `service_restart`, `restart_webhelper`, `close_cef_socket`, the server's settings
+  (`get_server_port` and the like) and the code for Windows and macOS. The rest answers as in Decky Loader.
 - **Calls that need Steam's tabs end.** Decky Loader waits for ever. DeckyReloaded waits for Steam's browser at most
   30 s, for a connection to a tab at most 10 s and for a tab's answer at most 30 s (not for a script whose promise the
   caller waits for); then `execute_in_tab` answers `success: false` with the reason and the other calls fail with

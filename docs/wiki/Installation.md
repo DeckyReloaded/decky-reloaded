@@ -15,15 +15,24 @@ Until 1.0.0 every release is a beta, a test version: the installer takes the new
 
 If you have no admin (sudo) password yet, the installer offers to set a temporary one and removes it when it is done.
 
-On KDE Plasma you can instead download `decky-reloaded-installer.desktop` from the
-[newest release](https://github.com/DeckyReloaded/decky-reloaded/releases) and open it. GNOME's Files does not run
-downloaded launchers: use the command above there.
+### With a window instead of a terminal
+
+On KDE Plasma, which SteamOS has, you can instead download `decky-reloaded-installer.desktop` from the
+[newest release](https://github.com/DeckyReloaded/decky-reloaded/releases) and open it: a window installs DeckyReloaded with a
+few clicks. GNOME's Files does not run downloaded launchers: run `bash decky-reloaded.sh window` there. Without GTK 4 a text
+menu opens instead.
+
+After installing, the same window is **DeckyReloaded** in the application menu: update, switch to the version you had before, go
+back to Decky Loader, save a report. Going back and switching the version need no internet.
+
+You can close the terminal or the window during an install; it goes on. If the device loses power, run the same again: it
+finishes.
 
 ## Coming from Decky Loader
 
 Your plugins and settings come along: DeckyReloaded gets a copy, and Decky Loader's own `~/homebrew` folder is kept
 untouched as `~/homebrew-decky`. Only one of the two loaders runs at a time. See
-[Going back to Decky Loader](Going-back-to-Decky-Loader).
+[Going back to Decky Loader](Going-back-to-Decky-Loader.md).
 
 ## Other systems
 
@@ -39,7 +48,10 @@ Windows and desktop Linux without Steam's Game Mode are not supported.
 
 DeckyReloaded checks for its own updates every 6 hours and shows a banner in the Quick Access menu; install it from
 Settings → General. Plugins are updated from Settings → Plugins or the store. Choose Stable or Beta in Settings → General →
-Update channel ([Release channels](Release-channels)).
+Update channel ([Release channels](../releases.md)).
+
+When the panel does not work after a Steam update, a message in Game Mode says so, and DeckyReloaded installs a newer version by
+itself as soon as no game runs, unless you turned automatic update checks off.
 
 ## Installer commands
 
@@ -47,10 +59,13 @@ Update channel ([Release channels](Release-channels)).
 bash decky-reloaded.sh install                  newest release of your channel
 bash decky-reloaded.sh install --beta           newest beta
 bash decky-reloaded.sh install --version TAG    a chosen release, also an older one
-bash decky-reloaded.sh uninstall                back to Decky Loader
+bash decky-reloaded.sh uninstall                back to Decky Loader (no internet needed)
+bash decky-reloaded.sh uninstall --anyway       the same, also when Decky Loader does not start
+bash decky-reloaded.sh rollback                 the version you had before (no internet needed)
+bash decky-reloaded.sh window                   the installer's window
 bash decky-reloaded.sh status                   which loader runs
 bash decky-reloaded.sh report                   a problem report when the panel does not start
 ```
 
 Every release is signed; the installer refuses one whose signature does not match. If a new version does not start,
-the installer puts the previous one back by itself.
+the installer puts the previous one back by itself. It never goes back to an older version unless you name it with `--version`.

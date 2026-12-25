@@ -1,9 +1,7 @@
 # The crash screen
 
-Part 6 of stage 1c. Status: built, decisions at the end (2026-12-11).
-
-Shown in place of the part of Steam that failed. My wish (2026-12-11): a full screen with the details and every action Decky's has,
-only modern; next to the short text in the Quick Access menu (`PanelCrashed.tsx`), not instead of it.
+Shown in place of the part of Steam that failed: a full screen with the details and every action Decky's has (decided 2026-12-11),
+next to the short text in the Quick Access menu (`PanelCrashed.tsx`), not instead of it.
 
 ## When it is seen
 
@@ -16,14 +14,7 @@ A plugin that crashes Steam's interface is retried once and then turned off (`cr
 | a plugin that was turned off, and it did not help | Restart Steam |
 | a plugin that could not be turned off | Turn the plugin off |
 
-## What is wrong today
-
-- It looks like a console: the reference number is first, the cause third, and all actions weigh the same.
-- Only the touch screen works. The text says so, a docked console has none.
-- Only English.
-- "Uninstall", "Disable All Plugins" and "Disable Decky" act at the first touch.
-
-## The new screen
+## The screen
 
 From the top:
 
@@ -50,9 +41,9 @@ back with the reason. A call the loader does not answer within 20 s counts as fa
 
 ## How it is built
 
-- Plain HTML and CSS in Steam's colors. No `@decky/ui`, no part of Steam, no plugin, as today: those may be what failed.
-- Texts in English and Polish through `i18next`, which is the loader's own, with English when a text cannot be read.
-- Touch and mouse as today. Gamepad: `FocusNavController.SetCatchAllGamepadInput`, an object Steam offers to everyone (found on the Legion
+- Plain HTML and CSS in Steam's colors. No `@decky/ui`, no part of Steam, no plugin: those may be what failed.
+- Texts in the panel's languages through `i18next`, which is the loader's own, with English when a text cannot be read.
+- Touch and mouse work as in any page. Gamepad: `FocusNavController.SetCatchAllGamepadInput`, an object Steam offers to everyone (found on the Legion
   2026-12-11). Only up, down, left, right and A are taken, so B, the Steam button and the Quick Access button still lead out when only one page
   failed. A failure around all pages has no way back, there `Try again` leads out. Without that object touch still works.
 - It also fits a narrow place, such as the Quick Access menu: buttons go below each other.
@@ -65,7 +56,7 @@ back with the reason. A call the loader does not answer within 20 s counts as fa
 `Save report` in the details writes the version, the reference, the error, SteamOS and the names and versions of the plugins to
 `~/homebrew/logs/crash-<time>.txt` and shows the path (`drl/save_report`, `report.rs`). Nothing is sent anywhere. The last 5 are kept.
 
-## Not in this part
+## What it does not do
 
 - The screen of the crash loop (`fallback.ts`), shown when Steam does not start: it has no choices to offer. It only gets the same look.
   It cannot load translations, so its two sentences are in the file, in English and Polish, by Steam's language.

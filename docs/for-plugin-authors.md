@@ -20,11 +20,11 @@ What is different, and why it should not matter:
 - **Where the files are.** The plugin's files are in `/home/.decky-reloaded/plugins/<plugin>`, a folder only root can
   change; `~/homebrew/plugins` leads there, and `DECKY_PLUGIN_DIR` is still `~/homebrew/plugins/<plugin>`. A backend without
   root cannot write into its own plugin folder here (on Decky Loader it can, and loses it at every update): keep what
-  you write in `DECKY_PLUGIN_SETTINGS_DIR`, `DECKY_PLUGIN_RUNTIME_DIR` or `DECKY_PLUGIN_LOG_DIR`.
+  you write in `DECKY_PLUGIN_SETTINGS_DIR`, `DECKY_PLUGIN_RUNTIME_DIR` or `DECKY_PLUGIN_LOG_DIR`. `__file__` is in
+  `/home/.decky-reloaded/plugins`: use it for the plugin's own files, and `DECKY_HOME` to find `~/homebrew`.
+- **Programs your plugin leaves running are ended** (SIGTERM) when it is turned off, uninstalled, reloaded, updated or
+  crashes; Decky Loader leaves them running. Start one that has to stay with `start_new_session=True`.
 - **A plugin the user turned off stays off** after an update or a reinstall; Decky Loader turns it on again.
-- **`window.DFL`** is `@decky/ui` 4.16 on stable Steam and 5.x on beta Steam, picked when Steam starts. A plugin built
-  with 5.x that calls a 5.x-only finder (`findVar` and similar) gets an empty result on stable Steam instead of an
-  error: check the result and fall back.
 
 ### Updates without an updater of your own
 
@@ -41,11 +41,13 @@ The address is your GitHub repository (the newest release that is not a prerelea
 [DeckyReloaded's format](source-format.md). Updates come only from the same author; the user is asked when the address
 changes. Python plugins get nothing else from DeckyReloaded: the Decky Loader API is the whole API.
 
+Calls and events that start with `drl/` are private to DeckyReloaded's own panel. They may change or disappear in any
+version, so do not use them in a plugin.
+
 ## Plugins with a backend in Rust
 
-A plugin's backend can be a Rust program instead of `main.py`: it uses less memory and starts sooner, gets
-DeckyReloaded's own features (a restart of its backend, what it uses shown
-before install), and still runs on Decky Loader through a small `main.py`. Start here: [plugins/rust.md](plugins/rust.md),
+A plugin's backend can be a Rust program instead of `main.py`: it uses less memory and starts sooner, can
+ask to be started again, and still runs on Decky Loader through a small `main.py`. Start here: [plugins/rust.md](plugins/rust.md),
 the `drl-plugin` library and the
 [plugin template](https://github.com/DeckyReloaded/rust-plugin-template).
 

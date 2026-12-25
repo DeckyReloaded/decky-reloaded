@@ -2,10 +2,11 @@
 
 When Steam's interface or DeckyReloaded's panel is broken, the user has no way into the loader. The usual case is a
 Steam update after which the panel never shows. The core keeps running and `/auth/token` keeps answering, so
-neither the installer, the updater's watcher nor safe mode notices anything.
+neither the installer, the updater's watcher nor safe mode notices anything. (In Game Mode the core then shows a message and
+looks for a newer version: [steam.md](steam.md), "When the panel does not work".)
 The rescue page is a plain web page served by the core. The user opens it in Desktop Mode from a desktop shortcut,
 "DeckyReloaded – rescue", which works offline.
-Status: approved 2026-12-14, implemented in `crates/drl-core/src/rescue.rs` and `dist/decky-reloaded.sh`.
+The code is `crates/drl-core/src/rescue.rs` and `dist/decky-reloaded.sh`.
 
 ## What it does
 
@@ -14,13 +15,15 @@ Status: approved 2026-12-14, implemented in `crates/drl-core/src/rescue.rs` and 
 | Turn one plugin off or on | the same code as `utilities/disable_plugin` / `enable_plugin` (`manager.rs`), which also lets safe mode go for that plugin | no |
 | Turn all off, turn all on | the same, for each plugin; "all on" turns on every plugin that is off | no |
 | Safe mode on, off | on: `enter_safe_mode("user")`; off: `leave_safe_mode(None)` | no |
+| Check for updates | `updater/check_for_updates`, as in the settings | no |
+| Update to the newer version the last check found | `updater/do_update`: the usual update with its signature, trial and going back | yes |
 | Switch to the version kept before | `decky-reloaded.sh rollback`, run by the core outside its own service (below) | yes |
 | Go back to Decky Loader | `decky-reloaded.sh uninstall`, run the same way | DRL stops, Decky Loader starts |
 | Save a problem report | `report::save` (the full report) with a text the core writes itself | no |
 
 It does not:
 
-- Install or update anything. That needs the network and the install window; the installer's menu still offers it.
+- Install or update plugins. That needs the install window.
 - Put a plugin back one version (`drl/go_back`).
 - Show logs. The report is the log.
 - Reload or repair Steam. In Desktop Mode, going back to Game Mode starts Steam again, and that loads the panel anew.
@@ -37,14 +40,17 @@ to `::1` first still reaches the port.
 |---|---|
 | `GET /rescue` | the page. `?done=<code>` or `?failed=<code>` shows a result line. The codes come from a fixed list; the URL carries no plugin names and no secret |
 | `GET /rescue/style.css` | the style sheet, built into the program |
-| `POST /rescue` | an action: form fields `do` (`off`, `on`, `all_off`, `all_on`, `safe_on`, `safe_off`, `rollback`, `decky`, `report`), `plugin` for `off`/`on`, `sure=1` for `rollback`/`decky` |
+| `POST /rescue` | an action: form fields `do` (`off`, `on`, `all_off`, `all_on`, `safe_on`, `safe_off`, `check`, `update`, `rollback`, `decky`, `report`), `plugin` for `off`/`on`, `sure=1` for `rollback`/`decky` |
 | any other method | `404` without `Access-Control-*`, the same answer as a preflight for a path Decky does not have |
 
 - A `POST` answers `303 See Other` to `/rescue?done=…` or `/rescue?failed=…`. Reloading the page then does not repeat
   the action.
-- `rollback` and `decky` first check what the script would refuse (below). A refusal is shown at once as
-  `?failed=busy`, `none` or `parked`, so it never depends on reading the journal.
-- Without `sure=1` they answer with a confirmation page. That page holds the same form with `sure=1` and says what will
+- `rollback`, `decky` and `update` first check whether a version is being changed (`?failed=busy`), `rollback` also whether one
+  is kept (`none`). So a refusal is shown at once and never depends on reading the journal. An old `~/homebrew-reloaded` is no
+  reason to refuse: the script renames it.
+- `check` and `update` show the reason when they fail (`?failed=update`); it is kept in the core, not in the URL. `update`
+  answers with the "switching" page below and does not ask first.
+- Without `sure=1` `rollback` and `decky` answer with a confirmation page. That page holds the same form with `sure=1` and says what will
   happen.
 - With `sure=1` they answer with a "switching" page and start the action 1 s later, so the reply is sent before the
   service stops. For a rollback the page reloads `/rescue` after 20 s (`<meta http-equiv="refresh">`) and says to
@@ -115,11 +121,11 @@ systemd-run --unit=decky-reloaded-rescue --setenv=DRL_INSTALLER_UPDATED=1 --sete
 
 ## Keeping the version before
 
-Before, nothing could be rolled back offline. After a version was confirmed working, `updater.rs::clean_up` and the
-installer's `remove_unused` deleted the other slot and its Python. Now:
-
-- **After a version is confirmed working**, the other slot (`app-a` or `app-b`) and the Python it names are kept, and
-  `/var/lib/decky-reloaded/previous` is written with that slot's name, **only when that slot has
+- **Before the link changes**, by an update, `install` or `rollback`, `/var/lib/decky-reloaded/previous` is written with the name
+  of the slot in use, which did run, and `trial` marks the new version as not proven. So a device that is turned off in the
+  middle can still switch back offline.
+- **After a version is confirmed working**, `trial` goes, the other slot (`app-a` or `app-b`) and the Python it names are kept, and
+  `previous` names that slot, **only when that slot has
   `decky-reloaded.sh`**. "Confirmed working" means the updater's watcher saw ten answers in a row, or the installer's
   `healthy` passed.
 - **When a version fails** (`put_back`, `back_to_previous`), the failed slot is removed and `previous` too. Only a
@@ -129,17 +135,15 @@ installer's `remove_unused` deleted the other slot and its Python. Now:
   (`unpack` empties it), and every Python but the one in use and the new one's is removed before the new Python is
   unpacked, so `/opt` never holds three. Kept for good: one `app` slot (11 MB on `/var`, which has about 126 MiB free
   on SteamOS) and, when its Python differs, one Python on `/opt` (72 to 87 MB). `enough_room` is unchanged.
-- **`Place::on_trial`** means "the link changed less than 10 minutes ago, both slots exist and there is no
-  `previous`". Otherwise the starts after a good update would not count for safe mode.
+- **`Place::on_trial`** means that the file `trial` is there and younger than 10 minutes. Starts during a trial do not count for
+  safe mode; when the trial was cut off, they count again after that time.
+- **The version in use is never offered**, also when `previous` names it because the device was turned off right before the link
+  changed.
 - **The version kept** is read from `<slot>/backend/decky_loader-*.dist-info/METADATA` (`packed_version`); the page
   shows it.
 
-**Only a version with the script is kept** (rather than a copy of the script at a fixed path outside the slots). A
-version without `decky-reloaded.sh` is one from before the rescue page: its core has no `/rescue`, does not know
-`previous`, and after switching to it the shortcut would point at a missing file. A fixed copy would keep the shortcut
-working, but it would be one more file that the installer and the updater must keep in step, and it could be newer or
-older than the version running. Keeping only versions with the script costs one thing: the first update to a version
-with the rescue page keeps nothing to switch back to. The one after it does.
+**Only a version with the script is kept.** One without `decky-reloaded.sh` is from before the rescue page: its core has no
+`/rescue` and does not know `previous`.
 
 **One change of the slots at a time.** Everything that changes the slots holds `flock` on
 `/var/lib/decky-reloaded/.slots.lock`:
@@ -151,24 +155,29 @@ with the rescue page keeps nothing to switch back to. The one after it does.
   `decky-reloaded-update` unit is active: that covers the moment between the old core stopping and the watcher
   taking the lock.
 
-The rescue page also refuses `rollback` and `decky` while `State.updating` is true, the lock is held or the watcher
+The rescue page also refuses `rollback`, `decky` and `update` while `State.updating` is true, the lock is held or the watcher
 runs, and says so at once.
 
 **`decky-reloaded.sh rollback`** is a command that runs as root and works offline:
 
 1. It refuses when there is no `previous`, its slot, its script or its Python is missing, the lock is held or
    `decky-reloaded-update` is active. Nothing is changed.
-2. It stops the service, saves the unit as `.prev`, switches the `app` link (`use_slot`), writes the unit from the kept
-   slot (`write_unit`), runs `daemon-reload` and starts the service. When the unit has
+2. It stops the service, saves the unit as `.prev`, writes `previous` and `trial`, switches the `app` link (`use_slot`), writes
+   the unit from the kept slot (`write_unit`), runs `daemon-reload` and starts the service. When the unit has
    `Environment=KEEP_SYSTEMD_SERVICE=1`, the user's own unit is left as it is, as the core's updates do.
 3. If `healthy` passes, the slot it left becomes `previous` (it has the script, since it ran it). A second rollback
    then goes forward again; the page says "Switch to version X", not "back".
 4. If `healthy` fails, it puts the version before back (`back_to_previous`), drops the slot that failed, and writes
    `.update-failed` with that version. The panel tells about it at its next start (`drl/failed_update`), and the page
-   shows it in its status.
+   shows it in its status. When the version before does not start either, it goes back to Decky Loader, as `install` does.
 
-The installer's menu gains "Switch to version X" when there is a kept version.
-After a rollback, the updater still offers the newer version every 6 hours, as a notice only. Nothing installs by itself.
+While DeckyReloaded is not the loader in use, because going back to Decky Loader did not finish or Decky Loader was installed over it, `rollback` turns the version
+that was in use on again.
+
+The installer's window and menu offer "Switch to version X" when there is a kept version.
+After a rollback, the updater still finds the newer version, as a notice only. It is never installed by itself, also not when the
+panel does not work with this Steam ([steam.md](steam.md), "When the panel does not work"): `rollback` notes the version it
+leaves in `.tried-for-steam`.
 
 ## Going back to Decky Loader
 
@@ -176,11 +185,15 @@ This is `uninstall` exactly as from the terminal: Decky's folder and service com
 `~/homebrew-reloaded`. The confirmation page says:
 
 - DRL's plugins and settings wait in `~/homebrew-reloaded`;
-- when `~/homebrew-decky/services/PluginLoader` is missing, Decky Loader is not installed. Going on then leaves no
-  loader, and Decky Loader can be installed again from decky.xyz.
+- why Decky Loader could not start again, when `decky-reloaded.sh state` says so (`can_go_back`, `why_not`): the script's
+  own English sentence, for example for a lost service file. When Decky Loader is not installed at all, the page has its own
+  text: going on leaves no loader, and Decky Loader can be installed again from decky.xyz.
 
-The page refuses at once when `~/homebrew-reloaded` already exists, as the script would. It cannot show the result: the
-core is gone by then. The switching page says so, and also that the shortcut is removed.
+When `state` fails or takes longer than 10 s, the page only looks whether `~/homebrew-decky/services/PluginLoader` exists.
+Going on is possible in every case.
+
+The page cannot show the result: the core is gone by then. The switching page says so, and also that the shortcut is
+removed.
 
 ## While Steam is running
 
@@ -197,16 +210,22 @@ core is gone by then. The switching page says so, and also that the shortcut is 
 ## How it looks
 
 - One HTML page and one style sheet, both built into `drl-core` with `include_str!`. No framework and no script.
-- One column, at most 40rem wide, base font 18px, buttons at least 48px high. Every action is a native
-  `<form method="post">` with a `<button>`, so Tab and Enter, touch and the on-screen keyboard all work as usual.
-- Follows `prefers-color-scheme` (`color-scheme: light dark`). `<meta name="viewport" content="width=device-width">`.
-  `lang` is the page language, with `dir="rtl"` for Arabic.
-- From top to bottom:
-  1. Status: the version, whether the panel started in Steam since the core started (`steam.rs`, the same as the full
-     report), safe mode and why, a version that did not start, and a last switch that did not finish.
-  2. Plugins: name, version, On/Off button; under them "Turn all off", "Turn all on", "Turn on/off safe mode".
-  3. DeckyReloaded: "Switch to version X", or why that is not possible; "Go back to Decky Loader"; "Save a problem
-     report", whose result line names the file.
+- The look of the installer's window ([installer-window.md](installer-window.md)): the same colours, the logo and a bar at the
+  side. The plugin tiles, the switches and the white ring around the button in use are those of Game Mode. Always dark, as both are.
+- Buttons are at least 48px high. Every action is a native `<form method="post">` with a `<button>`, so Tab and Enter,
+  touch and the on-screen keyboard all work as usual. A plugin's switch is such a button with `role="switch"`, drawn by the style
+  sheet; its text ("Turn off") is there for screen readers, for a browser without the style sheet and for high-contrast colours.
+- The pictures are `<svg>` in the page itself: the security policy lets the page load no picture.
+- `lang` is the page language, with `dir="rtl"` for Arabic.
+- The bar at the side has what concerns DeckyReloaded itself, and stays in place while the plugins scroll. In a window
+  narrower than 52rem it stands below the rest, so that the result of an action is on top:
+  1. the version and whether the panel started in Steam since the core started (`steam.rs`, the same as the full report);
+  2. "Update to X" when the last check found one, "Check for updates", "Switch to version X", "Go back to Decky Loader",
+     "Save a problem report", and why something of this is not possible.
+- The page, from top to bottom:
+  1. the result of the last action, with the file of a saved report;
+  2. safe mode and why, a version that did not start, and a last switch that did not finish;
+  3. "Turn all off", "Turn all on", "Turn on/off safe mode", then a tile for each plugin with its name, version and switch.
 
 ## Translations
 
@@ -220,7 +239,7 @@ safe-mode texts in `SafeMode`.
 - The `{{name}}` fields are filled by plain replacement. The page avoids counts, so it needs no plural forms.
 - `frontend/tests/locales.test.ts` requires every key in all languages.
 
-## The desktop shortcut
+## The desktop shortcuts
 
 `dist/decky-reloaded-rescue.desktop`, in every release package. Two places, both outside `~/homebrew`, so the folder
 swap between the two loaders leaves it alone:
@@ -233,18 +252,25 @@ swap between the two loaders leaves it alone:
 #!/usr/bin/env xdg-open
 [Desktop Entry]
 Name=DeckyReloaded – rescue
-Exec=bash /var/lib/decky-reloaded/app/decky-reloaded.sh rescue
+Exec=bash -c '… decky-reloaded.sh rescue'
 Terminal=true
 …
 ```
 
-- It points at the `app` link, so updates and rollbacks keep it working without touching it.
-- **The installer** writes both on every `install`, after `healthy`, as the user, mode 0755, when the version has the
+`dist/io.github.deckyreloaded.installer.desktop`, "DeckyReloaded", opens the installer's window
+([installer-window.md](installer-window.md)) and is in the application menu only.
+
+- Both look for the script in `/var/lib/decky-reloaded/app`, `app-a` and `app-b`, then in `/home/.decky-reloaded`, and take
+  the first that is whole; "DeckyReloaded" passes over 0.1.0, which has no window. So updates and rollbacks keep them working without touching them, and so does a version
+  that is damaged. The copy in `/home` is the one of the last install by hand; it is only used when no other is left. With
+  none, the shortcut says how to download the installer.
+- **The installer** writes them on every `install`, before it starts the loader, as the user, mode 0755, when the version has the
   script and the shortcut. A deleted shortcut comes back with the next install by hand.
-- **The core** writes them once at start, for loaders updated by the panel, which never ran the installer: as root
+- **The core** writes each of them once at start, for loaders updated by the panel, which never ran the installer: as root
   with each folder opened without following links and the files given to the user (`backup::write_new`), then it
-  writes `/var/lib/decky-reloaded/.shortcut-written`. A shortcut the user deletes later stays deleted.
-- `uninstall` removes both, also with `--keep-files` (a failed install), because DRL is no longer the loader then.
+  writes `.shortcut-written` (rescue) or `.window-shortcut-written` in `/var/lib/decky-reloaded`. A shortcut the user
+  deletes later stays deleted.
+- `uninstall` removes them, also with `--keep-files` (a failed install), because DRL is no longer the loader then.
 
 **`decky-reloaded.sh rescue`** needs no root:
 
@@ -280,17 +306,19 @@ Terminal=true
 - **Rust, `tests/updates.rs`**: a version that can switch back is kept as `previous` and `on_trial` is false; a failed
   download leaves it; the next update replaces it; a version without the script is not kept; a failed version is never
   kept; the page's rollback is refused without a kept version or while the lock is held, asks first, and starts the
-  unit with the arguments above, as does going back to Decky Loader.
+  unit with the arguments above, as does going back to Decky Loader; the reason the script's `state` gives is on the
+  confirmation page; the page's check and update, and the reason when they fail.
 - **Rust, `rescue.rs`**: language choice, `Host` and `Origin`, form parsing and escaping, the desktop folder staying
-  in the home folder, the time without `date`.
+  in the home folder, each shortcut written once, the time without `date`.
 - **Installer, `tests/installer/test_installer.py`**: two installs keep the first as `previous`; a broken download
   keeps it; a version without the script is not kept after the next; `rollback` switches and keeps the other, and back
   again; a `rollback` whose version does not start goes back, drops it and writes `.update-failed`; `rollback` without
   a kept version, while the lock is held or while `decky-reloaded-update` is active changes nothing (also `install` and
-  `uninstall`); `rollback` leaves a unit with `KEEP_SYSTEMD_SERVICE=1`; `install` writes the shortcuts (the desktop
+  `uninstall`); `install` and `rollback` leave a unit with `KEEP_SYSTEMD_SERVICE=1`; `install` writes the shortcuts (the desktop
   one only with a Desktop folder), mode 0755, and `uninstall` removes them; `rescue` opens the page only when root
   owns the port and the service runs, and with a browser, else the menu; with SteamOS' "Install Firefox" as the
   default it takes an installed Flatpak browser (not another Flatpak app), else one on `PATH`, else the menu; the menu offers the kept version.
+- **Installer, `tests/installer/test_switching.py`**: the shortcuts find a whole copy with `app` broken, else say what to do.
 - **Frontend**: the locales test covers the new keys.
 - **Contract**: `compat.sh` stays `IDENTICAL`. `/rescue` is a path of DRL only; the sandbox headers on `assets` and
   `data` are not among the headers the contract compares.

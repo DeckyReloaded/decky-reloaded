@@ -18,12 +18,12 @@ loader do that.
 | The Steam user (`deck`) and **every process it runs** (games, Wine/Proton, mods, plugins without `root`) | **Yes, as root-equivalent** | The user's processes are given the local token, as in Decky Loader, and a plugin's frontend can install plugins. Their files alone are not enough: the plugins live in `/home/.decky-reloaded/plugins`, which only root can change, and the loader never reads them through `~/homebrew`. |
 | Plugins with the `root` flag, their authors and their update channels | Yes | They run as root by design. Installing one is the user's decision, shown in the install window. An update that adds `root` needs the window too: a plugin cannot confirm that for itself. |
 | Plugins without `root` | Partly | They run as `deck`; see the first row. |
-| Other local users and system services | No | The token, and every route that takes it, is answered only to root, the loader's own user and the Steam user (the user owning the connecting socket in `/proc/net/tcp`). |
+| Other local users and system services | No | The token, and every route that takes it, is answered only to root, the loader's own user and the Steam user (the user owning the connecting socket, found by its address and port in `/proc/net/tcp`). |
 | Web pages in Steam's browser | No | Replies are readable only by `https://steamloopback.host`; requests with a `Host` other than an address or `localhost` are refused (DNS rebinding). |
 | Web pages in the desktop browser | No | The rescue page (`/rescue`) takes a form only from itself: exact `Host` and `Origin`, `Sec-Fetch-Site: same-origin` when sent, no CORS, a CSP without scripts, no frames ([design/rescue.md](design/rescue.md)). Files from plugins' `assets` and `data` (also as `dist/assets/…`) are sent sandboxed, so a page saved there cannot use it. The shortcut opens the page only when root listens on the port. |
 | The local network | No | The server listens on `127.0.0.1`; even with `SERVER_HOST` changed, only connections from this device get the token. Exceptions the user turns on: remote debugging (forwards Steam's debugger to the network) and React DevTools (plain HTTP). Both give the network control over the device, and the panel says so. |
 | GitHub (`DeckyReloaded` organisation) | For data, not code | Loader releases are verified with an Ed25519 key kept offline. `lookups.json` and the block list are fetched over HTTPS without a signature and can only change which Steam objects the panel picks or turn plugins off. |
-| Plugin sources (stores, lists, GitHub releases) | Only for what the user installs | The install window shows what a plugin asks for (root, downloads, cleanup paths, update source) before anything is unpacked. A plugin sent over plain `http://` from another host needs a SHA-256. |
+| Plugin sources (stores, lists, GitHub releases) | Only for what the user installs | The install window shows what a plugin asks for (root, downloads, update source) before anything is unpacked. A plugin sent over plain `http://` from another host needs a SHA-256. |
 
 ## What the loader guarantees
 
@@ -32,6 +32,8 @@ loader do that.
   (`DECKY_PLUGIN_DIR`). Going back to Decky Loader puts the files in `~/homebrew/plugins` again.
 - Loader updates are installed only when `SHA256SUMS` is signed with the built-in key and every file matches; the
   version inside the package must equal the release tag. Failed updates roll back.
+- The installer, which runs as root, checks a release the same way. Files it writes in the user's settings are written with
+  the user's rights, so a link there leads it nowhere the user could not go.
 - ZIP files never create links, keep no permission bits, cannot write outside the plugin's folder and unpack to at most
   100,000 files and 4 GiB. Every test run feeds the install window and the unpacking 2,000 damaged ZIPs
   (`damaged_zips_are_refused_not_followed` in `inspect.rs`).
@@ -46,9 +48,9 @@ loader do that.
   already; a link elsewhere is followed with the user's rights.
 - The GitHub token is stored readable by root only and is never shown or logged.
 - Backups are created readable by the user only (0600).
-- Files a plugin asks to delete outside `~/homebrew` are deleted with the user's rights, only below `~/.config`,
-  `~/.cache`, `~/.local/share` and `~/.local/state`, never in Steam's `~/.local/share/Steam`.
 - No telemetry: the loader only downloads (lists, releases, plugins); it never uploads data about the device or plugins.
+  One exception: when you install or update a plugin found in Decky Loader's store, that store's download counter is told
+  the plugin's name and version, as Decky Loader does.
 
 ## Known limits
 
@@ -60,7 +62,8 @@ loader do that.
   plugins' `dist` folders outside `dist/assets` are served there unsandboxed, and both come from what the user installed.
 - Plugins with `root` start in `~/homebrew/services`, a folder of the user's, as in Decky Loader.
 - Without an administrator password the installer sets `Decky!` for as long as it runs, as Decky Loader's does;
-  programs of the user could use it meanwhile, and it stays if the device loses power during the install.
+  programs of the user could use it meanwhile. It stays if the device loses power during the install, until the installer
+  runs again, and on an account that may not use `sudo`: `passwd` changes it there.
 
 ## Reporting a vulnerability
 

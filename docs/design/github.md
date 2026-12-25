@@ -1,6 +1,6 @@
 # Connecting to GitHub
 
-Part 7 of stage 1c. Status: built, decisions at the end (2026-12-11). The connection is optional (decided 2026-12-09).
+The connection is optional (decided 2026-12-09).
 
 ## Why
 
@@ -49,7 +49,7 @@ cannot write, star, or see private repositories.
 
 The event `drl/github` tells the panel when something changed.
 
-- The store's questions go through the last one, with or without a connection. The panel keeps its own memory of the answers, as today.
+- The store's questions go through the last one, with or without a connection. The panel keeps its own memory of the answers.
 - The core's own questions (updates of the loader) use the token as well.
 - GitHub refuses the token (401: revoked, or unused for a year): the core forgets it, asks again without it, and the page says "Not connected".
 - The repository's name is checked before it becomes part of an address.

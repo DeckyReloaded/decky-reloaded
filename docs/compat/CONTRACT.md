@@ -1,6 +1,6 @@
 # Decky Loader plugin contract
 
-Inventory of everything Decky Loader (upstream `SteamDeckHomebrew/decky-loader`, main @ 374ac9b) exposes to plugins or does to them. It is the compatibility target for a re-implementation of the loader core: an existing plugin must work unchanged if every item below behaves the same.
+Inventory of everything Decky Loader (upstream `SteamDeckHomebrew/decky-loader`, `v4.0.0`, commit `374ac9b`) exposes to plugins or does to them. The line numbers are those of that commit; the tests compare with the newest stable release ([development.md](../development.md)). It is the compatibility target for a re-implementation of the loader core: an existing plugin must work unchanged if every item below behaves the same.
 
 Conventions:
 

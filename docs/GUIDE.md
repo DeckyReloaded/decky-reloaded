@@ -1,7 +1,6 @@
 # DeckyReloaded guide
 
-The guide for users is the [wiki](https://github.com/DeckyReloaded/decky-reloaded/wiki); its pages are also here, in
-this repository:
+For users:
 
 - [Installation](wiki/Installation.md): install, update, other systems, installer commands
 - [Features](wiki/Features.md): sources and store, the install window, crash protection, updates you can undo, backup

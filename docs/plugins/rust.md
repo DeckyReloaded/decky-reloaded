@@ -37,16 +37,8 @@ Cargo.toml, src/     the backend: a binary called `backend`
 - `backend` names a program for each processor; leave one out and the plugin is not offered there. DeckyReloaded
   refuses to install a plugin with no program for the device, and one whose `protocol` is newer than its own.
 - `flags` work as for any plugin: with `root` the backend runs as root.
-- The rest of `decky_reloaded`, all optional, is for plugins with a backend in Rust only, except `updates`, which a
-  Python plugin may use as well:
-
-| Field | What it does |
-|---|---|
-| `permissions` | what the plugin uses (`hardware`, `network`, `games`), shown before it is installed |
-| `resources` | what it changes on the device (`tdp`, `fan`, …): a warning when another plugin changes the same |
-| `min_version` | the oldest DeckyReloaded it is made for: older ones show a warning |
-| `cleanup` | its files outside `~/homebrew` (`~/.config/…`, `~/.cache/…`, `~/.local/share/…`, `~/.local/state/…`; never Steam's `~/.local/share/Steam`), deleted with its data |
-| `updates` | its own source of updates: a GitHub repository or a list ([source-format.md](../source-format.md)) |
+- `updates` in `decky_reloaded` is optional: the plugin's own source of updates, a GitHub repository or a list
+  ([source-format.md](../source-format.md)). A Python plugin may use it as well. Other fields are ignored.
 
 ## The backend
 
@@ -91,7 +83,7 @@ is an uninstall and an install, as in Decky Loader. The plugin's settings, data 
 delete them in `.on_uninstall`; the loader removes them when the user asks for it.
 
 The unload and uninstall steps together must fit in 5 s: both loaders kill the plugin after that. Under Decky Loader a
-step that has begun still ends if Decky kills `main.py` first, within 10 s. One backend of a plugin runs at a time: a
+step that has begun still ends if Decky kills `main.py` first, within 10 s; work in `spawn_blocking` gets 10 s more. One backend of a plugin runs at a time: a
 new one (an update, a reload) waits until the one before it has ended, so its steps never overlap; stopped while it waits, it ends
 without running any step. Read files from the
 plugin's own folder at the start, not in `.on_unload` or `.on_uninstall`: an update may already have removed them.
@@ -99,11 +91,13 @@ plugin's own folder at the start, not in `.on_unload` or `.on_uninstall`: an upd
 `drl_plugin::restart()` ends the backend so it is started again at once, not counted as a crash, on both loaders (on
 Decky Loader the shim starts it again). A second restart within 10 s counts as a crash.
 
-`drl_plugin::available()`, `version()` and `features()` say whether the plugin runs on DeckyReloaded and what that one
-offers; on Decky Loader they give `false`, `None` and an empty list. A plugin works the same on both loaders.
+`drl_plugin::available()` and `version()` say whether the plugin runs on DeckyReloaded and which one; on Decky Loader
+they give `false` and `None`. A plugin works the same on both loaders. The panel's API is Decky Loader's: calls and
+events that start with `drl/` are private to DeckyReloaded's own panel and may change in any version.
 
 Everything runs on one thread, so a method may hold `Rc` and `RefCell` (see `examples/rust-plugin`). A method that
-panics answers its call with an error; the others go on.
+panics answers its call with an error; the others go on. The plugin's log says where it panicked, but not the message,
+which may hold a path or a secret.
 
 ## Testing without a device
 
@@ -125,7 +119,7 @@ scripts/build-rust-plugin.sh path/to/plugin
 ```
 
 builds both processors (`x86_64` and `aarch64`, static musl, linked by `rust-lld`: no C compiler, any host) and writes
-`out/<folder>/` and `out/<folder>.zip`, which both loaders install. Install the ZIP from the developer
+`out/<folder>/` and `out/<folder>.zip`, which both loaders install. Install the ZIP under Sources in the
 settings. It needs the targets once: `rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl`, and
 in `.cargo/config.toml`:
 

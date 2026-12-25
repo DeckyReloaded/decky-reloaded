@@ -1,0 +1,4 @@
+{"run": 1, "stop_s": 0.47, "ready_s": 0.43, "plugins_s": 0.43, "panel_s": 4.47, "steam_heap_mib": 122.9, "processes": 26, "pss_mib": 262.0, "rss_mib": 515.0, "cgroup_mib": 192.3, "cpu_idle_pct": 1.39}
+{"run": 2, "stop_s": 0.62, "ready_s": 0.43, "plugins_s": 0.43, "panel_s": 4.66, "steam_heap_mib": 121.6, "processes": 26, "pss_mib": 264.5, "rss_mib": 518.2, "cgroup_mib": 189.5, "cpu_idle_pct": 1.39}
+{"run": 3, "stop_s": 0.42, "ready_s": 0.43, "plugins_s": 0.43, "panel_s": 4.51, "steam_heap_mib": 122.6, "processes": 26, "pss_mib": 277.3, "rss_mib": 527.3, "cgroup_mib": 202.2, "cpu_idle_pct": 1.4}
+{"label": "DeckyReloaded, before the memory change", "unit": "decky-reloaded", "plugins": 16, "runs": 3, "machine": "x86_64", "stop_s": 0.47, "ready_s": 0.43, "plugins_s": 0.43, "panel_s": 4.51, "steam_heap_mib": 122.6, "processes": 26, "pss_mib": 264.5, "rss_mib": 518.2, "cgroup_mib": 192.3, "cpu_idle_pct": 1.39}

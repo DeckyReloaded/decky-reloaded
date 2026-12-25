@@ -1,14 +1,14 @@
-**[Home](Home)**
+**[Home](Home.md)**
 
 **Users**
-- [Installation](Installation)
-- [Features](Features)
-- [Troubleshooting](Troubleshooting)
-- [Going back to Decky Loader](Going-back-to-Decky-Loader)
-- [FAQ](FAQ)
-- [Release channels](Release-channels)
+- [Installation](Installation.md)
+- [Features](Features.md)
+- [Troubleshooting](../troubleshooting.md)
+- [Going back to Decky Loader](Going-back-to-Decky-Loader.md)
+- [FAQ](FAQ.md)
+- [Release channels](../releases.md)
 
 **Plugin authors**
-- [For plugin authors](For-plugin-authors)
-- [Plugins in Rust](Plugins-in-Rust)
-- [Plugin list format](Plugin-list-format)
+- [For plugin authors](../for-plugin-authors.md)
+- [Plugins in Rust](../plugins/rust.md)
+- [Plugin list format](../source-format.md)

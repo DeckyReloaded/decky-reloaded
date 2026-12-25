@@ -1,22 +1,7 @@
 # The refreshed panel
 
-Part 5 of stage 1c. Status: design agreed (decided 2026-12-11), all three pieces built. The crash screen is part 6, in the same style.
-
-A refresh, not a revolution (decided 2026-12-09): the places and habits from Decky stay, and everything is built from Steam's own controls and
-colors. Nothing a user can do today goes away.
-
-## What is wrong today
-
-Looked at on a Legion Go 2 with 19 plugins, 2026-12-11:
-
-| Screen | What |
-|---|---|
-| Quick Access menu | the icon is at the left end of a button and the name at the right |
-| Settings, General | updates, channel, sources, installing from a file, notifications and the rest on one long page; every source shows its full address |
-| Settings, Plugins | the largest button of every row is "Reinstall", which is hardly ever needed; an update looks the same |
-| Moving plugins | behind a button hint in English ("Reorder"); alphabetical sorting is on another page |
-| Store | two plugins fit on the screen; the picture is cut off, and none of the 1143 plugins in DeckyHub has one; sorting and searching take a third of the screen |
-| Store, About | describes testing Decky's store |
+The places and habits from Decky stay, and everything is built from Steam's own controls and colors (decided 2026-12-09). The
+crash screen is in [crash-screen.md](crash-screen.md).
 
 ## Quick Access menu
 
@@ -28,10 +13,10 @@ Looked at on a Legion Go 2 with 19 plugins, 2026-12-11:
 
 | Page | What is on it |
 |---|---|
-| General | DeckyReloaded: version, updates, channel; notifications; usage; developer mode |
+| General | DeckyReloaded: version, updates, channel; notifications; usage; backup; developer mode |
 | Plugins | the list, see below |
 | Sources (new) | the lists with their order; add a list; install from a ZIP or an address |
-| Developer, Testing | unchanged, only with developer mode |
+| Developer | only with developer mode |
 
 - A source shows its name and a short state (`1143 plugins`, `Not answering`). The address is only shown for the user's own lists. A list that is turned off shows no
   state: it is not read.
@@ -47,7 +32,7 @@ Looked at on a Legion Go 2 with 19 plugins, 2026-12-11:
     EmuCloud  0.1.7                                       [...]
     9 MB
 
-- First line name and version, second line where updates come from and the memory, then warnings as today (parts 1 to 4).
+- First line name and version, second line where updates come from and the memory, then warnings.
 - The button is there only when there is something to do: an update, or one from somewhere else. "Reinstall" moves into the menu `...`.
 - `Order`: `My own` or `Alphabetical` (decided 2026-12-10). The switch in General goes away; the setting stays the same one.
 - Moving: the menu gets `Move`. The row is then held: up and down move it, A puts it down, B takes it back. The hint says that at the bottom
@@ -56,6 +41,13 @@ Looked at on a Legion Go 2 with 19 plugins, 2026-12-11:
 - Moving while `Alphabetical` is on asks nothing: the menu has no `Move` then.
 - The order is saved when the plugin is put down, as the list of all installed plugins once each. Decky's own lists have some twice and miss
   others.
+
+### Update notices
+
+An update of DeckyReloaded, or a set of plugin updates, is announced once, also over restarts (`announcedLoaderUpdate` and
+`announcedPluginUpdates` in the settings), and only when no game runs and the lock screen is gone
+(`utils/update-notices.ts`). A Steam that does not say whether a game runs counts as no game. The banner and the dots stay until
+the update is installed.
 
 ### Usage
 
@@ -89,20 +81,12 @@ Looked at on a Legion Go 2 with 19 plugins, 2026-12-11:
 - Stars, reviews and pictures fetched from GitHub.
 - CPU per plugin and disk space per plugin (decided 2026-12-10: not wanted).
 
-## Order of work
-
-Each piece is shown on the Legion before its commit:
-
-1. a. Quick Access menu, Plugins page with order and moving.
-2. b. Usage, General and Sources.
-3. c. Store.
-
 ## Rules for all of it
 
 - Plugins find things in the panel: `deckyState`, the routes `/decky/settings/…` and `/decky/store`, the listener names and the
   objects in `plugins` stay as they are. The new page gets the route `/decky/settings/sources`.
-- Every row can be reached with the D-pad, the last one too. Text in English and Polish.
-- The full compatibility test of the end of stage 1c covers the panels of plugins.
+- Every row can be reached with the D-pad, the last one too. Every text in all languages
+  (`frontend/tests/locales.test.ts`).
 
 ## When a Steam update changes what the panel relies on
 
@@ -111,19 +95,13 @@ A missing piece of Steam is logged in Steam's console and costs only what needs 
 
 - Start: without `App.BFinishedInitBeforeLogin`/`BFinishedInitStageOne` the panel goes on after 30 s, when they never say
   done after 5 min. Without Steam's JSX runtime `SP_JSX` is built on `React.createElement`. No answer at `/auth/token`,
-  no React, or a `@decky/ui` that throws while it loads: the panel stops with the reason in the console. Once started it
-  calls `drl/panel_ready` (core: [steam.md](steam.md)); without that the core logs it.
+  a Steam client with the old webpack interface, no React, or a `@decky/ui` that throws while it loads: the panel stops
+  with the reason in the console. Once started it calls `drl/panel_ready` with whether Steam's Quick Access menu was found;
+  without that call, or without the menu, the core says so in Game Mode and looks for a newer version ([steam.md](steam.md),
+  "When the panel does not work").
 - Plugins load even when `findSP` does not find Steam's window within 120 s. Steam's window is restarted only when the
   window found before really closed, not when `findSP` merely stops finding it.
 - Without `Route` no pages are added to Steam's router (an undefined one would crash all of Steam's interface); without the
   second route list the first is still handled. Without the Quick Access tabs array the menu stays Steam's own.
 - Toasts: a failing patch of Steam's toast renderer, or no `NotificationStore`, costs only toasts. A failing toast after
-  a plugin was turned off no longer leaves Steam's view empty. `lookups.json` cannot add ways for `toast-classes`
-  (a pair of class tables, not one found thing).
-
-## Decisions (2026-12-11)
-
-1. "Reinstall" goes into the menu `...`.
-2. Sources and installing from a file get a page of their own.
-3. The store gets low rows, with the details and the choice of a version after opening a plugin.
-4. The store gets a filter by category.
+  a plugin was turned off no longer leaves Steam's view empty.

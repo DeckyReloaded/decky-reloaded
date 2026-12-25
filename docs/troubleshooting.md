@@ -19,12 +19,18 @@ Both save the file in `~/homebrew/logs`. Attach it to an issue.
 
 ## The panel is missing from the Quick Access menu
 
-Switch to Desktop Mode and open **DeckyReloaded – rescue**, on the desktop or in the application menu. It opens a page
-in your web browser, without Steam and without the network, that:
+After a Steam update that DeckyReloaded does not know yet, a message in Game Mode says so. Your games are not affected.
+DeckyReloaded looks for a newer version by itself and installs it as soon as no game runs, unless you turned automatic update
+checks off. Without a network it tries again later. It does not install a version you went back from: do that on the rescue
+page (below).
+
+Otherwise switch to Desktop Mode and open **DeckyReloaded – rescue**, on the desktop or in the application menu. It opens a page
+in your web browser, without Steam and, except for updates, without the network, that:
 
 - says whether the panel started in Steam;
 - turns plugins off and on, one by one or all at once, and turns safe mode on and off;
 - switches to the version of DeckyReloaded you had before (kept after each update, also offline);
+- looks for an update of DeckyReloaded and installs it;
 - goes back to Decky Loader;
 - saves a problem report.
 
@@ -62,6 +68,9 @@ most often Decky Loader, started again by its own installer. `status` says so;
 
 ## Going back to Decky Loader
 
+In Desktop Mode open **DeckyReloaded** in the application menu and choose **Go back to Decky Loader**. It works without
+internet, also when DeckyReloaded does not start. In a terminal:
+
 ```sh
 bash decky-reloaded.sh uninstall
 ```
@@ -69,6 +78,21 @@ bash decky-reloaded.sh uninstall
 Decky Loader comes back exactly as it was. DeckyReloaded's plugins and settings wait in `~/homebrew-reloaded` for the next
 install. A plugin that DeckyReloaded has and Decky Loader does not (or has in an older version) is listed, so you can
 install it there.
+
+- **It says that Decky Loader cannot start again.** Nothing was changed yet. If your plugins are on an SD card, insert it and
+  try again. If you go on all the same (`uninstall --anyway`), no loader runs until you install Decky Loader from
+  <https://decky.xyz>.
+- **Decky Loader does not start afterwards.** Nothing was deleted. Try again (`uninstall`), or turn DeckyReloaded on again
+  (`rollback`); neither needs internet. `uninstall --anyway` removes DeckyReloaded all the same.
+- **You deleted `~/homebrew`.** Decky Loader's own folder waits in `~/homebrew-decky`: go back as usual, or run `install` to
+  repair DeckyReloaded.
+- **The device was turned off, or the installer was closed, half way.** Run the same again: it finishes what was left.
+
+## The temporary password is still set
+
+Without an admin password on your account the installer sets `Decky!` and removes it when it is done. If the device was
+turned off in between, open the installer again and let it finish, or run `sudo passwd -d "$USER"` and type `Decky!`. If
+your account may not use `sudo`, set a password of your own with `passwd`.
 
 ## A previous version of DeckyReloaded
 
@@ -78,6 +102,14 @@ not start is dropped and the one in use comes back by itself.
 
 `bash decky-reloaded.sh install --version TAG` installs any release (its signature is checked as usual). If a new
 version does not start, the installer puts the previous one back by itself.
+
+If the device was turned off right after an update and DeckyReloaded does not start since, nobody was there to put the
+previous version back: switch to it with **DeckyReloaded – rescue** or `rollback`.
+
+## After starting an earlier version of SteamOS
+
+An earlier SteamOS (chosen in the boot menu) can have an older DeckyReloaded whose files are partly gone. If
+DeckyReloaded does not start there, run `bash decky-reloaded.sh install` again; plugins and settings stay.
 
 ## Still stuck
 

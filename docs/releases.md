@@ -8,10 +8,17 @@ DeckyReloaded has two channels, chosen in Settings → General → Update channe
 Switching from Beta to Stable offers to go back to the newest stable release when it is older than the installed beta;
 nothing goes back without asking.
 
+Updates are installed when you say so. The one exception: when DeckyReloaded's panel does not work after a Steam update, it
+says so in Game Mode and installs a newer release of your channel by itself once no game runs, each version once. The release is
+checked and goes back by itself like any other. It never does this with automatic update checks turned off.
+
 ## What is tested when
 
-- **On every change:** the contract test (`tests/compat`, six small plugins) compares DeckyReloaded with unchanged Decky
-  Loader in CI.
+Unchanged Decky Loader is always its newest stable release at the time of the test; the build says which one
+(`DECKY_VERSION`).
+
+- **On every change:** the contract test (`tests/compat`, small plugins made for it) compares DeckyReloaded with unchanged
+  Decky Loader, before the commit (`scripts/dev/check.sh`) and in CI.
 - **Before the first beta, 1.0.0-rc.1, and before every stable release:** the full compatibility test with every plugin of
   the plugin lists ([full-compat-test](design/full-compat-test.md)). What it found is in
   [known differences](compat/known-differences.md).
@@ -21,17 +28,27 @@ nothing goes back without asking.
 A version is released as stable only when all of these hold:
 
 1. The full compatibility test passes: every plugin of the plugin lists, sandboxed, behaves the same on DeckyReloaded as on
-   unchanged Decky Loader ([full-compat-test](design/full-compat-test.md)), and the panels of the plugins open on a device.
+   unchanged Decky Loader ([full-compat-test](design/full-compat-test.md)). It ends with `IDENTICAL`: the differences made
+   on purpose are listed, per plugin and field, in `tests/compat/known-differences.json`, and any other one fails it. The panels of the plugins
+   also open on a device.
 2. It was tested on an x86_64 handheld with SteamOS (Lenovo Legion Go 2) and an ARM64 handheld (AYN Odin 3 with Armada).
 3. It was on the beta channel for several days.
 4. No open report blocks it: a crash of Steam's interface, a plugin that works on Decky Loader but not here, lost settings,
    or a security problem.
+
+Before the full test, `tests/compat/plugin_list.py` pins the plugins' newest releases, so it tests what people install.
 
 ## Version numbers
 
 `MAJOR.MINOR.PATCH`; a beta is `MAJOR.MINOR.PATCH-rc.N`, and the stable release is the last beta with the `-rc.N`
 removed, from the same code. The stable channel never takes an `-rc` release. Every release is signed
 ([installer](design/installer.md#signed-releases)). 1.x keeps everything Decky Loader plugins use.
+
+## Making a release
+
+The Release workflow builds a draft, only from `main` and only for a tag that does not exist yet; with `none` it only builds.
+`scripts/sign-release.sh` then signs the draft offline and publishes it, and GitHub makes the tag at that moment. A spare key
+covers the loss of the first one, not its theft ([installer](design/installer.md#signed-releases)).
 
 ## Release notes
 

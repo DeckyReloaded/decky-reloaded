@@ -1,22 +1,16 @@
 # Plugins with a backend in Rust
 
-Status: stage 2d. Done: the loader's side (reading, checking, running, restart; Python plugins back to Decky's
-API), the `drl-plugin` library with its `main.py` shim (`crates/drl-plugin`), the example (`examples/rust-plugin`), the
-build script, the contract test on both loaders, runs on the Legion (x86_64) and the Odin (aarch64): install, calls,
-restart, `root`, an arm64-only plugin, update and going back with settings, uninstall, the refusals for another CPU and for a newer protocol
-(measurements: `2026-12-13-legion-2d.md`, `2026-12-13-odin-2d.md`). The template repository
-(`DeckyReloaded/rust-plugin-template`) builds from scratch and its plugin works on the Legion. Not yet: the template's
-plugin on Decky Loader and on an `aarch64` device. For authors: [plugins/rust.md](../plugins/rust.md).
+The loader's side, the `drl-plugin` library with its `main.py` shim (`crates/drl-plugin`), the example (`examples/rust-plugin`)
+and the build script. For authors: [plugins/rust.md](../plugins/rust.md). Not tried yet: the template's plugin on Decky Loader
+and on an `aarch64` device.
 
 ## The split
 
-- **Python plugins get Decky Loader's API, nothing more.** DeckyReloaded follows what Decky defines there. The
-  DeckyReloaded-only extras that Python plugins had (events `_drl_*` and `drl/…`, the whole `decky_reloaded` block in
-  `plugin.json`: `permissions`, `updates`, `resources`, `min_version`, `cleanup`, `arch`; `DRL_VERSION`, `DRL_FEATURES`,
-  `window.DeckyReloaded`) are withdrawn. Of a Python plugin's `decky_reloaded` block only `updates` counts: its own
-  source of updates, so that DeckyReloaded finds and installs its updates and the author needs no updater of their own
-  ([plugin-updates.md](plugin-updates.md)); Decky Loader ignores the field.
-- **Plugins with a backend in Rust get DeckyReloaded's own API:** Decky's minimum, plus what is useful and distinctive.
+- **Python plugins get Decky Loader's API, nothing more.** DeckyReloaded follows what Decky defines there. Of a Python plugin's
+  `decky_reloaded` block only `updates` counts: its own source of updates, so that DeckyReloaded finds and installs its
+  updates and the author needs no updater of their own ([plugin-updates.md](plugin-updates.md)); Decky Loader ignores the field.
+- **Plugins with a backend in Rust get DeckyReloaded's own API:** Decky's minimum, plus the version of DeckyReloaded
+  (`DRL_VERSION`) and a restart on their own request.
 - The panel of every plugin stays JavaScript (Steam runs nothing else) and keeps using `@decky/api` as it is:
   `callable(name)` and `addEventListener(event, …)`. DeckyReloaded's extras reach the panel through the plugin's own
   backend, never through a second panel API.
@@ -34,7 +28,7 @@ bin/backend-aarch64  static musl ELF (optional: without it the plugin is for x86
 ```
 
 - Everything DeckyReloaded reads is in the `decky_reloaded` block; Decky Loader ignores it. A plugin is a Rust plugin when the
-  block has `backend`; then the block's other fields (next sections) apply too.
+  block has `backend`; `protocol` belongs to it, `updates` is for every plugin. Other fields are ignored.
 - The loader checks the program when it reads the plugin, before installing and before every start (`installed.rs`): a
   relative path inside the plugin, no link on the way, an ELF program for the device's CPU. No program for this CPU
   (`no_backend`) or a newer `decky_reloaded.protocol` than the loader's (`newer_loader`): the install window says so in
@@ -51,8 +45,8 @@ ending the programs it leaves, telling the core when it ended.
 
 - The same user as a Python plugin (`root` flag honoured, as for Python), the same `DECKY_*`, `HOME`, `USER`, working folder
   `~/homebrew/services`, its own process group.
-- Plus `DRL_PLUGIN_SOCKET` (the socket to serve), `DRL_VERSION`, `DRL_FEATURES` and `DRL_PLUGIN_PROTOCOL`. These are for
-  Rust backends only; Python plugins no longer get `DRL_*`.
+- Plus `DRL_PLUGIN_SOCKET` (the socket to serve), `DRL_VERSION` and `DRL_PLUGIN_PROTOCOL`. These are for
+  Rust backends only; Python plugins get no `DRL_*`.
 - The same supervision as Python plugins: crash restarts (2 s, 10 s, 30 s, then stop), crash screen, safe mode, SIGTERM and
   SIGKILL after 5 s, memory warning, its log in the report, updates, going back, backups, the block list.
 - The core connects to the socket like it does to a Python plugin's, so calls, events and `loader/plugin_event` need no
@@ -68,7 +62,8 @@ Decky ignores the `decky_reloaded` block and imports `main.py`. The shim:
   so the child inherits them, `root` included), plus `DRL_PLUGIN_LOG`: the log `decky.py` opened for this start, so one
   start writes one log file (`DECKY_PLUGIN_LOG` is not in the environment). It sets the binary's execute bit when a
   loader left it off;
-- relays calls (`Plugin.__getattr__` for every name not starting with `_`) and events (`decky.emit`);
+- relays calls (`Plugin.__getattr__` for every name not starting with `_`) and events (`decky.emit`), one line each of up
+  to 64 MiB;
 - on `_unload`: when Decky's `SandboxedPlugin.uninstalling` is set (found through the `decky.emit` closure), first sends
   `{"uninstall": true}`, so the binary runs the uninstall step even if Decky kills the shim during the unload step. Then,
   on `_unload` and `_uninstall`: sends `{"lifecycle": "unload"}` or `"uninstall"` and waits for the step, up to 4 s (Decky
@@ -76,11 +71,14 @@ Decky ignores the `decky_reloaded` block and imports `main.py`. The shim:
   and the uninstall step runs if it was asked for, all within 10 s of the close (`FINISH` in the library). On its way
   out the program removes the socket and the shim's `drl-plugin-*` folder in `/tmp` it was made in (a loader's own
   folder stays);
-- starts the program again when it exits with 75 (`restart()`), as DeckyReloaded does; any other exit is logged and later
-  calls fail;
+- starts the program again when it exits with 75 (`restart()`), as DeckyReloaded does; any other exit is logged, and the
+  calls that wait and all later ones fail at once with a sentence for the user;
+- ends itself, as at a stop, within about 2 s when Decky was killed: Decky stops no plugin then, and a backend left behind
+  would hold the lock its next one waits for. The other way round, a program whose shim ended before it connected, or that
+  gets no connection in 15 s, ends too;
 - patches Decky's socket reader to wait at EOF instead of spinning (SteamDeckHomebrew/decky-loader#975, open), else
   `_unload` and `_uninstall` never run before Decky's SIGKILL;
-- runs the packed program itself. Decky 3.3.1 installs an update by uninstalling the old version and removing its
+- runs the packed program itself. Decky installs an update by uninstalling the old version and removing its
   folder before it unpacks the new one (`browser.py`, `374ac9b`), so the new binary is a new file and Linux has no running
   executable to refuse. Only a ZIP whose plugin name differs from the running one's, in the same folder, unpacks over a
   running binary: Decky stops nothing then, fails with "Text file busy" and leaves the folder half replaced (seen on the
@@ -91,16 +89,15 @@ loader was killed) can still be restoring hardware when the next version or a re
 lock after it binds its socket and before its migration step: `/run/drl-plugin/<name>.lock` when it runs as root (a
 folder only root writes; the runtime folder belongs to the user), else `.drl-backend.lock` in `DECKY_PLUGIN_RUNTIME_DIR`.
 A new backend waits for it as long as it takes, never going on without it; calls wait in the socket's queue meanwhile.
-The old one holds it until it exits, at most 10 s after the close. Tested in `tests/compat/test_shim.py` (the shim under a
-stand-in for Decky, with the contract test's binary): an uninstall during a killed unload step, the second backend, the log.
+The old one holds it until it exits, at most 10 s after the close, or 20 s while work in `spawn_blocking` runs. An uninstall
+removes the lock's file, so a backend that got the lock of a removed file takes the new one's. Tested in
+`tests/compat/test_shim.py` (the shim under a stand-in for Decky, with the contract test's binary) and in the crate's
+`tests/native.rs` (a backend without the shim).
 
 Proven: `tests/compat/plugins/compat-rust` (a backend built with this library, and this shim) gives the same answers,
-events and steps on unmodified Decky `374ac9b` and on DeckyReloaded in the contract test. Cost on Decky: one Python plugin process more (a simple one took 28 to 29 MiB PSS on
-Decky 3.3.1, Legion, 2026-12-09) next to the binary, so on Decky a Rust plugin costs about what a Python one does. On
-DeckyReloaded the shim costs nothing. Measured with `scripts/dev/measure-plugin.py` on the template's plugin, Legion Go 2,
-2026-12-13, 3 runs: on Decky 3.3.1 the shim's process 24.4 MiB PSS and the binary 1.1 MiB, start from a reload 2135 ms
-(a Python plugin there: 2135 ms, the reload itself), calls 0.7 ms middle, 0.9 ms at 95 %; on DeckyReloaded the binary
-alone, 1.1 MiB, start 68 ms, calls 0.2 and 0.3 ms.
+events and steps on the newest stable Decky Loader and on DeckyReloaded in the contract test. On Decky the
+shim is one Python process more next to the binary, so a Rust plugin costs there about what a Python one does. On DeckyReloaded it
+costs nothing.
 
 DeckyReloaded's extras do not exist under the shim. The library says so (`drl_plugin::available()` is false) and every extra has a
 plain fallback.
@@ -121,44 +118,29 @@ One JSON object per line on the Unix socket the binary serves. The base is Decky
 - `DRL_PLUGIN_PROTOCOL` is the version the loader speaks. Additions only; a binary ignores lines it does not know, the
   loader never sends a line the binary's protocol version does not have: the plugin states its version as
   `decky_reloaded.protocol` in `plugin.json` (the template fills it in), so the loader knows it before the start. A plugin
-  that needs a newer protocol than the loader has is refused in the install window, as with `min_version`.
+  that needs a newer protocol than the loader has is refused in the install window.
 - Stop: SIGTERM (or SIGINT) → unload step, uninstall step when asked, exit 0. The loader kills after 5 s, so a plugin's
   steps must fit in 5 s on both loaders; the 10 s limit only bounds a binary that outlives the shim. As in Decky
   Loader, an update and going back to an earlier version ask for the uninstall step too (seen on the Odin); the
-  plugin's settings, data and logs stay, and `cleanup` runs only on a real uninstall.
+  plugin's settings, data and logs stay.
 
 ## The library
 
-The crate `drl-plugin`, from the measurement's prototype of the same name rewritten as a public API; published on crates.io
-with DeckyReloaded 1.0.0-rc.1. Licence MIT OR Apache-2.0, so any plugin may link it. It gives:
+The crate `drl-plugin`, to be published on crates.io with DeckyReloaded 1.0.0-rc.1. Licence MIT OR Apache-2.0, so any plugin may link it. It gives:
 
 - Decky's minimum: methods for the panel, `emit`, a logger writing the plugin's log like `decky.logger` (name, rotation,
   format), the folders (`settings`, `runtime`, `log`, `plugin`, homes), `main` / `unload` / `uninstall` / `migration`
   steps, the `DECKY_*` values;
 - settings saved without data loss (temporary file and rename), in the JSON `SettingsManager` writes, so a plugin
   rewritten from Python keeps its users' settings;
-- the extras in the next section, each with `available()`;
+- `version()`, `available()` and `restart()`, for DeckyReloaded's extras;
 - `Plugin::call`, which runs a method without a loader, for the plugin's own tests.
 
 It does not: talk to Steam, give a panel library, run on more than one thread (so handlers need not be `Send`), or offer
 anything for Python.
 
-## Extras (all accepted 2026-12-13)
-
-| Extra | What the plugin gets | What the user sees | Cost |
-|---|---|---|---|
-| Game start and end, sleep and wake-up | not in 1.0 (decided 2026-12-14) | | planned for later ([events.md](events.md)) |
-| Detection | `DRL_VERSION`, features | nothing | exists |
-| `resources`: declared hardware | a warning when two plugins declare the same | a line in the install window | exists |
-| `min_version` | a warning on an older loader | a line in the install window | exists |
-| `cleanup`: files outside `~/homebrew` removed on uninstall | | a line in the install window | exists; root-side bounds already reviewed |
-| `arch` | which CPUs it supports | a refusal in the install window | exists |
-| `permissions`: declared, shown before install | | a list in the install window | exists; enforcing them is stage 3 |
-| `updates`: the plugin's own update source | | updates without the store | exists; Python plugins too |
-| Restart the backend alone, from the plugin | exit code 75; `drl_plugin::restart()` | none | done |
-
-Not candidates: anything a Python plugin would need; anything the loader can do without the author (those stay for
-every plugin).
+[DeckyKit-RS](https://github.com/Rayekkk/DeckyKit-RS) keeps a fork of the library and the shim (`crates/dk-plugin`,
+`shim/main.py`): a fix of the protocol, the steps, the lock or the shim goes to both.
 
 ## Tools for authors
 
@@ -168,13 +150,9 @@ every plugin).
   layout both loaders install (about 1 MB a program).
 - Nothing is built for or sent to Decky's store (decided 2026-12-13): the ZIP is installed from a source, a file or a
   URL, on DeckyReloaded and on Decky Loader alike.
-- Everything here is written so it can move to the wiki in 2e.
 
 ## Tests
 
 - The contract test has a real Rust plugin (`compat-rust`, built in CI): on DeckyReloaded natively, on unmodified Decky
-  through the shim, user and root. Done.
+  through the shim, user and root.
 - Core and installer tests: the `backend` field, ELF and CPU checks, the missing-binary message.
-- Legion (x86_64) and Odin (aarch64) with the example plugin: install, call, update, go back, uninstall.
-- Measured before and after on the Legion: start, the loader's PSS, calls.
-- Full test (plan §3.3) without regressions for Python plugins after the extras are withdrawn.

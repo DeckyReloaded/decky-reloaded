@@ -1,0 +1,43 @@
+{"run": 1, "stop_s": 5.21, "ready_s": 1.62, "plugins_s": 1.63, "panel_s": 5.74, "steam_heap_mib": 119.7, "processes": 37, "pss_mib": 595.9, "rss_mib": 979.6, "cgroup_mib": 617.0, "cpu_idle_pct": 1.59}
+{"run": 2, "stop_s": 5.21, "ready_s": 1.62, "plugins_s": 1.66, "panel_s": 5.73, "steam_heap_mib": 120.8, "processes": 37, "pss_mib": 613.2, "rss_mib": 975.3, "cgroup_mib": 632.7, "cpu_idle_pct": 1.59}
+{"run": 3, "stop_s": 5.21, "ready_s": 1.62, "plugins_s": 1.63, "panel_s": 5.81, "steam_heap_mib": 119.1, "processes": 37, "pss_mib": 620.6, "rss_mib": 980.6, "cgroup_mib": 639.2, "cpu_idle_pct": 1.55}
+{"label": "Decky 4.0.0", "unit": "plugin_loader", "plugins": 16, "runs": 3, "machine": "x86_64", "stop_s": 5.21, "ready_s": 1.62, "plugins_s": 1.63, "panel_s": 5.74, "steam_heap_mib": 119.7, "processes": 37, "pss_mib": 613.2, "rss_mib": 979.6, "cgroup_mib": 632.7, "cpu_idle_pct": 1.59}
+   pid   ppid thr     pss    anon    file   dirty  cmd
+ 18606  18481   2    45.8    44.5     0.1    43.7  CSS Loader (/home/deck/homebrew/plugins/SDH-CssLoader/main.py)
+ 18467  18466   9    43.8    41.4     0.2    41.5  Decky Loader v4.0.0 (/home/deck/homebrew/services/PluginLoader)
+ 18573  18481   3    38.8    37.8     0.2    37.6  DeckyHub (/home/deck/homebrew/plugins/DeckyHub/main.py)
+ 18524  18481   2    33.4    32.7     0.0    32.5  MAKO - Frame Generation (/home/deck/homebrew/plugins/Mako/main.py)
+ 18506  18481   1    32.0    31.0     0.0    30.9  MoonDeck (/home/deck/homebrew/plugins/moondeck/main.py)
+ 18580  18481   2    28.4    27.7     0.0    27.6  a plugin of my own (main.py)
+ 18500  18481   2    27.8    27.2     0.0    27.0  Launch Options (/home/deck/homebrew/plugins/Launch Options/main.py)
+ 18533  18481   1    27.4    26.8     0.0    26.6  SSH Switch (/home/deck/homebrew/plugins/decky-ssh/main.py)
+ 18557  18481   1    26.9    26.2     0.0    26.1  Legion Go 2 Companion (/home/deck/homebrew/plugins/LegionGo2Companion/main.py)
+ 18518  18481   1    26.9    26.2     0.0    26.1  DeckyReshade (/home/deck/homebrew/plugins/DeckyReshade/main.py)
+ 18588  18481   1    26.9    26.2     0.0    26.1  FSR4 Injector (/home/deck/homebrew/plugins/FSR4Injector/main.py)
+ 18488  18481   1    26.9    26.2     0.0    26.1  DeckyEQ (/home/deck/homebrew/plugins/DeckyEQ/main.py)
+ 18494  18481   1    26.9    26.2     0.0    26.1  Decky Levels (/home/deck/homebrew/plugins/DeckyLevels/main.py)
+ 18512  18481   1    26.9    26.2     0.0    26.1  Decky Flatpaks (/home/deck/homebrew/plugins/DeckyFlatpaks/main.py)
+ 18545  18481   1    26.9    26.2     0.0    26.1  SpotiDeck (/home/deck/homebrew/plugins/SpotiDeck/main.py)
+ 18482  18481   1    26.9    26.2     0.0    26.1  Decky Vibrance HDR (/home/deck/homebrew/plugins/DeckyVibranceHDR/main.py)
+ 18596  18481   1    25.9    25.3     0.0    24.4  Decky Blackout (/home/deck/homebrew/plugins/DeckyBlackout/main.py)
+ 18480  18467   1    15.8    14.5     0.0    14.5  /home/deck/homebrew/services/PluginLoader -B -S -I -c from multiprocessing.resource_tracker imp
+ 18481  18467   1    13.9    12.4     0.0    12.2  /home/deck/homebrew/services/PluginLoader -B -S -I -c import sys; from multiprocessing.forkserv
+ 18639  18524   1    11.7    10.7     1.0    10.7  python3 /home/deck/.local/share/mako-render/bin/mako-vrr-lease --watch-flatpak
+ 18593  18518   1     9.8     2.3     7.4     2.3  /home/deck/homebrew/plugins/DeckyReshade/bin/backend-x86_64
+ 18618  18545   1     9.3     2.5     6.8     2.5  /home/deck/homebrew/plugins/SpotiDeck/bin/backend-x86_64
+ 18633  18588   1     8.6     2.7     5.9     2.7  /home/deck/homebrew/plugins/FSR4Injector/bin/backend-x86_64
+ 18536  18482   1     8.4     3.3     5.1     3.3  /home/deck/homebrew/plugins/DeckyVibranceHDR/bin/backend-x86_64
+ 18583  18512   1     7.9     2.5     5.4     2.5  /home/deck/homebrew/plugins/DeckyFlatpaks/bin/backend-x86_64
+ 18617  18557   6     7.7     1.1     6.5     1.1  /home/deck/homebrew/plugins/LegionGo2Companion/bin/backend-x86_64
+ 18556  18494   1     7.2     2.4     4.8     2.4  /home/deck/homebrew/plugins/DeckyLevels/bin/backend-x86_64
+ 18547  18488   1     7.0     1.7     5.3     1.7  /home/deck/homebrew/plugins/DeckyEQ/bin/backend-x86_64
+ 18636  18596   1     6.6     2.4     4.2     2.4  /home/deck/homebrew/plugins/DeckyBlackout/bin/backend-x86_64
+ 18559  18547   3     6.2     4.9     1.1     4.9  /usr/bin/pipewire -c deckyeq.conf
+ 18992  18617   1     3.0     0.3     2.7     0.3  /proc/self/exe fan-guardian 0
+ 18995  18992   1     2.9     0.2     2.7     0.2  /proc/self/exe fan-backup 4 9 10 session-5987a53df80e 47 18 198 201
+ 18616  18547   1     1.0     0.5     0.4     0.5  /usr/bin/pactl subscribe
+ 19058  18636   1     1.0     0.5     0.4     0.5  pactl subscribe
+ 19059  18636   1     0.6     0.1     0.5     0.1  /home/deck/homebrew/plugins/DeckyBlackout/bin/backend-x86_64 --unmute-after-backend
+ 19012  18617   1     0.4     0.2     0.1     0.2  /usr/bin/xprop -spy -root GAMESCOPE_DISPLAY_EDID_PATH
+ 18466      1   1     0.2     0.2     0.0     0.2  /home/deck/homebrew/services/PluginLoader
+{"unit": "plugin_loader", "processes": 37, "pss": 647.5, "anon": 570.0, "file": 61.7, "dirty": 566.0, "swap": 0.0, "cgroup_current": 666.5, "cgroup_anon": 570.0, "cgroup_file": 84.7, "webhelper_pss": 731.1}

@@ -9,18 +9,18 @@ It is an independent fork of Decky Loader, not affiliated with SteamDeckHomebrew
 
 ## For users
 
-- [Installation](Installation): install, update, other systems
-- [Features](Features): what DeckyReloaded adds to Decky Loader
-- [Troubleshooting](Troubleshooting): when something does not work
-- [Going back to Decky Loader](Going-back-to-Decky-Loader)
-- [FAQ](FAQ)
-- [Release channels](Release-channels): Stable and Beta
+- [Installation](Installation.md): install, update, other systems
+- [Features](Features.md): what DeckyReloaded adds to Decky Loader
+- [Troubleshooting](../troubleshooting.md): when something does not work
+- [Going back to Decky Loader](Going-back-to-Decky-Loader.md)
+- [FAQ](FAQ.md)
+- [Release channels](../releases.md): Stable and Beta
 
 ## For plugin authors
 
-- [For plugin authors](For-plugin-authors): your Decky Loader plugin already works; one optional field for updates
-- [Plugins in Rust](Plugins-in-Rust): a backend in Rust, on both loaders
-- [Plugin list format](Plugin-list-format): host your own plugin list
+- [For plugin authors](../for-plugin-authors.md): your Decky Loader plugin already works; one optional field for updates
+- [Plugins in Rust](../plugins/rust.md): a backend in Rust, on both loaders
+- [Plugin list format](../source-format.md): host your own plugin list
 
 ## Getting help
 

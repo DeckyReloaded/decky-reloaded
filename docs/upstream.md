@@ -48,6 +48,20 @@ To take an upstream fix: `git fetch upstream --tags` in the fork, then merge or 
 `scripts/genClassMap.js`, which writes the same loader), set the version to `<upstream>-drl.1`, rebuild as above
 and record the decision in the table below.
 
+## Taken from other forks
+
+[beallio/decky-loader](https://github.com/beallio/decky-loader) by David Beall:
+
+| What | Ours | Source |
+|---|---|---|
+| Plugin `main.py` that runs a native backend on Decky Loader, with the wait at the socket's end (decky-loader#975) | `crates/drl-plugin/shim/main.py`, `tests/compat/plugins/compat-native/main.py` | partly adapted from `backend-rust/decky-plugin/shim/main.py`, commit `507f43a` (0BSD) |
+| `resolve_scope`: own properties only, one object group for each call, released without waiting | `crates/drl-core/src/steam.rs` | idea from `docs/development.md` and `docs/plans/loader_performance.md` (commits `149b9a7`, `659a04c`) |
+| Two Tokio worker threads, a check every 16 ms whether Steam has started, plugin ZIPs downloaded straight to disk | `crates/drl-core/src/main.rs`, `frontend/src/index.ts`, `crates/drl-core/src/installer.rs` | ideas from `docs/plans/loader_performance.md` |
+| The installer's report and `--version`, the troubleshooting page | `dist/decky-reloaded.sh`, `docs/` | ideas from its documentation |
+
+The first workaround for decky-loader#975 is bassobr's, in
+[Ally DSP](https://github.com/bassobr/decky-ally-dsp/blob/main/py_modules/allydsp/deckyfix.py); the issue links it.
+
 ## Reviewed
 
 | Date | Upstream | Decision | Why / ours |

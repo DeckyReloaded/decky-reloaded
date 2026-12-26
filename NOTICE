@@ -23,4 +23,15 @@ Steam Deck UI Inject, the original idea of the plugin loader
   https://github.com/marios8543/steamdeck-ui-inject
   by marios8543
 
+Decky Loader fork by David Beall
+  https://github.com/beallio/decky-loader
+  Copyright (C) 2026 David Beall
+  crates/drl-plugin/shim/main.py and tests/compat/plugins/compat-native/main.py are partly adapted from its native plugin
+  shim, backend-rust/decky-plugin/shim/main.py (commit 507f43a). License of that shim: 0BSD
+  Its documentation also gave ideas for other parts, without its code; docs/upstream.md lists them.
+
+Ally DSP by bassobr
+  https://github.com/bassobr/decky-ally-dsp
+  The first published workaround for decky-loader#975 (py_modules/allydsp/deckyfix.py), which the shims above follow.
+
 Translations in backend/decky_loader/locales come from the Decky Loader translators.

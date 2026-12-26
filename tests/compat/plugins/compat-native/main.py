@@ -1,6 +1,9 @@
 # A plugin whose backend is a program: this main.py, which Decky imports, runs that program and relays the frontend's calls and events to it. Written for the
 # contract test; it does what such a main.py does to a loader: a Plugin whose methods come from __getattr__, a child
 # process, and a patch of Decky's socket reader.
+#
+# Partly adapted from the native plugin shim of David Beall's Decky Loader fork, 0BSD, Copyright (C) 2026 David Beall:
+# https://github.com/beallio/decky-loader/blob/507f43a/backend-rust/decky-plugin/shim/main.py
 import asyncio
 import itertools
 import json

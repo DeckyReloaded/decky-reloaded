@@ -3,6 +3,9 @@
 # DeckyReloaded never runs this file: it runs the program named in plugin.json ("decky_reloaded": {"backend": {...}})
 # itself. Decky Loader imports it, and it runs that program for this device's processor, passes the panel's calls and
 # the program's events between them, and tells it when the plugin stops or is uninstalled.
+#
+# Partly adapted from the native plugin shim of David Beall's Decky Loader fork, 0BSD, Copyright (C) 2026 David Beall:
+# https://github.com/beallio/decky-loader/blob/507f43a/backend-rust/decky-plugin/shim/main.py
 import asyncio
 import itertools
 import json
@@ -22,6 +25,7 @@ STOPPED = "The plugin's backend stopped. Restart Decky; if it stops again, the D
 
 
 def _park_at_socket_eof():
+    # From that shim (commit 507f43a); bassobr's Ally DSP had the first workaround, linked in the issue below.
     # Decky's plugin socket spins at EOF, so _unload and _uninstall do not run before its SIGKILL
     # (SteamDeckHomebrew/decky-loader#975): wait there instead. Does nothing when Decky renames the reader.
     module = sys.modules.get("decky_loader.localplatform.localsocket")

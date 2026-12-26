@@ -1134,7 +1134,8 @@ async fn evaluate_once(tab: &Tab, code: &str, wait: bool) -> Result<Value, Strin
 
 /// Gives the panel the inner scope of one of Steam's modules, which only a debugger can see (CONTRACT.md §5.3).
 /// Unlike Decky, it asks only for own properties and lets go of Steam's objects afterwards: they stayed until the tab
-/// reloaded, one set for each module the panel looks into (62 on the beta of 2026-12).
+/// reloaded, one set for each module the panel looks into (62 on the beta of 2026-12). The idea is from the docs of David
+/// Beall's fork (https://github.com/beallio/decky-loader, commits 149b9a7 and 659a04c); the code is our own.
 async fn resolve_scope(session: &Session, key: i64) -> Result<(), String> {
     let group = format!("drl-scope-{key}");
     let found = resolve_scope_in(session, key, &group).await;

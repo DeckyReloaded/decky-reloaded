@@ -150,6 +150,15 @@ class RootTest(unittest.TestCase):
         self.finish(self.start("uninstall"))
         self.assert_back()
 
+    def test_the_work_before_still_forgets_its_password(self):
+        note = HOME / ".decky-reloaded-password"
+        subprocess.run(["systemd-run", "--quiet", "--collect", f"--unit={WORK}", "-p",
+                        f"ExecStopPost=/bin/sh -c 'sleep 3; passwd -d {USER}; rm -f {note}'", "/bin/true"], check=True)
+        self.wait(lambda: run("systemctl", "is-active", WORK).stdout.strip() == "deactivating")
+        self.finish(self.start(*self.install))
+        self.assertTrue(active(DRL))
+        self.assert_no_password()
+
     def test_ctrl_c_stops_the_work(self):
         process = self.start(*self.install)
         self.wait(lambda: active(DRL))

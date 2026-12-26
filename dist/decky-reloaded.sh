@@ -97,6 +97,8 @@ become_root() {
     find_user
     me="$(id -un)"
     sum="$(sha256sum <"$0")"
+    # the work before may have ended but still be removing its password and note (cmd_forget_password), and would take ours
+    while [ "$(systemctl is-active "$WORK_UNIT")" = deactivating ]; do sleep 0.2; done
     if [ "$(passwd -S "$me" 2>/dev/null | cut -d' ' -f2)" = NP ]; then
         if [ "${DRL_TEMP_PASSWORD:-}" != yes ]; then
             answer=""

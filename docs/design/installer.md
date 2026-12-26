@@ -278,6 +278,9 @@ Loader's folder with what it was: contents, owners, modes, times and links. It a
 afterwards. `tests/installer/test_root.py` does it with systemd, `sudo` and a
 user without a password, and kills each process in between; it changes the system, so it runs only on request.
 
+The service of a run removes the temporary password also after its work has ended or was killed. The next run waits for that
+before it sets its own.
+
 ### Going back by itself
 
 The new version cannot be trusted to watch itself, so the old core does it from outside the service:

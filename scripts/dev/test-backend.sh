@@ -6,9 +6,31 @@ set -uo pipefail
 dev_venv
 cd "$REPO"
 failed=()
-for dir in tests/backend tests/installer; do
-    out=$("$VENV/bin/python" -W error -m unittest discover -s "$dir" 2>&1) || failed+=("$dir")
-    echo "$dir: $(echo "$out" | tail -3 | tr '\n' ' ')"
+logs=$(mktemp -d)
+trap 'rm -rf "$logs"' EXIT
+"$VENV/bin/python" -W error -m unittest discover -s tests/backend >"$logs/backend" 2>&1 || touch "$logs/backend.failed" &
+# the installer's tests mostly wait, so parts of them run at once
+(cd tests/installer && "$VENV/bin/python" - >"$logs/ids") <<'EOF'
+import unittest
+def ids(suite):
+    for test in suite:
+        yield from ids(test) if isinstance(test, unittest.TestSuite) else [test.id()]
+print("\n".join(ids(unittest.defaultTestLoader.discover("."))))
+EOF
+split -n r/12 "$logs/ids" "$logs/installer."
+for part in "$logs"/installer.??; do
+    (cd tests/installer && xargs -a "$part" "$VENV/bin/python" -W error -m unittest) >"$part.log" 2>&1 || touch "$part.failed" &
+done
+wait
+echo "tests/backend: $(tail -3 "$logs/backend" | tr '\n' ' ')"
+[ ! -e "$logs/backend.failed" ] || { failed+=(tests/backend); tail -40 "$logs/backend"; }
+all=$(wc -l <"$logs/ids")
+ran=$(grep -h '^Ran' "$logs"/installer.*.log | awk '{n += $2} END {print n + 0}')
+echo "tests/installer: ran $ran of $all"
+[ "$all" -gt 0 ] && [ "$ran" = "$all" ] || failed+=("tests/installer: ran $ran of $all")
+for part in "$logs"/installer.*.failed; do
+    [ -e "$part" ] || continue
+    failed+=(tests/installer); tail -40 "${part%.failed}.log"
 done
 count() { (cd "$1" && "$VENV/bin/pyright" --pythonpath "$VENV/bin/python" 2>&1 | tail -1 | grep -o '^[0-9]*'); }
 now=$(count backend)

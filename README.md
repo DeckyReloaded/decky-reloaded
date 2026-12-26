@@ -47,7 +47,7 @@ you install it. Going back to Decky Loader takes a few clicks and no internet.
 | **[Crash protection](docs/wiki/Features.md#plugins-that-misbehave)** | Crashed plugins restart; a crash screen names the plugin that broke Steam's interface; safe mode after 3 crashes |
 | **[Updates you can undo](docs/wiki/Features.md#updates)** | Updates only from the same author, from the source with the newest version; **Back to x.y** restores the previous version and its settings |
 | **[Backup and report](docs/wiki/Features.md#settings-and-data)** | Settings and plugins in one file to restore on any device; a problem report that sends nothing |
-| **[Less memory](docs/measurements/2026-12-25-legion.md)** | 235 MiB instead of Decky Loader 4.0.0's 613 MiB with the same 16 plugins on a Legion Go 2, 9 of them in Rust; the gain grows with the number of plugins |
+| **[Less memory](docs/measurements/2026-12-25-legion.md)** | About 145 MiB instead of Decky Loader 4.0.0's 307 MiB for the loader and 7 plugins in Python on a Legion Go 2; the gain grows with the number of plugins |
 | **[Plugins in Rust](docs/plugins/rust.md)** | A backend without Python: less memory, faster start, still runs on Decky Loader |
 
 No telemetry. The panel in 25 languages.

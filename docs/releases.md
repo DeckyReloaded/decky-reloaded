@@ -54,7 +54,8 @@ covers the loss of the first one, not its theft ([installer](design/installer.md
 
 A release's notes are its section of [CHANGELOG.md](../CHANGELOG.md). Every beta of a version takes that version's
 section: `1.0.0-pre.1`, `1.0.0-pre.2` and `1.0.0` all use `## [1.0.0]`. Its date (`YYYY-MM-DD` until then) is set on the
-day of the release.
+day of the release. A list "New in 1.0.0-pre.N" at its top says what changed since the beta before; it goes before the
+stable release.
 
 ## Until the first stable release
 

@@ -15,6 +15,12 @@ On KDE Plasma (SteamOS) you can instead open `decky-reloaded-installer.desktop` 
 **Going back to Decky Loader:** **DeckyReloaded** in the application menu, or `bash decky-reloaded.sh uninstall`. It needs no
 internet. Decky Loader comes back as it was; DeckyReloaded's plugins and settings wait in `~/homebrew-reloaded`.
 
+**New in 1.0.0-pre.2**
+
+- Armada: an update of the system no longer changes DeckyReloaded's update channel or puts Decky Loader into its folder. On
+  Armada, update from 1.0.0-pre.1 with the installer this one time (the command above); later updates work from the settings.
+- The libraries that load the panel's translations are updated; the old versions had known security problems.
+
 **Known limits**
 
 - Tested on a Lenovo Legion Go 2 (SteamOS, x86_64) and an AYN Odin 3 (Armada, ARM64), not yet on a Steam Deck. The
@@ -176,9 +182,9 @@ attach it to an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues).
 - DeckyReloaded's own logo in place of Decky Loader's, sentence case everywhere in English, and clearer wording.
 
 **Speed and memory**
-- The loader and its plugins use less memory and start faster: 235 MiB instead of 613 with 16 plugins on a Legion Go 2, and all
-  of them loaded after 0.4 s instead of 1.6. Plugins still run in their own processes; the code they share is in memory once.
-  The loader gives memory back after a plugin sends a very large message.
+- The loader and its plugins use less memory and start faster on a Legion Go 2: about 145 MiB instead of 307 for the loader and
+  7 plugins in Python, and 16 plugins loaded after 0.4 s instead of 1.6. Plugins still run in their own processes; the code
+  they share is in memory once. The loader gives memory back after a plugin sends a very large message.
 - Turning a plugin back on no longer waits a second first, and the first call to a plugin after its start no longer waits 2.
 - Sorting the store by name is much faster.
 

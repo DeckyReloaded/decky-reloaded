@@ -78,7 +78,7 @@ The plugin lists, and which of them a plugin is updated from, are in the panel (
 
 `window.DFL` is `@decky/ui` 5.x, as in Decky: a hardened build of our fork, vendored in `frontend/vendor/`
 ([upstream.md](upstream.md)). It needs Steam's interface made of ES modules, which every current Steam client has; on an
-older client with the webpack interface the panel does not start and says so in Steam's console (`frontend/src/index.ts`).
+older client with the webpack interface the panel does not start and a message says to update Steam ([design/steam.md](design/steam.md)).
 
 ## What is in Python
 

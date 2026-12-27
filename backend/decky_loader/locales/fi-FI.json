@@ -657,6 +657,7 @@
         "to_decky": "Palataan Decky Loaderiin. DeckyReloaded pysähtyy nyt, joten tämä sivu ei palaa. Palaa pelitilaan käyttääksesi Decky Loaderia.",
         "update_failed": "Versio {{version}} ei käynnistynyt, joten sitä edeltävä versio on taas käytössä.",
         "rescue_failed": "Viimeisin vaihto ei valmistunut. Sen loki: journalctl -u decky-reloaded-rescue",
+        "port_taken": "Toinen ohjelma käyttää porttia {{port}}, jonka kautta DeckyReloaded tavoittaa Steamin. Sulje se tai vaihda sen porttia ja käynnistä Steam sitten uudelleen.",
         "update_error": "Se ei onnistunut. Mitään ei muutettu. Tarkista, että laite on verkossa, ja yritä uudelleen. ({{reason}})",
         "github_limit": "GitHub ei salli nyt enempää tarkistuksia. Mitään ei muutettu. Yritä uudelleen tunnin päästä."
     },
@@ -666,6 +667,8 @@
         "no_fix": "Korjausta ei ole vielä. DeckyReloaded etsii sitä edelleen ja asentaa sen itse.",
         "unknown": "DeckyReloaded ei voinut etsiä korjausta tai asentaa sitä.",
         "off": "Päivitysten automaattinen tarkistus on pois päältä, joten DeckyReloaded ei etsinyt korjausta.",
+        "old_title": "Tämä Steam-versio on liian vanha DeckyReloadedille. Tämä ei vaikuta peleihisi.",
+        "old": "Päivitä Steam kohdassa Asetukset → Järjestelmä. Jos päivitystä ei löydy, katso ”Steam is too old” GitHubin tiedostosta docs/troubleshooting.md.",
         "rescue": "”DeckyReloaded – rescue” avaa työpöytätilassa sivun, jolla voit tarkistaa päivitykset, vaihtaa versiota tai palata Decky Loaderiin."
     }
 }

@@ -657,6 +657,7 @@
         "to_decky": "Po kthehemi te Decky Loader. DeckyReloaded ndalet tani, ndaj kjo faqe nuk kthehet. Kthehu në modalitetin e lojës për të përdorur Decky Loader.",
         "update_failed": "Versioni {{version}} nuk u nis, ndaj punon sërish versioni para tij.",
         "rescue_failed": "Ndërrimi i fundit nuk përfundoi. Regjistri i tij: journalctl -u decky-reloaded-rescue",
+        "port_taken": "Një program tjetër përdor portën {{port}}, përmes së cilës DeckyReloaded lidhet me Steam. Mbylle ose ndryshoji portën, pastaj rinise Steam.",
         "update_error": "Nuk funksionoi. Asgjë nuk u ndryshua. Kontrollo që pajisja të jetë në internet dhe provo sërish. ({{reason}})",
         "github_limit": "GitHub nuk lejon më kontrolle për momentin. Asgjë nuk u ndryshua. Provo sërish pas një ore."
     },
@@ -666,6 +667,8 @@
         "no_fix": "Ende nuk ka rregullim. DeckyReloaded vazhdon të kërkojë dhe e instalon vetë.",
         "unknown": "DeckyReloaded nuk mundi të kërkonte një rregullim ose ta instalonte.",
         "off": "Kontrolli automatik për përditësime është i fikur, prandaj DeckyReloaded nuk kërkoi rregullim.",
+        "old_title": "Ky version i Steam është shumë i vjetër për DeckyReloaded. Lojërat e tua nuk preken.",
+        "old": "Përditëso Steam te Cilësimet → Sistemi. Nëse nuk gjen përditësim, shiko “Steam is too old” në docs/troubleshooting.md në GitHub.",
         "rescue": "“DeckyReloaded – rescue” në modalitetin e desktopit hap një faqe ku mund të kontrollosh për përditësime, të ndërrosh versionin ose të kthehesh te Decky Loader."
     }
 }

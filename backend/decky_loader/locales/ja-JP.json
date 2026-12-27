@@ -641,6 +641,7 @@
         "to_decky": "Decky Loaderに戻しています。DeckyReloadedは今停止するため、このページは戻りません。Decky Loaderを使うにはゲームモードに戻ってください。",
         "update_failed": "バージョン {{version}} が起動しなかったため、その前のバージョンが再び動いています。",
         "rescue_failed": "前回の切り替えが完了しませんでした。ログ: journalctl -u decky-reloaded-rescue",
+        "port_taken": "DeckyReloadedがSteamへの接続に使うポート{{port}}を別のプログラムが使用しています。そのプログラムを終了するかポートを変更してから、Steamを再起動してください。",
         "update_error": "うまくいきませんでした。何も変更されていません。デバイスがインターネットに接続されていることを確認して、もう一度お試しください。（{{reason}}）",
         "github_limit": "現在、GitHubでこれ以上確認できません。何も変更されていません。1時間後にもう一度お試しください。"
     },
@@ -650,6 +651,8 @@
         "no_fix": "修正版はまだありません。DeckyReloadedは引き続き確認し、自動でインストールします。",
         "unknown": "DeckyReloadedは修正版の確認またはインストールができませんでした。",
         "off": "アップデートの自動確認がオフのため、DeckyReloadedは修正版を確認しませんでした。",
+        "old_title": "このバージョンのSteamはDeckyReloadedには古すぎます。ゲームに影響はありません。",
+        "old": "「設定」→「システム」でSteamをアップデートしてください。アップデートが見つからない場合は、GitHubのdocs/troubleshooting.mdにある「Steam is too old」をご覧ください。",
         "rescue": "デスクトップモードの「DeckyReloaded – rescue」を開くと、アップデートの確認、バージョンの切り替え、Decky Loaderに戻す操作ができます。"
     }
 }

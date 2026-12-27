@@ -689,6 +689,7 @@
         "to_decky": "Návrat k Decky Loaderu. DeckyReloaded se teď zastaví, takže se tato stránka nevrátí. Pro použití Decky Loaderu se vraťte do herního režimu.",
         "update_failed": "Verze {{version}} se nespustila, takže znovu běží verze před ní.",
         "rescue_failed": "Poslední přepnutí se nedokončilo. Jeho log: journalctl -u decky-reloaded-rescue",
+        "port_taken": "Jiný program používá port {{port}}, přes který se DeckyReloaded dostává ke Steamu. Zavřete ho nebo mu změňte port a pak restartujte Steam.",
         "update_error": "Nepovedlo se to. Nic se nezměnilo. Zkontrolujte, zda je zařízení online, a zkuste to znovu. ({{reason}})",
         "github_limit": "GitHub teď další kontroly nepovoluje. Nic se nezměnilo. Zkuste to znovu za hodinu."
     },
@@ -698,6 +699,8 @@
         "no_fix": "Oprava zatím nevyšla. DeckyReloaded ji dál hledá a sám ji nainstaluje.",
         "unknown": "DeckyReloaded nemohl opravu vyhledat nebo nainstalovat.",
         "off": "Automatická kontrola aktualizací je vypnutá, takže DeckyReloaded opravu nehledal.",
+        "old_title": "Tato verze Steamu je pro DeckyReloaded příliš stará. Vašich her se to netýká.",
+        "old": "Aktualizujte Steam v Nastavení → Systém. Pokud aktualizaci nenajde, přečtěte si „Steam is too old“ v docs/troubleshooting.md na GitHubu.",
         "rescue": "„DeckyReloaded – rescue“ v režimu plochy otevře stránku, kde můžete zkontrolovat aktualizace, přepnout verzi nebo se vrátit k Decky Loaderu."
     }
 }

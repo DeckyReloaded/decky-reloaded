@@ -641,6 +641,7 @@
         "to_decky": "Decky Loader로 돌아가는 중입니다. DeckyReloaded가 지금 멈추므로 이 페이지는 돌아오지 않습니다. Decky Loader를 쓰려면 게임 모드로 돌아가세요.",
         "update_failed": "버전 {{version}}이(가) 시작되지 않아 그 이전 버전이 다시 실행됩니다.",
         "rescue_failed": "마지막 전환이 끝나지 않았습니다. 로그: journalctl -u decky-reloaded-rescue",
+        "port_taken": "DeckyReloaded가 Steam에 연결할 때 쓰는 포트 {{port}}을(를) 다른 프로그램이 사용하고 있습니다. 그 프로그램을 닫거나 포트를 바꾼 다음 Steam을 다시 시작하세요.",
         "update_error": "작동하지 않았습니다. 아무것도 바뀌지 않았습니다. 기기가 인터넷에 연결되어 있는지 확인한 후 다시 시도하세요. ({{reason}})",
         "github_limit": "지금은 GitHub에서 더 이상 확인할 수 없습니다. 아무것도 바뀌지 않았습니다. 한 시간 후에 다시 시도하세요."
     },
@@ -650,6 +651,8 @@
         "no_fix": "아직 수정 버전이 없습니다. DeckyReloaded가 계속 확인하고 자동으로 설치합니다.",
         "unknown": "DeckyReloaded가 수정 버전을 확인하거나 설치하지 못했습니다.",
         "off": "업데이트 자동 확인이 꺼져 있어 DeckyReloaded가 수정 버전을 확인하지 않았습니다.",
+        "old_title": "이 Steam 버전은 DeckyReloaded를 사용하기에 너무 오래되었습니다. 게임에는 영향이 없습니다.",
+        "old": "설정 → 시스템에서 Steam을 업데이트하세요. 업데이트가 없다고 나오면 GitHub의 docs/troubleshooting.md에서 “Steam is too old”를 확인하세요.",
         "rescue": "데스크톱 모드의 “DeckyReloaded – rescue”를 열면 업데이트를 확인하거나, 버전을 전환하거나, Decky Loader로 돌아갈 수 있습니다."
     }
 }

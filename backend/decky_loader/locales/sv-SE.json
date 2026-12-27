@@ -657,6 +657,7 @@
         "to_decky": "Tillbaka till Decky Loader. DeckyReloaded stängs av nu, så den här sidan kommer inte tillbaka. Gå tillbaka till spelläget för att använda Decky Loader.",
         "update_failed": "Version {{version}} startade inte, så versionen före den körs igen.",
         "rescue_failed": "Det senaste bytet blev inte klart. Dess logg: journalctl -u decky-reloaded-rescue",
+        "port_taken": "Ett annat program använder port {{port}}, som DeckyReloaded når Steam genom. Stäng det eller byt dess port och starta sedan om Steam.",
         "update_error": "Det gick inte. Inget ändrades. Kontrollera att enheten är online och försök igen. ({{reason}})",
         "github_limit": "GitHub tillåter inga fler kontroller just nu. Inget ändrades. Försök igen om en timme."
     },
@@ -666,6 +667,8 @@
         "no_fix": "Det finns ingen rättning än. DeckyReloaded fortsätter leta och installerar den av sig själv.",
         "unknown": "DeckyReloaded kunde inte leta efter en rättning eller installera den.",
         "off": "Automatisk sökning efter uppdateringar är avstängd, så DeckyReloaded letade inte efter en rättning.",
+        "old_title": "Den här versionen av Steam är för gammal för DeckyReloaded. Dina spel påverkas inte.",
+        "old": "Uppdatera Steam i Inställningar → System. Om ingen uppdatering hittas, se ”Steam is too old” i docs/troubleshooting.md på GitHub.",
         "rescue": "”DeckyReloaded – rescue” i skrivbordsläget öppnar en sida där du kan leta efter uppdateringar, byta version eller gå tillbaka till Decky Loader."
     }
 }

@@ -60,7 +60,8 @@ while this file decides which page may read the token, so a change needs a relea
 Steam answering at `/json` without the panel's tab for 30 s is logged with the tabs it has, again at most every 10
 minutes, and counted for the report. Then the core tries any tab on Steam's origin, those on the panel's usual pages
 first, and takes the first where `typeof SteamClient === 'object'`. When the usual tab is back it is used again.
-While Steam's browser does not answer at all, nothing is logged: Steam has not started yet.
+While Steam's browser does not answer at all, nothing is logged: Steam has not started yet. An answer that is not Steam's
+for 30 s means that another program has the port: logged as often, and shown on the rescue page and in the report.
 
 ### The panel says it started
 
@@ -105,6 +106,8 @@ What is not installed by itself, or only later:
 - A version in `.update-failed`, and one whose files are wrong (signature, checksum, version).
 
 - With automatic update checks turned off nothing goes online; only the message is shown.
+- A Steam from before the module system (`webpackChunksteamui`) is too old for every version: the message says to update Steam,
+  and nothing is looked for.
 - Until a newer version is out, the check every 6 hours goes on, and what it finds is installed in the same way.
 - A panel that starts late takes the message away. The watch ends with the window.
 - Known limits: a Steam that no longer says whether a game runs counts as no game. A game that starts in the second between

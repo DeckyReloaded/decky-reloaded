@@ -388,9 +388,9 @@ impl Steam {
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
             let mut crashes = Crashes::default();
-            let mut missing = Missing::default();
+            let (mut missing, mut taken) = (Missing::default(), Missing::default());
             loop {
-                let Some(tab) = me.panel_tab(&mut missing).await else {
+                let Some(tab) = me.panel_tab(&mut missing, &mut taken).await else {
                     tokio::time::sleep(Duration::from_secs(1)).await;
                     continue;
                 };
@@ -438,8 +438,12 @@ impl Steam {
     }
 
     /// `None`: not yet. Steam answering without it for a while is logged, then another tab of Steam's page is tried.
-    async fn panel_tab(&self, missing: &mut Missing) -> Option<Tab> {
-        let Some(Ok(tabs)) = self.list().await else {
+    /// `taken`: since when another program answers in Steam's place.
+    async fn panel_tab(&self, missing: &mut Missing, taken: &mut Missing) -> Option<Tab> {
+        let answer = self.list().await;
+        let other = answer.as_ref().and_then(|answer| answer.as_ref().err());
+        lock(&self.health).other_program(taken, other, Instant::now());
+        let Some(Ok(tabs)) = answer else {
             missing.since = None; // Steam is not there (yet): a different case
             return None;
         };
@@ -451,18 +455,13 @@ impl Steam {
             return Some(tab.clone());
         }
         let now = Instant::now();
-        let since = *missing.since.get_or_insert(now);
-        if now.duration_since(since) < NO_TAB_AFTER {
+        if !missing.lasts(now) {
             return None;
         }
         if missing.logged.is_none() {
             lock(&self.health).no_tab += 1;
         }
-        if missing
-            .logged
-            .is_none_or(|at| now.duration_since(at) >= NO_TAB_LOG_EVERY)
-        {
-            missing.logged = Some(now);
+        if missing.log_now(now) {
             let seen: Vec<String> = tabs
                 .iter()
                 .map(|t| format!("{:?} {}", t.title, t.url))
@@ -482,6 +481,11 @@ impl Steam {
     /// How Steam's window was since the start, for the report.
     pub(crate) fn health(&self) -> String {
         lock(&self.health).summary()
+    }
+
+    /// Steam's port, while another program answers there.
+    pub(crate) fn port_taken(&self) -> Option<u16> {
+        lock(&self.health).port_taken.then(|| known().port)
     }
 
     /// Whether the panel put into Steam last has started; `None`: it is not in Steam now.
@@ -591,6 +595,7 @@ impl Steam {
     async fn without_panel(&self, injected: u64) {
         let every = self.starts_in / 12;
         let (mut due_before, mut told, mut found) = (false, false, None);
+        let mut logged = false;
         let mut failed = None; // not tried again also when the disk is too full to note the attempt
         let mut look_at = Some(Instant::now()); // `None`: the check every 6 hours is enough
         let mut pause = self.starts_in * 5;
@@ -616,7 +621,14 @@ impl Steam {
             let state = state.filter(|s| s.is_due() && quiet && !self.updater.is_busy());
             // twice in a row: Steam may be done only now, and the panel goes on in a moment
             let twice = std::mem::replace(&mut due_before, state.is_some());
-            if let Some(state) = state.filter(|_| twice) {
+            let state = state.filter(|_| twice);
+            if let Some(state) = state.as_ref().filter(|s| s.old && !told) {
+                if !std::mem::replace(&mut logged, true) {
+                    eprintln!("core: this Steam is too old for the panel, update Steam");
+                }
+                told = self.tell(&session, &state.language, None).await;
+            }
+            if let Some(state) = state.filter(|s| !s.old) {
                 let first = found.is_none();
                 if look_at.is_some_and(|at| at <= Instant::now()) {
                     let fix = self.updater.look_for_fix(&self.client).await;
@@ -629,7 +641,7 @@ impl Steam {
                 let version = self.updater.fix();
                 let known = version.clone().map(Fix::Version).or(found.clone());
                 if let Some(known) = known.filter(|_| !told) {
-                    told = self.tell(&session, &state.language, &known).await;
+                    told = self.tell(&session, &state.language, Some(&known)).await;
                 }
                 let now = !first && !state.game && look_at.is_none();
                 if let Some(version) = version.filter(|v| now && failed.as_ref() != Some(v)) {
@@ -651,8 +663,8 @@ impl Steam {
                     if !matches!(e, Failure::NotNow(_)) {
                         found = Some(Fix::Unknown);
                         let identity = self.manager.identity();
-                        let message =
-                            steam_message(identity.as_ref(), &state.language, &Fix::Unknown);
+                        let unknown = Some(&Fix::Unknown);
+                        let message = steam_message(identity.as_ref(), &state.language, unknown);
                         say(&session, &message, true).await;
                     }
                     match e {
@@ -666,8 +678,8 @@ impl Steam {
         }
     }
 
-    /// Once per start of Steam; `false`: Steam has no window to show it in yet.
-    async fn tell(&self, session: &Session, language: &str, fix: &Fix) -> bool {
+    /// Once per start of Steam; `false`: Steam has no window to show it in yet. `fix` as in `steam_message`.
+    async fn tell(&self, session: &Session, language: &str, fix: Option<&Fix>) -> bool {
         let start = run("pgrep", &["-xo", "steam"]).await.ok();
         if lock(&self.told).as_ref() == Some(&start) {
             return true;
@@ -763,14 +775,34 @@ struct SteamState {
     game_mode: bool,
     locked: bool,
     game: bool,
+    /// From before the module system the panel needs.
+    #[serde(default)]
+    old: bool,
     language: String,
 }
 
-/// Since Steam answers without the panel's tab, and when that was logged last.
+/// Since when Steam answers without the panel's tab, or another program in its place, and when that was logged last.
 #[derive(Default)]
 struct Missing {
     since: Option<Instant>,
     logged: Option<Instant>,
+}
+
+impl Missing {
+    /// It is so now; whether for `NO_TAB_AFTER`.
+    fn lasts(&mut self, now: Instant) -> bool {
+        now.duration_since(*self.since.get_or_insert(now)) >= NO_TAB_AFTER
+    }
+
+    fn log_now(&mut self, now: Instant) -> bool {
+        let due = self
+            .logged
+            .is_none_or(|at| now.duration_since(at) >= NO_TAB_LOG_EVERY);
+        if due {
+            self.logged = Some(now);
+        }
+        due
+    }
 }
 
 /// What the problem report tells of Steam's window.
@@ -788,6 +820,8 @@ struct Health {
     read_at: Option<Instant>,
     no_tab: u32,
     other_tab: Option<String>,
+    /// Another program answers on Steam's port.
+    port_taken: bool,
     not_started: u32,
 }
 
@@ -806,6 +840,20 @@ impl Health {
         match self.ready_at.is_some_and(|ready| ready >= at) && !self.no_menu {
             true => Panel::Works,
             false => Panel::Missing,
+        }
+    }
+
+    /// `error`: what is wrong with the answer on Steam's port; `None`: Steam answered, or nobody.
+    fn other_program(&mut self, taken: &mut Missing, error: Option<&String>, now: Instant) {
+        let Some(error) = error else {
+            taken.since = None;
+            self.port_taken = false;
+            return;
+        };
+        self.port_taken = taken.lasts(now);
+        if self.port_taken && taken.log_now(now) {
+            let port = known().port;
+            eprintln!("core: another program answers on port {port}, which Steam needs: {error}");
         }
     }
 
@@ -844,6 +892,9 @@ impl Health {
                 ", Steam answered without the panel's tab {} times",
                 self.no_tab
             );
+        }
+        if self.port_taken {
+            text += ", another program answers on Steam's port";
         }
         if let Some(tab) = &self.other_tab {
             text += &format!(", panel put into {tab}");
@@ -1333,6 +1384,34 @@ mod tests {
             "{}",
             health.summary()
         );
+    }
+
+    #[tokio::test]
+    async fn another_program_on_steams_port() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        tokio::spawn(async move {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            let mut s = listener.accept().await.unwrap().0;
+            let _ = s.read(&mut [0; 1024]).await;
+            let answer = b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
+            s.write_all(answer).await.unwrap();
+        });
+        let error = list(&address).await.unwrap().unwrap_err();
+        assert!(error.contains("404"), "{error}");
+
+        let (mut health, mut taken) = (Health::default(), Missing::default());
+        let start = Instant::now();
+        health.other_program(&mut taken, Some(&error), start);
+        assert!(!health.port_taken, "Steam may only be starting");
+        health.other_program(&mut taken, Some(&error), start + NO_TAB_AFTER);
+        assert!(health.port_taken);
+        assert!(health.summary().contains("another program"));
+        assert!(!taken.log_now(start + NO_TAB_AFTER * 2), "logged already");
+        assert!(taken.log_now(start + NO_TAB_AFTER + NO_TAB_LOG_EVERY));
+        health.other_program(&mut taken, None, start + NO_TAB_AFTER * 3);
+        assert!(!health.port_taken);
+        assert!(!health.summary().contains("another program"));
     }
 
     #[tokio::test]

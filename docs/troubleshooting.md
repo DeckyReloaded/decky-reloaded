@@ -52,6 +52,18 @@ DeckyReloaded shows a crash screen that names the plugin it suspects and offers 
 its previous version. After 3 crashes in a row it starts in **safe mode** with all plugins off; turn them on again one by
 one in Settings → Plugins to find the one at fault.
 
+## Steam is too old
+
+The panel needs the interface of current Steam clients; on an older one a message says so. Let Steam update: **Settings →
+System → Check for updates**. If Steam stays old, something blocks its updates: look for a line
+`BootStrapperInhibitAll=enable` in `~/.steam/steam/steam.cfg`, delete it and restart Steam.
+
+## Port 8080 is taken
+
+DeckyReloaded reaches Steam's interface on port 8080, as Decky Loader does. When another program (a web server, a
+container, Syncthing, a torrent client) has it, the panel cannot start: the rescue page and `journalctl -u decky-reloaded` say
+that another program answers there. `sudo ss -ltnp 'sport = :8080'` names it. Give that program another port and restart Steam.
+
 ## Port 1337 is taken
 
 `journalctl -u decky-reloaded` says `cannot listen on 127.0.0.1:1337`: another program already uses the loader's port,

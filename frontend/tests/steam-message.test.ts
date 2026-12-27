@@ -106,12 +106,13 @@ test('what the core hears about Steam', async () => {
     return JSON.parse(await run(core('steam_state.js'), { window, SteamClient, navigator: { language: 'pl' } }));
   };
   const App = { BFinishedInitBeforeLogin: () => true };
-  const idle = { started: true, game_mode: true, locked: false, game: false, language: 'pl' };
+  const idle = { started: true, game_mode: true, locked: false, game: false, old: false, language: 'pl' };
   assert.deepEqual(await state({ App }), idle);
   assert.deepEqual(await state({ App }, 7), { ...idle, game_mode: false });
   assert.equal((await state({ App: { BFinishedInitBeforeLogin: () => false }, SteamUIStore: {} })).started, false);
   assert.equal((await state({})).started, false, 'nothing of Steam is there yet');
   assert.equal((await state({ App: {}, SteamUIStore: {} })).started, true, 'only the method has another name');
   assert.equal((await state({ App, SteamUIStore: { MainRunningApp: {} } })).game, true);
+  assert.equal((await state({ App, webpackChunksteamui: [] })).old, true);
   assert.equal((await state({ App, securitystore: { IsLockScreenActive: () => true } })).locked, true);
 });

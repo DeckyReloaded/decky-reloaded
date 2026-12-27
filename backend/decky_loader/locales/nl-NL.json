@@ -657,6 +657,7 @@
         "to_decky": "Terug naar Decky Loader. DeckyReloaded stopt nu, dus deze pagina komt niet terug. Ga terug naar de gamemodus om Decky Loader te gebruiken.",
         "update_failed": "Versie {{version}} is niet gestart, dus de versie daarvoor draait weer.",
         "rescue_failed": "De laatste wissel is niet afgerond. Het log: journalctl -u decky-reloaded-rescue",
+        "port_taken": "Een ander programma gebruikt poort {{port}}, waarmee DeckyReloaded Steam bereikt. Sluit het of wijzig de poort ervan en start Steam daarna opnieuw.",
         "update_error": "Dat is niet gelukt. Er is niets veranderd. Controleer of het apparaat online is en probeer het opnieuw. ({{reason}})",
         "github_limit": "GitHub staat nu geen controles meer toe. Er is niets veranderd. Probeer het over een uur opnieuw."
     },
@@ -666,6 +667,8 @@
         "no_fix": "Er is nog geen oplossing. DeckyReloaded blijft zoeken en installeert die vanzelf.",
         "unknown": "DeckyReloaded kon niet naar een oplossing zoeken of kon die niet installeren.",
         "off": "Automatisch op updates controleren staat uit, dus DeckyReloaded heeft niet naar een oplossing gezocht.",
+        "old_title": "Deze versie van Steam is te oud voor DeckyReloaded. Je games hebben er geen last van.",
+        "old": "Werk Steam bij via Instellingen → Systeem. Wordt er geen update gevonden, lees dan ‘Steam is too old’ in docs/troubleshooting.md op GitHub.",
         "rescue": "‘DeckyReloaded – rescue’ in de bureaubladmodus opent een pagina waar je op updates kunt controleren, van versie kunt wisselen of terug kunt gaan naar Decky Loader."
     }
 }

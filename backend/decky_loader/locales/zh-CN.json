@@ -641,6 +641,7 @@
         "to_decky": "正在回到 Decky Loader。DeckyReloaded 现在停止，所以此页面不会再回来。请返回游戏模式使用 Decky Loader。",
         "update_failed": "版本 {{version}} 没有启动，所以它之前的版本再次运行。",
         "rescue_failed": "上次切换没有完成。其日志：journalctl -u decky-reloaded-rescue",
+        "port_taken": "另一个程序占用了端口 {{port}}，而 DeckyReloaded 需要通过它连接 Steam。请关闭该程序或更改其端口，然后重新启动 Steam。",
         "update_error": "操作失败。没有做任何更改。请确认设备已联网，然后重试。（{{reason}}）",
         "github_limit": "GitHub 目前不允许更多检查。没有做任何更改。请一小时后再试。"
     },
@@ -650,6 +651,8 @@
         "no_fix": "目前还没有修复版本。DeckyReloaded 会继续检查并自动安装。",
         "unknown": "DeckyReloaded 无法检查或安装修复版本。",
         "off": "自动检查更新已关闭，因此 DeckyReloaded 没有检查修复版本。",
+        "old_title": "此版本的 Steam 对 DeckyReloaded 来说太旧了。您的游戏不受影响。",
+        "old": "请在“设置”→“系统”中更新 Steam。如果找不到更新，请查看 GitHub 上 docs/troubleshooting.md 中的“Steam is too old”。",
         "rescue": "在桌面模式中打开“DeckyReloaded – rescue”，可以检查更新、切换版本或回到 Decky Loader。"
     }
 }

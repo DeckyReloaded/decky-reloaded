@@ -673,6 +673,7 @@
         "to_decky": "Revenire la Decky Loader. DeckyReloaded se oprește acum, deci această pagină nu va reveni. Reveniți în modul Joc pentru a folosi Decky Loader.",
         "update_failed": "Versiunea {{version}} nu a pornit, deci rulează din nou versiunea dinaintea ei.",
         "rescue_failed": "Ultima schimbare nu s-a încheiat. Jurnalul ei: journalctl -u decky-reloaded-rescue",
+        "port_taken": "Alt program folosește portul {{port}}, prin care DeckyReloaded ajunge la Steam. Închideți-l sau schimbați-i portul, apoi reporniți Steam.",
         "update_error": "Nu a mers. Nu s-a schimbat nimic. Verificați dacă dispozitivul este online, apoi încercați din nou. ({{reason}})",
         "github_limit": "GitHub nu mai permite verificări deocamdată. Nu s-a schimbat nimic. Încercați din nou peste o oră."
     },
@@ -682,6 +683,8 @@
         "no_fix": "Nu există încă o remediere. DeckyReloaded continuă să caute și o instalează singur.",
         "unknown": "DeckyReloaded nu a putut căuta o remediere sau nu a putut-o instala.",
         "off": "Verificarea automată a actualizărilor este oprită, așa că DeckyReloaded nu a căutat o remediere.",
+        "old_title": "Această versiune de Steam este prea veche pentru DeckyReloaded. Jocurile dumneavoastră nu sunt afectate.",
+        "old": "Actualizați Steam din Setări → Sistem. Dacă nu găsește nicio actualizare, consultați „Steam is too old” în docs/troubleshooting.md pe GitHub.",
         "rescue": "„DeckyReloaded – rescue” din modul Desktop deschide o pagină unde puteți verifica actualizările, schimba versiunea sau reveni la Decky Loader."
     }
 }

@@ -1116,6 +1116,24 @@ async fn a_panel_that_does_not_start_gets_the_newer_version() {
     assert!(said[0].contains("Version 1.0.1"), "{said:?}");
 }
 
+/// No version of the loader helps: nothing is looked for or put in.
+#[tokio::test]
+async fn a_steam_that_is_too_old_is_told_to_update() {
+    let (mut me, steam) = without_panel("old-steam", "core v1.0.1").await;
+    steam.set("old", true);
+    until("the message", || !steam.said().is_empty()).await;
+    tokio::time::sleep(NOTHING_IN).await;
+    assert_eq!(me.installed(), V1);
+    let (_, info) = me.call("drl/version_info", json!([])).await;
+    assert_eq!(info["result"]["remote"], Value::Null, "{info}");
+    let said = steam.said();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("too old for DeckyReloaded") && said[0].contains("Update Steam"),
+        "{said:?}"
+    );
+}
+
 /// It was put in once and did not help, or came back out.
 #[tokio::test]
 async fn a_version_is_put_in_by_itself_only_once() {

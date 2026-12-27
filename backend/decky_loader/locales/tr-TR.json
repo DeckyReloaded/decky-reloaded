@@ -657,6 +657,7 @@
         "to_decky": "Decky Loader'a dönülüyor. DeckyReloaded şimdi duruyor, bu yüzden bu sayfa geri gelmeyecek. Decky Loader'ı kullanmak için Oyun Moduna dönün.",
         "update_failed": "{{version}} sürümü başlamadı, bu yüzden ondan önceki sürüm yeniden çalışıyor.",
         "rescue_failed": "Son geçiş tamamlanmadı. Günlüğü: journalctl -u decky-reloaded-rescue",
+        "port_taken": "Başka bir program, DeckyReloaded'ın Steam'e ulaştığı {{port}} numaralı bağlantı noktasını kullanıyor. Onu kapatın veya bağlantı noktasını değiştirin, ardından Steam'i yeniden başlatın.",
         "update_error": "Olmadı. Hiçbir şey değiştirilmedi. Cihazın internete bağlı olduğunu kontrol edip tekrar deneyin. ({{reason}})",
         "github_limit": "GitHub şu anda daha fazla kontrole izin vermiyor. Hiçbir şey değiştirilmedi. Bir saat sonra tekrar deneyin."
     },
@@ -666,6 +667,8 @@
         "no_fix": "Henüz bir düzeltme yok. DeckyReloaded aramaya devam eder ve düzeltmeyi kendisi yükler.",
         "unknown": "DeckyReloaded bir düzeltme arayamadı veya yükleyemedi.",
         "off": "Güncellemeleri otomatik kontrol etme kapalı, bu yüzden DeckyReloaded bir düzeltme aramadı.",
+        "old_title": "Bu Steam sürümü DeckyReloaded için çok eski. Oyunlarınız etkilenmez.",
+        "old": "Steam'i Ayarlar → Sistem bölümünden güncelleyin. Güncelleme bulunamazsa GitHub'daki docs/troubleshooting.md dosyasında “Steam is too old” bölümüne bakın.",
         "rescue": "Masaüstü Modu'ndaki “DeckyReloaded – rescue”, güncellemeleri kontrol edebileceğiniz, sürüm değiştirebileceğiniz veya Decky Loader'a dönebileceğiniz bir sayfa açar."
     }
 }

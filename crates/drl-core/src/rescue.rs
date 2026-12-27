@@ -270,9 +270,21 @@ fn language(asked: &str) -> &'static str {
     "en-US"
 }
 
-/// The message in Game Mode when the panel does not work with this Steam (message.js), in Steam's language.
-pub(crate) fn steam_message(identity: Option<&Identity>, language: &str, fix: &Fix) -> Value {
+/// The message in Game Mode when the panel does not work with this Steam (message.js), in Steam's language. `fix`: `None`
+/// when Steam is too old, and no version of the loader helps.
+pub(crate) fn steam_message(
+    identity: Option<&Identity>,
+    language: &str,
+    fix: Option<&Fix>,
+) -> Value {
     let texts = Texts::new(identity, language);
+    let Some(fix) = fix else {
+        return json!({
+            "title": texts.raw("SteamUpdate.old_title"),
+            "lines": [texts.raw("SteamUpdate.old")],
+            "close": texts.raw("PluginFacts.close"),
+        });
+    };
     let next = match fix {
         Fix::Version(version) => texts
             .raw("SteamUpdate.fix")
@@ -497,6 +509,10 @@ async fn page(routes: &Routes, texts: &Texts, result: &Option<(bool, String)>) -
             texts.get(&format!("SafeMode.{why}")),
         );
         warn(&mut out, &format!("<strong>{title}:</strong> {why}"));
+    }
+    if let Some(port) = routes.steam().port_taken() {
+        let taken = texts.with("Rescue.port_taken", "port", &port.to_string());
+        warn(&mut out, &taken);
     }
     if let Some(place) = &place {
         if let Ok(version) = std::fs::read_to_string(place.dir.join(crate::updater::FAILED)) {

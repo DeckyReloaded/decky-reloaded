@@ -673,6 +673,7 @@
         "to_decky": "Volviendo a Decky Loader. DeckyReloaded se detiene ahora, así que esta página no volverá. Vuelve al modo Juego para usar Decky Loader.",
         "update_failed": "La versión {{version}} no se ha iniciado, así que vuelve a funcionar la versión anterior.",
         "rescue_failed": "El último cambio no ha terminado. Su registro: journalctl -u decky-reloaded-rescue",
+        "port_taken": "Otro programa usa el puerto {{port}}, por el que DeckyReloaded llega a Steam. Ciérralo o cambia su puerto y luego reinicia Steam.",
         "update_error": "No ha funcionado. No se ha cambiado nada. Comprueba que el dispositivo tiene conexión e inténtalo de nuevo. ({{reason}})",
         "github_limit": "GitHub no permite más comprobaciones por ahora. No se ha cambiado nada. Inténtalo de nuevo en una hora."
     },
@@ -682,6 +683,8 @@
         "no_fix": "Todavía no hay una corrección. DeckyReloaded sigue buscando y la instalará solo.",
         "unknown": "DeckyReloaded no ha podido buscar una corrección o instalarla.",
         "off": "La búsqueda automática de actualizaciones está desactivada, así que DeckyReloaded no ha buscado una corrección.",
+        "old_title": "Esta versión de Steam es demasiado antigua para DeckyReloaded. Tus juegos no se ven afectados.",
+        "old": "Actualiza Steam en Ajustes → Sistema. Si no encuentra ninguna actualización, consulta «Steam is too old» en docs/troubleshooting.md en GitHub.",
         "rescue": "«DeckyReloaded – rescue» en el modo Escritorio abre una página donde puedes buscar actualizaciones, cambiar de versión o volver a Decky Loader."
     }
 }

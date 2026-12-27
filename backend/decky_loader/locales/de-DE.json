@@ -657,6 +657,7 @@
         "to_decky": "Zurück zu Decky Loader. DeckyReloaded wird jetzt beendet, deshalb kommt diese Seite nicht zurück. Kehre in den Spielmodus zurück, um Decky Loader zu verwenden.",
         "update_failed": "Version {{version}} ist nicht gestartet, deshalb läuft wieder die Version davor.",
         "rescue_failed": "Der letzte Wechsel wurde nicht beendet. Sein Protokoll: journalctl -u decky-reloaded-rescue",
+        "port_taken": "Ein anderes Programm belegt Port {{port}}, über den DeckyReloaded Steam erreicht. Schließe es oder ändere seinen Port und starte dann Steam neu.",
         "update_error": "Das hat nicht geklappt. Es wurde nichts geändert. Prüfe, ob das Gerät online ist, und versuche es erneut. ({{reason}})",
         "github_limit": "GitHub erlaubt im Moment keine weiteren Abfragen. Es wurde nichts geändert. Versuche es in einer Stunde erneut."
     },
@@ -666,6 +667,8 @@
         "no_fix": "Es gibt noch keine Korrektur. DeckyReloaded sucht weiter und installiert sie von selbst.",
         "unknown": "DeckyReloaded konnte nicht nach einer Korrektur suchen oder sie nicht installieren.",
         "off": "Die automatische Suche nach Updates ist ausgeschaltet, deshalb hat DeckyReloaded nicht nach einer Korrektur gesucht.",
+        "old_title": "Diese Steam-Version ist zu alt für DeckyReloaded. Deine Spiele sind nicht betroffen.",
+        "old": "Aktualisiere Steam unter Einstellungen → System. Wird kein Update gefunden, lies „Steam is too old“ in docs/troubleshooting.md auf GitHub.",
         "rescue": "„DeckyReloaded – rescue“ im Desktopmodus öffnet eine Seite, auf der du nach Updates suchen, die Version wechseln oder zu Decky Loader zurückkehren kannst."
     }
 }

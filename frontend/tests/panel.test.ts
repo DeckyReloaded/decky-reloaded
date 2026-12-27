@@ -353,3 +353,80 @@ test('file picker: another folder, order or filter starts at the first page, and
   const names = elements(picker(), (p) => p.children === 'new' || p.children === 'old').map((e) => e.props.children);
   assert.deepEqual(names, ['new']);
 });
+
+test('file picker: without a start folder it opens home, for a file the folder it is in', async () => {
+  for (const [startPath, folder] of [
+    [undefined, '/home/deck'],
+    [null, '/home/deck'],
+    ['/a/b/x.iso', '/a/b'],
+    ['/a/b/', '/a/b'],
+    ['/', '/'],
+  ] as const) {
+    const { hooks, render } = fakeReact();
+    const asked: string[] = [];
+    g.DeckyBackend = {
+      callable:
+        () =>
+        async (path: string): Promise<any> => {
+          asked.push(path);
+          return { files: [{ name: 'f', realpath: 'f', isdir: false, modified: 0 }], realpath: folder, total: 1 };
+        },
+    };
+    const { default: FilePicker } = load('components/modals/filepicker/index.tsx', {
+      react: hooks,
+      filesize: { filesize: String },
+      'react-i18next': { useTranslation: () => ({ t: String, i18n: { language: 'en' } }) },
+      '../../../logger': {
+        default: class {
+          log() {}
+          debug() {}
+        },
+      },
+    });
+    const picked: any[] = [];
+    const picker = () => render(() => FilePicker({ startPath, onSubmit: (file: any) => picked.push(file.path) }));
+    for (let i = 0; i < 3; i++) {
+      picker();
+      await settle();
+    }
+    assert.ok(asked.every((path) => typeof path == 'string'));
+    const file = elements(picker(), (p) => p.onClick).find((b) => elements(b, (p) => p.children === 'f').length);
+    file.props.onClick();
+    assert.deepEqual(picked, [folder == '/' ? '/f' : `${folder}/f`]);
+  }
+});
+
+test('file picker: typing past the name of a file keeps the text, a pick is in the folder shown', async () => {
+  const { hooks, render } = fakeReact();
+  g.DeckyBackend = {
+    callable: () => async (path: string) => ({
+      files: [{ name: 'f', realpath: 'f', isdir: false, modified: 0 }],
+      realpath: path == '/g/mod' ? '/g' : path, // the core's answer for a file
+      total: 1,
+    }),
+  };
+  const { default: FilePicker } = load('components/modals/filepicker/index.tsx', {
+    react: hooks,
+    filesize: { filesize: String },
+    'react-i18next': { useTranslation: () => ({ t: String, i18n: { language: 'en' } }) },
+    '../../../logger': {
+      default: class {
+        log() {}
+        debug() {}
+      },
+    },
+  });
+  const picked: string[] = [];
+  const picker = () => render(() => FilePicker({ startPath: '/g', onSubmit: (file: any) => picked.push(file.path) }));
+  const field = () => elements(picker(), (p) => 'value' in p && p.onChange)[0].props;
+  picker();
+  await settle();
+  field().onChange({ target: { value: '/g/mod' } });
+  picker();
+  await settle();
+  assert.equal(field().value, '/g/mod');
+  elements(picker(), (p) => p.onClick)
+    .find((b) => elements(b, (p) => p.children === 'f').length)
+    .props.onClick();
+  assert.deepEqual(picked, ['/g/f']);
+});

@@ -12,7 +12,7 @@ use crate::legacy::{python_repr, truthy};
 use crate::routes::RouteError;
 
 pub struct Query {
-    /// `None`: the user's home folder.
+    /// `None`: the user's home folder. A file: the folder it is in.
     pub path: Option<String>,
     include_files: bool,
     include_folders: bool,
@@ -60,7 +60,7 @@ pub fn parse(args: &[Value]) -> Option<Query> {
     let ascending_flag = parts.next()? == "asc";
     let filter_for = opt_str(arg(6))?;
     Some(Query {
-        path: opt_str(arg(0))?,
+        path: opt_str(arg(0))?.filter(|path| !path.is_empty()),
         include_files: flag(1, true),
         include_folders: flag(2, true),
         include_ext,
@@ -83,6 +83,10 @@ struct Entry {
 }
 
 pub fn list(q: &Query, path: &str) -> Result<Value, RouteError> {
+    let path = match Path::new(path).parent().and_then(Path::to_str) {
+        Some(folder) if Path::new(path).is_file() => folder,
+        _ => path,
+    };
     let dir = std::fs::canonicalize(path).unwrap_or_else(|_| PathBuf::from(path));
     let mut files = vec![];
     let mut folders = vec![];
@@ -277,6 +281,7 @@ mod tests {
         ];
         assert!(parse(&all).is_some());
         assert!(parse(&[json!(1)]).is_none()); // path of another type
+        assert_eq!(parse(&[json!("")]).unwrap().path, None); // home, as without one
         assert!(!parse(&after(1, json!(0))).unwrap().include_files); // as in Python
         assert!(parse(&after(1, json!(1))).unwrap().include_files);
         assert!(parse(&after(5, json!("name"))).is_none()); // no "_" in order_by
@@ -312,6 +317,11 @@ mod tests {
         assert_eq!(names, ["Zeta", "alpha", "b.ISO", "a.txt"]);
         assert_eq!(out["total"], 4);
         assert_eq!(out["realpath"], json!(dir.to_string_lossy()));
+        // a file stands for the folder it is in
+        let Ok(same) = list(&q, &dir.join("b.ISO").to_string_lossy()) else {
+            panic!("not listed")
+        };
+        assert_eq!(same, out);
         let b = &out["files"][2];
         assert_eq!(
             (b["isdir"].clone(), b["size"].clone()),

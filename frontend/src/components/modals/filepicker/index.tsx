@@ -26,7 +26,7 @@ import { styleDefObj } from './iconCustomizations';
 const logger = new Logger('FilePicker');
 
 export interface FilePickerProps {
-  startPath: string;
+  startPath?: string | null; // none: the user's home folder; a file: the folder it is in
   includeFiles?: boolean;
   includeFolders?: boolean;
   filter?: RegExp | ((file: File) => boolean);
@@ -137,8 +137,8 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
 }) => {
   const { t, i18n } = useTranslation();
 
-  if (startPath !== '/' && startPath.endsWith('/')) startPath = startPath.substring(0, startPath.length - 1); // remove trailing path
-  const [path, setPath] = useState<string>(startPath);
+  const start = (startPath ?? '').replace(/(.)\/$/, '$1'); // no slash at the end
+  const [path, setPath] = useState<string>(start);
   const [listing, setListing] = useState<FileListing>({ files: [], realpath: path, total: 0 });
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<FileErrorTypes>(FileErrorTypes.None);
@@ -207,6 +207,7 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
         setFiles(listing.files);
         setLoading(false);
         setListing(listing);
+        setPath((now) => (now === start ? listing.realpath : now)); // not what is being typed
         logger.log('reloaded', path, listing);
       } catch (theError: any) {
         if (!current) return;
@@ -310,7 +311,8 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
                     key={`${file.realpath}${file.name}`}
                     style={{ borderRadius: 'unset', margin: '0', padding: '10px' }}
                     onClick={() => {
-                      const fullPath = `${path}${path.endsWith('/') ? '' : '/'}${file.name}`;
+                      const folder = listing.realpath; // `path` can be a file in it
+                      const fullPath = `${folder}${folder.endsWith('/') ? '' : '/'}${file.name}`;
                       if (file.isdir) openPath(fullPath);
                       else {
                         onSubmit({ path: fullPath, realpath: file.realpath });

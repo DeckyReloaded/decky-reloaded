@@ -28,6 +28,7 @@ from .plugin.sandboxed_plugin import SandboxedPlugin
 
 PROTOCOL = 4
 KILL_AFTER = 5  # seconds from SIGTERM to SIGKILL, as in Decky
+STOPS = (signal.SIGTERM, signal.SIGINT)
 HOST_BEFORE = 8  # seconds the plugins of a host before this one get to end
 
 
@@ -46,6 +47,9 @@ class Host:
             pass  # the core is gone: `serve` notices and ends the plugins
 
     def start(self, msg: dict[str, Any]) -> None:
+        if self.lock is None:  # an encrypted home was still locked when the host started; the core waits for it
+            self.lock = wait_for_host_before()
+            sys.path.extend(path for path in get_system_pythonpaths() if path not in sys.path)
         services = os.path.join(get_homebrew_path(), "services")
         if not os.path.isdir(services):  # Decky Loader's installer makes it; a DeckyReloaded without Decky had none
             try:
@@ -56,10 +60,15 @@ class Host:
                                  msg["author"], msg["api_version"], msg.get("shown"))
         plugin_socket = LocalSocket()
         backend = msg.get("backend")  # a backend in Rust, run instead of main.py
-        pid = os.fork()
-        if pid == 0:
-            os.setpgid(0, 0)  # so what it leaves running can be found
-            self.run(plugin, plugin_socket, backend, msg.get("protocol"))
+        # a stop right after the start waits until the plugin's process no longer has the host's handlers, which only tell the host
+        signal.pthread_sigmask(signal.SIG_BLOCK, STOPS)
+        try:
+            pid = os.fork()
+            if pid == 0:
+                os.setpgid(0, 0)  # so what it leaves running can be found
+                self.run(plugin, plugin_socket, backend, msg.get("protocol"))
+        finally:
+            signal.pthread_sigmask(signal.SIG_UNBLOCK, STOPS)
         self.plugins[pid] = plugin.name
         self.report("plugin_started", id=msg["id"], name=plugin.name, pid=pid, socket=plugin_socket.socket_addr,
                     label=plugin.get_display_name(), native=backend is not None)
@@ -69,8 +78,9 @@ class Host:
         code = 1
         try:
             signal.set_wakeup_fd(-1)
-            for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGCHLD):
+            for signum in (*STOPS, signal.SIGCHLD):
                 signal.signal(signum, signal.SIG_DFL)
+            signal.pthread_sigmask(signal.SIG_UNBLOCK, STOPS)
             self.core.close()
             if self.lock is not None:
                 os.close(self.lock)

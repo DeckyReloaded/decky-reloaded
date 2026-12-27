@@ -53,6 +53,9 @@ pub fn read(dir: &Path, folder: &str) -> Result<Plugin, String> {
     let name = field("name")?
         .as_str()
         .ok_or("\"name\" in plugin.json is not a text")?;
+    if name.is_empty() {
+        return Err("\"name\" in plugin.json is empty".into());
+    }
     let author = field("author")?.clone();
     let flags = field("flags")?.clone();
     if !flags.is_array() && !flags.is_string() {
@@ -414,6 +417,7 @@ mod tests {
             ("no-author", r#"{"name": "X", "flags": []}"#),
             ("not-json", "{"),
             ("a-list", "[]"),
+            ("no-name", r#"{"name": "", "author": "a", "flags": []}"#),
         ] {
             put(&dir, folder, &[("plugin.json", plugin)]);
             assert!(read(&dir, folder).is_err(), "{folder}");

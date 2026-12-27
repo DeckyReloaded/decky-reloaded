@@ -10,7 +10,7 @@ use graviola::signing::eddsa::Ed25519VerifyingKey;
 pub const SUMS: &str = "SHA256SUMS";
 pub const SIGNATURE: &str = "SHA256SUMS.sig";
 
-/// The release keys, each as `openssl pkey -pubout` writes it: one in use, and room for a spare in case that one is lost.
+/// The release keys, each as `openssl pkey -pubout` writes it: one in use, and a spare in case that one is lost.
 /// The installer has the same ones (a test checks it).
 pub const RELEASE_KEY: &str = include_str!("../../../dist/release-key.pem");
 

@@ -125,11 +125,16 @@ pub(crate) fn has_flag(flags: &serde_json::Value, flag: &str) -> bool {
 
 /// Makes the folder, also where a link points to, and gives it to the user, with everything in it when `all`. Out of
 /// the loader's folder a missing one is made with the user's rights, so a link cannot make root put a folder where the
-/// user could not.
+/// user could not. The link may be `path` or the folder it is in, and lead to a drive that is not there: a plugin then
+/// starts without the folder.
 fn folder_of_user(home: &Path, path: &Path, all: bool) -> io::Result<()> {
+    let led = |link: &Path| fs::read_link(link).map(|to| link.parent().unwrap_or(link).join(to));
+    let above = || led(path.parent()?).ok()?.join(path.file_name()?).into();
     let real = fs::canonicalize(path)
-        .or_else(|_| fs::read_link(path).map(|to| path.parent().unwrap_or(path).join(to)))
-        .unwrap_or_else(|_| path.to_owned());
+        .or_else(|_| led(path))
+        .ok()
+        .or_else(above)
+        .unwrap_or_else(|| path.to_owned());
     let context = |e| io::Error::other(format!("{}: {e}", path.display()));
     #[cfg(unix)]
     if is_root() && !real.exists() && !in_loader_folder(home, &real) {
@@ -189,27 +194,61 @@ fn make_as_user(path: &Path) -> io::Result<()> {
     }
 }
 
-/// The user can put a link to any folder in place of one in `data`, so a folder is only given away when it is the
-/// user's already or in the loader's own folder and not a plugin's.
+/// The user can put a link to any folder in place of `settings`, `data` or `logs`, or of one in them, so root only
+/// changes an open `folder` that is the user's already or in the loader's own folder and not a plugin's.
+#[cfg(unix)]
+fn may_change(home: &Path, folder: &impl std::os::fd::AsFd, uid: Option<u32>) -> io::Result<()> {
+    if Some(nix::sys::stat::fstat(folder)?.st_uid) == uid {
+        return Ok(());
+    }
+    // where it really is: the path may lead elsewhere by now
+    match ours(&fs::canonicalize(home)?, &fs::read_link(open_path(folder))?) {
+        true => Ok(()),
+        false => Err(io::Error::other(
+            "it belongs to someone else, left as it is",
+        )),
+    }
+}
+
+/// Leads to an open folder, wherever the path it was opened by leads now.
+#[cfg(unix)]
+fn open_path(folder: &impl std::os::fd::AsFd) -> std::path::PathBuf {
+    use std::os::fd::AsRawFd;
+    format!("/proc/self/fd/{}", folder.as_fd().as_raw_fd()).into()
+}
+
+/// Runs `work` on the loader's folder `kind` (`settings`, `data` or `logs`), in which root moves and removes the
+/// folders of plugins; see `may_change`. One that everybody may change is fine too: a drive without owners can be mounted
+/// so.
+pub(crate) fn in_shared<T>(
+    home: &Path,
+    kind: &str,
+    work: impl FnOnce(&Path) -> io::Result<T>,
+) -> io::Result<T> {
+    #[cfg(unix)]
+    if is_root() {
+        use nix::fcntl::{OFlag, open};
+        let flags = OFlag::O_DIRECTORY | OFlag::O_CLOEXEC;
+        let folder = open(&home.join(kind), flags, nix::sys::stat::Mode::empty())?;
+        let everybodys = nix::sys::stat::fstat(&folder)?.st_mode & 0o1002 == 0o002; // without the sticky bit
+        if !everybodys {
+            may_change(home, &folder, user().ok().and_then(|(uid, _)| uid))?;
+        }
+        return work(&open_path(&folder).join(".")); // the folder, not the link to it
+    }
+    work(&home.join(kind).join("."))
+}
+
 #[cfg(unix)]
 fn give_folder(home: &Path, real: &Path, all: bool) -> io::Result<()> {
     use nix::dir::Dir;
     use nix::fcntl::OFlag;
-    use nix::sys::stat::{Mode, fstat};
-    use std::os::fd::AsRawFd;
+    use nix::sys::stat::Mode;
 
     let (uid, gid) = user()?;
     let flags = OFlag::O_DIRECTORY | OFlag::O_CLOEXEC;
     let mut folder = Dir::open(real, flags, Mode::empty())?;
-    if Some(fstat(&folder)?.st_uid) != uid {
-        // where it really is: the path may lead elsewhere by now
-        let place = fs::read_link(format!("/proc/self/fd/{}", folder.as_raw_fd()))?;
-        if !ours(&fs::canonicalize(home)?, &place) {
-            return Err(io::Error::other(
-                "it belongs to someone else, left as it is",
-            ));
-        }
-    }
+    may_change(home, &folder, uid)?;
     std::os::unix::fs::fchown(&folder, uid, gid)?;
     match all {
         true => give_contents(&mut folder, uid, gid),
@@ -371,6 +410,9 @@ mod tests {
         prepare(&plugins, "rooted", &home).unwrap();
 
         assert_eq!(state(&plugins), (0, 0o755));
+        for path in ["file", "link"] {
+            assert_eq!(state(&home.join("data/plain/deep").join(path)).0, user);
+        }
         for (folder, owner) in [("plain", user), ("rooted", 0)] {
             let plugin = plugins.join(folder);
             assert_eq!(state(&plugin), (0, 0o755));
@@ -378,11 +420,49 @@ mod tests {
             assert_eq!(state(&plugin.join("bin/tool")), (owner, 0o755));
             assert_eq!(state(&plugin.join("link")).0, owner);
         }
+        // moving and removing in a shared folder: the loader's own and the user's elsewhere, never root's by a link
+        let card = home.with_extension("card");
+        fs::create_dir_all(&card).unwrap();
+        chown(&card, Some(user), Some(user)).unwrap();
+        let (open, sticky) = (home.with_extension("open"), home.with_extension("sticky"));
+        for (dir, mode) in [(&open, 0o777), (&sticky, 0o1777)] {
+            fs::create_dir_all(dir).unwrap();
+            fs::set_permissions(dir, fs::Permissions::from_mode(mode)).unwrap();
+        }
+        for (to, allowed) in [
+            (&card, true),
+            (&open, true),
+            (&sticky, false),
+            (&elsewhere, false),
+            (&plugins, false),
+        ] {
+            symlink(to, home.join("shared")).unwrap();
+            let made = in_shared(&home, "shared", |dir| {
+                crate::backup::write_new(dir, &["made"], "new", b"", 0o600)
+            });
+            assert_eq!(made.is_ok(), allowed, "{}", to.display());
+            assert_eq!(to.join("made/new").exists(), allowed, "{}", to.display());
+            fs::remove_file(home.join("shared")).unwrap();
+        }
+        in_shared(&home, "data", |dir| {
+            fs::remove_dir_all(dir.join("plain/deep"))
+        })
+        .unwrap();
+        assert!(!home.join("data/plain/deep").exists());
+        for dir in [&card, &open, &sticky] {
+            let _ = fs::remove_dir_all(dir);
+        }
+        // `data` on a drive that is not there: the plugin starts, and root makes nothing in its place
+        fs::rename(home.join("data"), home.join("data-before")).unwrap();
+        symlink(elsewhere.join("drive"), home.join("data")).unwrap();
+        prepare(&plugins, "plain", &home).unwrap();
+        assert!(!elsewhere.join("drive").exists());
+        fs::remove_file(home.join("data")).unwrap();
+        fs::rename(home.join("data-before"), home.join("data")).unwrap();
         assert_eq!(state(&outside), (0, 0o600));
-        for path in ["data", "settings", "data/plain/deep/file"] {
+        for path in ["data", "settings"] {
             assert_eq!(state(&home.join(path)).0, user, "{path}");
         }
-        assert_eq!(state(&home.join("data/plain/deep/link")).0, user);
         assert_eq!(state(&home.join("card")).0, user);
         assert_eq!(state(&elsewhere).0, 0);
         assert_eq!(state(&elsewhere.join("file")), (0, 0o600));

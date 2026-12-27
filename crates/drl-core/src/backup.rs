@@ -52,6 +52,10 @@ fn plain(name: &str) -> bool {
 
 /// Writes `drl-backup-<time>.json` into the backups folder; `time` as the panel has it.
 pub(crate) fn make(manager: &Manager, time: &str) -> io::Result<Value> {
+    make_at_most(manager, time, MOST)
+}
+
+fn make_at_most(manager: &Manager, time: &str, most: u64) -> io::Result<Value> {
     if !time_form().is_match(time) {
         return Err(wrong("not a time"));
     }
@@ -70,12 +74,15 @@ pub(crate) fn make(manager: &Manager, time: &str) -> io::Result<Value> {
     let mut plugins = vec![];
     let mut files = Map::new();
     let mut skipped = vec![];
-    let mut left = MOST;
+    let mut left = most;
     for plugin in installed::scan(&manager.plugins_dir()) {
-        let dir = home.join("settings").join(&plugin.folder);
         let tree = match plugin.folder.starts_with('.') {
             true => Err(wrong("a restore does not take a hidden folder")),
-            false => read_tree(&dir, &mut left),
+            false => {
+                let mut rest = left; // what a plugin that does not fit has used is free again
+                let read = |settings: &Path| read_tree(&settings.join(&plugin.folder), &mut rest);
+                crate::owners::in_shared(&home, "settings", read).inspect(|_| left = rest)
+            }
         };
         match tree {
             Ok(tree) if !tree.is_empty() => {
@@ -100,6 +107,9 @@ pub(crate) fn make(manager: &Manager, time: &str) -> io::Result<Value> {
     check(&backup)?; // now, not when it is needed
     let name = format!("drl-backup-{time}.json");
     let data = serde_json::to_vec_pretty(&backup)?;
+    if data.len() as u64 > 2 * most {
+        return Err(wrong("the settings are too large")); // as `read` finds: LARGEST_FILE
+    }
     write_new(
         home.parent().unwrap_or(&home),
         &[FOLDER],
@@ -241,6 +251,20 @@ fn check(backup: &Value) -> io::Result<()> {
     }
 }
 
+/// Where a plugin of a backup can be installed from here; null: nowhere. A file may have stayed on another device.
+fn artifact(plugin: &Value) -> Value {
+    let artifact = &plugin["origin"]["artifact"];
+    let file = artifact.as_str().and_then(|a| a.strip_prefix("file://"));
+    let lost = file.is_some_and(|path| !Path::new(path).is_file());
+    // of a plugin that updated itself no checksum is known, and without one the installer refuses such an address
+    let unsafe_address = plugin["origin"]["other_file"] == true
+        && artifact.as_str().is_some_and(|a| a.starts_with("http://"));
+    match lost || unsafe_address {
+        true => Value::Null,
+        false => artifact.clone(),
+    }
+}
+
 /// What the panel shows before restoring: when it was made and its plugins, each with whether it is here now.
 pub(crate) fn summary(manager: &Manager, backup: &Value) -> Value {
     let here: Vec<String> = installed::scan(&manager.plugins_dir())
@@ -252,7 +276,7 @@ pub(crate) fn summary(manager: &Manager, backup: &Value) -> Value {
             let installed = here.iter().any(|name| plugin["name"] == name.as_str());
             json!({
                 "name": plugin["name"], "version": plugin["version"], "installed": installed,
-                "can_install": plugin["origin"]["artifact"].is_string(),
+                "can_install": artifact(plugin).is_string(),
             })
         })
         .collect();
@@ -273,7 +297,10 @@ pub(crate) fn restore(manager: &Manager, path: &str) -> io::Result<()> {
     file.write(true).create_new(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut file, 0o600);
-    io::Write::write_all(&mut file.open(dir.join(PENDING))?, &backup)
+    let mut file = file.open(dir.join(PENDING))?;
+    io::Write::write_all(&mut file, &backup).inspect_err(|_| {
+        let _ = fs::remove_file(dir.join(PENDING)); // half of it would only keep a full disk full
+    })
 }
 
 // ---- at the start ----
@@ -300,7 +327,8 @@ pub(crate) fn apply_pending(manager: &Manager) {
     };
     let mut whole = true;
     for (folder, tree) in backup["files"].as_object().into_iter().flatten() {
-        if let Err(e) = put_tree(&home.join("settings"), folder, tree) {
+        let put = |settings: &Path| put_tree(settings, folder, tree);
+        if let Err(e) = crate::owners::in_shared(&home, "settings", put) {
             eprintln!("core: the settings in {folder} are not restored: {e}");
             whole = false;
         }
@@ -313,9 +341,13 @@ pub(crate) fn apply_pending(manager: &Manager) {
         .filter(|plugin| !here.iter().any(|name| plugin["name"] == name.as_str()))
         .map(|plugin| {
             let origin = &plugin["origin"];
+            let sha256 = match origin["other_file"] == true {
+                true => &Value::Null, // of a file the plugin updated itself from, not of the one at the address
+                false => &origin["sha256"],
+            };
             json!({
-                "name": plugin["name"], "version": plugin["version"], "artifact": origin["artifact"],
-                "sha256": origin["sha256"], "source": origin["source"],
+                "name": plugin["name"], "version": plugin["version"], "artifact": artifact(plugin),
+                "sha256": sha256, "source": origin["source"],
             })
         })
         .collect();
@@ -324,6 +356,7 @@ pub(crate) fn apply_pending(manager: &Manager) {
         ORIGINS,
     );
     // the origins of the plugins here stay as they are: the files are these, not those of the backup
+    origins.retain(|name, _| !here.contains(name));
     let now = manager.trusted(|t| object(t, ORIGINS)).unwrap_or_default();
     for (name, origin) in now {
         if here.contains(&name) {
@@ -419,13 +452,17 @@ pub(crate) fn write_new(
 
     use nix::fcntl::{OFlag, open, openat};
     use nix::sys::stat::{Mode, fchmod, mkdirat};
+    use nix::unistd::{UnlinkatFlags, unlinkat};
 
     let user = crate::owners::is_root()
         .then(crate::host_user::ids)
         .flatten();
     let give = |fd: &OwnedFd| -> io::Result<()> {
         if let Some((uid, gid)) = user {
-            nix::unistd::fchown(fd, Some(uid.into()), Some(gid.into()))?;
+            match nix::unistd::fchown(fd, Some(uid.into()), Some(gid.into())) {
+                Err(nix::errno::Errno::EPERM) => {} // root may not: a drive without owners
+                given => given?,
+            }
         }
         Ok(())
     };
@@ -447,8 +484,11 @@ pub(crate) fn write_new(
     let file =
         OFlag::O_WRONLY | OFlag::O_CREAT | OFlag::O_EXCL | OFlag::O_NOFOLLOW | OFlag::O_CLOEXEC;
     let created = openat(&fd, name, file, Mode::from_bits_truncate(mode))?;
-    give(&created)?;
-    File::from(created).write_all(data)
+    let written = give(&created).and_then(|()| File::from(created).write_all(data));
+    if written.is_err() {
+        let _ = unlinkat(&fd, name, UnlinkatFlags::NoRemoveDir); // half a file, as on a full disk
+    }
+    written
 }
 
 #[cfg(not(unix))]
@@ -564,6 +604,149 @@ mod tests {
         put_tree(&home.join("settings"), "a", &backup["files"]["a"]).unwrap();
         let back = fs::read_to_string(home.join("settings/a/d\\s.json"));
         assert_eq!(back.unwrap(), "{}");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A home with these plugins installed, each called as its folder.
+    fn with_plugins(test: &str, folders: &[&str]) -> (PathBuf, Manager) {
+        let dir = std::env::temp_dir().join(format!("drl-backup-{test}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let home = dir.join("homebrew");
+        for folder in folders {
+            fs::create_dir_all(home.join("settings").join(folder)).unwrap();
+            fs::create_dir_all(home.join("plugins").join(folder)).unwrap();
+            let about = json!({"name": folder, "author": "x", "flags": []}).to_string();
+            fs::write(home.join("plugins").join(folder).join("plugin.json"), about).unwrap();
+        }
+        (dir, Manager::new(home))
+    }
+
+    #[test]
+    fn a_plugin_with_too_large_settings_takes_no_room_from_the_others() {
+        let names = ["a", "b", "c"];
+        let (dir, manager) = with_plugins("room", &names);
+        let home = manager.home();
+        // the first one read is the large one
+        let large = installed::scan(&manager.plugins_dir()).remove(0).name;
+        for name in names {
+            let settings = home.join("settings").join(name);
+            let (files, size) = if name == large {
+                (60, 2_000)
+            } else {
+                (1, 5_000)
+            };
+            for i in 0..files {
+                fs::write(settings.join(format!("{i}")), "x".repeat(size)).unwrap();
+            }
+        }
+        let made = make_at_most(&manager, "2026-01-02 03.04.05", 100_000).unwrap();
+        assert_eq!(made["skipped"], json!([large]));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_backup_too_large_to_restore_is_not_saved() {
+        let (dir, manager) = with_plugins("large", &["a"]);
+        // every zero is written as \u0000
+        fs::write(manager.home().join("settings/a/cache.db"), [0; 5_000]).unwrap();
+        assert!(make_at_most(&manager, "2026-01-02 03.04.05", 10_000).is_err());
+        assert_eq!(list(&manager.home()), json!([]));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Runs itself again where no file may be larger than 32 or 64 kB, which fails like a full disk.
+    #[cfg(unix)]
+    #[test]
+    fn a_full_disk_keeps_no_half_files() {
+        const DIR: &str = "DRL_TEST_FULL_DISK";
+        let time = "2026-01-02 03.04.05";
+        let name = format!("drl-backup-{time}.json");
+        if let Some(dir) = std::env::var_os(DIR).map(PathBuf::from) {
+            let manager = Manager::new(dir.join("homebrew"));
+            assert!(make(&manager, "2026-01-02 03.04.06").is_err());
+            assert!(restore(&manager, &name).is_err());
+            manager.keep_trusted_in(dir.join("trusted"));
+            assert!(restore(&manager, &name).is_err());
+            return;
+        }
+        let (dir, manager) = with_plugins("full", &["a"]);
+        let home = manager.home();
+        fs::create_dir(dir.join("trusted")).unwrap();
+        fs::write(home.join("settings/a/s"), "x".repeat(200_000)).unwrap();
+        make(&manager, time).unwrap();
+        let again = std::process::Command::new("sh")
+            .args(["-c", "trap '' XFSZ; ulimit -f 64; exec \"$0\" a_full_disk"])
+            .arg(std::env::current_exe().unwrap())
+            .env(DIR, &dir)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&again.stdout);
+        assert!(
+            again.status.success() && said.contains("1 passed"),
+            "{said}"
+        );
+        assert_eq!(list(&home), json!([name]));
+        assert!(!home.join(PENDING).exists());
+        assert!(!dir.join("trusted").join(PENDING).exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn origins_come_back_only_for_plugins_that_are_not_here() {
+        let (dir, manager) = with_plugins("origins", &["here"]);
+        let zip = dir.join("p.zip");
+        fs::write(&zip, "").unwrap();
+        let file = format!("file://{}", zip.display());
+        let lost = format!("file://{}/lost.zip", dir.display());
+        let origin = |artifact: &str| json!({"artifact": artifact, "source": null, "sha256": "ab"});
+        let mut updated = origin("https://example.org/1.0.zip");
+        updated["other_file"] = true.into();
+        let mut plain = origin("http://192.168.1.5/1.0.zip");
+        plain["other_file"] = true.into();
+        let origins = json!({"here": origin("https://fork.example/p.zip"), "file": origin(&file),
+            "lost": origin(&lost), "updated": updated, "plain": plain});
+        let plugins: Vec<Value> = (origins.as_object().unwrap().iter())
+            .map(|(name, origin)| json!({"name": name, "version": "1.1", "origin": origin}))
+            .collect();
+        let backup = json!({"drl_backup": FORMAT, "made": "2026-01-02 03.04.05", "plugins": plugins,
+            "settings": {ORIGINS: origins}, "files": {}});
+        let can: Vec<Value> = (summary(&manager, &backup)["plugins"]
+            .as_array()
+            .unwrap()
+            .iter())
+        .map(|p| json!([p["name"], p["can_install"]]))
+        .collect();
+        let expected = [
+            ("here", true),
+            ("file", true),
+            ("lost", false),
+            ("updated", true),
+            ("plain", false),
+        ];
+        assert_eq!(can, expected.map(|(name, can)| json!([name, can])));
+
+        fs::write(manager.home().join(PENDING), backup.to_string()).unwrap();
+        apply_pending(&manager);
+        let kept = manager.trusted(|t| object(t, ORIGINS)).unwrap();
+        assert!(
+            !kept.contains_key("here") && kept.contains_key("file"),
+            "{kept:?}"
+        );
+        let missing = manager
+            .settings(|s| s.get(MISSING).cloned())
+            .unwrap()
+            .unwrap();
+        let asked: Vec<Value> = (missing.as_array().unwrap().iter())
+            .map(|p| json!([p["name"], p["version"], p["artifact"], p["sha256"]]))
+            .collect();
+        let expected = [
+            json!(["file", "1.1", file, "ab"]),
+            json!(["lost", "1.1", null, "ab"]),
+            // the file at the address is not the one it had updated itself from
+            json!(["updated", "1.1", "https://example.org/1.0.zip", null]),
+            json!(["plain", "1.1", null, null]),
+        ];
+        assert_eq!(asked, expected);
         fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
+use bytes::Bytes;
 use futures_util::{SinkExt, StreamExt};
 use hyper::header::{self, HeaderValue};
 use hyper::upgrade::Upgraded;
@@ -15,6 +16,8 @@ use tokio::sync::mpsc;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
+use tokio_tungstenite::tungstenite::protocol::frame::Frame;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::{Data, OpCode};
 use tokio_tungstenite::tungstenite::protocol::{Role, WebSocketConfig};
 
 use crate::net;
@@ -212,6 +215,32 @@ pub(crate) async fn connect(address: &str, path: &str) -> Result<Socket, String>
     Ok(WebSocketStream::from_raw_socket(upgraded, Role::Client, no_limit()).await)
 }
 
+/// A long text in several frames: tungstenite keeps a buffer as large as the largest frame it sent for as long as the
+/// connection lasts.
+fn message(text: String) -> Vec<Message> {
+    const LARGEST: usize = 128 * 1024;
+    if text.len() <= LARGEST {
+        return vec![Message::text(text)];
+    }
+    let text = Bytes::from(text);
+    let starts = (0..text.len()).step_by(LARGEST);
+    let frames = starts.map(|start| {
+        let end = text.len().min(start + LARGEST);
+        let kind = if start == 0 {
+            Data::Text
+        } else {
+            Data::Continue
+        };
+        let last = end == text.len();
+        Message::Frame(Frame::message(
+            text.slice(start..end),
+            OpCode::Data(kind),
+            last,
+        ))
+    });
+    frames.collect()
+}
+
 /// Runs one frontend connection until it closes or a newer one takes its place.
 async fn serve(frontend: Upgraded, routes: Arc<Routes>) {
     let io = TokioIo::new(frontend);
@@ -234,8 +263,8 @@ async fn serve(frontend: Upgraded, routes: Arc<Routes>) {
                 _ => break,
             },
         };
-        for text in texts {
-            if front.send(Message::text(text)).await.is_err() {
+        for part in texts.into_iter().flat_map(message) {
+            if front.send(part).await.is_err() {
                 return;
             }
         }
@@ -270,6 +299,26 @@ mod tests {
             assert!(ask(&mut calls, nothing).is_empty());
         }
         assert!(calls.replies.is_empty());
+    }
+
+    #[test]
+    fn a_long_message_is_cut_into_frames() {
+        assert_eq!(message("short".into()), [Message::text("short")]);
+        let text = "aż🎮".repeat(50_000);
+        let frames = message(text.clone()).into_iter().map(|part| match part {
+            Message::Frame(frame) => frame,
+            other => panic!("one frame: {}", other.len()),
+        });
+        let frames: Vec<Frame> = frames.collect();
+        assert_eq!(frames.len(), 3);
+        for (i, frame) in frames.iter().enumerate() {
+            let kind = if i == 0 { Data::Text } else { Data::Continue };
+            assert_eq!(frame.header().opcode, OpCode::Data(kind));
+            assert_eq!(frame.header().is_final, i == 2);
+            assert!(frame.payload().len() <= 128 * 1024);
+        }
+        let whole: Vec<u8> = frames.iter().flat_map(|f| f.payload().to_vec()).collect();
+        assert_eq!(whole, text.into_bytes());
     }
 
     #[test]

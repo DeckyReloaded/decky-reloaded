@@ -262,8 +262,11 @@ impl Installer {
                     let Some(folder) = installed::find(&me.manager.plugins_dir(), &name) else {
                         return Ok(Value::Null);
                     };
-                    let logs = me.manager.home().join("logs");
-                    crate::report::plugin_log(&logs, &folder).map_err(RouteError::io)
+                    let read = |logs: &Path| crate::report::plugin_log(logs, &folder);
+                    match owners::in_shared(&me.manager.home(), "logs", read) {
+                        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Value::Null),
+                        log => log.map_err(RouteError::io),
+                    }
                 })
             }
             ("drl/previous_versions", []) => {
@@ -291,7 +294,8 @@ impl Installer {
                     [remove_data] => truthy(remove_data),
                     _ => return None,
                 };
-                installed::find(&self.manager.plugins_dir(), name)?;
+                installed::find(&self.manager.plugins_dir(), name)
+                    .or_else(|| self.manager.folder(name))?;
                 let plugin = name.clone();
                 self.manager.queued(name, async move {
                     let done = me.uninstall(&plugin, remove_data).await;
@@ -664,11 +668,14 @@ impl Installer {
             let Some((artifact, source)) = came_from(request, before) else {
                 return Ok(());
             };
-            let origin = json!({
+            let mut origin = json!({
                 "artifact": artifact, "source": source, "version": plugin.version,
                 "time": time.unwrap_or_default().as_secs(), "sha256": sha256,
                 "updates": updates,
             });
+            if artifact != request.artifact {
+                origin["other_file"] = true.into(); // `sha256` is not of what is at `artifact`
+            }
             origins.insert(plugin.name.clone(), origin);
             s.set(ORIGINS, origins.into())
         });
@@ -677,11 +684,6 @@ impl Installer {
         }
         eprintln!("core: installed {} {}", plugin.name, plugin.version);
         self.manager.load_again(&plugin.folder).await;
-        if self.manager.is_off(&plugin.name) {
-            // it stays off; the panel learns the new version
-            let args = json!([plugin.name, plugin.version]);
-            self.manager.event("loader/disable_plugin", args);
-        }
         Ok(())
     }
 
@@ -763,21 +765,24 @@ impl Installer {
             }
             return Err(format!("cannot move it into the plugins folder: {e}"));
         }
-        let settings = self.manager.home().join("settings");
         let away = stage.old_dir().join(format!("{folder}.settings"));
-        if let Err(e) = previous::restore_settings(kept, &settings, &folder, &away) {
+        let restored = owners::in_shared(&self.manager.home(), "settings", |settings| {
+            previous::restore_settings(kept, settings, &folder, &away)
+        });
+        if let Err(e) = restored {
             eprintln!("core: the settings of {name} from before are not back: {e}");
         }
         let version = about["version"].as_str().unwrap_or_default().to_owned();
-        if about["origin"].is_object() {
-            let written = self.manager.trusted(|s| {
-                let mut origins = object(s, ORIGINS);
-                origins.insert(name.to_owned(), about["origin"].clone());
-                s.set(ORIGINS, origins.into())
-            });
-            if let Some(Err(e)) = written {
-                eprintln!("core: cannot write the origin of {name}: {e}");
-            }
+        let written = self.manager.trusted(|s| {
+            let mut origins = object(s, ORIGINS);
+            match about["origin"].is_object() {
+                true => origins.insert(name.to_owned(), about["origin"].clone()),
+                false => origins.shift_remove(name), // that of the version it leaves
+            };
+            s.set(ORIGINS, origins.into())
+        });
+        if let Some(Err(e)) = written {
+            eprintln!("core: cannot write the origin of {name}: {e}");
         }
         let written = self.manager.settings(|s| {
             let mut skipped = object(s, SKIPPED);
@@ -790,10 +795,6 @@ impl Installer {
         previous::forget(&self.manager.beside_plugins(), name);
         eprintln!("core: {name} went back to {version}");
         self.manager.load_again(&folder).await;
-        if self.manager.is_off(name) {
-            self.manager
-                .event("loader/disable_plugin", json!([name, version]));
-        }
         Ok(version)
     }
 
@@ -801,18 +802,35 @@ impl Installer {
 
     async fn uninstall(&self, name: &str, remove_data: bool) -> Result<(), String> {
         let plugins = self.manager.plugins_dir();
-        let Some(folder) = installed::find(&plugins, name) else {
-            return Ok(()); // removed by the operation before
+        let found = installed::find(&plugins, name);
+        // deleted or damaged by hand while it was loaded, unless another plugin has that folder now
+        let known = || {
+            let folder = self.manager.folder(name)?;
+            let all = installed::scan(&plugins);
+            (!all.iter().any(|p| p.folder == folder)).then_some(folder)
         };
+        let folder = found.or_else(known);
+        if folder.is_none() && self.manager.folder(name).is_none() {
+            return Ok(()); // removed by the operation before
+        }
         eprintln!("core: uninstalling {name}");
         let number = self.stages.fetch_add(1, Ordering::Relaxed);
-        let stage = Stage::new(&plugins, number).map_err(|e| e.to_string())?;
+        let stage = Stage::new(&plugins, number);
         self.stop(name).await;
         self.manager.let_go(name);
-        // out of the way in one step; `stage` then deletes it
-        if let Err(e) = fs::rename(plugins.join(&folder), stage.new_dir().join(&folder)) {
-            self.manager.load_again(&folder).await; // still installed, so the panel must show it
-            return Err(e.to_string());
+        if let Some(folder) = &folder {
+            let dir = plugins.join(folder);
+            let gone = match &stage {
+                // out of the way in one step; `stage` then deletes it
+                Ok(stage) => fs::rename(&dir, stage.new_dir().join(folder)),
+                Err(_) => remove(&dir), // a full disk has no room for a folder either
+            };
+            if let Err(e) = gone
+                && fs::symlink_metadata(&dir).is_ok()
+            {
+                self.manager.load_again(folder).await; // still installed, so the panel must show it
+                return Err(e.to_string());
+            }
         }
         let written = self.manager.settings(|s| -> io::Result<()> {
             for key in NAME_LISTS {
@@ -843,17 +861,21 @@ impl Installer {
             eprintln!("core: cannot forget the origin of {name}: {e}");
         }
         previous::forget(&self.manager.beside_plugins(), name);
+        let Some(folder) = folder else {
+            return Ok(()); // the data is the other plugin's now
+        };
         let home = self.manager.home();
         let mut left = vec![];
         for kind in DATA {
-            let dir = home.join(kind).join(&folder);
-            let removed = match remove_data {
-                true => remove(&dir),
-                false => fs::remove_dir(&dir).or(Ok(())), // only an empty one
-            };
+            let removed = owners::in_shared(&home, kind, |shared| match remove_data {
+                true => remove(&shared.join(&folder)),
+                false => fs::remove_dir(shared.join(&folder)), // only an empty one
+            });
             if let Err(e) = removed
+                && remove_data
                 && e.kind() != io::ErrorKind::NotFound
             {
+                let dir = home.join(kind).join(&folder);
                 left.push(format!("cannot remove {}: {e}", dir.display()));
             }
         }
@@ -918,7 +940,7 @@ fn remove(path: &Path) -> io::Result<()> {
 }
 
 /// Where Decky's store counts the install; `None`: the plugin is not from there, so the store does not hear of it.
-/// Sent without Decky's `X-Decky-Version`: the store refuses DeckyReloaded's 0.x.
+/// Sent without Decky's `X-Decky-Version`: the store refuses any version below 3.3, so DeckyReloaded's own.
 fn counter(request: &Request, update: bool) -> Option<String> {
     let (name, version) = (&request.name, &request.version);
     let update = if update { "True" } else { "False" };
@@ -967,7 +989,7 @@ fn hex(bytes: &[u8]) -> String {
 /// The file at `url` in `to`, and its SHA-256.
 async fn download(client: &Client, url: &str, agent: &str, to: &Path) -> Result<String, String> {
     let call = Call::new(Method::GET, url, agent).ok_or("its address is not supported")?;
-    match call.save(client, to, STALLED).await {
+    match call.save(client, to, STALLED, MOST_BYTES).await {
         Ok((status, sum)) if status == 200 => Ok(sum),
         Ok((status, _)) => Err(format!("the download failed: {status}")),
         Err(e) => Err(format!("the download failed: {}", e.message)),
@@ -1093,7 +1115,8 @@ pub(crate) fn unpack(zip: &[u8], dir: &Path) -> io::Result<()> {
     unpack_from(io::Cursor::new(zip), dir)
 }
 
-/// Most files and bytes one plugin's ZIP may unpack to: far above any real plugin, below filling the disk as root.
+/// Most files and bytes one plugin's ZIP may unpack to, and the most bytes of one download: far above any real plugin,
+/// below filling the disk as root.
 pub(crate) const MOST_ENTRIES: usize = 100_000;
 const MOST_BYTES: u64 = 4 << 30;
 

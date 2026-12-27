@@ -79,18 +79,25 @@ fn kept(home: &Path) -> Vec<(PathBuf, Value)> {
         .collect()
 }
 
+/// Whether the files are there: a power cut while going back can leave only the rest.
+fn whole(dir: &Path) -> bool {
+    dir.join("plugin").is_dir()
+}
+
 /// What is kept for `name`.
 pub(crate) fn find(home: &Path, name: &str) -> Option<(PathBuf, Value)> {
     kept(home)
         .into_iter()
-        .find(|(_, about)| about["name"] == name)
+        .find(|(dir, about)| about["name"] == name && whole(dir))
 }
 
 /// The kept version of each plugin that has one.
 pub(crate) fn all(home: &Path) -> Value {
     let mut found = Map::new();
-    for (_, about) in kept(home) {
-        if let (Some(name), Some(version)) = (about["name"].as_str(), about["version"].as_str()) {
+    for (dir, about) in kept(home) {
+        if let (Some(name), Some(version)) = (about["name"].as_str(), about["version"].as_str())
+            && whole(&dir)
+        {
             found.insert(name.to_owned(), version.into());
         }
     }
@@ -98,9 +105,9 @@ pub(crate) fn all(home: &Path) -> Value {
 }
 
 pub(crate) fn forget(home: &Path, name: &str) {
-    while let Some((dir, _)) = find(home, name) {
-        if let Err(e) = remove(&dir) {
-            return eprintln!("core: cannot remove the kept version of {name}: {e}");
+    for (dir, _) in kept(home).iter().filter(|(_, about)| about["name"] == name) {
+        if let Err(e) = remove(dir) {
+            eprintln!("core: cannot remove the kept version of {name}: {e}");
         }
     }
 }
@@ -193,13 +200,32 @@ pub(crate) fn restore_settings(
         return Ok(false);
     }
     let now = settings.join(folder);
-    if fs::symlink_metadata(&now).is_ok() && fs::rename(&now, away).is_err() {
-        remove(&now)?; // another file system
+    let there = fs::symlink_metadata(&now).is_ok();
+    let moved = there && fs::rename(&now, away).is_ok();
+    if (moved || !there) && fs::rename(&copy, &now).is_ok() {
+        return Ok(true);
     }
-    if fs::rename(&copy, &now).is_err() {
-        copy_settings(&copy, &now)?;
+    // another file system, or an encrypted home, which takes nothing in from outside: those of now go only once the kept
+    // ones are there and on the disk, as it may be full
+    if moved {
+        fs::rename(away, &now)?;
     }
-    Ok(true)
+    let [new, old] = ["new", "old"].map(|what| settings.join(format!(".drl-{what}-{folder}")));
+    remove(&new)?;
+    let _ = remove(&old);
+    let put = copy_settings(&copy, &new)
+        .and_then(|()| crate::installer::flush(settings))
+        .and_then(|()| match there {
+            true => fs::rename(&now, &old),
+            false => Ok(()),
+        })
+        .and_then(|()| {
+            fs::rename(&new, &now).inspect_err(|_| {
+                let _ = fs::rename(&old, &now);
+            })
+        });
+    let _ = remove(if put.is_ok() { &old } else { &new });
+    put.map(|()| true)
 }
 
 #[cfg(test)]
@@ -241,8 +267,45 @@ mod tests {
             fs::read_to_string(settings.join("a/deep/s.json")).unwrap(),
             "after"
         );
-        forget(&plugins, "A");
+        // cut off while going back: the files are gone, the rest is not offered but still removed
+        fs::remove_dir_all(dir.join("plugin")).unwrap();
         assert_eq!(all(&plugins), json!({}));
+        assert!(find(&plugins, "A").is_none());
+        forget(&plugins, "A");
+        assert!(!dir.exists());
+        fs::remove_dir_all(&home).unwrap();
+    }
+
+    /// Settings on a card: the kept ones are copied there, which a full card stops.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn settings_on_another_file_system_stay_when_the_kept_ones_do_not_fit() {
+        use std::os::unix::fs::MetadataExt;
+        let home = folder("card");
+        let card = Path::new("/dev/shm").join(home.file_name().unwrap());
+        let _ = fs::remove_dir_all(&card);
+        fs::create_dir_all(card.join("a")).unwrap();
+        let device = |path: &Path| fs::metadata(path).unwrap().dev();
+        assert_ne!(device(&home), device(&card), "not two file systems");
+        fs::write(card.join("a/s.json"), "now").unwrap();
+        fs::create_dir_all(home.join("settings")).unwrap();
+        fs::write(home.join("settings/s.json"), "kept").unwrap();
+        let large = fs::File::create(home.join("settings/z")).unwrap();
+        large.set_len(MAX_SETTINGS).unwrap(); // with the other file too large
+        let now = || fs::read_to_string(card.join("a/s.json")).unwrap();
+        let restore = |away: &Path| restore_settings(&home, &card, "a", &away.join("away"));
+        // the second: those of now can be moved out, but the kept ones not in, as with an encrypted home
+        for away in [&home, &card] {
+            assert!(restore(away).is_err());
+            assert_eq!(now(), "now");
+            assert_eq!(fs::read_dir(&card).unwrap().count(), 1); // no half copy
+        }
+
+        fs::remove_file(home.join("settings/z")).unwrap();
+        assert!(restore(&card).unwrap());
+        assert_eq!(now(), "kept");
+        assert_eq!(fs::read_dir(&card).unwrap().count(), 1);
+        fs::remove_dir_all(&card).unwrap();
         fs::remove_dir_all(&home).unwrap();
     }
 

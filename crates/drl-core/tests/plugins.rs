@@ -641,6 +641,8 @@ async fn disable_and_enable() {
     front.route(4, "loader/reload_plugin", json!(["A"])).await;
     assert_eq!(front.message().await, null(4));
     core.asks_nothing().await;
+    let event = json!({"type": 5, "event": "loader/disable_plugin", "args": ["A", "1.0"]});
+    assert_eq!(front.message().await, event);
     front.nothing().await;
 
     front
@@ -799,6 +801,8 @@ async fn safe_mode_holds_plugins_back_until_they_are_turned_on() {
     // reloading does not start one, the user does
     let _ = core.manager.call("loader/reload_plugin", &[json!("C")]);
     core.asks_nothing().await;
+    let event = json!({"type": 5, "event": "loader/disable_plugin", "args": ["C", "1.0"]});
+    assert_eq!(front.message().await, event);
     front
         .route(6, "utilities/enable_plugin", json!(["A"]))
         .await;
@@ -1505,11 +1509,18 @@ async fn goes_back_to_the_kept_version_with_its_settings() {
     std::fs::write(&settings, "of 1.0").unwrap();
 
     let zip = zip_of(&core.dir, "Kept", "kept", "2.0");
+    let list = "https://list.example/plugins.json";
     let host = agree(core, 2);
-    let (_, answer) = page.install(10, json!([zip, "Kept", "2.0", "", 2])).await;
+    let (_, answer) = page
+        .install(10, json!([zip, "Kept", "2.0", "", 2, list]))
+        .await;
     assert_eq!(answer["result"], Value::Null, "{answer}");
     let (core, asked) = host.await.unwrap();
     assert_eq!(asked, [json!(["stop", "Kept"]), json!(["start", "kept"])]);
+    assert_eq!(
+        core.settings()["drl_plugin_origins"]["Kept"]["source"],
+        list
+    );
     std::fs::write(&settings, "of 2.0").unwrap();
     page.route(12, "drl/previous_versions", json!([])).await;
     assert_eq!(
@@ -1527,11 +1538,82 @@ async fn goes_back_to_the_kept_version_with_its_settings() {
     assert!(package.contains("1.0"), "{package}");
     assert_eq!(std::fs::read_to_string(&settings).unwrap(), "of 1.0");
     assert_eq!(core.settings()["skippedUpdates"], json!({"Kept": "2.0"}));
+    // where 1.0 came from is not known, as before the update
+    assert_eq!(core.settings()["drl_plugin_origins"], json!({}));
     page.route(14, "drl/previous_versions", json!([])).await;
     assert_eq!(page.until_answer(14).await.1["result"], json!({}));
     page.route(15, "drl/go_back", json!(["Kept"])).await;
     assert!(page.until_answer(15).await.1["error"].is_object());
     assert_eq!(core.folders(), ["kept"]);
+}
+
+/// Many plugins update themselves from a file they downloaded: a backup must not ask for that file at the old address.
+#[tokio::test]
+async fn an_update_from_a_file_keeps_the_address_but_not_as_its_own() {
+    let core = Core::with_plugins("other-file", &["Kept"]).await;
+    let mut page = core.frontend().await;
+    let artifact = "https://example.org/kept-1.0.zip";
+    let mut settings = core.settings();
+    settings["drl_plugin_origins"] = json!({"Kept": {"artifact": artifact, "source": null}});
+    std::fs::write(core.dir.join("settings/loader.json"), settings.to_string()).unwrap();
+    let zip = zip_of(&core.dir, "Kept", "kept", "2.0");
+    let host = agree(core, 2);
+    let (_, answer) = page.install(10, json!([zip, "Kept", "2.0", "", 2])).await;
+    assert_eq!(answer["result"], Value::Null, "{answer}");
+    let (core, _) = host.await.unwrap();
+    let origin = &core.settings()["drl_plugin_origins"]["Kept"];
+    assert_eq!(origin["artifact"], artifact);
+    assert_eq!(origin["version"], "2.0");
+    assert_eq!(origin["other_file"], true);
+}
+
+/// As on a disk so full that no folder can be made.
+#[tokio::test]
+async fn a_plugin_is_uninstalled_also_without_room_to_move_it() {
+    let core = Core::with_plugins("no-room", &["Kept"]).await;
+    let mut page = core.frontend().await;
+    std::fs::create_dir(core.dir.join("plugins/.drl-install-0")).unwrap();
+    let host = agree(core, 1);
+    page.route(1, "utilities/uninstall_plugin", json!(["Kept", true]))
+        .await;
+    let answer = page.until_answer(1).await.1;
+    assert_eq!(answer["result"], Value::Null, "{answer}");
+    let (core, asked) = host.await.unwrap();
+    assert_eq!(asked, [json!(["stop", "Kept"])]);
+    assert!(core.folders().is_empty(), "{:?}", core.folders());
+}
+
+/// Its row and its process would stay until the loader starts again.
+#[tokio::test]
+async fn a_plugin_deleted_or_damaged_by_hand_can_be_uninstalled() {
+    let core = Core::with_plugins("by-hand", &["Gone", "Broken", "Replaced"]).await;
+    let mut page = core.frontend().await;
+    let plugins = core.dir.join("plugins");
+    let data = core.dir.join("settings/gone");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("a.json"), "1").unwrap();
+    std::fs::remove_dir_all(plugins.join("gone")).unwrap();
+    std::fs::write(plugins.join("broken/plugin.json"), "{").unwrap();
+    let other = r#"{"name": "Other", "author": "x", "flags": []}"#;
+    std::fs::write(plugins.join("replaced/plugin.json"), other).unwrap();
+    let mut settings = core.settings();
+    settings["pluginOrder"] = json!(["Gone", "Other", "Broken", "Replaced"]);
+    std::fs::write(core.dir.join("settings/loader.json"), settings.to_string()).unwrap();
+    let host = agree(core, 3);
+    for (id, name) in [(1, "Gone"), (2, "Broken"), (3, "Replaced")] {
+        page.route(id, "utilities/uninstall_plugin", json!([name, true]))
+            .await;
+        let answer = page.until_answer(id).await.1;
+        assert_eq!(answer["result"], Value::Null, "{answer}");
+        assert!(answer["error"].is_null(), "{answer}");
+    }
+    let (core, asked) = host.await.unwrap();
+    let stopped = ["Gone", "Broken", "Replaced"].map(|name| json!(["stop", name]));
+    assert_eq!(asked, stopped);
+    assert_eq!(core.folders(), ["replaced"]);
+    assert_eq!(core.settings()["pluginOrder"], json!(["Other"]));
+    assert!(!data.exists());
+    assert_eq!(page.plugins(4).await, json!([]));
 }
 
 #[tokio::test]

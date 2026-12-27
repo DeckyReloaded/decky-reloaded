@@ -5,6 +5,7 @@
 
 import json
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -16,6 +17,7 @@ from pathlib import Path
 
 try:
     import pwd
+    from fcntl import LOCK_EX, LOCK_NB, flock
 except ImportError:  # Windows: skipped
     pass
 
@@ -69,11 +71,12 @@ class Plugin:
 
 @unittest.skipUnless(hasattr(os, "fork"), "processes are forked")
 class ForkHost(unittest.TestCase):
-    def setUp(self, homebrew=None, backend=BACKEND):
+    def setUp(self, homebrew=None, backend=BACKEND, user=True):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.home = homebrew or Path(self.tmp.name) / "homebrew"
-        self.home.mkdir(exist_ok=True)
+        if homebrew is None:
+            self.home.mkdir()
         listener = socket.socket(socket.AF_UNIX)
         self.addCleanup(listener.close)
         path = str(Path(self.tmp.name) / "core.sock")
@@ -83,6 +86,8 @@ class ForkHost(unittest.TestCase):
         env = {"DRL_HOST_SOCKET": path, **os.environ, "UNPRIVILEGED_PATH": str(self.home), "PRIVILEGED_PATH": str(self.home),
                "UNPRIVILEGED_USER": pwd.getpwuid(os.getuid()).pw_name}
         env.pop("LD_LIBRARY_PATH", None)
+        if not user:
+            del env["UNPRIVILEGED_USER"]
         self.log = Path(self.tmp.name) / "log"
         with self.log.open("w") as log:
             self.host = subprocess.Popen([sys.executable, str(backend / "drl_host.py")], env=env, stderr=log)
@@ -193,6 +198,26 @@ class ForkHost(unittest.TestCase):
         host.setUp(backend=packed)
         self.assertEqual(host.call(host.start("A"), "probe")["decky"], "v9.8.7")
 
+    def test_a_stop_right_after_the_start_is_not_lost(self):
+        slow = Path(self.tmp.name) / "slow"
+        shutil.copytree(BACKEND, slow, ignore=shutil.ignore_patterns("static", "__pycache__"))
+        code = (slow / "decky_loader/forkhost.py").read_text(encoding="utf-8")
+        first = "            signal.set_wakeup_fd(-1)\n"  # of the plugin's process, which still has the host's handlers here
+        self.assertEqual(code.count(first), 1)
+        (slow / "decky_loader/forkhost.py").write_text(code.replace(first, f"            __import__('time').sleep(1)\n{first}"),
+                                                       encoding="utf-8")
+        host = ForkHost()
+        self.addCleanup(host.doCleanups)
+        host.setUp(backend=slow)
+        a = host.start("A")
+        host.send(type="stop", pid=a["pid"])
+        ended = host.read()
+        self.assertEqual((ended["code"], ended["expected"]), (-signal.SIGTERM, True))
+        b = host.start("B")  # a plugin is still told to end
+        host.call(b, "probe")
+        host.send(type="stop", pid=b["pid"])
+        self.assertEqual(host.read()["code"], 0)
+
     def test_a_plugin_that_does_not_end_is_killed(self):
         a = self.start("A")
         self.call(a, "hang")
@@ -246,6 +271,27 @@ class ForkHost(unittest.TestCase):
         second.setUp(homebrew)  # until its hello
         self.assertTrue((self.home / "data/A/unloaded").exists())
         self.assertEqual(self.host.wait(10), 0)
+
+    def test_a_home_unlocked_after_the_start_gives_plugins_the_systems_paths_and_the_lock(self):
+        # below the user's own home: without UNPRIVILEGED_USER, as in the unit, the user is the one whose home it is in
+        with tempfile.TemporaryDirectory(dir=pwd.getpwuid(os.getuid()).pw_dir) as tmp:
+            home = Path(tmp) / "home"
+            home.write_text("")  # nothing can be made in it yet
+            host = ForkHost()
+            self.addCleanup(host.doCleanups)
+            host.setUp(home / "homebrew", user=False)  # until its hello
+            home.unlink()
+            (home / "homebrew").mkdir(parents=True)
+            source = "import sys\nclass Plugin:\n    async def path(self):\n        return [p for p in sys.path if 'homebrew' not in p]\n"
+            paths = [host.call(host.start(name, source), "path") for name in ("A", "B")]
+            system = subprocess.check_output(["python3", "-c", "import sys; print(*filter(None, sys.path), sep='\\n')"], env={}, text=True)
+            self.assertLessEqual(set(system.split("\n")) - {""}, set(paths[0]))
+            self.assertEqual(paths[0], paths[1])
+            folder = os.open(home / "homebrew", os.O_RDONLY)
+            self.addCleanup(os.close, folder)
+            with self.assertRaises(BlockingIOError):
+                flock(folder, LOCK_EX | LOCK_NB)
+            host.doCleanups()
 
     def test_plugins_end_with_the_core_and_with_the_host(self):
         for way in ("core", "host"):

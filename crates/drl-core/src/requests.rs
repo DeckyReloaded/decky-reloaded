@@ -1,6 +1,7 @@
 //! `/fetch` and `utilities/http_request`: requests the panel and plugins make through the loader, because Steam's
 //! page may not make them itself. What the core cannot do as aiohttp does is refused.
 
+use std::io::{BufRead, Read};
 use std::pin::Pin;
 use std::task::{Context, Poll, ready};
 use std::time::Duration;
@@ -281,13 +282,14 @@ impl Call {
     }
 
     /// The body (unpacked) into the file `to`, with its SHA-256 in hex counted on the way, so that a large file is never
-    /// in memory whole. It may take any time, but not `stalled` without anything new. Another status than 200 leaves `to`
-    /// alone.
+    /// in memory whole. It may take any time, but not `stalled` without anything new, and have `most` bytes, packed and
+    /// unpacked. Another status than 200 leaves `to` alone.
     pub async fn save(
         self,
         client: &Client,
         to: &std::path::Path,
         stalled: Duration,
+        most: u64,
     ) -> Result<(StatusCode, String), Failure> {
         use std::io::Write;
         use tokio::time::timeout;
@@ -304,28 +306,21 @@ impl Call {
             return Ok((reply.status, String::new()));
         }
         let disk = |e: std::io::Error| Failure::new("OSError", e);
-        let mut file = std::fs::File::create(to).map_err(disk)?;
-        let mut sum = Sha256::new();
-        let packing = text_header(&reply.headers, header::CONTENT_ENCODING).unwrap_or_default();
-        let plain = packing.is_empty() || packing.eq_ignore_ascii_case("identity");
-        let mut packed = vec![]; // a packed file is rare: unpacked whole, as `bytes` does
+        let mut out = Saved::create(to, most).map_err(disk)?;
         while let Some(frame) = timeout(stalled, reply.body.frame()).await.map_err(late)? {
             let frame = frame.map_err(|e| Failure::new("ClientPayloadError", e))?;
-            match frame.into_data() {
-                Ok(data) if plain => {
-                    sum.update(&data);
-                    file.write_all(&data).map_err(disk)?;
-                }
-                Ok(data) => packed.extend_from_slice(&data),
-                Err(_) => {}
+            if let Ok(data) = frame.into_data() {
+                out.write_all(&data).map_err(disk)?;
             }
         }
-        if !plain {
-            let data = unpacked(&reply.headers, packed.into())?;
-            sum.update(&data);
-            file.write_all(&data).map_err(disk)?;
+        let packed = std::io::BufReader::new(std::fs::File::open(to).map_err(disk)?);
+        let wrong = |e: std::io::Error| Failure::new("ContentEncodingError", e);
+        if let Some(mut data) = unpacker(&packing(&reply.headers), packed).map_err(wrong)? {
+            std::fs::remove_file(to).map_err(disk)?; // still open, so it can be read into a new one
+            out = Saved::create(to, most).map_err(disk)?;
+            std::io::copy(&mut data, &mut out).map_err(wrong)?;
         }
-        let sum = sum.finish();
+        let sum = out.sum.finish();
         let sum = sum.as_ref().iter().map(|b| format!("{b:02x}")).collect();
         Ok((reply.status, sum))
     }
@@ -465,6 +460,38 @@ impl Call {
     }
 }
 
+/// A file being written, with its SHA-256.
+struct Saved {
+    file: std::fs::File,
+    sum: <Sha256 as Hash>::Context,
+    /// How many more bytes it may have.
+    left: u64,
+}
+
+impl Saved {
+    fn create(path: &std::path::Path, most: u64) -> std::io::Result<Self> {
+        Ok(Self {
+            file: std::fs::File::create(path)?,
+            sum: Sha256::new(),
+            left: most,
+        })
+    }
+}
+
+impl std::io::Write for Saved {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        let left = self.left.checked_sub(data.len() as u64);
+        self.left = left.ok_or_else(|| std::io::Error::other("the file is too large"))?;
+        self.file.write_all(data)?;
+        self.sum.update(data);
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.file.flush()
+    }
+}
+
 /// Names and values as in a form or behind the `?` of an address. `None`: a value that is not a text or whole number.
 fn form_text(fields: &Map<String, Value>) -> Option<String> {
     let escaped = |text: &str| {
@@ -493,9 +520,13 @@ fn text_header(headers: &HeaderMap, name: HeaderName) -> Option<&str> {
     headers.get(name)?.to_str().ok()
 }
 
+fn packing(headers: &HeaderMap) -> String {
+    let packing = text_header(headers, header::CONTENT_ENCODING);
+    packing.unwrap_or_default().to_ascii_lowercase()
+}
+
 fn unpacked(headers: &HeaderMap, body: Bytes) -> Result<Vec<u8>, Failure> {
-    let packing = text_header(headers, header::CONTENT_ENCODING).unwrap_or_default();
-    unpack(&packing.to_ascii_lowercase(), body).map_err(|e| Failure::new("ContentEncodingError", e))
+    unpack(&packing(headers), body).map_err(|e| Failure::new("ContentEncodingError", e))
 }
 
 /// The body as aiohttp's `text()` reads it: unpacked, in the charset of `Content-Type`, else UTF-8.
@@ -518,20 +549,30 @@ fn text(headers: &HeaderMap, body: Bytes) -> Result<String, Failure> {
 }
 
 fn unpack(packing: &str, packed: Bytes) -> std::io::Result<Vec<u8>> {
-    use flate2::read::{DeflateDecoder, MultiGzDecoder, ZlibDecoder};
-    use std::io::Read;
-    let mut out = Vec::new();
-    let body = &packed[..];
-    match packing {
-        "gzip" | "x-gzip" if !body.is_empty() => MultiGzDecoder::new(body).read_to_end(&mut out)?,
-        // some servers leave out the zlib header
-        "deflate" if body.first().is_some_and(|b| b & 0x0f == 8) => {
-            ZlibDecoder::new(body).read_to_end(&mut out)?
-        }
-        "deflate" if !body.is_empty() => DeflateDecoder::new(body).read_to_end(&mut out)?,
-        _ => return Ok(packed.into()), // not copied: it can be a plugin of 200 MB
+    if let Some(mut data) = unpacker(packing, &packed[..])? {
+        let mut out = Vec::new();
+        data.read_to_end(&mut out)?;
+        return Ok(out);
+    }
+    Ok(packed.into()) // not copied: it can be large
+}
+
+/// What is in `packed`, unpacked while it is read; `None`: it is not packed, or empty.
+fn unpacker<'a>(
+    packing: &str,
+    mut packed: impl BufRead + 'a,
+) -> std::io::Result<Option<Box<dyn Read + 'a>>> {
+    use flate2::bufread::{DeflateDecoder, MultiGzDecoder, ZlibDecoder};
+    let Some(first) = packed.fill_buf()?.first().copied() else {
+        return Ok(None);
     };
-    Ok(out)
+    Ok(Some(match packing {
+        "gzip" | "x-gzip" => Box::new(MultiGzDecoder::new(packed)),
+        // some servers leave out the zlib header
+        "deflate" if first & 0x0f == 8 => Box::new(ZlibDecoder::new(packed)),
+        "deflate" => Box::new(DeflateDecoder::new(packed)),
+        _ => return Ok(None),
+    }))
 }
 
 #[cfg(test)]
@@ -669,7 +710,8 @@ mod tests {
             let url = slow_server(silent, packing).await;
             let mut call = Call::new(Method::GET, &url, "x").unwrap();
             call.total = Duration::from_millis(500); // a whole download takes a second
-            call.save(&client, &to, Duration::from_millis(400)).await
+            call.save(&client, &to, Duration::from_millis(400), 20)
+                .await
         };
         let (status, sum) = save(false, "").await.unwrap();
         assert_eq!((status, sum.len()), (StatusCode::OK, 64));
@@ -681,6 +723,60 @@ mod tests {
         // read to the end, and only then found not to be a gzip file
         let failed = save(false, "Content-Encoding: gzip\r\n").await.unwrap_err();
         assert_eq!(failed.name, "ContentEncodingError");
+        std::fs::remove_file(&to).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_download_is_unpacked_and_has_a_limit() {
+        use flate2::{Compression, read};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let to = std::env::temp_dir().join(format!("drl-limit-{}", std::process::id()));
+        let client = Client::new();
+        let save = async |packing: &str, body: Vec<u8>, most: u64| {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}/", listener.local_addr().unwrap());
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Encoding: {packing}\r\nContent-Length: {}\r\n\r\n",
+                body.len()
+            );
+            tokio::spawn(async move {
+                let (mut to, _) = listener.accept().await.unwrap();
+                let _ = to.read(&mut [0; 4096]).await;
+                to.write_all(head.as_bytes()).await.unwrap();
+                let _ = to.write_all(&body).await; // it may stop listening
+            });
+            let call = Call::new(Method::GET, &url, "x").unwrap();
+            call.save(&client, &to, Duration::from_secs(10), most).await
+        };
+        let packed = |packing: &str, data: &[u8]| {
+            let (mut out, best) = (vec![], Compression::best());
+            match packing {
+                "GZip" => read::GzEncoder::new(data, best).read_to_end(&mut out),
+                "deflate" => read::ZlibEncoder::new(data, best).read_to_end(&mut out),
+                "Deflate" => read::DeflateEncoder::new(data, best).read_to_end(&mut out),
+                _ => Read::read_to_end(&mut &*data, &mut out),
+            }
+            .unwrap();
+            out
+        };
+        let data = [7; 300_000];
+        let expected: String = (Sha256::hash(&data).as_ref().iter())
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        for packing in ["identity", "GZip", "deflate", "Deflate", "unknown"] {
+            let (status, sum) = save(packing, packed(packing, &data), 300_000)
+                .await
+                .unwrap();
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(sum, expected, "{packing}");
+            assert_eq!(std::fs::read(&to).unwrap(), data, "{packing}");
+            let failed = save(packing, packed(packing, &data), 299_999).await;
+            let message = failed.unwrap_err().message;
+            assert_eq!(message, "the file is too large", "{packing}");
+            assert!(std::fs::metadata(&to).unwrap().len() < 300_000);
+        }
+        save("gzip", vec![], 0).await.unwrap(); // empty: nothing to unpack
+        assert_eq!(std::fs::read(&to).unwrap(), b"");
         std::fs::remove_file(&to).unwrap();
     }
 

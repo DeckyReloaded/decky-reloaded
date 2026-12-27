@@ -423,11 +423,19 @@ impl Manager {
         // Changed files may be the work of a program the plugin started to update itself.
         let clean = why != Why::FileChanged;
         self.run(&plugin, !disabled, clean).await?;
-        let args = json!([name, plugin.version, plugin.load_type, true, 15000]);
+        let (event, args) = match disabled {
+            // it stays off; the panel learns that it is here, and its version
+            true => {
+                let version = plugin.version.as_str().unwrap_or_default();
+                ("loader/disable_plugin", json!([name, version]))
+            }
+            false => {
+                let args = json!([name, plugin.version, plugin.load_type, true, 15000]);
+                ("loader/import_plugin", args)
+            }
+        };
         self.put(plugin, disabled);
-        if !disabled {
-            self.event("loader/import_plugin", args);
-        }
+        self.event(event, args);
         Ok(())
     }
 

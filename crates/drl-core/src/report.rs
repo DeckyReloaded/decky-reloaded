@@ -48,12 +48,8 @@ pub(crate) fn save(
     if text.len() > LONGEST {
         return Err(wrong("the report is too long"));
     }
-    // the folder is the user's, who could make it a link to where only root may write
-    if !fs::symlink_metadata(logs)?.is_dir() {
-        return Err(wrong("logs is not a folder"));
-    }
     let prefix = kind.prefix();
-    let path = logs.join(format!("{prefix}-{time}.txt"));
+    let name = format!("{prefix}-{time}.txt");
     let mut file = vec![];
     writeln!(file, "{text}\n\nSystem: {}\n\nPlugins:", system())?;
     for plugin in plugins.as_array().into_iter().flatten() {
@@ -65,38 +61,39 @@ pub(crate) fn save(
         };
         writeln!(file, "{} {}{off}", text("name"), text("version"))?;
     }
-    if let Kind::Full = kind {
-        let logs_text = format!(
-            "\nLoader log since it started:\n{}\n{}",
-            journal(),
-            plugin_logs(logs)
-        );
-        file.write_all(hidden(&logs_text).as_bytes())?;
-    }
-    // opened folder by folder without following a link, so a link put there meanwhile cannot lead the write elsewhere
-    let (home, name) = (
-        logs.parent().unwrap_or(logs),
-        path.file_name().unwrap_or_default(),
-    );
-    let within: &[&str] = &[&logs.file_name().unwrap_or_default().to_string_lossy()];
-    crate::backup::write_new(home, within, &name.to_string_lossy(), &file, 0o644)?;
+    // the folder is the user's, who can make it a link, also to where only root may write
+    let home = logs.parent().unwrap_or(logs);
+    let shared = logs.file_name().unwrap_or_default().to_string_lossy();
+    crate::owners::in_shared(home, &shared, |logs| {
+        if let Kind::Full = kind {
+            let logs_text = format!(
+                "\nLoader log since it started:\n{}\n{}",
+                journal(),
+                plugin_logs(logs)
+            );
+            file.write_all(hidden(&logs_text).as_bytes())?;
+        }
+        crate::backup::write_new(logs, &[], &name, &file, 0o644)?;
 
-    let names = fs::read_dir(logs)?.flatten().map(|entry| entry.file_name());
-    let mut reports: Vec<String> = names
-        .filter_map(|name| name.into_string().ok())
-        .filter(|name| {
-            let time = name
-                .strip_prefix(prefix)
-                .and_then(|n| n.strip_prefix('-'))
-                .and_then(|n| n.strip_suffix(".txt"));
-            time.is_some_and(|time| form.is_match(time))
-        })
-        .collect();
-    reports.sort_unstable();
-    for old in reports.iter().rev().skip(KEEP) {
-        let _ = fs::remove_file(logs.join(old));
-    }
-    Ok(path)
+        let names = fs::read_dir(logs)?.flatten().map(|entry| entry.file_name());
+        let mut before: Vec<String> = names
+            .filter_map(|name| name.into_string().ok())
+            .filter(|other| {
+                let time = other
+                    .strip_prefix(prefix)
+                    .and_then(|n| n.strip_prefix('-'))
+                    .and_then(|n| n.strip_suffix(".txt"));
+                // the new one stays, also when the clock went back since the others
+                *other != name && time.is_some_and(|time| form.is_match(time))
+            })
+            .collect();
+        before.sort_unstable();
+        for old in before.iter().rev().skip(KEEP - 1) {
+            let _ = fs::remove_file(logs.join(old));
+        }
+        Ok(())
+    })?;
+    Ok(logs.join(name))
 }
 
 fn system() -> String {
@@ -284,7 +281,29 @@ mod tests {
         assert!(save(&logs, Kind::Crash, "../../x", "", &plugins).is_err());
         let long = "x".repeat(LONGEST + 1);
         assert!(save(&logs, Kind::Crash, &time(8), &long, &plugins).is_err());
+        // the clock went back
+        let early = save(&logs, Kind::Crash, "2026-12-10 10.00.00", "early", &plugins);
+        assert!(early.unwrap().is_file());
+        assert_eq!(names(&logs).len(), 5 + 2);
         fs::remove_dir_all(&logs).unwrap();
+    }
+
+    /// `logs` on another drive.
+    #[cfg(unix)]
+    #[test]
+    fn a_report_goes_through_a_link_in_place_of_the_logs() {
+        let drive = folder("drive");
+        fs::create_dir(drive.join("A")).unwrap();
+        fs::write(drive.join("A/a.log"), "from the plugin").unwrap();
+        let logs = drive.with_extension("link");
+        let _ = fs::remove_file(&logs);
+        std::os::unix::fs::symlink(&drive, &logs).unwrap();
+        let saved = save(&logs, Kind::Full, "2026-12-11 10.00.00", "x", &json!([])).unwrap();
+        assert_eq!(saved, logs.join("report-2026-12-11 10.00.00.txt"));
+        let text = fs::read_to_string(saved).unwrap();
+        assert!(text.contains("\nA/a.log:\nfrom the plugin\n"), "{text}");
+        fs::remove_file(&logs).unwrap();
+        fs::remove_dir_all(&drive).unwrap();
     }
 
     #[test]

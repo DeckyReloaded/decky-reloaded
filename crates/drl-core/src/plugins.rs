@@ -344,6 +344,7 @@ async fn connection(
         // this exact line: TAKE_EVENTS in localsocket.py
         let mut line = "{\"events\": true}\n".to_owned();
         while write.write_all(line.as_bytes()).await.is_ok() {
+            drop(line); // a large argument must not be kept until the next call
             match to_plugin.recv().await {
                 Some(next) => line = next,
                 None => break,

@@ -16,17 +16,18 @@
         "errors": {
             "file_not_found": "Belirtilen yol geçerli değil. Lütfen yolu kontrol edin ve doğru şekilde yeniden girin.",
             "perm_denied": "Belirtilen dizine erişim izniniz yok. Lütfen kullanıcınızın (Steam Deck'te deck) belirtilen klasöre/dosyaya erişmek için ilgili izne sahip olup olmadığını kontrol edin.",
-            "unknown": "Bilinmeyen bir hata oluştu. Raw hata: {{raw_error}}"
+            "unknown": "Bilinmeyen bir hata oluştu. Hata metni: {{raw_error}}"
         }
     },
     "FilePickerIndex": {
         "file": {
-            "select": "Bu dosyayı seçin"
+            "select": "Bu dosyayı seç"
         },
         "files": {
             "all_files": "Tüm dosyalar",
             "file_type": "Dosya türü",
-            "show_hidden": "Gizli dosyaları göster"
+            "show_hidden": "Gizli dosyaları göster",
+            "none": "Burada eşleşen dosya yok."
         },
         "filter": {
             "created_asce": "Oluşturulma (en eski)",
@@ -47,9 +48,9 @@
     "MultiplePluginsInstallModal": {
         "confirm": "Aşağıdaki değişiklikleri yapmak istediğinizden emin misiniz?",
         "description": {
-            "install": "Yükle {{name}} {{version}}",
-            "reinstall": "Yeniden yükle {{name}} {{version}}",
-            "update": "{{name}}'i {{version}}'ye güncelle",
+            "install": "{{name}} {{version}} yükle",
+            "reinstall": "{{name}} {{version}} yeniden yükle",
+            "update": "{{name}} eklentisini {{version}} sürümüne güncelle",
             "downgrade": "{{name}} eklentisini {{version}} sürümüne düşür",
             "overwrite": "{{name}} üzerine {{version}} yaz"
         },
@@ -98,19 +99,19 @@
             "button_idle": "Yükle",
             "button_processing": "Yükleniyor",
             "desc": "{{artifact}} {{version}} yüklensin mi?",
-            "title": "Yükle {{artifact}}"
+            "title": "{{artifact}} yükle"
         },
         "reinstall": {
-            "button_idle": "Yeniden Yükle",
-            "button_processing": "Yeniden Yükleniyor",
+            "button_idle": "Yeniden yükle",
+            "button_processing": "Yeniden yükleniyor",
             "desc": "{{artifact}} {{version}} yeniden yüklensin mi?",
-            "title": "Yeniden Yükle {{artifact}}"
+            "title": "{{artifact}} eklentisini yeniden yükle"
         },
         "update": {
             "button_idle": "Güncelle",
             "button_processing": "Güncelleniyor",
             "desc": "{{artifact}}, {{version}} sürümüne güncellensin mi?",
-            "title": "Güncelle {{artifact}}"
+            "title": "{{artifact}} eklentisini güncelle"
         },
         "disabled": "Eklenti, yüklemeden sonra devre dışı kalır",
         "downgrade": {
@@ -131,7 +132,7 @@
         "hide": "Hızlı erişim: Gizle",
         "no_plugin": "Yüklü eklenti yok!",
         "plugin_actions": "Eklenti işlemleri",
-        "reinstall": "Yeniden Yükle",
+        "reinstall": "Yeniden yükle",
         "reload": "Yenile",
         "show": "Hızlı erişim: Göster",
         "unfreeze": "Güncellemelere izin ver",
@@ -155,7 +156,8 @@
         },
         "put_back": "Geri koy",
         "put_down": "Bırak",
-        "update_to": "{{name}} sürümüne güncelle"
+        "update_to": "{{name}} sürümüne güncelle",
+        "reloaded": "Eklenti yenilendi."
     },
     "PluginListLabel": {
         "hidden": "Hızlı erişim menüsünden gizlenmiş",
@@ -175,15 +177,15 @@
         },
         "plugin_uninstall": {
             "button": "Kaldır",
-            "desc": "{{name}} kaldırmak istediğinizden emin misiniz?",
-            "title": "Kaldır {{name}}"
+            "desc": "{{name}} eklentisini kaldırmak istediğinizden emin misiniz?",
+            "title": "{{name}} eklentisini kaldır"
         },
         "plugin_update_one": "1 eklenti için güncelleme mevcut!",
         "plugin_update_other": "{{count}} eklenti için güncelleme mevcut!",
         "decky_unsupported": "Desteklenmeyen kurulum",
         "decky_unsupported_body": "Resmî destek verilmeyecek.",
         "plugin_auto_disabled": {
-            "desc": "Steam arayüzünü art arda iki kez çökertti. DeckyReloaded ayarlarından tekrar açabilirsiniz.",
+            "desc": "Steam arayüzünü iki kez çökertti. Ayarlardan tekrar açabilirsiniz.",
             "title": "{{name}} kapatıldı"
         },
         "plugin_disable": {
@@ -228,10 +230,9 @@
             "desc": "CEF konsolunu açar. Yalnızca hata ayıklama içindir. Orada yaptıklarınız bir şeyleri bozabilir: yalnızca eklenti geliştiriyorsanız ya da bir eklenti geliştiricisi istediyse kullanın.",
             "label": "CEF konsolu"
         },
-        "header": "Diğer",
         "react_devtools": {
             "ip_label": "IP",
-            "desc": "React DevTools çalıştıran bir bilgisayara bağlantıyı etkinleştirir. Bu ayarı değiştirmek Steam'i yeniden yükler. Etkinleştirmeden önce IP adresini ayarlayın. Bağlantı şifrelenmez: açıkken ağdaki herkes bu cihazı ele geçirebilir.",
+            "desc": "React DevTools çalıştıran bir bilgisayara bağlantıyı etkinleştirir. Bu ayarı değiştirmek Steam arayüzünü yeniler. Etkinleştirmeden önce IP adresini ayarlayın. Bağlantı şifrelenmez: açıkken ağdaki herkes bu cihazı ele geçirebilir.",
             "label": "React DevTools'u etkinleştir"
         },
         "third_party_plugins": {
@@ -242,8 +243,8 @@
         },
         "restart": {
             "button": "Yeniden başlat",
-            "confirm": "Tekrar bas",
-            "desc": "DeckyReloaded'i tüm eklentilerle birlikte durdurup başlatır. Steam çalışmaya devam eder.",
+            "confirm": "Tekrar basın",
+            "desc": "DeckyReloaded'i tüm eklentilerle birlikte durdurup başlatır. Steam arayüzü de yeniden başlar; çalışan oyun açık kalır.",
             "label": "DeckyReloaded'i yeniden başlat",
             "restarting": "Yeniden başlatılıyor…"
         },
@@ -313,7 +314,7 @@
                 "label": "Eklenti ekleme"
             },
             "safety": {
-                "desc": "Çoğu eklentinin kodunu kimse kontrol etmez. Yalnızca güvendiklerinizi yükleyin. Onaylamadan önce yükleme penceresi dosyanın nereden geldiğini ve yapımcının eklentinin neye ihtiyaç duyduğunu nasıl belirttiğini gösterir.",
+                "desc": "Çoğu eklentinin kodunu kimse kontrol etmez. Yalnızca güvendiklerinizi yükleyin. Onaylamadan önce yükleme penceresi, dosyanın nereden geldiğini ve eklentinin sisteme tam erişim alıp almadığını gösterir.",
                 "label": "Güvenlik"
             },
             "sources": {
@@ -324,7 +325,17 @@
         "category": {
             "all": "Tümü",
             "label": "Kategori",
-            "other": "Diğer"
+            "other": "Diğer",
+            "names": {
+                "Controllers": "Kontrolcüler",
+                "Customization": "Özelleştirme",
+                "Frame Generation": "Kare oluşturma",
+                "Game Libraries": "Oyun kütüphaneleri",
+                "Launch Options": "Başlatma seçenekleri",
+                "Mod Managers": "Mod yöneticileri",
+                "Performance": "Performans",
+                "Utilities": "Araçlar"
+            }
         },
         "errors": {
             "load_failed": "Eklenti mağazası yüklenemedi. Lütfen tekrar deneyin.",
@@ -333,12 +344,12 @@
         "nothing_found": "Eşleşen eklenti yok. Başka bir sözcük veya kategori deneyin.",
         "retry": "Tekrar dene",
         "download_progress_info": {
-            "download_remote": "Harici ikili dosyalar indiriliyor",
+            "download_remote": "Ek dosyalar indiriliyor",
             "download_zip": "Eklenti indiriliyor",
-            "increment_count": "İndirme sayısı artırılıyor",
+            "increment_count": "Eklenti indiriliyor",
             "installing_plugin": "Eklenti yükleniyor",
             "open_zip": "ZIP dosyası açılıyor",
-            "parse_zip": "ZIP dosyası ayrıştırılıyor",
+            "parse_zip": "Eklenti arşivden çıkarılıyor",
             "start": "Başlatılıyor",
             "uninstalling_previous": "Önceki kopya kaldırılıyor"
         }
@@ -349,7 +360,7 @@
     },
     "Updater": {
         "decky_updates": "DeckyReloaded güncellemeleri",
-        "no_patch_notes_desc": "bu sürüm için yama notları mevcut değil",
+        "no_patch_notes_desc": "Bu sürüm için yama notları yok.",
         "patch_notes_desc": "Yama notları",
         "updates": {
             "check_button": "Güncellemeleri kontrol et",
@@ -358,22 +369,26 @@
             "label": "Güncellemeler",
             "updating": "Güncelleniyor",
             "go_back_button": "Geri dön",
-            "older": "En yeni kararlı sürüm {{ver}}, sizinkinden eski. Ona geri dönebilirsiniz.",
+            "older": "En yeni stabil sürüm {{ver}}, sizinkinden eski. Ona geri dönebilirsiniz.",
             "lat_version": "Güncel: {{ver}} çalışıyor",
             "reloading": "Yenileniyor"
         },
         "auto_check": {
             "label": "Güncellemeleri otomatik kontrol et",
-            "desc": "Her 6 saatte bir yeni DeckyReloaded sürümü arar."
+            "desc": "Her 6 saatte bir DeckyReloaded'in ve eklentilerin yeni sürümlerini arar; bir Steam güncellemesi paneli bozduğunda da düzeltme arar."
         },
         "hide_banner": {
             "label": "Güncelleme bannerını gizle",
             "desc": "Güncelleme olduğunda eklenti listesinin üstünde banner gösterilmez."
+        },
+        "check_failed": {
+            "title": "Güncellemeler kontrol edilemedi",
+            "desc": "Bağlantıyı kontrol edip tekrar deneyin. ({{reason}})"
         }
     },
     "Backup": {
         "by_hand": "Kaynağı bilinmiyor, bunları kendiniz yükleyin: {{names}}",
-        "confirm_desc": "DeckyReloaded ayarları ve içindeki {{count}} eklentinin ayarları buradakilerin yerine geçer ve DeckyReloaded yeniden başlar. Eklenti verileri olduğu gibi kalır.",
+        "confirm_desc": "DeckyReloaded ayarları ve yedekteki eklentilerin ayarları buradakilerin yerine geçer. DeckyReloaded ve Steam arayüzü yeniden başlar; çalışan oyun açık kalır. Eklenti verileri olduğu gibi kalır.",
         "confirm_title": "{{made}} tarihli yedek geri yüklensin mi?",
         "failed": "Olmadı: {{reason}}",
         "header": "Yedek",
@@ -402,10 +417,10 @@
         "channel": "Kanal: {{name}}",
         "check": "Kontrol et",
         "checking": "Güncellemeler kontrol ediliyor…",
-        "confirm": "Tekrar bas",
+        "confirm": "Tekrar basın",
         "debug": "Uzaktan hata ayıklama ve SSH",
-        "debug_desc": "Geliştiriciler için, bir sonraki başlatmaya kadar.",
-        "debug_on": "Açık. Hata ayıklayıcı: http://{{ip}}:8081, SSH: deck@{{ip}}",
+        "debug_desc": "Geliştiriciler için, cihaz yeniden başlayana kadar.",
+        "debug_on": "Açık. Hata ayıklayıcı: http://{{ip}}:8081, SSH: {{ip}}",
         "debug_on_no_ip": "Açık.",
         "details": "Hata ayrıntıları",
         "failed": "Olmadı: {{reason}}",
@@ -432,12 +447,13 @@
         "turning_off": "{{name}} kapatılıyor…",
         "uninstall": "Kaldır",
         "uninstalling": "{{name}} kaldırılıyor…",
-        "until_next_start": "Bir sonraki başlatmaya kadar DeckyReloaded kapalı",
+        "until_next_start": "Cihaz yeniden başlayana kadar DeckyReloaded",
         "up_to_date": "En yeni sürümü kullanıyorsunuz.",
         "update_to": "{{name}} sürümüne güncelle",
         "updates": "Güncellemeler",
         "updating": "Güncelleniyor… %{{percent}}",
-        "working": "Bir saniye…"
+        "working": "Bir saniye…",
+        "turn_off_all": "Tüm eklentileri kapat"
     },
     "Github": {
         "again": "Yeni kod",
@@ -526,7 +542,8 @@
         "unavailable_short": "{{source}} yanıt vermiyor",
         "updates_from": "güncellemeler: {{source}}",
         "version_gone": "Kaynakta artık {{version}} sürümü yok",
-        "zip": "ZIP dosyası"
+        "zip": "ZIP dosyası",
+        "none": "Kaynaklarınızın hiçbirinde bu eklenti yok. Dosyasından yeniden yükleyin."
     },
     "PluginUninstall": {
         "elsewhere": "Eklentinin başka yerlere kaydettiği dosyalar kalır.",
@@ -580,7 +597,6 @@
     },
     "WarnThirdParty": {
         "button_idle": "Ekle",
-        "button_processing": "Lütfen {{timer}} saniye bekleyin",
         "desc_repo": "DeckyReloaded'de kimse bu kaynağın eklentilerini kontrol etmez. Steam hesabınızı çalabilir veya cihaza zarar verebilirler. Yalnızca yapımcısına güveniyorsanız ekleyin.",
         "title_repo": "{{name}} kaynağı eklensin mi?"
     },
@@ -626,7 +642,7 @@
     },
     "Rescue": {
         "title": "DeckyReloaded kurtarma",
-        "intro": "Eklentileri kapatın, önceki sürüme geçin veya Steam arayüzü olmadan Decky Loader'a dönün. Eklentiler hemen değişir; Steam yeniden başladığında Steam arayüzü bunu devralır (Oyun Moduna dönmek bunu yapar).",
+        "intro": "Steam arayüzünü kullanmadan eklentileri kapatın, önceki sürüme geçin veya Decky Loader'a dönün. Eklentiler hemen değişir; Steam arayüzü değişikliği Steam yeniden başladığında uygular (Oyun Moduna dönmek de Steam'i yeniden başlatır).",
         "version": "Sürüm {{version}}",
         "panel_started": "Panel Steam'de başladı.",
         "panel_not_started": "Panel Steam'de başlamadı.",
@@ -648,19 +664,22 @@
         "decky": "Decky Loader'a dön",
         "report": "Sorun raporu kaydet",
         "report_saved": "Rapor kaydedildi: {{file}}. Eklentilerinizin günlüklerini içerir: başkasına vermeden önce gözden geçirin.",
-        "done": "Tamam: {{action}}.",
+        "done": "Tamam: “{{action}}”.",
         "failed": "Bu işe yaramadı. Ayrıntılar sorun raporunda.",
         "confirm_switch": "DeckyReloaded {{version}} sürümüyle yeniden başlar. Şu an kullanılan sürüm saklanır, böylece aynı şekilde geri geçebilirsiniz. {{version}} sürümü başlamazsa şu anki sürüm kendiliğinden geri gelir.",
-        "confirm_decky": "DeckyReloaded durur ve Decky Loader, DeckyReloaded'ı yüklemeden önceki gibi kendi eklentileri ve ayarlarıyla başlar. DeckyReloaded'ın eklentileri ve ayarları sonraki bir yükleme için ~/homebrew-reloaded içinde bekler. Bu sayfanın kısayolu kaldırılır.",
+        "confirm_decky": "DeckyReloaded durur ve Decky Loader, DeckyReloaded'i yüklemeden önceki gibi kendi eklentileri ve ayarlarıyla başlar. DeckyReloaded'in eklentileri ve ayarları sonraki bir yükleme için ~/homebrew-reloaded içinde bekler. Bu sayfanın kısayolu kaldırılır.",
         "no_decky": "Decky Loader yüklü değil. Devam ederseniz hiçbir yükleyici kalmaz; Decky Loader'ı decky.xyz adresinden yeniden yükleyebilirsiniz.",
         "cancel": "İptal",
         "switching": "Sürüm değiştiriliyor. Bu sayfa 20 saniye sonra yeniden yüklenir; geri gelmezse yaklaşık iki dakika sonra elle yeniden yükleyin.",
         "to_decky": "Decky Loader'a dönülüyor. DeckyReloaded şimdi duruyor, bu yüzden bu sayfa geri gelmeyecek. Decky Loader'ı kullanmak için Oyun Moduna dönün.",
         "update_failed": "{{version}} sürümü başlamadı, bu yüzden ondan önceki sürüm yeniden çalışıyor.",
         "rescue_failed": "Son geçiş tamamlanmadı. Günlüğü: journalctl -u decky-reloaded-rescue",
-        "port_taken": "Başka bir program, DeckyReloaded'ın Steam'e ulaştığı {{port}} numaralı bağlantı noktasını kullanıyor. Onu kapatın veya bağlantı noktasını değiştirin, ardından Steam'i yeniden başlatın.",
+        "port_taken": "Başka bir program, DeckyReloaded'in Steam'e ulaştığı {{port}} numaralı bağlantı noktasını kullanıyor. Onu kapatın veya bağlantı noktasını değiştirin, ardından Steam'i yeniden başlatın.",
         "update_error": "Olmadı. Hiçbir şey değiştirilmedi. Cihazın internete bağlı olduğunu kontrol edip tekrar deneyin. ({{reason}})",
-        "github_limit": "GitHub şu anda daha fazla kontrole izin vermiyor. Hiçbir şey değiştirilmedi. Bir saat sonra tekrar deneyin."
+        "github_limit": "GitHub şu anda daha fazla kontrole izin vermiyor. Hiçbir şey değiştirilmedi. Bir saat sonra tekrar deneyin.",
+        "remove": "DeckyReloaded'i kaldır",
+        "confirm_remove": "DeckyReloaded durur ve eklentileri Oyun Modundan kaybolur; Steam ve oyunlarınız değişmez. Eklentiler ve ayarlar sonraki bir yükleme için ~/homebrew-reloaded içinde bekler. Bu sayfanın kısayolu kaldırılır.",
+        "removing": "DeckyReloaded kaldırılıyor. Şimdi duruyor, bu yüzden bu sayfa geri gelmeyecek."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded bu Steam sürümüyle henüz çalışmıyor. Oyunlarınız etkilenmez.",
@@ -669,7 +688,7 @@
         "unknown": "DeckyReloaded bir düzeltme arayamadı veya yükleyemedi.",
         "off": "Güncellemeleri otomatik kontrol etme kapalı, bu yüzden DeckyReloaded bir düzeltme aramadı.",
         "old_title": "Bu Steam sürümü DeckyReloaded için çok eski. Oyunlarınız etkilenmez.",
-        "old": "Steam'i Ayarlar → Sistem bölümünden güncelleyin. Güncelleme bulunamazsa GitHub'daki docs/troubleshooting.md dosyasında “Steam is too old” bölümüne bakın.",
+        "old": "Steam'i Ayarlar → Sistem bölümünden güncelleyin. Güncelleme bulunamazsa github.com/DeckyReloaded/decky-reloaded adresindeki docs/troubleshooting.md dosyasında “Steam is too old” bölümüne bakın.",
         "rescue": "Masaüstü Modu'ndaki “DeckyReloaded – rescue”, güncellemeleri kontrol edebileceğiniz, sürüm değiştirebileceğiniz veya Decky Loader'a dönebileceğiniz bir sayfa açar."
     }
 }

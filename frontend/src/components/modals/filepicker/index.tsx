@@ -111,7 +111,7 @@ const getList = DeckyBackend.callable<
 >('utilities/filepicker_ls');
 
 const iconStyles = {
-  paddingRight: '10px',
+  paddingInlineEnd: '10px',
   width: '1em',
 };
 
@@ -230,11 +230,14 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
     };
   }, [error, path, includeFiles, includeFolders, showHidden, sort, selectedExts, page]);
 
+  // A file is picked by its row. The button is for one whose path was typed; else it would hand over the open folder.
+  const canSubmit = fileSelType === FileSelectionType.FOLDER || path !== listing.realpath;
+
   return (
     <>
       <DialogBody className="deckyFilePicker">
         <DialogControlsSection>
-          <Focusable flow-children="right" style={{ display: 'flex', marginBottom: '1em' }}>
+          <Focusable flow-children="row" style={{ display: 'flex', marginBottom: '1em' }}>
             <DialogButton
               style={{
                 display: 'flex',
@@ -258,7 +261,7 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
             >
               <FaArrowUp />
             </DialogButton>
-            <div style={{ width: '100%' }}>
+            <div dir="ltr" style={{ width: '100%' }}>
               <TextField
                 value={path}
                 onChange={(e) => {
@@ -349,19 +352,26 @@ const FilePicker: FunctionComponent<FilePickerProps> = ({
                         marginTop: '.5em',
                       }}
                     >
-                      {file.isdir ? t('FilePickerIndex.folder.label') : filesize(file.size, { standard: 'iec' })}
-                      <span style={{ marginLeft: 'auto' }}>
+                      {file.isdir ? (
+                        t('FilePickerIndex.folder.label')
+                      ) : (
+                        <bdi dir="ltr">{filesize(file.size, { standard: 'jedec' })}</bdi>
+                      )}
+                      <span style={{ marginInlineStart: 'auto' }}>
                         {new Date(file.modified * 1000).toLocaleString(i18n.language)}
                       </span>
                     </div>
                   </DialogButton>
                 );
               })}
+            {!loading && error === FileErrorTypes.None && files.length === 0 && (
+              <div style={{ padding: '10px' }}>{t('FilePickerIndex.files.none')}</div>
+            )}
             {error !== FileErrorTypes.None && <FilePickerError error={error} rawError={rawError ? rawError : ''} />}
           </Focusable>
         </DialogControlsSection>
       </DialogBody>
-      {!loading && error === FileErrorTypes.None && (
+      {!loading && error === FileErrorTypes.None && canSubmit && (
         <DialogFooter>
           <DialogButton
             className="Primary"

@@ -79,11 +79,11 @@ interface Window {
     const texts: Record<string, [string, string]> = {
       en: [
         'Steam crashed several times in a row',
-        'DeckyReloaded is off until the next start. Steam restarts in 10 seconds.',
+        'DeckyReloaded stays off until you restart the device. Steam restarts in 10 seconds.',
       ],
       pl: [
         'Steam kilka razy z rzędu przestał działać',
-        'DeckyReloaded jest wyłączony do następnego uruchomienia. Steam uruchomi się ponownie za 10 sekund.',
+        'DeckyReloaded pozostanie wyłączony, dopóki nie uruchomisz urządzenia ponownie. Steam uruchomi się ponownie za 10 sekund.',
       ],
     };
     const [title, text] = texts[navigator.language.split('-')[0]] ?? texts.en;

@@ -15,6 +15,7 @@ interface PublicDeckyState {
   plugins: Plugin[];
   disabledPlugins: DisabledPlugin[];
   installedPlugins: (Plugin | DisabledPlugin)[];
+  pluginsLoaded: boolean; // false while they are loading after the start
   pluginOrder: string[];
   sortPlugins: boolean;
   frozenPlugins: string[];
@@ -39,6 +40,7 @@ export class DeckyState {
   private _plugins: Plugin[] = [];
   private _disabledPlugins: DisabledPlugin[] = [];
   private _installedPlugins: (Plugin | DisabledPlugin)[] = [];
+  private _pluginsLoaded: boolean = false;
   private _pluginOrder: string[] = [];
   private _sortPlugins: boolean = false;
   private _frozenPlugins: string[] = [];
@@ -60,6 +62,7 @@ export class DeckyState {
       plugins: this._plugins,
       disabledPlugins: this._disabledPlugins,
       installedPlugins: this._installedPlugins,
+      pluginsLoaded: this._pluginsLoaded,
       pluginOrder: this._pluginOrder,
       sortPlugins: this._sortPlugins,
       frozenPlugins: this._frozenPlugins,
@@ -92,6 +95,11 @@ export class DeckyState {
   setDisabledPlugins(disabledPlugins: DisabledPlugin[]) {
     this._disabledPlugins = disabledPlugins;
     this._installedPlugins = [...this._plugins, ...disabledPlugins];
+    this.notifyUpdate();
+  }
+
+  setPluginsLoaded() {
+    this._pluginsLoaded = true;
     this.notifyUpdate();
   }
 

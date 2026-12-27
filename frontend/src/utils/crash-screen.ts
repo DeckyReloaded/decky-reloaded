@@ -63,8 +63,8 @@ export const ENGLISH = {
   checking: 'Checking for updates…',
   confirm: 'Press again',
   debug: 'Remote debugging and SSH',
-  debug_desc: 'For developers, until the next start.',
-  debug_on: 'On. Debugger: http://{{ip}}:8081, SSH: deck@{{ip}}',
+  debug_desc: 'For developers, until the device restarts.',
+  debug_on: 'On. Debugger: http://{{ip}}:8081, SSH: {{ip}}',
   debug_on_no_ip: 'On.',
   details: 'Error details',
   failed: 'That did not work: {{reason}}',
@@ -86,12 +86,13 @@ export const ENGLISH = {
   saved: 'Saved: {{path}}',
   title: "Steam's interface stopped working",
   turn_off: 'Turn off',
+  turn_off_all: 'Turn off all plugins',
   turn_off_name: 'Turn off {{name}}',
   turn_on: 'Turn on',
   turning_off: 'Turning off {{name}}…',
   uninstall: 'Uninstall',
   uninstalling: 'Uninstalling {{name}}…',
-  until_next_start: 'DeckyReloaded until the next start',
+  until_next_start: 'DeckyReloaded until the device restarts',
   up_to_date: 'You have the newest version.',
   update_to: 'Update to {{name}}',
   updates: 'Updates',
@@ -101,6 +102,13 @@ export const ENGLISH = {
 
 export type CrashText = keyof typeof ENGLISH;
 
+/** A value with its own direction: in Arabic text `1.0.0-pre.3` is otherwise drawn as `pre.3-1.0.0`. */
+export const isolate = (value: string) => `\u2068${value}\u2069`;
+
 export function fill(text: string, values: Record<string, string | number> = {}): string {
-  return text.replace(/{{(\w+)}}/g, (all, name) => String(values[name] ?? all));
+  const arabic = /[\u0600-\u06ff]/.test(text);
+  return text.replace(/{{(\w+)}}/g, (all, name) => {
+    const value = String(values[name] ?? all);
+    return arabic ? isolate(value) : value;
+  });
 }

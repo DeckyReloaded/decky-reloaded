@@ -4,49 +4,50 @@
             "label": "قناة التحديثات",
             "prerelease": "تجريبي",
             "stable": "إصدار مستقر",
-            "testing": "إصدار تحت الإختبار"
+            "testing": "إصدار تحت الاختبار"
         }
     },
     "Developer": {
-        "5secreload": "إعادة التحميل في 5 ثواني",
+        "5secreload": "إعادة التحميل بعد 5 ثوانٍ",
         "disabling": "جارٍ تعطيل React DevTools",
         "enabling": "جارٍ تفعيل React DevTools"
     },
     "DropdownMultiselect": {
         "button": {
-            "back": "الخلف"
+            "back": "عودة"
         }
     },
     "FilePickerIndex": {
         "file": {
-            "select": "إختر هذا الملف"
+            "select": "اختر هذا الملف"
         },
         "files": {
             "all_files": "جميع الملفات",
             "file_type": "نوع الملف",
-            "show_hidden": "إظهار الملفات المخفية"
+            "show_hidden": "إظهار الملفات المخفية",
+            "none": "لا توجد ملفات مطابقة هنا."
         },
         "filter": {
             "created_asce": "تاريخ الإنشاء (الأقدم)",
             "created_desc": "تاريخ الإنشاء (الأحدث)",
             "modified_asce": "تاريخ التعديل (الأقدم)",
             "modified_desc": "تاريخ التعديل (الأحدث)",
-            "name_asce": "أ-ي",
+            "name_asce": "ي-أ",
             "name_desc": "أ-ي",
             "size_asce": "الحجم (الأصغر)",
             "size_desc": "الحجم (الأكبر)"
         },
         "folder": {
             "label": "المجلد",
-            "select": "إستخدم هذا المجلد",
+            "select": "استخدم هذا المجلد",
             "show_more": "أظهر المزيد من الملفات"
         }
     },
     "MultiplePluginsInstallModal": {
         "confirm": "هل أنت متأكد من التعديلات التالية؟",
         "description": {
-            "install": "تنصيب {{name}} {{version}}",
-            "reinstall": "إعادة تنصيب {{name}} {{version}}",
+            "install": "تثبيت {{name}} {{version}}",
+            "reinstall": "إعادة تثبيت {{name}} {{version}}",
             "update": "تحديث {{name}} إلى {{version}}",
             "downgrade": "خفض إصدار {{name}} إلى {{version}}",
             "overwrite": "الكتابة فوق {{name}} بالإصدار {{version}}"
@@ -68,35 +69,35 @@
             "overwrite_few": "الكتابة فوق {{count}} إضافات",
             "overwrite_many": "الكتابة فوق {{count}} إضافة",
             "overwrite_other": "الكتابة فوق {{count}} إضافة",
-            "install_zero": "تنصيب {{count}} إضافة",
-            "install_one": "تنصيب إضافة واحدة",
-            "install_two": "تنصيب إضافتين",
-            "install_few": "تنصيب {{count}} إضافات",
-            "install_many": "تنصيب {{count}} إضافة",
-            "install_other": "تنصيب {{count}} إضافة",
             "mixed_zero": "تعديل {{count}} إضافة",
             "mixed_one": "تعديل إضافة واحدة",
             "mixed_two": "تعديل إضافتين",
             "mixed_few": "تعديل {{count}} إضافات",
             "mixed_many": "تعديل {{count}} إضافة",
             "mixed_other": "تعديل {{count}} إضافة",
-            "reinstall_zero": "إعادة تنصيب {{count}} إضافة",
-            "reinstall_one": "إعادة تنصيب إضافة واحدة",
-            "reinstall_two": "إعادة تنصيب إضافتين",
-            "reinstall_few": "إعادة تنصيب {{count}} إضافات",
-            "reinstall_many": "إعادة تنصيب {{count}} إضافة",
-            "reinstall_other": "إعادة تنصيب {{count}} إضافة",
             "update_zero": "تحديث {{count}} إضافة",
             "update_one": "تحديث إضافة واحدة",
             "update_two": "تحديث إضافتين",
             "update_few": "تحديث {{count}} إضافات",
             "update_many": "تحديث {{count}} إضافة",
-            "update_other": "تحديث {{count}} إضافة"
+            "update_other": "تحديث {{count}} إضافة",
+            "install_zero": "تثبيت {{count}} إضافة",
+            "install_one": "تثبيت إضافة واحدة",
+            "install_two": "تثبيت إضافتين",
+            "install_few": "تثبيت {{count}} إضافات",
+            "install_many": "تثبيت {{count}} إضافة",
+            "install_other": "تثبيت {{count}} إضافة",
+            "reinstall_zero": "إعادة تثبيت {{count}} إضافة",
+            "reinstall_one": "إعادة تثبيت إضافة واحدة",
+            "reinstall_two": "إعادة تثبيت إضافتين",
+            "reinstall_few": "إعادة تثبيت {{count}} إضافات",
+            "reinstall_many": "إعادة تثبيت {{count}} إضافة",
+            "reinstall_other": "إعادة تثبيت {{count}} إضافة"
         }
     },
     "PluginCard": {
         "plugin_full_access": "هذه الإضافة لديها وصول كامل إلى جهازك.",
-        "plugin_install": "تنصيب",
+        "plugin_install": "تثبيت",
         "plugin_no_desc": "لا يوجد وصف متاح.",
         "plugin_version_label": "إصدار الإضافة",
         "details": "التفاصيل",
@@ -106,27 +107,27 @@
             "yes": "AI: نعم"
         },
         "plugin_downgrade": "خفض الإصدار",
-        "plugin_installed": "منصّبة",
+        "plugin_installed": "مثبّتة",
         "plugin_no_checksum": "بلا مجموع اختباري",
         "plugin_overwrite": "الكتابة فوق",
-        "plugin_reinstall": "إعادة التنصيب",
-        "plugin_release_failed": "تعذّر العثور على إصدار للتنصيب. حاول لاحقًا.",
+        "plugin_reinstall": "إعادة التثبيت",
+        "plugin_release_failed": "تعذّر العثور على إصدار للتثبيت. حاول لاحقًا.",
         "plugin_release_rate_limited": "يسمح GitHub بعدد قليل من الفحوصات في الساعة. حاول مرة أخرى بعد {{time}}.",
         "plugin_source": "المصدر: {{source}}",
         "plugin_update": "تحديث"
     },
     "PluginInstallModal": {
         "install": {
-            "button_idle": "تنصيب",
-            "button_processing": "يتم التنصيب",
-            "desc": "تنصيب {{artifact}} {{version}}؟",
-            "title": "تنصيب {{artifact}}"
+            "button_idle": "تثبيت",
+            "button_processing": "يتم التثبيت",
+            "desc": "تثبيت {{artifact}} {{version}}؟",
+            "title": "تثبيت {{artifact}}"
         },
         "reinstall": {
-            "button_idle": "إعادة تنصيب",
-            "button_processing": "تتم إعادة التنصيب",
-            "desc": "إعادة تنصيب {{artifact}} {{version}}؟",
-            "title": "إعادة تنصيب {{artifact}}"
+            "button_idle": "إعادة التثبيت",
+            "button_processing": "تتم إعادة التثبيت",
+            "desc": "إعادة تثبيت {{artifact}} {{version}}؟",
+            "title": "إعادة تثبيت {{artifact}}"
         },
         "update": {
             "button_idle": "تحديث",
@@ -134,7 +135,7 @@
             "desc": "تحديث {{artifact}} إلى {{version}}؟",
             "title": "تحديث {{artifact}}"
         },
-        "disabled": "تبقى الإضافة معطّلة بعد التنصيب",
+        "disabled": "تبقى الإضافة معطّلة بعد التثبيت",
         "downgrade": {
             "button_idle": "خفض الإصدار",
             "button_processing": "يتم خفض الإصدار",
@@ -150,18 +151,18 @@
     },
     "PluginListIndex": {
         "hide": "الوصول السريع: إخفاء",
-        "reinstall": "إعادة التنصيب",
+        "reinstall": "إعادة التثبيت",
         "reload": "إعادة التحميل",
         "show": "الوصول السريع: إظهار",
         "unfreeze": "السماح بالتحديثات",
-        "uninstall": "إزالة التنصيب",
+        "uninstall": "إلغاء التثبيت",
         "update_to": "التحديث إلى {{name}}",
         "all": {
             "label": "كل الإضافات",
             "off": "إيقاف الكل",
             "on": "تشغيل الكل",
             "off_title": "إيقاف كل الإضافات ({{count}})؟",
-            "off_desc": "تبقى منصّبة مع إعداداتها. شغّلها من هنا مرة أخرى، دفعة واحدة أو واحدة تلو الأخرى."
+            "off_desc": "تبقى مثبّتة مع إعداداتها. شغّلها من هنا مرة أخرى، دفعة واحدة أو واحدة تلو الأخرى."
         },
         "disable": "تعطيل",
         "enable": "تفعيل",
@@ -175,16 +176,17 @@
         "put_back": "إعادة",
         "put_down": "وضع",
         "freeze": "إيقاف التحديثات",
-        "no_plugin": "لا توجد إضافات منصّبة!",
+        "no_plugin": "لا توجد إضافات مثبّتة.",
         "update_all_zero": "تحديث {{count}} إضافة",
         "update_all_one": "تحديث إضافة واحدة",
         "update_all_two": "تحديث إضافتين",
         "update_all_few": "تحديث {{count}} إضافات",
         "update_all_many": "تحديث {{count}} إضافة",
-        "update_all_other": "تحديث {{count}} إضافة"
+        "update_all_other": "تحديث {{count}} إضافة",
+        "reloaded": "أُعيد تحميل الإضافة."
     },
     "PluginListLabel": {
-        "hidden": "مخفي من قائمة الوصول السريع",
+        "hidden": "مخفية من قائمة الوصول السريع",
         "disabled": "الإضافة معطّلة",
         "panel_broken": "لا تعمل: تعذّر تحميل لوحتها",
         "panel_error": "ظهر خطأ في لوحتها",
@@ -194,16 +196,16 @@
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",
-        "error": "خطا",
+        "error": "خطأ",
         "plugin_uninstall": {
-            "button": "إزالة التنصيب",
-            "title": "إزالة التنصيب {{name}}",
-            "desc": "هل أنت متأكد من رغبتك في إزالة تنصيب {{name}}؟"
+            "button": "إلغاء التثبيت",
+            "title": "إلغاء تثبيت {{name}}",
+            "desc": "هل أنت متأكد من رغبتك في إلغاء تثبيت {{name}}؟"
         },
-        "decky_unsupported": "تنصيب غير مدعوم",
+        "decky_unsupported": "تثبيت غير مدعوم",
         "decky_unsupported_body": "لن يتوفر دعم رسمي.",
         "plugin_auto_disabled": {
-            "desc": "تسببت في تعطل واجهة Steam مرتين متتاليتين. يمكنك تشغيلها مرة أخرى من إعدادات DeckyReloaded.",
+            "desc": "تسببت في تعطل واجهة Steam مرتين. يمكنك تشغيلها مرة أخرى من الإعدادات.",
             "title": "تم إيقاف {{name}}"
         },
         "plugin_disable": {
@@ -215,17 +217,17 @@
         "plugin_enable": {
             "error": "خطأ في تفعيل {{name}}"
         },
-        "plugin_error_uninstall": "تحميل {{name}} تسبب في الخطأ أعلاه. عادةً تحتاج الإضافة إلى تحديث ليناسب إصدار Steam الجديد. ابحث عن تحديث، أو أزل تنصيبها من إعدادات DeckyReloaded ← الإضافات.",
+        "plugin_error_uninstall": "تحميل {{name}} تسبب في الخطأ أعلاه. عادةً تحتاج الإضافة إلى تحديث ليناسب إصدار Steam الجديد. ابحث عن تحديث، أو ألغِ تثبيتها من إعدادات DeckyReloaded ← الإضافات.",
         "install_problem": {
-            "gone": "لم يعد سؤال التنصيب مفتوحًا. ابدأ التنصيب من جديد.",
-            "expired": "{{name}}: بقي السؤال مفتوحًا فترة طويلة. ابدأ التنصيب من جديد.",
+            "gone": "لم يعد سؤال التثبيت مفتوحًا. ابدأ التثبيت من جديد.",
+            "expired": "{{name}}: بقي السؤال مفتوحًا فترة طويلة. ابدأ التثبيت من جديد.",
             "download": "{{name}}: فشل التنزيل. تحقق من الاتصال وحاول مرة أخرى.",
             "checksum": "{{name}}: الملف الذي تم تنزيله ليس الملف المنشور.",
             "unpack": "{{name}}: ملفات الإضافة معطوبة.",
             "remote_binary": "{{name}}: تعذّر تنزيل ملف تحتاجه الإضافة.",
             "other": "{{name}}: {{detail}}"
         },
-        "plugin_install_error": "فشل التنصيب",
+        "plugin_install_error": "فشل التثبيت",
         "plugin_memory": {
             "title": "{{name}} يستخدم ذاكرة كبيرة",
             "desc": "{{size}} غيغابايت الآن. إذا كان أكثر مما يحتاج، فأعد تحميل الإضافة من الإعدادات."
@@ -261,27 +263,26 @@
         "hidden_other": "{{count}} إضافة مخفية من هذه القائمة"
     },
     "SettingsDeveloperIndex": {
-        "header": "أخرى",
         "react_devtools": {
-            "ip_label": "عنوان الشبكة",
+            "ip_label": "عنوان IP",
             "desc": "يتيح الاتصال بحاسوب يشغّل React DevTools. تغيير هذا الإعداد سيعيد تحميل Steam. اضبط عنوان IP قبل التفعيل. الاتصال غير مشفّر: يستطيع أي شخص في الشبكة السيطرة على هذا الجهاز أثناء تفعيله.",
             "label": "تفعيل React DevTools"
         },
         "third_party_plugins": {
-            "button_install": "تنصيب",
+            "button_install": "تثبيت",
             "button_zip": "تصفح",
-            "label_url": "تنصيب إضافة من رابط",
-            "label_zip": "تنصيب إضافة من ملف ZIP"
+            "label_url": "تثبيت إضافة من رابط",
+            "label_zip": "تثبيت إضافة من ملف ZIP"
         },
         "cef_console": {
             "button": "فتح وحدة التحكم",
-            "desc": "يفتح وحدة تحكم CEF. مفيدة للتنقيح فقط. ما تفعله هناك قد يعطّل أشياء: استخدمها فقط إذا كنت تطوّر إضافات أو طلب منك مطوّر إضافة ذلك.",
+            "desc": "يفتح وحدة تحكم CEF. مفيدة لتصحيح الأخطاء فقط. ما تفعله هناك قد يعطّل أشياء: استخدمها فقط إذا كنت تطوّر إضافات أو طلب منك مطوّر إضافة ذلك.",
             "label": "وحدة تحكم CEF"
         },
         "restart": {
             "button": "إعادة التشغيل",
             "confirm": "اضغط مرة أخرى",
-            "desc": "يوقف DeckyReloaded مع كل الإضافات ثم يشغّله. يبقى Steam يعمل.",
+            "desc": "يوقف DeckyReloaded مع كل الإضافات ثم يشغّله. يُعاد تشغيل واجهة Steam أيضًا، وتبقى أي لعبة قيد التشغيل مفتوحة.",
             "label": "إعادة تشغيل DeckyReloaded",
             "restarting": "جارٍ إعادة التشغيل…"
         },
@@ -292,8 +293,8 @@
         }
     },
     "Backup": {
-        "by_hand": "المصدر غير معروف، نصّب هذه بنفسك: {{names}}.",
-        "confirm_desc": "ستحلّ إعدادات DeckyReloaded وإعدادات {{count}} من الإضافات الموجودة فيها محلّ الإعدادات الحالية، وسيُعاد تشغيل DeckyReloaded. تبقى بيانات الإضافات كما هي.",
+        "by_hand": "المصدر غير معروف، ثبّت هذه بنفسك: {{names}}.",
+        "confirm_desc": "ستحلّ إعدادات DeckyReloaded وإعدادات الإضافات الموجودة في النسخة محلّ الإعدادات الحالية. سيُعاد تشغيل DeckyReloaded وواجهة Steam، وتبقى أي لعبة قيد التشغيل مفتوحة. تبقى بيانات الإضافات كما هي.",
         "confirm_title": "استعادة النسخة الاحتياطية من {{made}}؟",
         "failed": "لم تنجح العملية: {{reason}}",
         "header": "النسخ الاحتياطي",
@@ -310,7 +311,7 @@
         "restore_now": "استعادة وإعادة التشغيل",
         "restored": "تمت استعادة النسخة الاحتياطية",
         "skipped": "إعدادات هذه الإضافات ليست في النسخة: {{names}}.",
-        "will_install": "ثم يتم تنصيب: {{names}}."
+        "will_install": "ثم يتم تثبيت: {{names}}."
     },
     "CrashScreen": {
         "all_plugins": "كل الإضافات",
@@ -323,9 +324,9 @@
         "check": "فحص",
         "checking": "جارٍ البحث عن تحديثات…",
         "confirm": "اضغط مرة أخرى",
-        "debug": "التنقيح عن بُعد وSSH",
-        "debug_desc": "للمطوّرين، حتى التشغيل التالي.",
-        "debug_on": "مفعّل. المنقّح: http://{{ip}}:8081، SSH: deck@{{ip}}",
+        "debug": "تصحيح الأخطاء عن بُعد وSSH",
+        "debug_desc": "للمطوّرين، حتى إعادة تشغيل الجهاز.",
+        "debug_on": "مفعّل. مصحّح الأخطاء: http://{{ip}}:8081، SSH: {{ip}}",
         "debug_on_no_ip": "مفعّل.",
         "details": "تفاصيل الخطأ",
         "failed": "لم تنجح العملية: {{reason}}",
@@ -337,7 +338,7 @@
         "more": "خيارات أخرى",
         "no_answer": "DeckyReloaded لا يستجيب.",
         "plugin": "الإضافة {{name}}",
-        "plugin_desc": "إزالة التنصيب تُبقي بياناتها.",
+        "plugin_desc": "إلغاء التثبيت يُبقي بياناتها.",
         "restart": "إعادة التشغيل",
         "restart_steam": "إعادة تشغيل Steam",
         "restarting_loader": "جارٍ إعادة تشغيل DeckyReloaded…",
@@ -350,14 +351,15 @@
         "turn_off_name": "إيقاف {{name}}",
         "turn_on": "تشغيل",
         "turning_off": "جارٍ إيقاف {{name}}…",
-        "uninstall": "إزالة التنصيب",
-        "uninstalling": "جارٍ إزالة تنصيب {{name}}…",
-        "until_next_start": "DeckyReloaded حتى التشغيل التالي",
+        "uninstall": "إلغاء التثبيت",
+        "uninstalling": "جارٍ إلغاء تثبيت {{name}}…",
+        "until_next_start": "DeckyReloaded حتى إعادة تشغيل الجهاز",
         "up_to_date": "لديك أحدث إصدار.",
         "update_to": "التحديث إلى {{name}}",
         "updates": "التحديثات",
         "updating": "جارٍ التحديث… {{percent}}%",
-        "working": "لحظة من فضلك…"
+        "working": "لحظة من فضلك…",
+        "turn_off_all": "إيقاف كل الإضافات"
     },
     "Github": {
         "again": "رمز جديد",
@@ -366,7 +368,7 @@
         "connect_title": "الاتصال بـ GitHub",
         "connected": "متصل",
         "connected_as": "متصل باسم {{login}}",
-        "connected_desc": "يجيب GitHub عن ما يصل إلى 5000 استعلام عن الإضافات في الساعة.",
+        "connected_desc": "يجيب GitHub عن 5000 استعلام بحد أقصى في الساعة حول الإضافات.",
         "denied": "لم تسمح بالاتصال في GitHub.",
         "desc": "يجيب GitHub عن 60 استعلامًا فقط عن الإضافات في الساعة، لجميع الأجهزة في منزلك. وعند الاتصال يصبح العدد 5000. يستطيع DeckyReloaded قراءة المحتوى العام فقط.",
         "disconnect": "قطع الاتصال",
@@ -387,7 +389,7 @@
     },
     "PluginDetails": {
         "author": "المطوّر",
-        "installed": "الإصدار المنصّب",
+        "installed": "الإصدار المثبّت",
         "repo": "المستودع",
         "source": "المصدر",
         "tags": "الوسوم"
@@ -397,12 +399,6 @@
         "cancel": "إلغاء",
         "checking": "جارٍ فحص الملف…",
         "close": "إغلاق",
-        "downloads_zero": "ينزّل {{count}} ملف إضافي من {{hosts}}",
-        "downloads_one": "ينزّل ملفًا إضافيًا من {{hosts}}",
-        "downloads_two": "ينزّل ملفين إضافيين من {{hosts}}",
-        "downloads_few": "ينزّل {{count}} ملفات إضافية من {{hosts}}",
-        "downloads_many": "ينزّل {{count}} ملفًا إضافيًا من {{hosts}}",
-        "downloads_other": "ينزّل {{count}} ملف إضافي من {{hosts}}",
         "error": {
             "broken": "الإضافة معطوبة.",
             "checksum": "هذا الملف ليس الذي أعلن عنه المصدر (مجموع اختباري خاطئ).",
@@ -425,16 +421,10 @@
         "more_title_many": "{{count}} إضافة تطلب أكثر من قبل",
         "more_title_other": "{{count}} إضافة تطلب أكثر من قبل",
         "outside": "ليست من مصدر. لم يفحص أحد هذا الملف.",
-        "refused": "لا يمكن تنصيبها",
+        "refused": "لا يمكن تثبيتها",
         "replaces": "تحلّ محلّ {{name}} {{version}}",
         "replaces_from": "تحلّ محلّ {{name}} {{version}} ({{place}})",
         "root": "وصول كامل إلى النظام (root)",
-        "root_desc_zero": "يمكنها تغيير أو حذف أي شيء على هذا الجهاز. نصّبها فقط إذا كنت تثق بمطوّريها.",
-        "root_desc_one": "يمكنها تغيير أو حذف أي شيء على هذا الجهاز. نصّبها فقط إذا كنت تثق بمطوّرها.",
-        "root_desc_two": "يمكنهما تغيير أو حذف أي شيء على هذا الجهاز. نصّبهما فقط إذا كنت تثق بمطوّريهما.",
-        "root_desc_few": "يمكنها تغيير أو حذف أي شيء على هذا الجهاز. نصّبها فقط إذا كنت تثق بمطوّريها.",
-        "root_desc_many": "يمكنها تغيير أو حذف أي شيء على هذا الجهاز. نصّبها فقط إذا كنت تثق بمطوّريها.",
-        "root_desc_other": "يمكنها تغيير أو حذف أي شيء على هذا الجهاز. نصّبها فقط إذا كنت تثق بمطوّريها.",
         "root_title_zero": "{{count}} إضافة تحصل على وصول كامل",
         "root_title_one": "{{name}} يحصل على وصول كامل",
         "root_title_two": "إضافتان تحصلان على وصول كامل",
@@ -452,11 +442,23 @@
         "updates_from": "التحديثات من: {{place}}",
         "same_folder": "ستحل محل إضافة أخرى، {{name}} {{version}}، تستخدم المجلد نفسه.",
         "same_folder_no_version": "ستحل محل إضافة أخرى، {{name}}، تستخدم المجلد نفسه.",
-        "same_folder_unknown": "ستحل محل إضافة أخرى تستخدم المجلد نفسه."
+        "same_folder_unknown": "ستحل محل إضافة أخرى تستخدم المجلد نفسه.",
+        "root_desc_zero": "يمكنها تغيير أو حذف أي شيء على هذا الجهاز. ثبّتها فقط إذا كنت تثق بمطوّريها.",
+        "root_desc_one": "يمكنها تغيير أو حذف أي شيء على هذا الجهاز. ثبّتها فقط إذا كنت تثق بمطوّرها.",
+        "root_desc_two": "يمكنهما تغيير أو حذف أي شيء على هذا الجهاز. ثبّتهما فقط إذا كنت تثق بمطوّريهما.",
+        "root_desc_few": "يمكنها تغيير أو حذف أي شيء على هذا الجهاز. ثبّتها فقط إذا كنت تثق بمطوّريها.",
+        "root_desc_many": "يمكنها تغيير أو حذف أي شيء على هذا الجهاز. ثبّتها فقط إذا كنت تثق بمطوّريها.",
+        "root_desc_other": "يمكنها تغيير أو حذف أي شيء على هذا الجهاز. ثبّتها فقط إذا كنت تثق بمطوّريها.",
+        "downloads_zero": "تنزّل {{count}} ملف إضافي من {{hosts}}",
+        "downloads_one": "تنزّل ملفًا إضافيًا من {{hosts}}",
+        "downloads_two": "تنزّل ملفين إضافيين من {{hosts}}",
+        "downloads_few": "تنزّل {{count}} ملفات إضافية من {{hosts}}",
+        "downloads_many": "تنزّل {{count}} ملفًا إضافيًا من {{hosts}}",
+        "downloads_other": "تنزّل {{count}} ملف إضافي من {{hosts}}"
     },
     "PluginSource": {
         "author_changes": "المطوّر يتغيّر",
-        "installed_from": "منصّب: {{place}}",
+        "installed_from": "مثبّت: {{place}}",
         "new_from": "إصدار جديد: {{place}}",
         "other_author": "الإصدار {{version}} من مطوّر آخر: {{author}}",
         "other_source": "الإصدار {{version}} من المصدر {{source}}",
@@ -466,20 +468,21 @@
         "unavailable_short": "{{source}} لا يستجيب",
         "updates_from": "التحديثات: {{source}}",
         "version_gone": "لم يعد المصدر يحتوي على الإصدار {{version}}",
-        "zip": "ملف ZIP"
+        "zip": "ملف ZIP",
+        "none": "لا يحتوي أي من مصادرك على هذه الإضافة. ثبّتها مرة أخرى من ملفها."
     },
     "PluginUninstall": {
         "elsewhere": "الملفات التي حفظتها الإضافة في أماكن أخرى تبقى.",
-        "incomplete": "لم تتم إزالة تنصيب {{name}} بالكامل",
+        "incomplete": "لم يتم إلغاء تثبيت {{name}} بالكامل",
         "incomplete_left": "المتبقي: {{list}}",
         "incomplete_unknown": "تعذّرت إزالة بعض ملفاتها. التفاصيل في السجل.",
-        "kept": "متوقفة: تُحفظ لحين تنصيبها مرة أخرى.",
+        "kept": "لن تُحذف: تبقى محفوظة لحين تثبيت الإضافة مرة أخرى.",
         "remove_data": "حذف إعداداتها وبياناتها وسجلاتها أيضًا ({{size}})"
     },
     "RemoteDebugging": {
         "remote_cef": {
-            "desc": "السماح لأي شخص في شبكتك بالوصول إلى منقّح CEF دون مصادقة. عندها يستطيع أي شخص هناك السيطرة على هذا الجهاز: شغّله فقط على شبكة تثق بها، وأوقفه عند الانتهاء.",
-            "label": "السماح بتنقيح CEF عن بُعد"
+            "desc": "السماح لأي شخص في شبكتك بالوصول إلى مصحّح أخطاء CEF دون مصادقة. عندها يستطيع أي شخص هناك السيطرة على هذا الجهاز: شغّله فقط على شبكة تثق بها، وأوقفه عند الانتهاء.",
+            "label": "السماح بتصحيح أخطاء CEF عن بُعد"
         }
     },
     "SettingsGeneralIndex": {
@@ -532,7 +535,7 @@
         "add_button": "إضافة",
         "add_label": "إضافة مصدر (عنوان قائمة أو مستودع GitHub)",
         "header": "مصادر الإضافات",
-        "install_header": "التنصيب من ملف أو عنوان",
+        "install_header": "التثبيت من ملف أو عنوان",
         "legacy": "من إعداد المتجر المخصص القديم",
         "no_answer": "لا يستجيب",
         "plugins_zero": "{{count}} إضافة",
@@ -545,11 +548,11 @@
     "Store": {
         "about": {
             "adding": {
-                "desc": "ليس لدى DeckyReloaded قائمة إضافات خاصة به: يضيف المطوّرون إضافاتهم إلى DeckyHub أو Decky Extended. ويمكن أيضًا تنصيب إضافة من مستودع GitHub أو من ملف، ويمكنها تحديد مصدر تحديثاتها.",
+                "desc": "ليس لدى DeckyReloaded قائمة إضافات خاصة به: يضيف المطوّرون إضافاتهم إلى DeckyHub أو Decky Extended. ويمكن أيضًا تثبيت إضافة من مستودع GitHub أو من ملف، ويمكنها تحديد مصدر تحديثاتها.",
                 "label": "إضافة إضافة جديدة"
             },
             "safety": {
-                "desc": "لا أحد يفحص كود معظم الإضافات. نصّب الإضافات التي تثق بها فقط. قبل أن توافق، تعرض نافذة التنصيب مصدر الملف وما يقول المطوّر إن الإضافة تحتاجه.",
+                "desc": "لا أحد يفحص كود معظم الإضافات. ثبّت الإضافات التي تثق بها فقط. قبل أن توافق، تعرض نافذة التثبيت مصدر الملف وما إذا كانت الإضافة ستحصل على وصول كامل إلى النظام.",
                 "label": "الأمان"
             },
             "sources": {
@@ -560,17 +563,27 @@
         "category": {
             "all": "الكل",
             "label": "الفئة",
-            "other": "أخرى"
+            "other": "أخرى",
+            "names": {
+                "Controllers": "وحدات التحكم",
+                "Customization": "التخصيص",
+                "Frame Generation": "توليد الإطارات",
+                "Game Libraries": "مكتبات الألعاب",
+                "Launch Options": "خيارات بدء التشغيل",
+                "Mod Managers": "إدارة المودات",
+                "Performance": "الأداء",
+                "Utilities": "الأدوات"
+            }
         },
         "download_progress_info": {
-            "download_remote": "تنزيل ملفات تنفيذية خارجية",
+            "download_remote": "جارٍ تنزيل ملفات إضافية",
             "download_zip": "جارٍ تنزيل الإضافة",
-            "increment_count": "جارٍ زيادة عدد التنزيلات",
-            "installing_plugin": "جارٍ تنصيب الإضافة",
+            "increment_count": "جارٍ تنزيل الإضافة",
+            "installing_plugin": "جارٍ تثبيت الإضافة",
             "open_zip": "جارٍ فتح ملف ZIP",
-            "parse_zip": "جارٍ تحليل ملف ZIP",
+            "parse_zip": "جارٍ فك ضغط الإضافة",
             "start": "جارٍ التهيئة",
-            "uninstalling_previous": "جارٍ إزالة تنصيب النسخة السابقة"
+            "uninstalling_previous": "جارٍ إلغاء تثبيت النسخة السابقة"
         },
         "errors": {
             "load_failed": "تعذّر تحميل متجر الإضافات. حاول مرة أخرى.",
@@ -606,7 +619,7 @@
         "updates": {
             "check_button": "البحث عن تحديثات",
             "go_back_button": "رجوع",
-            "install_button": "تنصيب التحديث",
+            "install_button": "تثبيت التحديث",
             "older": "أحدث إصدار مستقر، {{ver}}، أقدم من إصدارك. يمكنك الرجوع إليه.",
             "checking": "جارٍ الفحص",
             "label": "التحديثات",
@@ -616,13 +629,17 @@
         },
         "auto_check": {
             "label": "البحث عن تحديثات تلقائيًا",
-            "desc": "يبحث عن إصدار جديد من DeckyReloaded كل 6 ساعات."
+            "desc": "يبحث كل 6 ساعات عن إصدارات جديدة من DeckyReloaded والإضافات، وعن إصلاح إذا تعطّلت اللوحة بسبب تحديث Steam."
         },
         "hide_banner": {
             "label": "إخفاء شريط التحديث",
             "desc": "لا تعرض الشريط فوق قائمة الإضافات عند توفر تحديث."
         },
-        "no_patch_notes_desc": "لا توجد ملاحظات تحديث لهذا الإصدار"
+        "no_patch_notes_desc": "لا توجد ملاحظات تحديث لهذا الإصدار",
+        "check_failed": {
+            "title": "تعذّر البحث عن تحديثات",
+            "desc": "تحقق من الاتصال وحاول مرة أخرى. ({{reason}})"
+        }
     },
     "Usage": {
         "disk": {
@@ -642,13 +659,12 @@
     },
     "WarnThirdParty": {
         "button_idle": "إضافة",
-        "button_processing": "انتظر {{timer}} ثانية",
         "desc_repo": "لا أحد في DeckyReloaded يفحص إضافاته. قد تسرق حساب Steam الخاص بك أو تضر بالجهاز. أضفه فقط إذا كنت تثق بمطوّره.",
         "title_repo": "إضافة المصدر {{name}}؟"
     },
     "UpdateBanner": {
         "title": "يتوفر تحديث لـ DeckyReloaded",
-        "desc": "الإصدار {{ver}} جاهز. افتح الإعدادات لتنصيبه."
+        "desc": "الإصدار {{ver}} جاهز. افتح الإعدادات لتثبيته."
     },
     "PluginLog": {
         "button": "السجل",
@@ -658,7 +674,7 @@
         "copy_failed": "تعذّر نسخ السجل.",
         "empty": "لم تكتب الإضافة أي شيء في سجلها منذ بدء DeckyReloaded.",
         "failed": "تعذّرت قراءة السجل.",
-        "file": "آخر أسطر ~/homebrew/logs/{{file}}. الرموز المميزة مخفية.",
+        "file": "آخر أسطر ⁦~/homebrew/logs/{{file}}⁩. الرموز المميزة مخفية.",
         "none": "لا يوجد سجل لهذه الإضافة.",
         "reading": "جارٍ قراءة السجل…",
         "title": "السجل: {{name}}"
@@ -690,7 +706,7 @@
     },
     "Rescue": {
         "title": "إنقاذ DeckyReloaded",
-        "intro": "أوقف الإضافات، أو انتقل إلى الإصدار السابق، أو ارجع إلى Decky Loader، دون واجهة Steam. تتغير الإضافات فورًا، وتتبنى واجهة Steam ذلك عند تشغيل Steam من جديد (العودة إلى وضع الألعاب تفعل ذلك).",
+        "intro": "أوقف الإضافات، أو انتقل إلى الإصدار السابق، أو ارجع إلى Decky Loader، دون واجهة Steam. تتغير الإضافات فورًا، ويظهر التغيير في واجهة Steam عند تشغيل Steam من جديد (يحدث ذلك عند العودة إلى وضع الألعاب).",
         "version": "الإصدار {{version}}",
         "panel_started": "بدأت اللوحة في Steam.",
         "panel_not_started": "لم تبدأ اللوحة في Steam.",
@@ -712,19 +728,22 @@
         "decky": "الرجوع إلى Decky Loader",
         "report": "حفظ تقرير مشكلة",
         "report_saved": "حُفظ التقرير: {{file}}. يحتوي على سجلات إضافاتك: راجعه قبل أن تعطيه لأحد.",
-        "done": "تم: {{action}}.",
-        "failed": "لم ينجح ذلك. التفاصيل في تقرير المشكلة.",
+        "done": "تم: «{{action}}».",
+        "failed": "لم ينجح ذلك. احفظ تقرير مشكلة لمعرفة التفاصيل.",
         "confirm_switch": "سيُعاد تشغيل DeckyReloaded بالإصدار {{version}}. يُحفظ الإصدار المستخدم الآن، فيمكنك الرجوع إليه بالطريقة نفسها. إن لم يبدأ الإصدار {{version}}، يعود الإصدار الحالي من تلقاء نفسه.",
         "confirm_decky": "يتوقف DeckyReloaded ويبدأ Decky Loader بإضافاته وإعداداته الخاصة، كما كان قبل تثبيت DeckyReloaded. تنتظر إضافات DeckyReloaded وإعداداته في ~/homebrew-reloaded لتثبيت لاحق. يُزال الاختصار إلى هذه الصفحة.",
         "no_decky": "Decky Loader غير مثبت. إن تابعت فلن يبقى أي مُحمِّل؛ يمكنك تثبيت Decky Loader مرة أخرى من decky.xyz.",
         "cancel": "إلغاء",
-        "switching": "يجري تبديل الإصدار. تُعاد تحميل هذه الصفحة بعد 20 ثانية؛ إن لم تعد، أعد تحميلها يدويًا بعد دقيقتين تقريبًا.",
+        "switching": "يجري تبديل الإصدار. يُعاد تحميل هذه الصفحة بعد 20 ثانية؛ إن لم تعد، أعد تحميلها يدويًا بعد دقيقتين تقريبًا.",
         "to_decky": "الرجوع إلى Decky Loader. يتوقف DeckyReloaded الآن، لذا لن تعود هذه الصفحة. ارجع إلى وضع الألعاب لاستخدام Decky Loader.",
         "update_failed": "لم يبدأ الإصدار {{version}}، لذا يعمل الإصدار الذي قبله من جديد.",
         "rescue_failed": "لم يكتمل التبديل الأخير. سجله: journalctl -u decky-reloaded-rescue",
         "port_taken": "يستخدم برنامج آخر المنفذ {{port}} الذي يحتاجه DeckyReloaded للوصول إلى Steam. أغلق ذلك البرنامج أو غيّر منفذه، ثم أعد تشغيل Steam.",
         "update_error": "لم ينجح ذلك. لم يتغير شيء. تأكد من اتصال الجهاز بالإنترنت ثم حاول مرة أخرى. ({{reason}})",
-        "github_limit": "لا يسمح GitHub بمزيد من عمليات التحقق الآن. لم يتغير شيء. حاول مرة أخرى بعد ساعة."
+        "github_limit": "لا يسمح GitHub بمزيد من عمليات التحقق الآن. لم يتغير شيء. حاول مرة أخرى بعد ساعة.",
+        "remove": "إزالة DeckyReloaded",
+        "confirm_remove": "يتوقف DeckyReloaded وتختفي إضافاته من وضع الألعاب؛ ولا يتغير Steam ولا ألعابك. تنتظر الإضافات والإعدادات في ~/homebrew-reloaded لتثبيت لاحق. يُزال الاختصار إلى هذه الصفحة.",
+        "removing": "جارٍ إزالة DeckyReloaded. يتوقف الآن، لذا لن تعود هذه الصفحة."
     },
     "SteamUpdate": {
         "title": "لا يعمل DeckyReloaded مع هذا الإصدار من Steam بعد. ألعابك لا تتأثر.",
@@ -733,7 +752,7 @@
         "unknown": "تعذّر على DeckyReloaded البحث عن إصلاح أو تثبيته.",
         "off": "البحث التلقائي عن تحديثات متوقف، لذلك لم يبحث DeckyReloaded عن إصلاح.",
         "old_title": "إصدار Steam هذا قديم جدًا بالنسبة إلى DeckyReloaded. ألعابك لا تتأثر.",
-        "old": "حدّث Steam من الإعدادات ← النظام. إذا لم يجد تحديثًا، فراجع «Steam is too old» في docs/troubleshooting.md على GitHub.",
+        "old": "حدّث Steam من الإعدادات ← النظام. إذا لم يجد تحديثًا، فراجع «Steam is too old» في docs/troubleshooting.md على github.com/DeckyReloaded/decky-reloaded.",
         "rescue": "يفتح «DeckyReloaded – rescue» في وضع سطح المكتب صفحة يمكنك فيها البحث عن تحديثات أو تبديل الإصدار أو الرجوع إلى Decky Loader."
     }
 }

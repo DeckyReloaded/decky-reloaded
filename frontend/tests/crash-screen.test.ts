@@ -21,6 +21,14 @@ test('the cause decides the main action', () => {
   assert.equal(crashKind(['Steam', false, true], false, false), 'steam');
 });
 
+test('a value in Arabic text keeps its own direction', () => {
+  assert.equal(
+    fill(texts('ar-AA').go_back, { version: '1.0.0-pre.3' }).match(/\u2068.*\u2069/)?.[0],
+    '\u20681.0.0-pre.3\u2069',
+  );
+  assert.equal(fill(texts('en-US').go_back, { version: '1.0.0-pre.3' }), 'Back to 1.0.0-pre.3');
+});
+
 test('the gamepad goes by rows and stays at the ends', () => {
   const box = (left: number, top: number, width = 100) => ({ left, top, width, height: 40 });
   // two buttons; a wide row; two buttons at the right
@@ -40,6 +48,6 @@ test('the gamepad goes by rows and stays at the ends', () => {
 
 test('the texts are the same as in the translations', () => {
   assert.deepEqual(ENGLISH, texts('en-US'));
-  assert.deepEqual(Object.keys(texts('pl-PL')), Object.keys(ENGLISH));
+  assert.deepEqual(Object.keys(texts('pl-PL')).sort(), Object.keys(ENGLISH).sort());
   assert.equal(fill('{{a}} and {{b}}', { a: '$&' }), '$& and {{b}}');
 });

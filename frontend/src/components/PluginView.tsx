@@ -25,6 +25,8 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
   const {
     plugins,
     disabledPlugins,
+    installedPlugins,
+    pluginsLoaded,
     hiddenPlugins,
     updates,
     panelErrors,
@@ -109,6 +111,9 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
         <SafeModeBox />
         {visible && <UpdateBanner />}
         <PanelSection>
+          {pluginsLoaded && installedPlugins.length === 0 && (
+            <PanelSectionRow>{t('PluginListIndex.no_plugin')}</PanelSectionRow>
+          )}
           {pluginList.map(({ name, icon }) => (
             <PanelSectionRow key={name}>
               <ButtonItem layout="below" onClick={() => setActivePlugin(name)}>
@@ -116,17 +121,20 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
                   <span style={{ display: 'flex', justifyContent: 'center', width: '24px', flexShrink: 0 }}>
                     {icon}
                   </span>
-                  <div
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      textAlign: 'left',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {name}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    {/* as wide as the name, which is cut at its own end also in a right-to-left language */}
+                    <div
+                      dir="auto"
+                      style={{
+                        width: 'fit-content',
+                        maxWidth: '100%',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {name}
+                    </div>
                   </div>
                   {panelErrors.has(name) && <FaExclamationTriangle style={{ color: '#fee75c', flexShrink: 0 }} />}
                   {updates?.has(name) && <span style={updateDot} />}
@@ -139,19 +147,21 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
               display: 'flex',
               flexDirection: 'column',
               position: 'absolute',
+              insetInlineEnd: '16px', // else a long line runs past the list
+              insetInlineStart: '16px',
               justifyContent: 'center',
               padding: '5px 0px',
             }}
           >
             {numberOfHidden > 0 && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.8rem' }}>
-                <FaEyeSlash />
+                <FaEyeSlash style={{ flexShrink: 0 }} />
                 <div>{t('PluginView.hidden', { count: numberOfHidden })}</div>
               </div>
             )}
             {disabledPlugins.length > 0 && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.8rem' }}>
-                <FaBan />
+                <FaBan style={{ flexShrink: 0 }} />
                 <div>{t('PluginView.disabled', { count: disabledPlugins.length })}</div>
               </div>
             )}

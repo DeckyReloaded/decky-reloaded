@@ -41,6 +41,7 @@ import { NotificationService } from './notification-service';
 import { InstallType, Plugin, PluginLoadType } from './plugin';
 import { refreshSteamLookups, startFeature } from './steam-ui';
 import { deinitSteamFixes, initSteamFixes } from './steamfixes';
+import { versionFromTag } from './sources/sources';
 import { PluginUpdateMapping, checkForPluginUpdates } from './store';
 import { VerInfo, getVersionInfo } from './updater';
 import { noAnswer, retry } from './utils/retry';
@@ -263,6 +264,9 @@ class PluginLoader extends Logger {
     { name: string; version: string; load_type: PluginLoadType; disabled: boolean }[]
   >('loader/get_plugins');
 
+  /** The plugins that "Reload" in the menu was pressed for: it is told when they run again. */
+  public readonly reloadAsked = new Set<string>();
+
   private restartWebhelper = DeckyBackend.callable<[], void>('utilities/restart_webhelper');
 
   private async loadPlugins() {
@@ -296,6 +300,7 @@ class PluginLoader extends Logger {
     await Promise.all(pluginLoadPromises);
     const loadEnd = performance.now();
     this.log(`Loaded ${plugins.length} plugins in ${loadEnd - loadStart}ms`);
+    this.deckyState.setPluginsLoaded();
     if (careful) sleep(5000).then(() => this.loadingPlugin(null));
 
     this.checkPluginUpdates();
@@ -306,10 +311,10 @@ class PluginLoader extends Logger {
   // the start after restoring a backup: the plugins it had that are missing here (docs/design/backup.md)
   private async installRestored() {
     await this.routerHook.waitForUnlock();
-    await installRestored((names) =>
+    await installRestored((byHand) =>
       this.toaster.toast({
         title: i18n.t('Backup.restored'),
-        body: i18n.t('Backup.by_hand', { names: names.join(', ') }),
+        body: byHand.length > 0 && i18n.t('Backup.by_hand', { names: byHand.join(', ') }),
       }),
     ).catch((e) => this.error('Could not install the plugins of the backup', e));
   }
@@ -381,7 +386,20 @@ class PluginLoader extends Logger {
     });
   }
 
-  // Shows why an update (or the search for one) failed; without it the progress bar would stay forever
+  public updateCheckFailed(error: unknown) {
+    this.error('Update check failed', error);
+    const reason = error instanceof Error ? error.message : `${error}`;
+    this.toaster.toast({
+      title: i18n.t('Updater.check_failed.title'),
+      // as the core words it (GITHUB_LIMIT)
+      body: reason.startsWith('GitHub allows no more')
+        ? i18n.t('Rescue.github_limit')
+        : i18n.t('Updater.check_failed.desc', { reason }),
+      icon: <FaExclamationCircle />,
+    });
+  }
+
+  // Shows why an update failed; without it the progress bar would stay forever
   public updateFailed(error: unknown) {
     this.error('Update failed', error);
     this.deckyState.setIsLoaderUpdating(false);
@@ -424,7 +442,7 @@ class PluginLoader extends Logger {
                 <TranslationHelper
                   transClass={TranslationClass.PLUGIN_LOADER}
                   transText="decky_update_available"
-                  i18nArgs={{ tag_name }}
+                  i18nArgs={{ tag_name: versionFromTag(tag_name) }}
                 />
               ),
               logo: <DeckyToastLogo />,
@@ -626,6 +644,7 @@ class PluginLoader extends Logger {
 
   private forgetImports(name: string) {
     this.imports.delete(name);
+    this.reloadAsked.delete(name);
     this.pluginReloadQueue = this.pluginReloadQueue.filter((plugin) => plugin.name !== name);
   }
 
@@ -654,6 +673,7 @@ class PluginLoader extends Logger {
     const current = { version };
     this.imports.set(name, current);
     const wanted = () => this.imports.get(name) === current;
+    const asked = this.reloadAsked.delete(name);
     try {
       if (useQueue) this.reloadLock = true;
       this.log(`Trying to load ${getPluginDisplayName(name, version)}`);
@@ -671,6 +691,9 @@ class PluginLoader extends Logger {
       this.deckyState.setDisabledPlugins(this.deckyState.publicState().disabledPlugins.filter((d) => d.name !== name));
       this.deckyState.setPlugins(this.plugins);
       this.log(`Loaded ${getPluginDisplayName(name, version)} in ${endTime - startTime}ms`);
+      // one that failed has its own notification
+      if (asked && !this.deckyState.publicState().panelErrors.has(name))
+        this.toaster.toast({ title: name, body: i18n.t('PluginListIndex.reloaded') });
     } catch (e) {
       throw e;
     } finally {

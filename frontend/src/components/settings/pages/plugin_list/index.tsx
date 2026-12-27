@@ -41,7 +41,7 @@ import {
   requestPluginInstall,
 } from '../../../../store';
 import { useMemory } from '../../../../utils/hooks/useMemory';
-import { byOrder, movedInOrder } from '../../../../utils/order';
+import { byOrder, droppedOnto, movedInOrder } from '../../../../utils/order';
 import { getPluginDisplayName } from '../../../../utils/pluginHelpers';
 import { setSetting } from '../../../../utils/settings';
 import { PanelError, useDeckyState } from '../../../DeckyState';
@@ -60,7 +60,9 @@ async function reinstallPlugin(pluginName: string, currentVersion: string | unde
   if (source.state === 'unavailable') {
     return say(t('PluginSource.unavailable_short', { source: sourceLabel(source.source) }));
   }
-  if (source.state === 'found' && (!source.moved || !reposDiffer(source.repo, pluginRepo(source.plugin)))) {
+  // one of that name by another author is another plugin
+  const found = source.state === 'found' && !(source.moved && reposDiffer(source.repo, pluginRepo(source.plugin)));
+  if (found) {
     let { plugin } = source;
     let versions = plugin.versions;
     if (source.plugin.hub) {
@@ -79,7 +81,8 @@ async function reinstallPlugin(pluginName: string, currentVersion: string | unde
       return requestPluginInstall(pluginName, { ...current, source: plugin.source }, InstallType.REINSTALL);
     }
   }
-  say(t('PluginSource.version_gone', { version: currentVersion }));
+  // a source has the plugin, but not this version; or no source has it, as one installed from a file
+  say(found ? t('PluginSource.version_gone', { version: currentVersion }) : t('PluginSource.none'));
 }
 
 const reloadPluginBackend = DeckyBackend.callable<[pluginName: string], void>('loader/reload_plugin');
@@ -132,9 +135,13 @@ function PluginRow(props: PluginRowProps) {
         {!disabled && (
           <MenuItem
             onSelected={async () => {
+              DeckyPluginLoader.reloadAsked.add(name);
+              // one that does not start again is only in the log: a later start must not say it was this one
+              setTimeout(() => DeckyPluginLoader.reloadAsked.delete(name), 60000);
               try {
                 await reloadPluginBackend(name);
               } catch (err) {
+                DeckyPluginLoader.reloadAsked.delete(name);
                 console.error(`Error Reloading Plugin Backend for ${getPluginDisplayName(name, version)}`, err);
               }
             }}
@@ -333,6 +340,7 @@ function AllOnOrOff({
     <Field label={t('PluginListIndex.all.label')}>
       <Focusable style={{ display: 'flex', gap: '8px' }}>
         <DialogButton
+          style={{ width: 'auto' }}
           disabled={on.length === 0}
           onClick={() =>
             showModal(
@@ -347,7 +355,7 @@ function AllOnOrOff({
         >
           {t('PluginListIndex.all.off')}
         </DialogButton>
-        <DialogButton disabled={off.length === 0} onClick={enableAll}>
+        <DialogButton style={{ width: 'auto' }} disabled={off.length === 0} onClick={enableAll}>
           {t('PluginListIndex.all.on')}
         </DialogButton>
       </Focusable>
@@ -414,11 +422,13 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
   // One that was installed or removed meanwhile ends the moving
   useEffect(() => setMoving(null), [installedPlugins]);
 
-  const drop = () => {
+  // `onto`: by touch, the row that was tapped, whose place the held plugin takes
+  const drop = (onto: string) => {
     if (!moving) return;
+    const order = droppedOnto(moving.order, moving.name, onto);
     setMoving(null);
-    setPluginOrder(moving.order);
-    setSetting('pluginOrder', moving.order);
+    setPluginOrder(order);
+    setSetting('pluginOrder', order);
   };
 
   const onButtonDown = (e: GamepadEvent) => {
@@ -454,14 +464,14 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
           style={{
             position: 'absolute',
             top: '57px',
-            right: '2.8vw',
+            insetInlineEnd: '2.8vw',
             width: 'auto',
             display: 'flex',
             alignItems: 'center',
           }}
         >
           {t('PluginListIndex.update_all', { count: updates.size })}
-          <FaDownload style={{ paddingLeft: '1rem' }} />
+          <FaDownload style={{ paddingInlineStart: '1rem' }} />
         </DialogButton>
       )}
       <DialogControlsSection style={{ marginTop: 0 }}>
@@ -507,7 +517,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
                 previous={previous[name]}
                 moving={moving && (moving.name === name ? 'this' : 'other')}
                 onMove={sortPlugins ? undefined : () => setMoving({ name, order })}
-                onDrop={drop}
+                onDrop={() => drop(name)}
               />
             );
           })}

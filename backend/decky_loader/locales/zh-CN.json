@@ -31,7 +31,8 @@
         "files": {
             "all_files": "全部文件",
             "file_type": "文件类型",
-            "show_hidden": "显示隐藏文件"
+            "show_hidden": "显示隐藏文件",
+            "none": "这里没有符合条件的文件。"
         },
         "filter": {
             "created_asce": "创建时间（最早）",
@@ -54,7 +55,7 @@
         "description": {
             "install": "安装 {{name}} {{version}}",
             "reinstall": "重装 {{name}} {{version}}",
-            "update": "更新 {{name}} to {{version}}",
+            "update": "将 {{name}} 更新到 {{version}}",
             "downgrade": "将 {{name}} 降级到 {{version}}",
             "overwrite": "用 {{version}} 覆盖 {{name}}"
         },
@@ -74,7 +75,7 @@
     "PluginCard": {
         "plugin_full_access": "此插件可以完全访问你的设备。",
         "plugin_install": "安装",
-        "plugin_no_desc": "无描述提供。",
+        "plugin_no_desc": "未提供描述。",
         "plugin_version_label": "插件版本",
         "details": "详情",
         "plugin_ai": {
@@ -127,16 +128,16 @@
     },
     "PluginListIndex": {
         "freeze": "暂停更新",
-        "hide": "快速访问：隐藏",
+        "hide": "在快捷访问中隐藏",
         "no_plugin": "没有安装插件！",
         "plugin_actions": "插件操作",
         "reinstall": "重新安装",
         "reload": "重新加载",
-        "show": "快速访问：显示",
+        "show": "在快捷访问中显示",
         "unfreeze": "允许更新",
         "uninstall": "卸载",
         "update_all_other": "更新 {{count}} 个插件",
-        "update_to": "更新 {{name}}",
+        "update_to": "更新到 {{name}}",
         "all": {
             "label": "所有插件",
             "off": "全部关闭",
@@ -153,10 +154,11 @@
             "own": "自定义"
         },
         "put_back": "放回",
-        "put_down": "放下"
+        "put_down": "放下",
+        "reloaded": "插件已重新加载。"
     },
     "PluginListLabel": {
-        "hidden": "在快速访问菜单中已隐藏",
+        "hidden": "已在快捷访问菜单中隐藏",
         "disabled": "插件已停用",
         "panel_broken": "无法使用：无法加载其面板",
         "panel_error": "其面板出现了错误",
@@ -174,14 +176,14 @@
         },
         "plugin_uninstall": {
             "button": "卸载",
-            "desc": "你确定要卸载 {{name}} 吗?",
+            "desc": "确定要卸载 {{name}} 吗？",
             "title": "卸载 {{name}}"
         },
         "plugin_update_other": "{{count}} 个插件有更新！",
         "decky_unsupported": "不受支持的安装方式",
         "decky_unsupported_body": "不提供官方支持。",
         "plugin_auto_disabled": {
-            "desc": "它连续两次导致 Steam 界面崩溃。你可以在 DeckyReloaded 设置中重新开启。",
+            "desc": "它已两次导致 Steam 界面崩溃。你可以在设置中重新开启。",
             "title": "{{name}} 已被关闭"
         },
         "plugin_disable": {
@@ -229,7 +231,6 @@
             "desc": "打开 CEF 控制台，仅用于调试。你在那里的操作可能会弄坏东西：只有在开发插件或插件开发者要求时才使用。",
             "label": "CEF 控制台"
         },
-        "header": "其他",
         "react_devtools": {
             "desc": "允许连接到运行着 React DevTools 的电脑。更改此设置将重新加载 Steam。请在启用前设置 IP 地址。连接未加密：开启期间，网络中的任何人都能接管这台设备。",
             "ip_label": "IP",
@@ -249,7 +250,7 @@
         "restart": {
             "button": "重启",
             "confirm": "再按一次",
-            "desc": "停止并重新启动 DeckyReloaded 及所有插件。Steam 保持运行。",
+            "desc": "停止并重新启动 DeckyReloaded 及所有插件。Steam 界面也会重新启动；正在运行的游戏不会关闭。",
             "label": "重启 DeckyReloaded",
             "restarting": "正在重启…"
         }
@@ -293,13 +294,13 @@
     "Store": {
         "download_progress_info": {
             "download_zip": "正在下载插件",
-            "increment_count": "正在计入下载次数",
+            "increment_count": "正在下载插件",
             "installing_plugin": "正在安装插件",
             "open_zip": "正在打开 ZIP 文件",
-            "parse_zip": "正在解析 ZIP 文件",
+            "parse_zip": "正在解压插件",
             "start": "正在初始化",
             "uninstalling_previous": "正在卸载之前的版本",
-            "download_remote": "正在下载外部二进制文件"
+            "download_remote": "正在下载额外文件"
         },
         "store_search": {
             "label": "搜索"
@@ -324,7 +325,7 @@
                 "label": "添加插件"
             },
             "safety": {
-                "desc": "大多数插件的代码没有人审查。请只安装你信任的插件。同意之前，安装窗口会显示文件来自哪里，以及作者说这个插件需要什么。",
+                "desc": "大多数插件的代码没有人审查。请只安装你信任的插件。同意之前，安装窗口会显示文件来自哪里，以及插件是否会获得系统的完全访问权限。",
                 "label": "安全"
             },
             "sources": {
@@ -335,7 +336,17 @@
         "category": {
             "all": "全部",
             "label": "分类",
-            "other": "其他"
+            "other": "其他",
+            "names": {
+                "Controllers": "控制器",
+                "Customization": "自定义",
+                "Frame Generation": "帧生成",
+                "Game Libraries": "游戏库",
+                "Launch Options": "启动选项",
+                "Mod Managers": "模组管理",
+                "Performance": "性能",
+                "Utilities": "实用工具"
+            }
         },
         "errors": {
             "load_failed": "无法加载插件商店，请重试。",
@@ -350,14 +361,14 @@
     },
     "Updater": {
         "decky_updates": "DeckyReloaded 更新",
-        "no_patch_notes_desc": "此版本没有补丁说明",
+        "no_patch_notes_desc": "此版本没有更新说明",
         "patch_notes_desc": "更新说明",
         "updates": {
             "check_button": "检查更新",
             "checking": "检查中",
             "install_button": "安装更新",
             "label": "更新",
-            "lat_version": "已是最新版本: {{ver}} 运行中",
+            "lat_version": "已是最新版本：{{ver}}",
             "reloading": "重新加载中",
             "updating": "更新中",
             "go_back_button": "回退",
@@ -365,16 +376,20 @@
         },
         "auto_check": {
             "label": "自动检查更新",
-            "desc": "每 6 小时查找一次 DeckyReloaded 新版本。"
+            "desc": "每 6 小时检查一次 DeckyReloaded 和插件的新版本；如果 Steam 更新导致面板无法使用，还会检查修复版本。"
         },
         "hide_banner": {
             "label": "隐藏更新横幅",
             "desc": "有更新时，不在插件列表上方显示横幅。"
+        },
+        "check_failed": {
+            "title": "无法检查更新",
+            "desc": "请检查网络连接后重试。（{{reason}}）"
         }
     },
     "Backup": {
         "by_hand": "来源未知，请自行安装：{{names}}。",
-        "confirm_desc": "备份中 DeckyReloaded 的设置和 {{count}} 个插件的设置将替换这里现有的设置，DeckyReloaded 会重新启动。插件数据保持不变。",
+        "confirm_desc": "备份中 DeckyReloaded 和插件的设置将替换这里现有的设置。DeckyReloaded 和 Steam 界面会重新启动；正在运行的游戏不会关闭。插件数据保持不变。",
         "confirm_title": "恢复 {{made}} 的备份？",
         "failed": "操作失败：{{reason}}",
         "header": "备份",
@@ -405,8 +420,8 @@
         "checking": "正在检查更新…",
         "confirm": "再按一次",
         "debug": "远程调试和 SSH",
-        "debug_desc": "供开发者使用，到下次启动为止。",
-        "debug_on": "已开启。调试器：http://{{ip}}:8081，SSH：deck@{{ip}}",
+        "debug_desc": "供开发者使用，到设备重启为止。",
+        "debug_on": "已开启。调试器：http://{{ip}}:8081，SSH：{{ip}}",
         "debug_on_no_ip": "已开启。",
         "details": "错误详情",
         "failed": "操作失败：{{reason}}",
@@ -433,12 +448,13 @@
         "turning_off": "正在关闭 {{name}}…",
         "uninstall": "卸载",
         "uninstalling": "正在卸载 {{name}}…",
-        "until_next_start": "DeckyReloaded，到下次启动为止",
+        "until_next_start": "DeckyReloaded，到设备重启为止",
         "up_to_date": "你已是最新版本。",
         "update_to": "更新到 {{name}}",
         "updates": "更新",
         "updating": "正在更新… {{percent}}%",
-        "working": "请稍候…"
+        "working": "请稍候…",
+        "turn_off_all": "关闭所有插件"
     },
     "Github": {
         "again": "新代码",
@@ -462,7 +478,7 @@
         "waiting": "正在等待你操作…代码有效期 {{minutes}} 分钟。"
     },
     "PanelCrashed": {
-        "desc": "插件可能仍在后台运行。错误本身可在设置中查看：插件，然后在插件菜单中选择信息。",
+        "desc": "插件可能仍在后台运行。错误详情可在设置中查看：打开“插件”，然后在该插件的菜单中选择“信息”。",
         "disable": "关闭此插件",
         "retry": "重试"
     },
@@ -495,12 +511,11 @@
         },
         "information": "信息",
         "more_title_other": "{{count}} 个插件要求的权限比之前更多",
-        "outside": "不是来自某个来源，没有人检查过此文件。",
+        "outside": "并非来自任何插件来源，没有人检查过此文件。",
         "refused": "无法安装",
         "replaces": "将取代 {{name}} {{version}}",
         "replaces_from": "将取代 {{name}} {{version}}（{{place}}）",
         "root": "完全访问系统（root）",
-        "root_desc_other": "它们可以更改或删除这台设备上的任何内容。只有信任作者时才安装。",
         "root_title_other": "{{count}} 个插件将获得完全访问权限",
         "skip_other": "跳过",
         "updates_also": "也从此处更新：{{place}}",
@@ -508,7 +523,8 @@
         "updates_from": "更新来自：{{place}}",
         "same_folder": "将取代使用同一文件夹的另一个插件 {{name}} {{version}}。",
         "same_folder_no_version": "将取代使用同一文件夹的另一个插件 {{name}}。",
-        "same_folder_unknown": "将取代使用同一文件夹的另一个插件。"
+        "same_folder_unknown": "将取代使用同一文件夹的另一个插件。",
+        "root_desc_other": "这样的插件可以更改或删除这台设备上的任何内容。只有信任作者时才安装。"
     },
     "PluginSource": {
         "author_changes": "作者变更",
@@ -522,7 +538,8 @@
         "unavailable_short": "{{source}} 没有响应",
         "updates_from": "更新：{{source}}",
         "version_gone": "来源已不再提供 {{version}} 版",
-        "zip": "ZIP 文件"
+        "zip": "ZIP 文件",
+        "none": "你的所有来源中都没有此插件。请用插件文件重新安装。"
     },
     "PluginUninstall": {
         "elsewhere": "插件保存在别处的文件会保留。",
@@ -564,12 +581,11 @@
         },
         "quick_access": {
             "desc": "在插件列表上方显示插件数量及其内存占用。",
-            "label": "在快速访问菜单中显示"
+            "label": "在快捷访问菜单中显示"
         }
     },
     "WarnThirdParty": {
         "button_idle": "添加",
-        "button_processing": "请等待 {{timer}} 秒",
         "desc_repo": "DeckyReloaded 没有人检查它的插件。它们可能盗取你的 Steam 账号或损害设备。只有信任其作者时才添加。",
         "title_repo": "添加来源 {{name}}？"
     },
@@ -610,7 +626,7 @@
     },
     "Rescue": {
         "title": "DeckyReloaded 救援",
-        "intro": "无需 Steam 界面即可关闭插件、切换到上一个版本或回到 Decky Loader。插件会立即改变；Steam 再次启动时 Steam 界面会接管这些改变（返回游戏模式就会启动）。",
+        "intro": "无需 Steam 界面即可关闭插件、切换到上一个版本或回到 Decky Loader。对插件的更改立即生效；Steam 界面要等 Steam 再次启动后才会应用这些更改（返回游戏模式时就会重新启动）。",
         "version": "版本 {{version}}",
         "panel_started": "面板已在 Steam 中启动。",
         "panel_not_started": "面板没有在 Steam 中启动。",
@@ -632,8 +648,8 @@
         "decky": "回到 Decky Loader",
         "report": "保存问题报告",
         "report_saved": "报告已保存：{{file}}。其中包含你的插件日志：转交给他人前请先检查。",
-        "done": "完成：{{action}}。",
-        "failed": "操作失败。详情请见问题报告。",
+        "done": "完成：“{{action}}”。",
+        "failed": "操作失败。请保存问题报告以查看详情。",
         "confirm_switch": "DeckyReloaded 将以版本 {{version}} 重新启动。现在使用的版本会被保留，所以你可以用同样的方式切换回来。如果版本 {{version}} 无法启动，当前版本会自动恢复。",
         "confirm_decky": "DeckyReloaded 将停止，Decky Loader 会带着它自己的插件和设置启动，与安装 DeckyReloaded 之前一样。DeckyReloaded 的插件和设置会保留在 ~/homebrew-reloaded，供以后安装使用。此页面的快捷方式会被删除。",
         "no_decky": "Decky Loader 未安装。如果继续，将不再有任何加载器；你可以从 decky.xyz 重新安装 Decky Loader。",
@@ -644,16 +660,19 @@
         "rescue_failed": "上次切换没有完成。其日志：journalctl -u decky-reloaded-rescue",
         "port_taken": "另一个程序占用了端口 {{port}}，而 DeckyReloaded 需要通过它连接 Steam。请关闭该程序或更改其端口，然后重新启动 Steam。",
         "update_error": "操作失败。没有做任何更改。请确认设备已联网，然后重试。（{{reason}}）",
-        "github_limit": "GitHub 目前不允许更多检查。没有做任何更改。请一小时后再试。"
+        "github_limit": "GitHub 目前不允许更多检查。没有做任何更改。请一小时后再试。",
+        "remove": "移除 DeckyReloaded",
+        "confirm_remove": "DeckyReloaded 将停止，它的插件会从游戏模式中消失；Steam 和你的游戏不会改变。插件和设置会保留在 ~/homebrew-reloaded，供以后安装使用。此页面的快捷方式会被删除。",
+        "removing": "正在移除 DeckyReloaded。DeckyReloaded 现在停止，所以此页面不会再回来。"
     },
     "SteamUpdate": {
-        "title": "DeckyReloaded 暂时还不能在此版本的 Steam 上运行。您的游戏不受影响。",
+        "title": "DeckyReloaded 暂时还不能在此版本的 Steam 上运行。你的游戏不受影响。",
         "fix": "版本 {{version}} 已发布。没有游戏运行时会自动安装，届时 Steam 界面会重新启动。",
         "no_fix": "目前还没有修复版本。DeckyReloaded 会继续检查并自动安装。",
         "unknown": "DeckyReloaded 无法检查或安装修复版本。",
         "off": "自动检查更新已关闭，因此 DeckyReloaded 没有检查修复版本。",
-        "old_title": "此版本的 Steam 对 DeckyReloaded 来说太旧了。您的游戏不受影响。",
-        "old": "请在“设置”→“系统”中更新 Steam。如果找不到更新，请查看 GitHub 上 docs/troubleshooting.md 中的“Steam is too old”。",
+        "old_title": "此版本的 Steam 对 DeckyReloaded 来说太旧了。你的游戏不受影响。",
+        "old": "请在“设置”→“系统”中更新 Steam。如果找不到更新，请查看 github.com/DeckyReloaded/decky-reloaded 上 docs/troubleshooting.md 中的“Steam is too old”。",
         "rescue": "在桌面模式中打开“DeckyReloaded – rescue”，可以检查更新、切换版本或回到 Decky Loader。"
     }
 }

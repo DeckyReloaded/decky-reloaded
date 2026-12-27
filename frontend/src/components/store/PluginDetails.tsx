@@ -6,7 +6,9 @@ import {
   Field,
   Focusable,
   ModalRoot,
+  Navigation,
   SingleDropdownOption,
+  Spinner,
 } from '@decky/ui';
 import { CSSProperties, FC } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -51,17 +53,23 @@ const PluginDetails: FC<StoreItem & { closeModal?(): void }> = ({ closeModal, ..
           focusable
           childrenLayout="below"
           description={
-            <span style={{ fontSize: '1rem', color: '#dcdedf' }}>
+            <span dir="auto" style={{ display: 'block', fontSize: '1rem', color: '#dcdedf' }}>
               {storePlugin.description || t('PluginCard.plugin_no_desc')}
             </span>
           }
         />
         {storePlugin.root && (
           <div style={{ color: '#fee75c', fontSize: '0.8rem', padding: '8px 0' }}>
-            {t('PluginCard.plugin_full_access')}{' '}
-            <ExternalLink href="https://deckbrew.xyz/root" target="_blank" style={{ color: '#fee75c' }}>
-              deckbrew.xyz/root
-            </ExternalLink>
+            {t('PluginCard.plugin_full_access')} {/* the D-pad does not stop at a plain link */}
+            <Focusable
+              style={{ display: 'inline-block' }}
+              onActivate={() => {}} // a tap is the link's own
+              onOKButton={() => Navigation.NavigateToExternalWeb('https://deckbrew.xyz/root')}
+            >
+              <ExternalLink href="https://deckbrew.xyz/root" target="_blank" style={{ color: '#fee75c' }}>
+                deckbrew.xyz/root
+              </ExternalLink>
+            </Focusable>
           </div>
         )}
         {failure && (
@@ -77,9 +85,13 @@ const PluginDetails: FC<StoreItem & { closeModal?(): void }> = ({ closeModal, ..
               if (await install()) closeModal?.();
             }}
           >
-            {installType === InstallType.UPDATE && newest
-              ? t('PluginListIndex.update_to', { name: versionFromTag(newest) })
-              : t(labels[installType]!)}
+            {busy ? (
+              <Spinner width="20px" height="20px" />
+            ) : installType === InstallType.UPDATE && newest ? (
+              t('PluginListIndex.update_to', { name: versionFromTag(newest) })
+            ) : (
+              t(labels[installType]!)
+            )}
           </DialogButton>
           {versions.length > 0 && (
             <div className="deckyStoreCardVersionContainer" style={{ flex: 1 }}>

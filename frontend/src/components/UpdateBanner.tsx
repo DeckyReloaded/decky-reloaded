@@ -3,6 +3,7 @@ import { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaChevronRight, FaDownload } from 'react-icons/fa';
 
+import { versionFromTag } from '../sources/sources';
 import { useSetting } from '../utils/hooks/useSetting';
 import { useDeckyState } from './DeckyState';
 
@@ -38,8 +39,10 @@ const UpdateBanner: FC = () => {
         >
           <FaDownload color="#59bf40" />
           <div style={{ flex: 1 }}>
-            <div>{t('UpdateBanner.title')}</div>
-            <div style={{ fontSize: '0.8rem', opacity: 0.8 }}>{t('UpdateBanner.desc', { ver: remote })}</div>
+            <div style={{ color: '#fff' }}>{t('UpdateBanner.title')}</div>
+            <div style={{ fontSize: '0.8rem', opacity: 0.8 }}>
+              {t('UpdateBanner.desc', { ver: versionFromTag(remote) })}
+            </div>
           </div>
           <FaChevronRight />
         </Focusable>

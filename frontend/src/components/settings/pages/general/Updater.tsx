@@ -14,6 +14,7 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaExclamation } from 'react-icons/fa';
 
+import { versionFromTag } from '../../../../sources/sources';
 import { VerInfo, checkForUpdates, doUpdate } from '../../../../updater';
 import { useSetting } from '../../../../utils/hooks/useSetting';
 import { useDeckyState } from '../../../DeckyState';
@@ -65,7 +66,7 @@ function PatchNotesModal({ versionInfo, closeModal }: { versionInfo: VerInfo | n
               }}
             >
               <div>
-                <h1>{versionInfo?.all?.[id]?.name || 'Invalid Update Name'}</h1>
+                <h1>{versionInfo?.all?.[id]?.name || versionInfo?.all?.[id]?.tag_name}</h1>
                 {versionInfo?.all?.[id]?.body ? (
                   <WithSuspense>
                     <MarkdownRenderer onDismiss={closeModal}>{versionInfo.all[id].body}</MarkdownRenderer>
@@ -130,11 +131,11 @@ export default function UpdaterSettings() {
         label={t('Updater.updates.label')}
         description={
           versionInfo?.older && !checkingForUpdates ? (
-            <span>{t('Updater.updates.older', { ver: versionInfo?.remote?.tag_name })}</span>
+            <span>{t('Updater.updates.older', { ver: versionFromTag(versionInfo?.remote?.tag_name ?? '') })}</span>
           ) : checkingForUpdates || versionInfo?.remote?.tag_name != versionInfo?.current || !versionInfo?.remote ? (
             ''
           ) : (
-            <span>{t('Updater.updates.lat_version', { ver: versionInfo?.current })} </span>
+            <span>{t('Updater.updates.lat_version', { ver: versionFromTag(versionInfo?.current) })} </span>
           )
         }
         icon={
@@ -154,7 +155,7 @@ export default function UpdaterSettings() {
                     try {
                       setVersionInfo(await checkForUpdates());
                     } catch (e) {
-                      DeckyPluginLoader.updateFailed(e);
+                      DeckyPluginLoader.updateCheckFailed(e);
                     }
                     setCheckingForUpdates(false);
                   }

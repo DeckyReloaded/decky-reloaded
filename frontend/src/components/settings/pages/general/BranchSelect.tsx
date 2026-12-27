@@ -31,7 +31,7 @@ const BranchSelect: FunctionComponent<{}> = () => {
         selectedOption={selectedBranch}
         onChange={async (newVal) => {
           await setSelectedBranch(newVal.data);
-          checkForUpdates().catch((e) => DeckyPluginLoader.updateFailed(e));
+          checkForUpdates().catch((e) => DeckyPluginLoader.updateCheckFailed(e));
           logger.log('switching branches!');
         }}
       />

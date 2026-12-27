@@ -10,7 +10,6 @@ const WARNING = '#fee75c';
 
 export interface PluginWantsMore {
   name: string;
-  isNew: boolean;
   more: More;
 }
 
@@ -52,10 +51,13 @@ const MoreModal: FC<MoreModalProps> = ({ plugins, others, onAnswer, closeModal }
   const count = plugins.length;
   const onlyRoot = ({ more }: PluginWantsMore) => more.root && !more.updates;
   const root = count === 1 ? more.root : plugins.every(onlyRoot);
+  const title = t(root ? 'PluginFacts.root_title' : 'PluginFacts.more_title', { count, name });
   return (
     <ModalRoot onCancel={() => answer('cancel')} closeModal={() => answer('cancel')}>
-      <DialogHeader>{t(root ? 'PluginFacts.root_title' : 'PluginFacts.more_title', { count, name })}</DialogHeader>
+      <DialogHeader>{title}</DialogHeader>
       <DialogBodyText>
+        {/* the title of some languages has only the number */}
+        {count === 1 && !title.includes(name) && <div style={{ marginBottom: '8px' }}>{name}</div>}
         {root && (
           <FactLine icon={<FaShieldAlt />} color={WARNING}>
             {t('PluginFacts.root_desc', { count })}
@@ -74,12 +76,8 @@ const MoreModal: FC<MoreModalProps> = ({ plugins, others, onAnswer, closeModal }
           ))
         )}
       </DialogBodyText>
-      <Focusable flow-children="horizontal" style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
-        <DialogButton onClick={() => answer('yes')}>
-          {plugins.some((p) => p.isNew)
-            ? t('PluginInstallModal.install.button_idle')
-            : t('PluginInstallModal.update.button_idle')}
-        </DialogButton>
+      <Focusable flow-children="row" style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
+        <DialogButton onClick={() => answer('yes')}>{t('PluginInstallModal.install.button_idle')}</DialogButton>
         <DialogButton preferredFocus {...{ autoFocus: true }} onClick={() => answer(others ? 'skip' : 'cancel')}>
           {others ? t('PluginFacts.skip', { count }) : t('PluginFacts.cancel')}
         </DialogButton>

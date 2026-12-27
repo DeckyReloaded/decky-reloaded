@@ -9,7 +9,9 @@ const PLURAL = ['_zero', '_one', '_two', '_few', '_many', '_other'];
 const flat = (d: Record<string, unknown>, p = ''): Record<string, string> =>
   Object.entries(d).reduce(
     (out, [k, v]) =>
-      typeof v === 'object' && v ? { ...out, ...flat(v as Record<string, unknown>, `${p}${k}.`) } : { ...out, [`${p}${k}`]: v as string },
+      typeof v === 'object' && v
+        ? { ...out, ...flat(v as Record<string, unknown>, `${p}${k}.`) }
+        : { ...out, [`${p}${k}`]: v as string },
     {} as Record<string, string>,
   );
 const load = (file: string) => flat(JSON.parse(readFileSync(new URL(file, dir), 'utf8')));
@@ -18,7 +20,13 @@ const fields = (text: string) => [...text.matchAll(/{{\s*(\w+)\s*}}/g)].map((m) 
 
 const en = load('en-US.json');
 const singles = Object.keys(en).filter((k) => !baseOf(k));
-const groups = [...new Set(Object.keys(en).map(baseOf).filter((b): b is string => !!b))];
+const groups = [
+  ...new Set(
+    Object.keys(en)
+      .map(baseOf)
+      .filter((b): b is string => !!b),
+  ),
+];
 
 for (const file of readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'en-US.json')) {
   const lang = file.replace('.json', '');

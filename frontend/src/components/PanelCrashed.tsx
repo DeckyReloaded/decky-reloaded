@@ -34,7 +34,12 @@ const PanelCrashed: FC<PanelCrashedProps> = ({ name, onRetry, onDisabled }) => {
           onClick={() =>
             disablePlugin(name)
               .then(onDisabled)
-              .catch((e) => console.error(`Could not turn off ${name}`, e))
+              .catch((e) =>
+                DeckyPluginLoader.toaster.toast({
+                  title: t('PluginLoader.plugin_disable.error', { name }),
+                  body: e instanceof Error ? e.message : `${e}`,
+                }),
+              )
           }
         >
           {t('PanelCrashed.disable')}

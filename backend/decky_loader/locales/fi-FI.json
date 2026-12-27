@@ -8,7 +8,7 @@
         }
     },
     "Developer": {
-        "5secreload": "Uudelleenladataan 5 sekunin kuluttua",
+        "5secreload": "Uudelleenladataan 5 sekunnin kuluttua",
         "disabling": "Poistetaan React DevTools käytöstä",
         "enabling": "Otetaan React DevTools käyttöön"
     },
@@ -31,7 +31,8 @@
         "files": {
             "all_files": "Kaikki tiedostot",
             "file_type": "Tiedostotyyppi",
-            "show_hidden": "Näytä piilotetut tiedostot"
+            "show_hidden": "Näytä piilotetut tiedostot",
+            "none": "Täällä ei ole sopivia tiedostoja."
         },
         "filter": {
             "created_asce": "Luotu (vanhin ensin)",
@@ -60,7 +61,7 @@
         },
         "ok_button": {
             "idle": "Vahvista",
-            "loading": "Ladataan"
+            "loading": "Käsitellään"
         },
         "title": {
             "install_one": "Asenna yksi laajennus",
@@ -160,7 +161,8 @@
             "own": "Oma"
         },
         "put_back": "Aseta takaisin",
-        "put_down": "Laske alas"
+        "put_down": "Laske alas",
+        "reloaded": "Laajennus ladattiin uudelleen."
     },
     "PluginListLabel": {
         "hidden": "Piilotettu pikavalikosta",
@@ -181,7 +183,7 @@
         },
         "plugin_uninstall": {
             "button": "Poista asennus",
-            "desc": "Haluatko varmasti poistaa {{name}} asennuksen?",
+            "desc": "Haluatko varmasti poistaa laajennuksen {{name}} asennuksen?",
             "title": "Poista {{name}}"
         },
         "plugin_update_one": "Päivityksiä saatavilla yhdelle laajennukselle!",
@@ -189,7 +191,7 @@
         "decky_unsupported": "Ei tuettu asennus",
         "decky_unsupported_body": "Virallista tukea ei anneta.",
         "plugin_auto_disabled": {
-            "desc": "Se kaatoi Steamin käyttöliittymän kaksi kertaa peräkkäin. Voit ottaa sen takaisin käyttöön DeckyReloadedin asetuksissa.",
+            "desc": "Se kaatoi Steamin käyttöliittymän kaksi kertaa. Voit ottaa sen takaisin käyttöön asetuksissa.",
             "title": "{{name}} poistettiin käytöstä"
         },
         "plugin_disable": {
@@ -239,7 +241,6 @@
             "desc": "Avaa CEF-konsolin. Hyödyllinen vain debugaukseen. Se, mitä siellä teet, voi rikkoa asioita: käytä sitä vain, jos kehität laajennuksia tai laajennuksen kehittäjä pyysi sinua.",
             "label": "CEF-konsoli"
         },
-        "header": "Muu",
         "react_devtools": {
             "desc": "Mahdollistaa yhteyden tietokoneeseen, jossa on käytössä React DevTools. Tämän asetuksen muuttaminen lataa Steamin uudelleen. Aseta IP-osoite ennen käyttöönottoa. Yhteys ei ole salattu: kuka tahansa verkossa voi ottaa tämän laitteen haltuunsa, kun asetus on päällä.",
             "ip_label": "IP-osoite",
@@ -259,7 +260,7 @@
         "restart": {
             "button": "Käynnistä uudelleen",
             "confirm": "Paina uudelleen",
-            "desc": "Pysäyttää ja käynnistää DeckyReloadedin kaikkine laajennuksineen. Steam pysyy käynnissä.",
+            "desc": "Pysäyttää ja käynnistää DeckyReloadedin kaikkine laajennuksineen. Myös Steamin käyttöliittymä käynnistyy uudelleen; käynnissä oleva peli pysyy auki.",
             "label": "Käynnistä DeckyReloaded uudelleen",
             "restarting": "Käynnistetään uudelleen…"
         }
@@ -319,12 +320,12 @@
             "downloads_desc": "Eniten ladatut ensin"
         },
         "download_progress_info": {
-            "download_remote": "Ladataan mahdolliset ulkoiset ohjelmatiedostot",
+            "download_remote": "Ladataan lisätiedostoja",
             "download_zip": "Ladataan laajennusta",
-            "increment_count": "Kasvatetaan latauslaskuria",
+            "increment_count": "Ladataan laajennusta",
             "installing_plugin": "Asennetaan laajennusta",
             "open_zip": "Avataan ZIP-tiedostoa",
-            "parse_zip": "Luetaan ZIP-tiedostoa",
+            "parse_zip": "Puretaan laajennusta",
             "start": "Aloitetaan",
             "uninstalling_previous": "Poistetaan edellinen kopio"
         },
@@ -334,7 +335,7 @@
                 "label": "Laajennuksen lisääminen"
             },
             "safety": {
-                "desc": "Useimpien laajennusten koodia ei tarkista kukaan. Asenna vain ne, joihin luotat. Ennen kuin hyväksyt, asennusikkuna näyttää, mistä tiedosto on peräisin ja mitä tekijän mukaan laajennus tarvitsee.",
+                "desc": "Useimpien laajennusten koodia ei tarkista kukaan. Asenna vain ne, joihin luotat. Ennen kuin hyväksyt, asennusikkuna näyttää, mistä tiedosto on peräisin ja saako laajennus täyden pääsyn järjestelmään.",
                 "label": "Turvallisuus"
             },
             "sources": {
@@ -345,7 +346,17 @@
         "category": {
             "all": "Kaikki",
             "label": "Luokka",
-            "other": "Muut"
+            "other": "Muut",
+            "names": {
+                "Controllers": "Ohjaimet",
+                "Customization": "Räätälöinti",
+                "Frame Generation": "Ruutujen generointi",
+                "Game Libraries": "Pelikirjastot",
+                "Launch Options": "Käynnistysasetukset",
+                "Mod Managers": "Modien hallinta",
+                "Performance": "Suorituskyky",
+                "Utilities": "Työkalut"
+            }
         },
         "errors": {
             "load_failed": "Laajennusmyymälää ei voitu ladata. Yritä uudelleen.",
@@ -360,7 +371,7 @@
     },
     "Updater": {
         "decky_updates": "DeckyReloaded-päivitykset",
-        "no_patch_notes_desc": "tälle versiolle ei ole korjausmerkintöjä",
+        "no_patch_notes_desc": "Tälle versiolle ei ole julkaisutietoja.",
         "patch_notes_desc": "Julkaisutiedot",
         "updates": {
             "check_button": "Tarkista päivitykset",
@@ -375,16 +386,20 @@
         },
         "auto_check": {
             "label": "Tarkista päivitykset automaattisesti",
-            "desc": "Etsii uutta DeckyReloaded-versiota 6 tunnin välein."
+            "desc": "Etsii DeckyReloadedin ja laajennusten uusia versioita 6 tunnin välein sekä korjausta, kun Steamin päivitys rikkoo paneelin."
         },
         "hide_banner": {
             "label": "Piilota päivityspalkki",
             "desc": "Älä näytä palkkia laajennuslistan yläpuolella, kun päivitys on saatavilla."
+        },
+        "check_failed": {
+            "title": "Päivityksiä ei voitu tarkistaa",
+            "desc": "Tarkista yhteys ja yritä uudelleen. ({{reason}})"
         }
     },
     "Backup": {
         "by_hand": "Lähde on tuntematon, asenna nämä itse: {{names}}.",
-        "confirm_desc": "DeckyReloadedin asetukset ja varmuuskopion {{count}} laajennuksen asetukset korvaavat nykyiset, ja DeckyReloaded käynnistyy uudelleen. Laajennusten tiedot säilyvät ennallaan.",
+        "confirm_desc": "DeckyReloadedin asetukset ja varmuuskopiossa olevien laajennusten asetukset korvaavat nykyiset. DeckyReloaded ja Steamin käyttöliittymä käynnistyvät uudelleen; käynnissä oleva peli pysyy auki. Laajennusten tiedot säilyvät ennallaan.",
         "confirm_title": "Palautetaanko varmuuskopio ajalta {{made}}?",
         "failed": "Ei onnistunut: {{reason}}",
         "header": "Varmuuskopio",
@@ -415,8 +430,8 @@
         "checking": "Tarkistetaan päivityksiä…",
         "confirm": "Paina uudelleen",
         "debug": "Etädebugaus ja SSH",
-        "debug_desc": "Kehittäjille, seuraavaan käynnistykseen asti.",
-        "debug_on": "Päällä. Debuggeri: http://{{ip}}:8081, SSH: deck@{{ip}}",
+        "debug_desc": "Kehittäjille, kunnes laite käynnistyy uudelleen.",
+        "debug_on": "Päällä. Debuggeri: http://{{ip}}:8081, SSH: {{ip}}",
         "debug_on_no_ip": "Päällä.",
         "details": "Virheen tiedot",
         "failed": "Ei onnistunut: {{reason}}",
@@ -442,13 +457,14 @@
         "turn_on": "Ota käyttöön",
         "turning_off": "Poistetaan {{name}} käytöstä…",
         "uninstall": "Poista asennus",
-        "uninstalling": "Poistetaan {{name}} asennusta…",
-        "until_next_start": "DeckyReloaded seuraavaan käynnistykseen asti",
+        "uninstalling": "Poistetaan laajennuksen {{name}} asennusta…",
+        "until_next_start": "DeckyReloaded, kunnes laite käynnistyy uudelleen",
         "up_to_date": "Sinulla on uusin versio.",
         "update_to": "Päivitä versioon {{name}}",
         "updates": "Päivitykset",
         "updating": "Päivitetään… {{percent}} %",
-        "working": "Hetki…"
+        "working": "Hetki…",
+        "turn_off_all": "Poista kaikki laajennukset käytöstä"
     },
     "Github": {
         "again": "Uusi koodi",
@@ -537,7 +553,8 @@
         "unavailable_short": "{{source}} ei vastaa",
         "updates_from": "päivitykset: {{source}}",
         "version_gone": "Lähteessä ei ole enää versiota {{version}}",
-        "zip": "ZIP-tiedosto"
+        "zip": "ZIP-tiedosto",
+        "none": "Missään lähteistäsi ei ole tätä laajennusta. Asenna se uudelleen sen tiedostosta."
     },
     "PluginUninstall": {
         "elsewhere": "Tiedostot, jotka laajennus tallensi muualle, säilyvät.",
@@ -585,7 +602,6 @@
     },
     "WarnThirdParty": {
         "button_idle": "Lisää",
-        "button_processing": "Odota {{timer}} sekuntia",
         "desc_repo": "Kukaan DeckyReloadedissa ei tarkista sen laajennuksia. Ne voisivat varastaa Steam-tilisi tai vahingoittaa laitetta. Lisää se vain, jos luotat sen tekijään.",
         "title_repo": "Lisätäänkö lähde {{name}}?"
     },
@@ -601,7 +617,7 @@
         "copy_failed": "Lokia ei voitu kopioida.",
         "empty": "Laajennus ei ole kirjoittanut lokiinsa mitään DeckyReloadedin käynnistymisen jälkeen.",
         "failed": "Lokia ei voitu lukea.",
-        "file": "Tiedoston ~/homebrew/logs/{{file}} viimeiset rivit. Tunnisteet on piilotettu.",
+        "file": "Tiedoston ~/homebrew/logs/{{file}} viimeiset rivit. Todennustunnisteet on piilotettu.",
         "none": "Tällä laajennuksella ei ole lokia.",
         "reading": "Luetaan lokia…",
         "title": "Loki: {{name}}"
@@ -648,7 +664,7 @@
         "decky": "Palaa Decky Loaderiin",
         "report": "Tallenna ongelmaraportti",
         "report_saved": "Raportti tallennettu: {{file}}. Se sisältää laajennustesi lokit: käy se läpi ennen kuin annat sen eteenpäin.",
-        "done": "Valmis: {{action}}.",
+        "done": "Valmis: ”{{action}}”.",
         "failed": "Se ei onnistunut. Tiedot löytyvät ongelmaraportista.",
         "confirm_switch": "DeckyReloaded käynnistyy uudelleen versiolla {{version}}. Nyt käytössä oleva versio jää talteen, joten voit vaihtaa takaisin samalla tavalla. Jos versio {{version}} ei käynnisty, nykyinen palaa itsestään.",
         "confirm_decky": "DeckyReloaded pysähtyy, ja Decky Loader käynnistyy omilla laajennuksillaan ja asetuksillaan, kuten ennen DeckyReloadedin asentamista. DeckyReloadedin laajennukset ja asetukset odottavat kansiossa ~/homebrew-reloaded myöhempää asennusta. Pikakuvake tälle sivulle poistetaan.",
@@ -660,7 +676,10 @@
         "rescue_failed": "Viimeisin vaihto ei valmistunut. Sen loki: journalctl -u decky-reloaded-rescue",
         "port_taken": "Toinen ohjelma käyttää porttia {{port}}, jonka kautta DeckyReloaded tavoittaa Steamin. Sulje se tai vaihda sen porttia ja käynnistä Steam sitten uudelleen.",
         "update_error": "Se ei onnistunut. Mitään ei muutettu. Tarkista, että laite on verkossa, ja yritä uudelleen. ({{reason}})",
-        "github_limit": "GitHub ei salli nyt enempää tarkistuksia. Mitään ei muutettu. Yritä uudelleen tunnin päästä."
+        "github_limit": "GitHub ei salli nyt enempää tarkistuksia. Mitään ei muutettu. Yritä uudelleen tunnin päästä.",
+        "remove": "Poista DeckyReloaded",
+        "confirm_remove": "DeckyReloaded pysähtyy ja sen laajennukset katoavat pelitilasta; Steam ja pelisi eivät muutu. Laajennukset ja asetukset odottavat kansiossa ~/homebrew-reloaded myöhempää asennusta. Pikakuvake tälle sivulle poistetaan.",
+        "removing": "DeckyReloadedia poistetaan. Se pysähtyy nyt, joten tämä sivu ei palaa."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded ei toimi vielä tämän Steam-version kanssa. Tämä ei vaikuta peleihisi.",
@@ -669,7 +688,7 @@
         "unknown": "DeckyReloaded ei voinut etsiä korjausta tai asentaa sitä.",
         "off": "Päivitysten automaattinen tarkistus on pois päältä, joten DeckyReloaded ei etsinyt korjausta.",
         "old_title": "Tämä Steam-versio on liian vanha DeckyReloadedille. Tämä ei vaikuta peleihisi.",
-        "old": "Päivitä Steam kohdassa Asetukset → Järjestelmä. Jos päivitystä ei löydy, katso ”Steam is too old” GitHubin tiedostosta docs/troubleshooting.md.",
+        "old": "Päivitä Steam kohdassa Asetukset → Järjestelmä. Jos päivitystä ei löydy, katso ”Steam is too old” tiedostosta docs/troubleshooting.md osoitteessa github.com/DeckyReloaded/decky-reloaded.",
         "rescue": "”DeckyReloaded – rescue” avaa työpöytätilassa sivun, jolla voit tarkistaa päivitykset, vaihtaa versiota tai palata Decky Loaderiin."
     }
 }

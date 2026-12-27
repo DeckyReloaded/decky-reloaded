@@ -1,14 +1,14 @@
 {
     "BranchSelect": {
         "update_channel": {
-            "label": "업데이트 배포 채널",
+            "label": "업데이트 채널",
             "prerelease": "베타",
             "stable": "안정",
             "testing": "테스트"
         }
     },
     "Developer": {
-        "5secreload": "5초 내로 다시 로드 됩니다",
+        "5secreload": "5초 후에 다시 로드됩니다",
         "disabling": "React DevTools 비활성화",
         "enabling": "React DevTools 활성화"
     },
@@ -20,8 +20,8 @@
     "FilePickerError": {
         "errors": {
             "file_not_found": "지정된 경로가 잘못되었습니다. 확인 후에 다시 입력해 주세요.",
-            "perm_denied": "선택한 경로에 접근 할 수 없습니다. 선택한 폴더/파일 접근 권한이 유저(Steam Deck의 deck 유저)에 맞게 올바르게 설정 되었는지 확인하세요.",
-            "unknown": "알 수 없는 오류가 발생했습니다. Raw 오류: {{raw_error}}"
+            "perm_denied": "선택한 경로에 접근할 수 없습니다. 선택한 폴더/파일의 접근 권한이 사용자(Steam Deck의 deck 사용자)에 맞게 올바르게 설정되었는지 확인하세요.",
+            "unknown": "알 수 없는 오류가 발생했습니다. 오류 내용: {{raw_error}}"
         }
     },
     "FilePickerIndex": {
@@ -31,7 +31,8 @@
         "files": {
             "all_files": "모든 파일",
             "file_type": "파일 형식",
-            "show_hidden": "숨김 파일 표시"
+            "show_hidden": "숨김 파일 표시",
+            "none": "여기에는 해당하는 파일이 없습니다."
         },
         "filter": {
             "created_asce": "만든 날짜 (오래된 순)",
@@ -50,7 +51,7 @@
         }
     },
     "MultiplePluginsInstallModal": {
-        "confirm": "해당 수정을 적용하겠습니까?",
+        "confirm": "다음 변경 사항을 적용하겠습니까?",
         "description": {
             "install": "{{name}} {{version}} 플러그인 설치",
             "reinstall": "{{name}} {{version}} 재설치",
@@ -64,11 +65,11 @@
         },
         "title": {
             "install_other": "플러그인 {{count}}개 설치",
-            "mixed_other": "플러그인 {{count}}개 수정",
             "reinstall_other": "플러그인 {{count}}개 재설치",
             "update_other": "플러그인 {{count}}개 업데이트",
             "downgrade_other": "플러그인 {{count}}개 다운그레이드",
-            "overwrite_other": "플러그인 {{count}}개 덮어쓰기"
+            "overwrite_other": "플러그인 {{count}}개 덮어쓰기",
+            "mixed_other": "플러그인 {{count}}개 변경"
         }
     },
     "PluginCard": {
@@ -127,12 +128,12 @@
     },
     "PluginListIndex": {
         "freeze": "업데이트 일시 중지",
-        "hide": "빠른 액세스 메뉴: 숨김",
+        "hide": "바로 가기 메뉴에서 숨기기",
         "no_plugin": "설치된 플러그인이 없습니다!",
         "plugin_actions": "플러그인 동작",
         "reinstall": "재설치",
         "reload": "다시 로드",
-        "show": "빠른 액세스 메뉴: 표시",
+        "show": "바로 가기 메뉴에 표시",
         "unfreeze": "업데이트 허용",
         "uninstall": "설치 제거",
         "update_all_other": "플러그인 {{count}}개 업데이트",
@@ -153,10 +154,11 @@
             "own": "직접 정렬"
         },
         "put_back": "되돌려 놓기",
-        "put_down": "내려놓기"
+        "put_down": "내려놓기",
+        "reloaded": "플러그인을 다시 로드했습니다."
     },
     "PluginListLabel": {
-        "hidden": "빠른 액세스 메뉴에서 숨김",
+        "hidden": "바로 가기 메뉴에서 숨김",
         "disabled": "플러그인 비활성화됨",
         "panel_broken": "작동하지 않음: 패널을 불러올 수 없습니다",
         "panel_error": "패널에서 오류가 발생했습니다",
@@ -177,11 +179,10 @@
             "desc": "{{name}}을(를) 설치 제거하겠습니까?",
             "title": "{{name}} 설치 제거"
         },
-        "plugin_update_other": "플러그인 {{count}}개를 업데이트 할 수 있습니다!",
         "decky_unsupported": "지원되지 않는 설치",
         "decky_unsupported_body": "공식 지원은 제공되지 않습니다.",
         "plugin_auto_disabled": {
-            "desc": "Steam 인터페이스를 연달아 두 번 충돌시켰습니다. DeckyReloaded 설정에서 다시 켤 수 있습니다.",
+            "desc": "Steam 인터페이스를 두 번 충돌시켰습니다. 설정에서 다시 켤 수 있습니다.",
             "title": "{{name}}을(를) 껐습니다"
         },
         "plugin_disable": {
@@ -211,7 +212,8 @@
         "update_undone": {
             "title": "{{version}} 업데이트를 취소했습니다",
             "desc": "새 버전이 시작되지 않아 DeckyReloaded가 이전 버전으로 되돌아갔습니다."
-        }
+        },
+        "plugin_update_other": "플러그인 {{count}}개를 업데이트할 수 있습니다!"
     },
     "PluginView": {
         "hidden_other": "플러그인 {{count}}개 숨김",
@@ -229,15 +231,14 @@
             "desc": "CEF 콘솔을 엽니다. 디버깅 전용입니다. 여기서의 조작은 문제를 일으킬 수 있으니 플러그인을 개발하거나 개발자가 요청한 경우에만 사용하세요.",
             "label": "CEF 콘솔"
         },
-        "header": "기타",
         "react_devtools": {
-            "desc": "React DevTools를 실행하고 있는 컴퓨터에 연결을 활성화합니다. 이 설정을 변경하면 Steam이 다시 로드됩니다. 활성화하기 전에 IP 주소를 설정하세요. 연결은 암호화되지 않으며, 켜져 있는 동안 네트워크의 누구든 이 기기를 장악할 수 있습니다.",
+            "desc": "React DevTools를 실행하고 있는 컴퓨터와의 연결을 활성화합니다. 이 설정을 변경하면 Steam이 다시 로드됩니다. 활성화하기 전에 IP 주소를 설정하세요. 연결은 암호화되지 않으며, 켜져 있는 동안 네트워크의 누구든 이 기기를 장악할 수 있습니다.",
             "ip_label": "IP",
             "label": "React DevTools 활성화"
         },
         "third_party_plugins": {
             "button_install": "설치",
-            "button_zip": "검색",
+            "button_zip": "찾아보기",
             "label_url": "URL에서 플러그인 설치",
             "label_zip": "ZIP 파일에서 플러그인 설치"
         },
@@ -249,7 +250,7 @@
         "restart": {
             "button": "다시 시작",
             "confirm": "한 번 더 누르기",
-            "desc": "모든 플러그인과 함께 DeckyReloaded를 중지하고 시작합니다. Steam은 계속 실행됩니다.",
+            "desc": "모든 플러그인과 함께 DeckyReloaded를 중지하고 시작합니다. Steam 인터페이스도 다시 시작되며, 실행 중인 게임은 계속 열려 있습니다.",
             "label": "DeckyReloaded 다시 시작",
             "restarting": "다시 시작하는 중…"
         }
@@ -260,7 +261,7 @@
             "header": "정보"
         },
         "beta": {
-            "header": "베타 참가"
+            "header": "베타 참여"
         },
         "developer_mode": {
             "label": "개발자 모드"
@@ -293,13 +294,13 @@
     "Store": {
         "download_progress_info": {
             "download_zip": "플러그인 다운로드 중",
-            "increment_count": "다운로드 횟수 증가",
+            "increment_count": "플러그인 다운로드 중",
             "installing_plugin": "플러그인 설치 중",
             "open_zip": "압축 파일 여는 중",
-            "parse_zip": "압축 파일 파싱 중",
+            "parse_zip": "플러그인 압축 해제 중",
             "start": "초기화 중",
             "uninstalling_previous": "이전 복사본 설치 제거 중",
-            "download_remote": "외부 바이너리 다운로드 중"
+            "download_remote": "추가 파일 다운로드 중"
         },
         "store_search": {
             "label": "검색"
@@ -324,7 +325,7 @@
                 "label": "플러그인 추가하기"
             },
             "safety": {
-                "desc": "대부분의 플러그인은 아무도 코드를 확인하지 않습니다. 신뢰하는 플러그인만 설치하세요. 동의하기 전에 설치 창에서 파일의 출처와 제작자가 밝힌 플러그인 필요 사항을 볼 수 있습니다.",
+                "desc": "대부분의 플러그인은 아무도 코드를 확인하지 않습니다. 신뢰하는 플러그인만 설치하세요. 동의하기 전에 설치 창에서 파일의 출처와 플러그인이 시스템 전체 접근 권한을 얻는지 여부를 확인할 수 있습니다.",
                 "label": "안전"
             },
             "sources": {
@@ -335,7 +336,17 @@
         "category": {
             "all": "전체",
             "label": "카테고리",
-            "other": "기타"
+            "other": "기타",
+            "names": {
+                "Controllers": "컨트롤러",
+                "Customization": "사용자 지정",
+                "Frame Generation": "프레임 생성",
+                "Game Libraries": "게임 라이브러리",
+                "Launch Options": "실행 옵션",
+                "Mod Managers": "MOD 관리",
+                "Performance": "성능",
+                "Utilities": "유틸리티"
+            }
         },
         "errors": {
             "load_failed": "플러그인 스토어를 불러오지 못했습니다. 다시 시도하세요.",
@@ -365,16 +376,20 @@
         },
         "auto_check": {
             "label": "업데이트 자동 확인",
-            "desc": "6시간마다 새 DeckyReloaded 버전을 확인합니다."
+            "desc": "6시간마다 DeckyReloaded와 플러그인의 새 버전을 확인합니다. Steam 업데이트로 패널이 작동하지 않게 되면 수정 버전도 확인합니다."
         },
         "hide_banner": {
             "label": "업데이트 배너 숨기기",
             "desc": "업데이트가 있어도 플러그인 목록 위에 배너를 표시하지 않습니다."
+        },
+        "check_failed": {
+            "title": "업데이트를 확인하지 못했습니다",
+            "desc": "연결을 확인하고 다시 시도하세요. ({{reason}})"
         }
     },
     "Backup": {
         "by_hand": "출처를 알 수 없습니다. 직접 설치하세요: {{names}}",
-        "confirm_desc": "DeckyReloaded 설정과 백업에 포함된 플러그인 {{count}}개의 설정이 현재 설정을 대체하고, DeckyReloaded가 다시 시작됩니다. 플러그인 데이터는 그대로 유지됩니다.",
+        "confirm_desc": "백업에 포함된 DeckyReloaded 설정과 플러그인 설정이 현재 설정을 대체합니다. DeckyReloaded와 Steam 인터페이스가 다시 시작되며, 실행 중인 게임은 계속 열려 있습니다. 플러그인 데이터는 그대로 유지됩니다.",
         "confirm_title": "{{made}}에 만든 백업을 복원하겠습니까?",
         "failed": "실패했습니다: {{reason}}",
         "header": "백업",
@@ -405,8 +420,8 @@
         "checking": "업데이트 확인 중…",
         "confirm": "한 번 더 누르기",
         "debug": "원격 디버깅 및 SSH",
-        "debug_desc": "개발자용입니다. 다음 시작 때까지 켜집니다.",
-        "debug_on": "켜짐. 디버거: http://{{ip}}:8081, SSH: deck@{{ip}}",
+        "debug_desc": "개발자용입니다. 기기를 다시 시작할 때까지 켜집니다.",
+        "debug_on": "켜짐. 디버거: http://{{ip}}:8081, SSH: {{ip}}",
         "debug_on_no_ip": "켜짐",
         "details": "오류 상세 정보",
         "failed": "실패했습니다: {{reason}}",
@@ -433,12 +448,13 @@
         "turning_off": "{{name}}을(를) 끄는 중…",
         "uninstall": "설치 제거",
         "uninstalling": "{{name}}을(를) 설치 제거하는 중…",
-        "until_next_start": "다음 시작 때까지 DeckyReloaded 끄기",
+        "until_next_start": "기기를 다시 시작할 때까지 DeckyReloaded 끄기",
         "up_to_date": "최신 버전입니다.",
         "update_to": "{{name}}(으)로 업데이트",
         "updates": "업데이트",
         "updating": "업데이트 중… {{percent}}%",
-        "working": "잠시만 기다려 주세요…"
+        "working": "잠시만 기다려 주세요…",
+        "turn_off_all": "모든 플러그인 끄기"
     },
     "Github": {
         "again": "새 코드",
@@ -447,9 +463,9 @@
         "connect_title": "GitHub에 연결",
         "connected": "연결됨",
         "connected_as": "{{login}}(으)로 연결됨",
-        "connected_desc": "GitHub는 플러그인에 대한 문의를 한 시간에 최대 5000번까지 받아 줍니다.",
+        "connected_desc": "GitHub에서 플러그인을 한 시간에 최대 5000번까지 확인할 수 있습니다.",
         "denied": "GitHub에서 연결을 허용하지 않았습니다.",
-        "desc": "GitHub는 플러그인에 대한 문의를 한 시간에 60번까지만 받아 주며, 집에 있는 모든 기기가 이 횟수를 함께 씁니다. 연결하면 5000번입니다. DeckyReloaded는 공개된 정보만 읽을 수 있습니다.",
+        "desc": "GitHub에서는 플러그인을 한 시간에 60번까지만 확인할 수 있으며, 집에 있는 모든 기기가 이 횟수를 함께 씁니다. 연결하면 5000번으로 늘어납니다. DeckyReloaded는 공개된 정보만 읽을 수 있습니다.",
         "disconnect": "연결 해제",
         "expired": "코드가 더 이상 유효하지 않습니다.",
         "failed": "GitHub에 연결하지 못했습니다. 나중에 다시 시도하세요.",
@@ -489,7 +505,7 @@
             "not_plugin": "이 파일에는 플러그인이 없습니다.",
             "not_zip": "ZIP 파일이 아니거나 손상되었습니다.",
             "other_plugin": "요청한 것과 다른 플러그인이 들어 있습니다.",
-            "packed_wrong": "플러그인이 잘못 압축되었습니다. 제작자만 고칠 수 있습니다.",
+            "packed_wrong": "플러그인 패키지 구성이 잘못되었습니다. 제작자만 고칠 수 있습니다.",
             "several_plugins": "이 파일에는 플러그인이 여러 개 들어 있습니다.",
             "source_code": "완성된 플러그인이 아니라 소스 코드입니다. 제작자의 릴리스에서 파일을 다운로드하세요."
         },
@@ -522,7 +538,8 @@
         "unavailable_short": "{{source}}이(가) 응답하지 않습니다",
         "updates_from": "업데이트: {{source}}",
         "version_gone": "출처에 버전 {{version}}이(가) 더 이상 없습니다",
-        "zip": "ZIP 파일"
+        "zip": "ZIP 파일",
+        "none": "등록된 출처 어디에도 이 플러그인이 없습니다. 파일로 다시 설치하세요."
     },
     "PluginUninstall": {
         "elsewhere": "플러그인이 다른 곳에 저장한 파일은 남습니다.",
@@ -564,12 +581,11 @@
         },
         "quick_access": {
             "desc": "플러그인 수와 메모리를 플러그인 목록 위에 표시합니다.",
-            "label": "빠른 액세스 메뉴에 표시"
+            "label": "바로 가기 메뉴에 표시"
         }
     },
     "WarnThirdParty": {
         "button_idle": "추가",
-        "button_processing": "{{timer}}초만 기다려 주세요",
         "desc_repo": "DeckyReloaded의 누구도 이 출처의 플러그인을 확인하지 않습니다. Steam 계정을 도용하거나 기기에 해를 끼칠 수 있습니다. 제작자를 신뢰할 때만 추가하세요.",
         "title_repo": "출처 {{name}}을(를) 추가하겠습니까?"
     },
@@ -591,12 +607,12 @@
         "title": "로그: {{name}}"
     },
     "WhatsNew": {
-        "all": "전체 노트",
+        "all": "전체 패치 노트",
         "failed": "GitHub에서 변경 내용을 읽지 못했습니다.",
         "header": "새로운 기능",
-        "missing": "제작자가 이 버전의 노트를 GitHub에 게시하지 않았습니다.",
-        "no_text": "(노트 없음)",
-        "none": "이 플러그인의 출처는 변경 내용 노트를 제공하지 않습니다.",
+        "missing": "제작자가 이 버전의 패치 노트를 GitHub에 게시하지 않았습니다.",
+        "no_text": "(패치 노트 없음)",
+        "none": "이 플러그인의 출처는 패치 노트를 제공하지 않습니다.",
         "reading": "변경 내용 읽는 중…",
         "title": "새로운 기능: {{name}}"
     },
@@ -632,8 +648,8 @@
         "decky": "Decky Loader로 돌아가기",
         "report": "문제 보고서 저장",
         "report_saved": "보고서를 저장했습니다: {{file}}. 플러그인 로그가 들어 있으니 다른 사람에게 주기 전에 확인하세요.",
-        "done": "완료: {{action}}.",
-        "failed": "실패했습니다. 자세한 내용은 문제 보고서에 있습니다.",
+        "done": "완료: “{{action}}”.",
+        "failed": "실패했습니다. 자세한 내용을 확인하려면 문제 보고서를 저장하세요.",
         "confirm_switch": "DeckyReloaded가 버전 {{version}}(으)로 다시 시작됩니다. 지금 쓰는 버전은 보관되므로 같은 방법으로 되돌릴 수 있습니다. 버전 {{version}}이(가) 시작되지 않으면 지금 버전이 자동으로 돌아옵니다.",
         "confirm_decky": "DeckyReloaded가 멈추고, Decky Loader가 DeckyReloaded를 설치하기 전처럼 자체 플러그인과 설정으로 시작됩니다. DeckyReloaded의 플러그인과 설정은 나중에 설치할 때를 위해 ~/homebrew-reloaded에 남습니다. 이 페이지의 바로 가기는 제거됩니다.",
         "no_decky": "Decky Loader가 설치되어 있지 않습니다. 계속하면 로더가 남지 않습니다. Decky Loader는 decky.xyz에서 다시 설치할 수 있습니다.",
@@ -643,8 +659,11 @@
         "update_failed": "버전 {{version}}이(가) 시작되지 않아 그 이전 버전이 다시 실행됩니다.",
         "rescue_failed": "마지막 전환이 끝나지 않았습니다. 로그: journalctl -u decky-reloaded-rescue",
         "port_taken": "DeckyReloaded가 Steam에 연결할 때 쓰는 포트 {{port}}을(를) 다른 프로그램이 사용하고 있습니다. 그 프로그램을 닫거나 포트를 바꾼 다음 Steam을 다시 시작하세요.",
-        "update_error": "작동하지 않았습니다. 아무것도 바뀌지 않았습니다. 기기가 인터넷에 연결되어 있는지 확인한 후 다시 시도하세요. ({{reason}})",
-        "github_limit": "지금은 GitHub에서 더 이상 확인할 수 없습니다. 아무것도 바뀌지 않았습니다. 한 시간 후에 다시 시도하세요."
+        "update_error": "실패했습니다. 아무것도 바뀌지 않았습니다. 기기가 인터넷에 연결되어 있는지 확인한 후 다시 시도하세요. ({{reason}})",
+        "github_limit": "지금은 GitHub에서 더 이상 확인할 수 없습니다. 아무것도 바뀌지 않았습니다. 한 시간 후에 다시 시도하세요.",
+        "remove": "DeckyReloaded 제거",
+        "confirm_remove": "DeckyReloaded가 멈추고 DeckyReloaded의 플러그인이 게임 모드에서 사라집니다. Steam과 게임은 바뀌지 않습니다. 플러그인과 설정은 나중에 설치할 때를 위해 ~/homebrew-reloaded에 남습니다. 이 페이지의 바로 가기는 제거됩니다.",
+        "removing": "DeckyReloaded를 제거하는 중입니다. DeckyReloaded가 지금 멈추므로 이 페이지는 돌아오지 않습니다."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded가 아직 이 Steam 버전에서 작동하지 않습니다. 게임에는 영향이 없습니다.",
@@ -653,7 +672,7 @@
         "unknown": "DeckyReloaded가 수정 버전을 확인하거나 설치하지 못했습니다.",
         "off": "업데이트 자동 확인이 꺼져 있어 DeckyReloaded가 수정 버전을 확인하지 않았습니다.",
         "old_title": "이 Steam 버전은 DeckyReloaded를 사용하기에 너무 오래되었습니다. 게임에는 영향이 없습니다.",
-        "old": "설정 → 시스템에서 Steam을 업데이트하세요. 업데이트가 없다고 나오면 GitHub의 docs/troubleshooting.md에서 “Steam is too old”를 확인하세요.",
+        "old": "설정 → 시스템에서 Steam을 업데이트하세요. 업데이트가 없다고 나오면 github.com/DeckyReloaded/decky-reloaded의 docs/troubleshooting.md에서 “Steam is too old”를 확인하세요.",
         "rescue": "데스크톱 모드의 “DeckyReloaded – rescue”를 열면 업데이트를 확인하거나, 버전을 전환하거나, Decky Loader로 돌아갈 수 있습니다."
     }
 }

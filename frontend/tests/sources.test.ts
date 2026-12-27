@@ -12,7 +12,9 @@ import {
   fetchHubRelease,
   findSourcePlugin,
   firstRelease,
+  httpsUrl,
   installKind,
+  isHttpUrl,
   mergePlugins,
   nameHubRepos,
   newestUpdate,
@@ -816,6 +818,12 @@ test('a GitHub repository as a source of its own', () => {
     assert.equal(sourceUrl(written), 'https://github.com/Owner/My.Plugin', written);
   }
   assert.equal(sourceUrl('https://example.org/list.json'), 'https://example.org/list.json');
+  assert.equal(sourceUrl(' example.org:8080/list.json'), 'https://example.org:8080/list.json');
+  assert.equal(sourceUrl('github.com/Owner/My.Plugin'), 'https://github.com/Owner/My.Plugin');
+  for (const host of ['localhost:8000', 'mypc:8000', '192.168.1.2:80', 'xn--e1afmkfd.example', 'пример.рф', '[::1]'])
+    assert.ok(isHttpUrl(httpsUrl(`${host}/p.zip`)), host);
+  for (const none of ['', 'plugin', 'file:///x.y', 'javascript:a.b', '/home/deck/x.zip'])
+    assert.ok(!isHttpUrl(sourceUrl(none)), none);
   assert.equal(repoOfSource(sourceUrl('https://github.com/Owner/My.Plugin/')), 'Owner/My.Plugin');
   assert.equal(sourceLabel('https://github.com/Owner/My.Plugin'), 'github.com/Owner/My.Plugin');
 

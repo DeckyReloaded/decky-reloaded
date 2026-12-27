@@ -1,4 +1,4 @@
-import { DialogButton, Focusable, showModal } from '@decky/ui';
+import { DialogButton, Focusable, Spinner, showModal } from '@decky/ui';
 import { CSSProperties, FC } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -70,6 +70,7 @@ const PluginRow: FC<StoreItem> = (item) => {
           ) : (
             <div
               className="deckyStoreCardDescription"
+              dir="auto"
               style={{
                 fontSize: '13px',
                 color: '#a7abb3',
@@ -95,7 +96,7 @@ const PluginRow: FC<StoreItem> = (item) => {
             opacity: settled ? 0.6 : 1,
           }}
         >
-          <span className="deckyStoreCardInstallText">{label}</span>
+          {busy ? <Spinner width="20px" height="20px" /> : <span className="deckyStoreCardInstallText">{label}</span>}
         </DialogButton>
       </div>
     </Focusable>

@@ -8,14 +8,14 @@ import { useDeckyState } from './DeckyState';
 
 const titleStyles: CSSProperties = {
   display: 'flex',
-  paddingRight: '16px',
+  paddingInlineEnd: '16px',
   position: 'sticky',
   top: '0px',
 };
 
 const TitleView: FC = () => {
   const { activePlugin, closeActivePlugin } = useDeckyState();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const onSettingsClick = () => {
     Navigation.Navigate('/decky/settings');
@@ -30,7 +30,7 @@ const TitleView: FC = () => {
   if (activePlugin === null) {
     return (
       <Focusable style={titleStyles} className={staticClasses.Title}>
-        <div style={{ marginRight: 'auto', flex: 0.9 }}>DeckyReloaded</div>
+        <div style={{ marginInlineEnd: 'auto', flex: 0.9 }}>DeckyReloaded</div>
         <DialogButton
           style={{ height: '28px', width: '40px', minWidth: 0, padding: '10px 12px' }}
           onClick={onStoreClick}
@@ -55,7 +55,13 @@ const TitleView: FC = () => {
         style={{ height: '28px', width: '40px', minWidth: 0, padding: '10px 12px' }}
         onClick={closeActivePlugin}
       >
-        <FaArrowLeft style={{ marginTop: '-4px', display: 'block' }} />
+        <FaArrowLeft
+          style={{
+            marginTop: '-4px',
+            display: 'block',
+            transform: i18n.dir() === 'rtl' ? 'scaleX(-1)' : undefined,
+          }}
+        />
       </DialogButton>
       {activePlugin?.titleView || <div style={{ flex: 0.9 }}>{activePlugin.name}</div>}
     </Focusable>

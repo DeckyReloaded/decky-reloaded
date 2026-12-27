@@ -40,7 +40,7 @@ const Notes: FC<{ notes: ReleaseNote[] }> = ({ notes }) => {
       {notes.map((note) => (
         <div key={note.version} style={{ marginBottom: '12px' }}>
           <div style={{ fontWeight: 'bold' }}>{note.title}</div>
-          <pre style={{ ...plainText, fontFamily: 'inherit', fontSize: '0.85rem' }}>
+          <pre dir="auto" style={{ ...plainText, fontFamily: 'inherit', fontSize: '0.85rem' }}>
             {note.text || t('WhatsNew.no_text')}
           </pre>
         </div>

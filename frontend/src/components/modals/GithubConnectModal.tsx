@@ -42,6 +42,7 @@ const GithubConnectModal: FC<{ closeModal?(): void }> = ({ closeModal }) => {
     <ConfirmModal
       closeModal={closeModal}
       onCancel={closeModal}
+      {...{ bCloseAfterOK: false }} // Steam's, not in the types: a new code keeps the window open
       onOK={() => (failure ? setAttempt((n) => n + 1) : closeModal?.())}
       bAlertDialog={!failure}
       strTitle={t('Github.connect_title')}

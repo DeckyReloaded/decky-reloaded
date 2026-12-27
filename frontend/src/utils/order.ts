@@ -8,6 +8,13 @@ export function movedInOrder(order: string[], name: string, by: 1 | -1): string[
   return next;
 }
 
+/** `order` with `name` where `onto` is: tapped with a finger, a row takes the plugin held. */
+export function droppedOnto(order: string[], name: string, onto: string): string[] {
+  const next = order.filter((other) => other !== name);
+  next.splice(order.indexOf(onto), 0, name);
+  return next;
+}
+
 /** Compares two names by their place in `order`; a name not in it goes last, where the core adds a new plugin. */
 export function byOrder(order: string[], a: string, b: string): number {
   const place = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);

@@ -222,6 +222,10 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
           <div style={{ height: '100%' }}>
             <SteamSpinner background="transparent" />
           </div>
+        ) : pluginList.length === 0 ? (
+          loadErrors.length === 0 && (
+            <div style={{ padding: '20px', textAlign: 'center' }}>{t('Store.about.sources.desc')}</div>
+          )
         ) : (
           <Rows key={JSON.stringify([searchFieldValue, category, selectedSort])} entries={shown}>
             {({ plugin, repo, installed, otherAuthor }) => (

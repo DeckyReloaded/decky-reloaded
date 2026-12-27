@@ -29,9 +29,7 @@ const WarnThirdParty: FC<WarnThirdPartyProps> = ({ name, seconds, onOK, closeMod
       closeModal={closeModal}
       onOK={onOK}
       strTitle={t('WarnThirdParty.title_repo', { name })}
-      strOKButtonText={
-        wait > 0 ? t('WarnThirdParty.button_processing', { timer: wait }) : t('WarnThirdParty.button_idle')
-      }
+      strOKButtonText={t('WarnThirdParty.button_idle') + (wait > 0 ? ` (${wait})` : '')}
       strCancelButtonText={t('PluginFacts.cancel')}
     >
       <FactLine icon={<FaExclamationTriangle />} color={WARNING}>

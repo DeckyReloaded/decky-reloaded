@@ -82,7 +82,13 @@ const SourceList: FC = () => {
 
   const add = () => {
     const url = sourceUrl(newUrl);
-    if (!isHttpUrl(url) || sources.some((s) => s.url === url)) return;
+    if (!isHttpUrl(url)) return;
+    const known = sources.find((s) => s.url === url);
+    if (known) {
+      setNewUrl('');
+      if (!known.enabled) save(sources.map((s) => (s === known ? { ...s, enabled: true } : s)));
+      return;
+    }
     showModal(
       <WarnThirdParty
         name={sourceLabel(url)}
@@ -136,7 +142,7 @@ const SourceList: FC = () => {
         label={t('SourcesSettings.add_label')}
         button={t('SourcesSettings.add_button')}
         value={newUrl}
-        disabled={!isHttpUrl(newUrl.trim())}
+        disabled={!isHttpUrl(sourceUrl(newUrl))}
         onChange={setNewUrl}
         onSubmit={add}
       />

@@ -50,7 +50,7 @@ export function useInstallCheck(requestId: string, versions: string[], closeModa
     const good = (checks ?? []).flatMap((check, i) => (check.error ? [] : [{ check, i }]));
     const asking = good.flatMap(({ check, i }) => {
       const more = wantsMore(check);
-      return more ? [{ name: check.name, isNew: !check.installed, more, i }] : [];
+      return more ? [{ name: check.name, more, i }] : [];
     });
     const answer = asking.length > 0 ? await askAboutMore(asking, asking.length < good.length) : 'yes';
     if (answer === 'cancel') return null;

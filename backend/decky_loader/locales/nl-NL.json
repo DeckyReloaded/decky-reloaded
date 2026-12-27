@@ -8,7 +8,7 @@
         }
     },
     "Developer": {
-        "5secreload": "Bezig met herstarten in 5 seconden",
+        "5secreload": "Steam laadt over 5 seconden opnieuw",
         "disabling": "Bezig met uitschakelen van React DevTools",
         "enabling": "Bezig met inschakelen van React DevTools"
     },
@@ -20,7 +20,7 @@
     "FilePickerError": {
         "errors": {
             "file_not_found": "Het opgegeven pad is niet geldig. Controleer het en voer het opnieuw correct in.",
-            "perm_denied": "U heeft geen toegang tot de opgegeven map. Controleer of uw gebruiker (deck op Steam Deck) de juiste permissies heeft om toegang te krijgen tot de opgegeven map/het opgegeven bestand.",
+            "perm_denied": "Je hebt geen toegang tot de opgegeven map. Controleer of je gebruiker (deck op Steam Deck) de juiste rechten heeft voor de opgegeven map/het opgegeven bestand.",
             "unknown": "Er is een onbekende fout opgetreden. De foutmelding is: {{raw_error}}"
         }
     },
@@ -31,7 +31,8 @@
         "files": {
             "all_files": "Alle bestanden",
             "file_type": "Bestandstype",
-            "show_hidden": "Verborgen bestanden tonen"
+            "show_hidden": "Verborgen bestanden tonen",
+            "none": "Er zijn hier geen passende bestanden."
         },
         "filter": {
             "created_asce": "Gemaakt (oudste eerst)",
@@ -160,7 +161,8 @@
             "own": "Eigen"
         },
         "put_back": "Terugleggen",
-        "put_down": "Neerleggen"
+        "put_down": "Neerleggen",
+        "reloaded": "De plug-in is herstart."
     },
     "PluginListLabel": {
         "hidden": "Verborgen in snelle toegang",
@@ -189,7 +191,7 @@
         "decky_unsupported": "Niet-ondersteunde installatie",
         "decky_unsupported_body": "Er is geen officiële ondersteuning.",
         "plugin_auto_disabled": {
-            "desc": "De plug-in heeft de interface van Steam twee keer achter elkaar laten crashen. Je kunt hem weer inschakelen in de instellingen van DeckyReloaded.",
+            "desc": "De plug-in liet de interface van Steam twee keer crashen. Je kunt hem weer inschakelen in de instellingen.",
             "title": "{{name}} is uitgeschakeld"
         },
         "plugin_disable": {
@@ -239,7 +241,6 @@
             "desc": "Opent de CEF-console. Alleen nuttig voor debuggen. Wat je daar doet kan dingen kapotmaken: gebruik hem alleen als je plug-ins ontwikkelt of een plug-inontwikkelaar het vraagt.",
             "label": "CEF-console"
         },
-        "header": "Overige",
         "react_devtools": {
             "desc": "Maakt verbinding met een computer met React DevTools mogelijk. Als je deze instelling wijzigt, laadt Steam opnieuw. Stel het IP-adres in voordat je dit inschakelt. De verbinding is niet versleuteld: iedereen op het netwerk kan dit apparaat overnemen zolang het aan staat.",
             "ip_label": "IP-adres",
@@ -259,7 +260,7 @@
         "restart": {
             "button": "Herstarten",
             "confirm": "Druk nogmaals",
-            "desc": "Stopt en start DeckyReloaded met alle plug-ins. Steam blijft draaien.",
+            "desc": "Stopt en start DeckyReloaded met alle plug-ins. De interface van Steam start ook opnieuw; een game die draait, blijft open.",
             "label": "DeckyReloaded herstarten",
             "restarting": "Herstarten…"
         }
@@ -270,7 +271,7 @@
             "header": "Over"
         },
         "beta": {
-            "header": "Beta-deelname"
+            "header": "Bètadeelname"
         },
         "developer_mode": {
             "label": "Ontwikkelaarsmodus"
@@ -278,13 +279,13 @@
         "notifications": {
             "decky_updates_label": "DeckyReloaded-update beschikbaar",
             "header": "Meldingen",
-            "plugin_updates_label": "Wanneer er plug-in-updates beschikbaar zijn"
+            "plugin_updates_label": "Plug-in-updates beschikbaar"
         },
         "other": {
             "header": "Overige"
         },
         "updates": {
-            "header": "Bijwerkingen"
+            "header": "Updates"
         },
         "report": {
             "desc": "Versies, plug-ins en logboeken in één bestand. Er wordt niets verstuurd. Bekijk het voordat je het doorgeeft.",
@@ -302,14 +303,14 @@
     },
     "Store": {
         "download_progress_info": {
-            "download_zip": "Plugin downloaden",
-            "increment_count": "Aantal downloads verhogen",
-            "installing_plugin": "Plugin installeren",
+            "download_zip": "Plug-in downloaden",
+            "increment_count": "Plug-in downloaden",
+            "installing_plugin": "Plug-in installeren",
             "open_zip": "Zip-bestand openen",
-            "parse_zip": "Zip-bestand parseren",
+            "parse_zip": "Plug-in uitpakken",
             "start": "Initialiseren",
             "uninstalling_previous": "Vorige kopie verwijderen",
-            "download_remote": "Externe binaire bestanden downloaden"
+            "download_remote": "Extra bestanden downloaden"
         },
         "store_search": {
             "label": "Zoeken"
@@ -334,7 +335,7 @@
                 "label": "Een plug-in toevoegen"
             },
             "safety": {
-                "desc": "Niemand controleert de code van de meeste plug-ins. Installeer alleen plug-ins die je vertrouwt. Voordat je akkoord gaat, laat het installatievenster zien waar het bestand vandaan komt en wat de auteur zegt dat de plug-in nodig heeft.",
+                "desc": "Niemand controleert de code van de meeste plug-ins. Installeer alleen plug-ins die je vertrouwt. Voordat je akkoord gaat, laat het installatievenster zien waar het bestand vandaan komt en of de plug-in volledige toegang tot het systeem krijgt.",
                 "label": "Veiligheid"
             },
             "sources": {
@@ -345,7 +346,17 @@
         "category": {
             "all": "Alles",
             "label": "Categorie",
-            "other": "Overig"
+            "other": "Overig",
+            "names": {
+                "Controllers": "Controllers",
+                "Customization": "Aanpassen",
+                "Frame Generation": "Framegeneratie",
+                "Game Libraries": "Gamebibliotheken",
+                "Launch Options": "Startopties",
+                "Mod Managers": "Modmanagers",
+                "Performance": "Prestaties",
+                "Utilities": "Hulpprogramma's"
+            }
         },
         "errors": {
             "load_failed": "De plug-in-store kon niet worden geladen. Probeer het opnieuw.",
@@ -360,31 +371,35 @@
     },
     "Updater": {
         "decky_updates": "DeckyReloaded-updates",
-        "no_patch_notes_desc": "geen patch-opmerkingen voor deze versie",
-        "patch_notes_desc": "Patch-opmerkingen",
+        "no_patch_notes_desc": "Er is geen lijst met wijzigingen voor deze versie.",
+        "patch_notes_desc": "Wijzigingen",
         "updates": {
             "check_button": "Op updates controleren",
             "checking": "Bezig met controleren op updates",
             "install_button": "Update installeren",
-            "label": "Bijwerkingen",
-            "lat_version": "Bijwerkt: versie {{ver}}",
+            "label": "Updates",
+            "lat_version": "Bijgewerkt: versie {{ver}}",
             "reloading": "Bezig met herstarten",
             "updating": "Bezig met bijwerken",
-            "go_back_button": "Terug",
+            "go_back_button": "Versie terugzetten",
             "older": "De nieuwste stabiele versie, {{ver}}, is ouder dan die van jou. Je kunt ernaar teruggaan."
         },
         "auto_check": {
             "label": "Automatisch op updates controleren",
-            "desc": "Zoekt elke 6 uur naar een nieuwe versie van DeckyReloaded."
+            "desc": "Zoekt elke 6 uur naar nieuwe versies van DeckyReloaded en de plug-ins, en naar een oplossing als het paneel door een Steam-update niet meer werkt."
         },
         "hide_banner": {
             "label": "De updatebanner verbergen",
             "desc": "Toon de banner boven de plug-inlijst niet als er een update beschikbaar is."
+        },
+        "check_failed": {
+            "title": "Controleren op updates is mislukt",
+            "desc": "Controleer de verbinding en probeer het opnieuw. ({{reason}})"
         }
     },
     "Backup": {
         "by_hand": "Bron onbekend, installeer deze zelf: {{names}}.",
-        "confirm_desc": "De instellingen van DeckyReloaded en die van de {{count}} plug-ins erin vervangen de huidige, en DeckyReloaded herstart. Plug-in-gegevens blijven zoals ze zijn.",
+        "confirm_desc": "De instellingen van DeckyReloaded en die van de plug-ins erin vervangen de huidige. DeckyReloaded en de interface van Steam starten opnieuw; een game die draait, blijft open. Plug-in-gegevens blijven zoals ze zijn.",
         "confirm_title": "De back-up van {{made}} terugzetten?",
         "failed": "Dat is niet gelukt: {{reason}}",
         "header": "Back-up",
@@ -401,7 +416,7 @@
         "restore_now": "Terugzetten en herstarten",
         "restored": "Back-up teruggezet",
         "skipped": "De instellingen van deze plug-ins staan niet in de back-up: {{names}}.",
-        "will_install": "Daarna geïnstalleerd: {{names}}."
+        "will_install": "Wordt daarna geïnstalleerd: {{names}}."
     },
     "CrashScreen": {
         "all_plugins": "Alle plug-ins",
@@ -415,8 +430,8 @@
         "checking": "Controleren op updates…",
         "confirm": "Druk nogmaals",
         "debug": "Remote debugging en SSH",
-        "debug_desc": "Voor ontwikkelaars, tot de volgende start.",
-        "debug_on": "Aan. Debugger: http://{{ip}}:8081, SSH: deck@{{ip}}",
+        "debug_desc": "Voor ontwikkelaars, tot het apparaat opnieuw start.",
+        "debug_on": "Aan. Debugger: http://{{ip}}:8081, SSH: {{ip}}",
         "debug_on_no_ip": "Aan.",
         "details": "Foutdetails",
         "failed": "Dat is niet gelukt: {{reason}}",
@@ -443,12 +458,13 @@
         "turning_off": "{{name}} uitschakelen…",
         "uninstall": "Verwijderen",
         "uninstalling": "{{name}} verwijderen…",
-        "until_next_start": "DeckyReloaded tot de volgende start",
+        "until_next_start": "DeckyReloaded tot het apparaat opnieuw start",
         "up_to_date": "Je hebt de nieuwste versie.",
         "update_to": "Bijwerken naar {{name}}",
         "updates": "Updates",
         "updating": "Bijwerken… {{percent}}%",
-        "working": "Een moment…"
+        "working": "Een moment…",
+        "turn_off_all": "Alle plug-ins uitschakelen"
     },
     "Github": {
         "again": "Nieuwe code",
@@ -464,7 +480,7 @@
         "expired": "De code is niet meer geldig.",
         "failed": "Kon geen verbinding maken met GitHub. Probeer het later opnieuw.",
         "limit_hint": "Verbind met GitHub om vaker te controleren.",
-        "not_cancelled": "DeckyReloaded is de verbinding vergeten, maar GitHub kon het niet laten weten. Je kunt hem verwijderen op github.com/settings/applications.",
+        "not_cancelled": "DeckyReloaded is de verbinding vergeten, maar kon dat niet aan GitHub doorgeven. Je kunt de verbinding verwijderen op github.com/settings/applications.",
         "not_connected": "Niet verbonden",
         "questions_left": "Nog {{left}} van {{limit}} vragen tot {{time}}.",
         "step_code": "2. Log in en typ de code:",
@@ -537,12 +553,13 @@
         "unavailable_short": "{{source}} reageert niet",
         "updates_from": "updates: {{source}}",
         "version_gone": "De bron heeft versie {{version}} niet meer",
-        "zip": "ZIP-bestand"
+        "zip": "ZIP-bestand",
+        "none": "Geen van je bronnen heeft deze plug-in. Installeer hem opnieuw vanuit het bestand."
     },
     "PluginUninstall": {
         "elsewhere": "Bestanden die de plug-in elders heeft opgeslagen, blijven staan.",
         "incomplete": "{{name}} is niet helemaal verwijderd",
-        "incomplete_left": "Over: {{list}}",
+        "incomplete_left": "Achtergebleven: {{list}}",
         "incomplete_unknown": "Een aantal bestanden kon niet worden verwijderd. De details staan in het logboek.",
         "kept": "Uit: ze blijven bewaard voor als je hem opnieuw installeert.",
         "remove_data": "Ook instellingen, gegevens en logboeken verwijderen ({{size}})"
@@ -551,7 +568,7 @@
         "title": "Veilige modus",
         "steam": "Steam is 3 keer achter elkaar gesloten of vastgelopen, dus je plug-ins staan uit.",
         "loader": "DeckyReloaded is 3 keer achter elkaar niet gestart, dus je plug-ins staan uit.",
-        "plugin": "Toen geladen: {{name}}.",
+        "plugin": "Werd op dat moment geladen: {{name}}.",
         "no_plugin": "Schakel ze in de instellingen één voor één in om de boosdoener te vinden.",
         "all_but": "Alles inschakelen behalve {{name}}",
         "all": "Alles inschakelen",
@@ -585,8 +602,7 @@
     },
     "WarnThirdParty": {
         "button_idle": "Toevoegen",
-        "button_processing": "Wacht {{timer}} seconden",
-        "desc_repo": "Niemand bij DeckyReloaded controleert de plug-ins van deze bron. Ze kunnen je Steam-account stelen of het apparaat beschadigen. Voeg haar alleen toe als je de auteur vertrouwt.",
+        "desc_repo": "Niemand bij DeckyReloaded controleert de plug-ins van deze bron. Ze kunnen je Steam-account stelen of het apparaat beschadigen. Voeg de bron alleen toe als je de auteur vertrouwt.",
         "title_repo": "De bron {{name}} toevoegen?"
     },
     "UpdateBanner": {
@@ -607,17 +623,17 @@
         "title": "Logboek: {{name}}"
     },
     "WhatsNew": {
-        "all": "Alle opmerkingen",
+        "all": "Alle wijzigingen",
         "failed": "Wat er is veranderd kon niet van GitHub worden gelezen.",
         "header": "Wat is er nieuw",
-        "missing": "De auteur heeft op GitHub geen opmerkingen voor deze versie gepubliceerd.",
-        "no_text": "(geen opmerkingen)",
-        "none": "De bron van deze plug-in geeft geen opmerkingen over wat er is veranderd.",
+        "missing": "De auteur heeft op GitHub geen lijst met wijzigingen voor deze versie gepubliceerd.",
+        "no_text": "(geen lijst met wijzigingen)",
+        "none": "De bron van deze plug-in geeft geen lijst met wijzigingen.",
         "reading": "Wijzigingen lezen…",
         "title": "Wat is er nieuw: {{name}}"
     },
     "GoBack": {
-        "button": "Terug",
+        "button": "Versie terugzetten",
         "desc": "De plug-in gaat terug naar {{version}} met zijn instellingen van vóór de update; wat hij in zijn gegevens heeft opgeslagen, blijft zoals het nu is. Versie {{current}} wordt niet meer aangeboden, een nieuwere wel.",
         "done": "Terug naar {{version}}.",
         "failed": "Teruggaan is niet gelukt: {{reason}}",
@@ -647,29 +663,32 @@
         "busy": "Er wordt een update geïnstalleerd. Probeer het over een paar minuten opnieuw; er is niets veranderd.",
         "decky": "Terug naar Decky Loader",
         "report": "Probleemrapport opslaan",
-        "report_saved": "Rapport opgeslagen: {{file}}. Het bevat de logs van je plug-ins: lees het door voordat je het deelt.",
-        "done": "Klaar: {{action}}.",
+        "report_saved": "Rapport opgeslagen: {{file}}. Het bevat de logboeken van je plug-ins: lees het door voordat je het deelt.",
+        "done": "Klaar: ‘{{action}}’.",
         "failed": "Dat is niet gelukt. De details staan in het probleemrapport.",
         "confirm_switch": "DeckyReloaded start opnieuw met versie {{version}}. De versie die nu in gebruik is, wordt bewaard, dus je kunt op dezelfde manier terugschakelen. Als versie {{version}} niet start, komt de huidige vanzelf terug.",
         "confirm_decky": "DeckyReloaded stopt en Decky Loader start met zijn eigen plug-ins en instellingen, zoals voordat je DeckyReloaded installeerde. De plug-ins en instellingen van DeckyReloaded wachten in ~/homebrew-reloaded op een latere installatie. De snelkoppeling naar deze pagina wordt verwijderd.",
         "no_decky": "Decky Loader is niet geïnstalleerd. Als je doorgaat, blijft er geen loader over; je kunt Decky Loader opnieuw installeren via decky.xyz.",
         "cancel": "Annuleren",
-        "switching": "Versie wordt gewisseld. Deze pagina laadt over 20 seconden opnieuw; als ze niet terugkomt, laad haar dan over ongeveer twee minuten zelf opnieuw.",
+        "switching": "Versie wordt gewisseld. Deze pagina laadt over 20 seconden opnieuw; lukt dat niet, laad de pagina dan over ongeveer twee minuten zelf opnieuw.",
         "to_decky": "Terug naar Decky Loader. DeckyReloaded stopt nu, dus deze pagina komt niet terug. Ga terug naar de gamemodus om Decky Loader te gebruiken.",
         "update_failed": "Versie {{version}} is niet gestart, dus de versie daarvoor draait weer.",
-        "rescue_failed": "De laatste wissel is niet afgerond. Het log: journalctl -u decky-reloaded-rescue",
+        "rescue_failed": "De laatste wissel is niet afgerond. Het logboek: journalctl -u decky-reloaded-rescue",
         "port_taken": "Een ander programma gebruikt poort {{port}}, waarmee DeckyReloaded Steam bereikt. Sluit het of wijzig de poort ervan en start Steam daarna opnieuw.",
         "update_error": "Dat is niet gelukt. Er is niets veranderd. Controleer of het apparaat online is en probeer het opnieuw. ({{reason}})",
-        "github_limit": "GitHub staat nu geen controles meer toe. Er is niets veranderd. Probeer het over een uur opnieuw."
+        "github_limit": "GitHub staat nu geen controles meer toe. Er is niets veranderd. Probeer het over een uur opnieuw.",
+        "remove": "DeckyReloaded verwijderen",
+        "confirm_remove": "DeckyReloaded stopt en de plug-ins ervan verdwijnen uit de gamemodus; aan Steam en je games verandert niets. De plug-ins en instellingen wachten in ~/homebrew-reloaded op een latere installatie. De snelkoppeling naar deze pagina wordt verwijderd.",
+        "removing": "DeckyReloaded wordt verwijderd. Het stopt nu, dus deze pagina komt niet terug."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded werkt nog niet met deze versie van Steam. Je games hebben er geen last van.",
-        "fix": "Versie {{version}} is uit. Ze wordt vanzelf geïnstalleerd zodra er geen game draait; de interface van Steam start dan opnieuw.",
+        "fix": "Versie {{version}} is uit. Die wordt vanzelf geïnstalleerd zodra er geen game draait; de interface van Steam start dan opnieuw.",
         "no_fix": "Er is nog geen oplossing. DeckyReloaded blijft zoeken en installeert die vanzelf.",
         "unknown": "DeckyReloaded kon niet naar een oplossing zoeken of kon die niet installeren.",
         "off": "Automatisch op updates controleren staat uit, dus DeckyReloaded heeft niet naar een oplossing gezocht.",
         "old_title": "Deze versie van Steam is te oud voor DeckyReloaded. Je games hebben er geen last van.",
-        "old": "Werk Steam bij via Instellingen → Systeem. Wordt er geen update gevonden, lees dan ‘Steam is too old’ in docs/troubleshooting.md op GitHub.",
+        "old": "Werk Steam bij via Instellingen → Systeem. Wordt er geen update gevonden, lees dan ‘Steam is too old’ in docs/troubleshooting.md op github.com/DeckyReloaded/decky-reloaded.",
         "rescue": "‘DeckyReloaded – rescue’ in de bureaubladmodus opent een pagina waar je op updates kunt controleren, van versie kunt wisselen of terug kunt gaan naar Decky Loader."
     }
 }

@@ -40,7 +40,8 @@ const ReportField: FC = () => {
   };
 
   return (
-    <div ref={box}>
+    // Steam gives a field its gap only when another one is right before it
+    <div ref={box} style={{ marginTop: '6px' }}>
       <Field
         label={t('SettingsGeneralIndex.report.label')}
         description={

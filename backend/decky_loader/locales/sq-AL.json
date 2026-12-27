@@ -19,7 +19,8 @@
         "files": {
             "all_files": "Të gjithë skedarët",
             "file_type": "Lloji i skedarit",
-            "show_hidden": "Shfaq skedarët e fshehur"
+            "show_hidden": "Shfaq skedarët e fshehur",
+            "none": "Këtu nuk ka skedarë që përputhen."
         },
         "filter": {
             "created_asce": "Krijuar (më i vjetri)",
@@ -34,8 +35,6 @@
     },
     "MultiplePluginsInstallModal": {
         "title": {
-            "downgrade_one": "Ule 1 shtesë",
-            "downgrade_other": "Ule {{count}} shtesa",
             "install_one": "Instalo 1 shtesë",
             "install_other": "Instalo {{count}} shtesa",
             "mixed_one": "Ndrysho {{count}} shtesë",
@@ -45,11 +44,13 @@
             "reinstall_one": "Riinstalo 1 shtesë",
             "reinstall_other": "Riinstalo {{count}} shtesa",
             "update_one": "Përditëso 1 shtesë",
-            "update_other": "Përditëso {{count}} shtesa"
+            "update_other": "Përditëso {{count}} shtesa",
+            "downgrade_one": "Kthe 1 shtesë në version më të vjetër",
+            "downgrade_other": "Kthe {{count}} shtesa në versione më të vjetra"
         },
         "confirm": "Je i sigurt që do t'i bësh ndryshimet e mëposhtme?",
         "description": {
-            "downgrade": "Ule {{name}} në {{version}}",
+            "downgrade": "Kthe {{name}} në versionin {{version}}",
             "install": "Instalo {{name}} {{version}}",
             "overwrite": "Mbishkruaj {{name}} me {{version}}",
             "reinstall": "Riinstalo {{name}} {{version}}",
@@ -69,7 +70,7 @@
             "partly": "AI: pjesërisht",
             "yes": "AI: po"
         },
-        "plugin_downgrade": "Ule",
+        "plugin_downgrade": "Kthe versionin e vjetër",
         "plugin_full_access": "Kjo shtesë ka qasje të plotë në pajisjen tënde.",
         "plugin_installed": "E instaluar",
         "plugin_no_checksum": "Pa shumë kontrolli",
@@ -102,10 +103,10 @@
         },
         "disabled": "Shtesa mbetet e çaktivizuar pas instalimit",
         "downgrade": {
-            "button_idle": "Ule",
-            "button_processing": "Po ulet",
-            "desc": "Të ulet {{artifact}} në {{version}}?",
-            "title": "Ule {{artifact}}"
+            "button_idle": "Kthe versionin e vjetër",
+            "button_processing": "Po kthehet versioni i vjetër",
+            "desc": "Të kthehet {{artifact}} në versionin {{version}}?",
+            "title": "Kthe {{artifact}} në version më të vjetër"
         },
         "overwrite": {
             "button_idle": "Mbishkruaj",
@@ -122,7 +123,7 @@
             "off": "Fik të gjitha",
             "on": "Ndiz të gjitha",
             "off_title": "Të fiken të gjitha shtesat ({{count}})?",
-            "off_desc": "Mbeten të instaluara me cilësimet e tyre. Ndiza përsëri këtu, të gjitha së bashku ose një nga një."
+            "off_desc": "Mbeten të instaluara me cilësimet e tyre. Ndizi përsëri këtu, të gjitha së bashku ose një nga një."
         },
         "disable": "Çaktivizo",
         "enable": "Aktivizo",
@@ -143,7 +144,8 @@
         "unfreeze": "Lejo përditësimet",
         "update_all_one": "Përditëso 1 shtesë",
         "update_all_other": "Përditëso {{count}} shtesa",
-        "update_to": "Përditëso në {{name}}"
+        "update_to": "Përditëso në {{name}}",
+        "reloaded": "Shtesa u ringarkua."
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",
@@ -158,7 +160,7 @@
         "decky_unsupported_body": "Nuk do të ofrohet mbështetje zyrtare.",
         "decky_update_available": "Ka përditësim në {{tag_name}}!",
         "plugin_auto_disabled": {
-            "desc": "Rrëzoi ndërfaqen e Steam dy herë radhazi. Mund ta ndizësh përsëri te cilësimet e DeckyReloaded.",
+            "desc": "Rrëzoi dy herë ndërfaqen e Steam. Mund ta ndizësh përsëri te cilësimet.",
             "title": "{{name}} u fik"
         },
         "plugin_disable": {
@@ -191,7 +193,7 @@
         "plugin_update_other": "Ka përditësime për {{count}} shtesa!",
         "update_error": "Përditësimi dështoi",
         "update_undone": {
-            "title": "Përditësimi në {{version}} u anulua",
+            "title": "Përditësimi në {{version}} u kthye mbrapsht",
             "desc": "Versioni i ri nuk u nis, ndaj DeckyReloaded u kthye te ai i mëparshmi."
         }
     },
@@ -205,7 +207,7 @@
         "react_devtools": {
             "ip_label": "IP",
             "label": "Aktivizo React DevTools",
-            "desc": "Lejon lidhjen me një kompjuter ku punon React DevTools. Ndryshimi i këtij cilësimi ringarkon Steam. Vendos adresën IP para aktivizimit. Lidhja nuk është e enkriptuar: kushdo në rrjet mund ta marrë pajisjen ndërsa është e ndezur."
+            "desc": "Lejon lidhjen me një kompjuter ku punon React DevTools. Ndryshimi i këtij cilësimi ringarkon Steam. Vendos adresën IP para aktivizimit. Lidhja nuk është e enkriptuar: sa kohë është e ndezur, kushdo në rrjet mund ta marrë nën kontroll pajisjen."
         },
         "third_party_plugins": {
             "button_install": "Instalo",
@@ -218,11 +220,10 @@
             "desc": "Hap konsolën CEF. E dobishme vetëm për korrigjim. Ajo që bën aty mund të prishë gjëra: përdore vetëm nëse zhvillon shtesa ose të ka kërkuar një zhvillues shtesash.",
             "label": "Konsola CEF"
         },
-        "header": "Të tjera",
         "restart": {
             "button": "Rinis",
             "confirm": "Shtype përsëri",
-            "desc": "Ndal dhe nis DeckyReloaded me të gjitha shtesat. Steam vazhdon të punojë.",
+            "desc": "Ndal dhe nis DeckyReloaded me të gjitha shtesat. Riniset edhe ndërfaqja e Steam; loja e nisur mbetet e hapur.",
             "label": "Rinis DeckyReloaded",
             "restarting": "Po riniset…"
         },
@@ -292,7 +293,7 @@
                 "label": "Shtimi i një shtese"
             },
             "safety": {
-                "desc": "Askush nuk e kontrollon kodin e shumicës së shtesave. Instalo ato që u beson. Para se të pranosh, dritarja e instalimit tregon nga është skedari dhe çfarë thotë autori se i duhet shtesës.",
+                "desc": "Askush nuk e kontrollon kodin e shumicës së shtesave. Instalo ato që u beson. Para se të pranosh, dritarja e instalimit tregon nga është skedari dhe nëse shtesa merr qasje të plotë në sistem.",
                 "label": "Siguria"
             },
             "sources": {
@@ -303,15 +304,25 @@
         "category": {
             "all": "Të gjitha",
             "label": "Kategoria",
-            "other": "Të tjera"
+            "other": "Të tjera",
+            "names": {
+                "Controllers": "Kontrollerë",
+                "Customization": "Personalizim",
+                "Frame Generation": "Gjenerim kuadrosh",
+                "Game Libraries": "Biblioteka lojërash",
+                "Launch Options": "Opsione nisjeje",
+                "Mod Managers": "Menaxhues modifikimesh",
+                "Performance": "Performancë",
+                "Utilities": "Mjete"
+            }
         },
         "download_progress_info": {
-            "download_remote": "Po shkarkohen skedarët e jashtëm të ekzekutueshëm",
+            "download_remote": "Po shkarkohen skedarë të tjerë",
             "download_zip": "Po shkarkohet shtesa",
-            "increment_count": "Po rritet numri i shkarkimeve",
+            "increment_count": "Po shkarkohet shtesa",
             "installing_plugin": "Po instalohet shtesa",
             "open_zip": "Po hapet skedari ZIP",
-            "parse_zip": "Po lexohet skedari ZIP",
+            "parse_zip": "Po shpaketohet shtesa",
             "start": "Po përgatitet",
             "uninstalling_previous": "Po çinstalohet kopja e mëparshme"
         },
@@ -324,7 +335,7 @@
     },
     "Backup": {
         "by_hand": "Burimi nuk dihet, instaloji vetë këto: {{names}}.",
-        "confirm_desc": "Cilësimet e DeckyReloaded dhe ato të {{count}} shtesave në kopje do të zëvendësojnë ato që ke këtu, dhe DeckyReloaded riniset. Të dhënat e shtesave mbeten siç janë.",
+        "confirm_desc": "Cilësimet e DeckyReloaded dhe të shtesave në kopje zëvendësojnë ato që ke këtu. DeckyReloaded dhe ndërfaqja e Steam rinisen; loja e nisur mbetet e hapur. Të dhënat e shtesave mbeten siç janë.",
         "confirm_title": "Të rikthehet kopja rezervë nga {{made}}?",
         "failed": "Nuk funksionoi: {{reason}}",
         "header": "Kopje rezervë",
@@ -355,8 +366,8 @@
         "checking": "Po kontrollohen përditësimet…",
         "confirm": "Shtype përsëri",
         "debug": "Korrigjim në distancë dhe SSH",
-        "debug_desc": "Për zhvilluesit, deri në nisjen tjetër.",
-        "debug_on": "Aktiv. Korrigjuesi: http://{{ip}}:8081, SSH: deck@{{ip}}",
+        "debug_desc": "Për zhvilluesit, deri në rinisjen e pajisjes.",
+        "debug_on": "Aktiv. Korrigjuesi: http://{{ip}}:8081, SSH: {{ip}}",
         "debug_on_no_ip": "Aktiv.",
         "details": "Detajet e gabimit",
         "failed": "Nuk funksionoi: {{reason}}",
@@ -383,12 +394,13 @@
         "turning_off": "Po fiket {{name}}…",
         "uninstall": "Çinstalo",
         "uninstalling": "Po çinstalohet {{name}}…",
-        "until_next_start": "DeckyReloaded deri në nisjen tjetër",
+        "until_next_start": "DeckyReloaded deri në rinisjen e pajisjes",
         "up_to_date": "Ke versionin më të ri.",
         "update_to": "Përditëso në {{name}}",
         "updates": "Përditësimet",
         "updating": "Po përditësohet… {{percent}}%",
-        "working": "Një çast…"
+        "working": "Një çast…",
+        "turn_off_all": "Fik të gjitha shtesat"
     },
     "Developer": {
         "5secreload": "Ringarkim pas 5 sekondash",
@@ -402,7 +414,7 @@
     },
     "FilePickerError": {
         "errors": {
-            "file_not_found": "Rruga e dhënë nuk është e vlefshme. Kontrolloje dhe shkruaje saktë.",
+            "file_not_found": "Shtegu i dhënë nuk është i vlefshëm. Kontrolloje dhe shkruaje përsëri saktë.",
             "perm_denied": "Nuk ke qasje te drejtoria e dhënë. Kontrollo nëse përdoruesi yt (deck në Steam Deck) ka lejen për të hyrë te dosja/skedari i dhënë.",
             "unknown": "Ndodhi një gabim i panjohur. Gabimi origjinal është: {{raw_error}}"
         }
@@ -414,9 +426,9 @@
         "connect_title": "Lidhu me GitHub",
         "connected": "I lidhur",
         "connected_as": "I lidhur si {{login}}",
-        "connected_desc": "GitHub përgjigjet deri në 5000 pyetje për shtesat në orë.",
+        "connected_desc": "GitHub u përgjigjet deri në 5000 pyetjeve për shtesat në orë.",
         "denied": "Nuk e lejove lidhjen te GitHub.",
-        "desc": "GitHub përgjigjet vetëm 60 pyetje për shtesat në orë, për të gjitha pajisjet në shtëpinë tënde. Me lidhje janë 5000. DeckyReloaded mund të lexojë vetëm atë që është publike.",
+        "desc": "GitHub u përgjigjet vetëm 60 pyetjeve për shtesat në orë, për të gjitha pajisjet në shtëpinë tënde. Me lidhje janë 5000. DeckyReloaded mund të lexojë vetëm atë që është publike.",
         "disconnect": "Shkëputu",
         "expired": "Kodi nuk është më i vlefshëm.",
         "failed": "Nuk u lidh dot me GitHub. Provo përsëri më vonë.",
@@ -503,7 +515,8 @@
         "unavailable_short": "{{source}} nuk përgjigjet",
         "updates_from": "përditësime: {{source}}",
         "version_gone": "Burimi nuk e ka më versionin {{version}}",
-        "zip": "Skedar ZIP"
+        "zip": "Skedar ZIP",
+        "none": "Asnjë nga burimet e tua nuk e ka këtë shtesë. Instaloje përsëri nga skedari i saj."
     },
     "PluginUninstall": {
         "elsewhere": "Skedarët që shtesa ruajti diku tjetër mbeten.",
@@ -515,7 +528,7 @@
     },
     "RemoteDebugging": {
         "remote_cef": {
-            "desc": "Lejo qasje pa autentifikim te korrigjuesi CEF për këdo në rrjetin tënd. Atëherë kushdo aty mund ta marrë pajisjen: ndize vetëm në rrjet që i beson, dhe fike kur të mbarosh.",
+            "desc": "Lejo qasje pa autentifikim te korrigjuesi CEF për këdo në rrjetin tënd. Atëherë kushdo aty mund ta marrë nën kontroll pajisjen: ndize vetëm në rrjet që i beson, dhe fike kur të mbarosh.",
             "label": "Lejo korrigjimin në distancë të CEF"
         }
     },
@@ -545,7 +558,7 @@
     },
     "Updater": {
         "decky_updates": "Përditësimet e DeckyReloaded",
-        "no_patch_notes_desc": "nuk ka shënime ndryshimesh për këtë version",
+        "no_patch_notes_desc": "Nuk ka shënime ndryshimesh për këtë version.",
         "patch_notes_desc": "Shënime ndryshimesh",
         "updates": {
             "check_button": "Kontrollo për përditësime",
@@ -560,11 +573,15 @@
         },
         "auto_check": {
             "label": "Kontrollo automatikisht për përditësime",
-            "desc": "Kërkon një version të ri të DeckyReloaded çdo 6 orë."
+            "desc": "Kërkon çdo 6 orë versione të reja të DeckyReloaded dhe të shtesave, si dhe një rregullim kur një përditësim i Steam e prish panelin."
         },
         "hide_banner": {
             "label": "Fshih banerin e përditësimit",
             "desc": "Mos e shfaq banerin mbi listën e shtesave kur ka përditësim."
+        },
+        "check_failed": {
+            "title": "Përditësimet nuk u kontrolluan dot",
+            "desc": "Kontrollo lidhjen dhe provo përsëri. ({{reason}})"
         }
     },
     "Usage": {
@@ -585,7 +602,6 @@
     },
     "WarnThirdParty": {
         "button_idle": "Shto",
-        "button_processing": "Prit {{timer}} sekonda",
         "desc_repo": "Askush te DeckyReloaded nuk i kontrollon shtesat e saj. Mund të vjedhin llogarinë tënde Steam ose të dëmtojnë pajisjen. Shtoje vetëm nëse i beson autorit.",
         "title_repo": "Të shtohet burimi {{name}}?"
     },
@@ -626,7 +642,7 @@
     },
     "Rescue": {
         "title": "Shpëtimi i DeckyReloaded",
-        "intro": "Fik shtesat, kalo te versioni i mëparshëm ose kthehu te Decky Loader, pa ndërfaqen e Steam. Shtesat ndryshojnë menjëherë; ndërfaqja e Steam e merr këtë kur Steam niset përsëri (kthimi në modalitetin e lojës e bën këtë).",
+        "intro": "Fik shtesat, kalo te versioni i mëparshëm ose kthehu te Decky Loader, pa ndërfaqen e Steam. Shtesat ndryshojnë menjëherë; në ndërfaqen e Steam ndryshimi duket kur Steam niset përsëri (kjo ndodh kur kthehesh në modalitetin e lojës).",
         "version": "Versioni {{version}}",
         "panel_started": "Paneli u nis në Steam.",
         "panel_not_started": "Paneli nuk u nis në Steam.",
@@ -648,8 +664,8 @@
         "decky": "Kthehu te Decky Loader",
         "report": "Ruaj një raport problemi",
         "report_saved": "Raporti u ruajt: {{file}}. Ka regjistrat e shtesave të tua: shqyrtoje para se ta japësh.",
-        "done": "U bë: {{action}}.",
-        "failed": "Kjo nuk funksionoi. Hollësitë janë në raportin e problemit.",
+        "done": "U bë: “{{action}}”.",
+        "failed": "Kjo nuk funksionoi. Ruaj një raport problemi për hollësitë.",
         "confirm_switch": "DeckyReloaded riniset me versionin {{version}}. Versioni që përdoret tani ruhet, ndaj mund të kthehesh tek ai në të njëjtën mënyrë. Nëse versioni {{version}} nuk niset, ai aktual kthehet vetë.",
         "confirm_decky": "DeckyReloaded ndalet dhe Decky Loader niset me shtesat dhe cilësimet e veta, si para se të instaloje DeckyReloaded. Shtesat dhe cilësimet e DeckyReloaded presin në ~/homebrew-reloaded për një instalim të mëvonshëm. Shkurtorja për këtë faqe hiqet.",
         "no_decky": "Decky Loader nuk është i instaluar. Nëse vazhdon, nuk mbetet asnjë loader; Decky Loader mund ta instalosh sërish nga decky.xyz.",
@@ -660,7 +676,10 @@
         "rescue_failed": "Ndërrimi i fundit nuk përfundoi. Regjistri i tij: journalctl -u decky-reloaded-rescue",
         "port_taken": "Një program tjetër përdor portën {{port}}, përmes së cilës DeckyReloaded lidhet me Steam. Mbylle ose ndryshoji portën, pastaj rinise Steam.",
         "update_error": "Nuk funksionoi. Asgjë nuk u ndryshua. Kontrollo që pajisja të jetë në internet dhe provo sërish. ({{reason}})",
-        "github_limit": "GitHub nuk lejon më kontrolle për momentin. Asgjë nuk u ndryshua. Provo sërish pas një ore."
+        "github_limit": "GitHub nuk lejon më kontrolle për momentin. Asgjë nuk u ndryshua. Provo sërish pas një ore.",
+        "remove": "Hiq DeckyReloaded",
+        "confirm_remove": "DeckyReloaded ndalet dhe shtesat e tij zhduken nga modaliteti i lojës; Steam dhe lojërat e tua nuk ndryshojnë. Shtesat dhe cilësimet presin në ~/homebrew-reloaded për një instalim të mëvonshëm. Shkurtorja për këtë faqe hiqet.",
+        "removing": "Po hiqet DeckyReloaded. Ndalet tani, ndaj kjo faqe nuk kthehet."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded ende nuk punon me këtë version të Steam. Lojërat e tua nuk preken.",
@@ -669,7 +688,7 @@
         "unknown": "DeckyReloaded nuk mundi të kërkonte një rregullim ose ta instalonte.",
         "off": "Kontrolli automatik për përditësime është i fikur, prandaj DeckyReloaded nuk kërkoi rregullim.",
         "old_title": "Ky version i Steam është shumë i vjetër për DeckyReloaded. Lojërat e tua nuk preken.",
-        "old": "Përditëso Steam te Cilësimet → Sistemi. Nëse nuk gjen përditësim, shiko “Steam is too old” në docs/troubleshooting.md në GitHub.",
+        "old": "Përditëso Steam te Cilësimet → Sistemi. Nëse nuk gjen përditësim, shiko “Steam is too old” në docs/troubleshooting.md te github.com/DeckyReloaded/decky-reloaded.",
         "rescue": "“DeckyReloaded – rescue” në modalitetin e desktopit hap një faqe ku mund të kontrollosh për përditësime, të ndërrosh versionin ose të kthehesh te Decky Loader."
     }
 }

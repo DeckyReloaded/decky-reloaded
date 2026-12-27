@@ -72,7 +72,9 @@ const PluginLogModal: FC<{ name: string; closeModal?(): void }> = ({ name, close
         <>
           <div style={{ fontSize: '0.8rem', opacity: 0.7 }}>{t('PluginLog.file', { file: log!.file })}</div>
           <ScrollText bottom>
-            <pre style={{ ...plainText, fontSize: '0.7rem' }}>{log!.text}</pre>
+            <pre dir="ltr" style={{ ...plainText, fontSize: '0.7rem' }}>
+              {log!.text}
+            </pre>
           </ScrollText>
         </>
       )}

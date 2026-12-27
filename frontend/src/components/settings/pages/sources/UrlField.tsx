@@ -14,7 +14,7 @@ interface UrlFieldProps {
 // An address and its button in one row, under the label.
 const UrlField: FC<UrlFieldProps> = ({ label, icon, button, value, disabled, onChange, onSubmit }) => (
   <Field label={label} icon={icon} childrenLayout="below" childrenContainerWidth="max">
-    <Focusable flow-children="horizontal" style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%' }}>
+    <Focusable flow-children="row" style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%' }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <TextField aria-label={label} value={value} onChange={(e) => onChange(e?.target.value ?? '')} />
       </div>

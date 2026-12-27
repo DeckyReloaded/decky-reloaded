@@ -45,7 +45,9 @@ const PluginInfoModal: FC<PluginInfoModalProps> = ({ name, panelError, closeModa
       {panelError && (
         <>
           <PanelErrorLine error={panelError} />
-          <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '0.7rem' }}>{panelError.text}</pre>
+          <pre dir="ltr" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '0.7rem' }}>
+            {panelError.text}
+          </pre>
         </>
       )}
       {info ? <PluginFacts info={info} /> : info === null ? t('PluginFacts.error.broken') : t('PluginFacts.checking')}

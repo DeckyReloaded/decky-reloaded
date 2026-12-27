@@ -27,12 +27,21 @@ interface ToastRendererProps extends ToastProps {
 // @decky/ui has no table for the popup's classes
 const popupClasses = {
   ShortTemplate: 'kg8VJS07NZk-',
+  TwoLine: '_5OrWG-2Mx14-', // as Steam's own: a body of up to two lines
   Content: 'vjeKRorxqWY-',
   Header: 'UWjdKshdhD8-',
   Icon: 'q9vQBNOskjU-',
   Title: 'RZ1644uUH-k-',
   Body: '_5LTIC-a3DVw-',
 };
+
+// What fits in an entry of the list, 50 px high; as Steam's own class for it, which @decky/ui does not name
+const twoLines = {
+  display: '-webkit-box',
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: 'vertical',
+  whiteSpace: 'pre-line',
+} as const;
 
 // These are memoized as they like to randomly rerender
 
@@ -41,7 +50,12 @@ const GamepadUIPopupToast: FC<Omit<ToastProps, 'newIndicator'>> = memo(({ toast 
     <div
       style={{ '--toast-duration': `${toast.duration}ms` } as React.CSSProperties}
       onClick={toast.onClick}
-      className={joinClassNames(popupClasses.ShortTemplate, toast.className || '', 'DeckyGamepadUIPopupToast')}
+      className={joinClassNames(
+        popupClasses.ShortTemplate,
+        popupClasses.TwoLine,
+        toast.className || '',
+        'DeckyGamepadUIPopupToast',
+      )}
     >
       {/* the short toast is 40 px high: Steam's own short logo box, the standard 44 px one stuck out */}
       {toast.logo && (
@@ -86,7 +100,11 @@ const GamepadUIQAMToast: FC<ToastProps> = memo(({ toast, newIndicator }) => {
               </div>
             )}
           </div>
-          {toast.body && <div className={toastClasses.StandardNotificationDescription}>{toast.body}</div>}
+          {toast.body && (
+            <div className={toastClasses.StandardNotificationDescription} style={toast.subtext ? undefined : twoLines}>
+              {toast.body}
+            </div>
+          )}
           {toast.subtext && <div className={toastClasses.StandardNotificationSubText}>{toast.subtext}</div>}
         </div>
         {newIndicator && (

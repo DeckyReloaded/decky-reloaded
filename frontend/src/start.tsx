@@ -3,6 +3,7 @@ import Backend from 'i18next-http-backend';
 import { initReactI18next } from 'react-i18next';
 
 import PluginLoader from './plugin-loader';
+import { isolate } from './utils/crash-screen';
 
 declare global {
   export var DeckyPluginLoader: PluginLoader;
@@ -24,9 +25,18 @@ declare global {
       },
       //debug: true,
       lng: navigator.language,
-      fallbackLng: 'en-US',
+      // Steam's names of languages whose texts are here under another name
+      fallbackLng: {
+        ar: ['ar-AA', 'en-US'],
+        'ar-AE': ['ar-AA', 'en-US'],
+        'ar-SA': ['ar-AA', 'en-US'],
+        'es-419': ['es-ES', 'en-US'],
+        default: ['en-US'],
+      },
       interpolation: {
-        escapeValue: false, // React escapes; twice shows `/` and `&` as codes
+        // React escapes; twice shows `/` and `&` as codes. Arabic needs its values kept apart.
+        escapeValue: /^ar\b/.test(navigator.language),
+        escape: isolate,
       },
       returnEmptyString: false,
       backend: {

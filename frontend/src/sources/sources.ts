@@ -482,10 +482,17 @@ export async function newestUpdate(
   return other && { ...other, repo, moved: true };
 }
 
+/** An address as the user writes it: `example.org/list.json` or `mypc:8000/x.zip` is one too, a single word is not. */
+export function httpsUrl(value: string): string {
+  const url = value.trim();
+  return /^[a-z][a-z\d+.-]*:\/\//i.test(url) || !/^[^.:/]+[.:/]/.test(url) ? url : `https://${url}`;
+}
+
 // A GitHub repository as the user writes or copies it (`/`, `.git`, `/releases` at the end) in the form the sources keep.
 export function sourceUrl(value: string): string {
-  const repo = value.trim().match(/^https?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/i);
-  return repo ? `https://github.com/${repo[1]}/${repo[2]}` : value.trim();
+  const url = httpsUrl(value);
+  const repo = url.match(/^https?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/i);
+  return repo ? `https://github.com/${repo[1]}/${repo[2]}` : url;
 }
 
 // A repository the user added as a source: one plugin, named in its plugin.json, by the repository's owner, with the

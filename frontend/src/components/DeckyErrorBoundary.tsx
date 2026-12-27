@@ -26,7 +26,10 @@ const startSSH = DeckyBackend.callable('utilities/start_ssh');
 const allowRemoteDebugging = DeckyBackend.callable('utilities/allow_remote_debugging');
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const CHANNELS = ['Stable', 'Beta'];
+const CHANNELS = [
+  ['stable', 'Stable'],
+  ['prerelease', 'Beta'],
+];
 // Steam's numbers of the buttons that are taken; all others still do what they always do
 const PRESS = 1;
 const DIRECTIONS: Record<number, Direction> = { 9: 'up', 10: 'down', 11: 'left', 12: 'right' };
@@ -44,7 +47,7 @@ const css = `
   .drlCrash button.focused { box-shadow: 0 0 0 2px #0e141b, 0 0 0 4px #fff; }
   .drlCrash button.fold { display: flex; justify-content: space-between; width: 100%; background: #23262e; margin-top: 8px; }
   .drlCrash .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
-    background: #1b1d23; border-radius: 4px; padding: 8px 8px 8px 20px; margin-top: 4px; }
+    background: #1b1d23; border-radius: 4px; padding-block: 8px; padding-inline: 20px 8px; margin-top: 4px; }
   .drlCrash .row > :first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
   .drlCrash .small { color: #a7abb3; font-size: 13px; overflow-wrap: anywhere; }
   .drlCrash .failure { color: #ff9c8a; margin-top: 8px; overflow-wrap: anywhere; }
@@ -60,6 +63,16 @@ function text(key: CrashText, values?: Record<string, string | number>): string 
     // English then
   }
   return fill(ENGLISH[key], values);
+}
+
+/** As the settings call it. */
+function channelName(channel: number): string {
+  const [key, english] = CHANNELS[channel] ?? [];
+  try {
+    return i18n.t(`BranchSelect.update_channel.${key}`, { defaultValue: english ?? `${channel}` });
+  } catch {
+    return english ?? `${channel}`;
+  }
 }
 
 /** The backend may be what failed: a call that is never answered must not leave the screen without buttons. */
@@ -195,7 +208,7 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
     });
 
   const allOff = () =>
-    run(text('turning_off', { name: text('all_plugins') }), async () => {
+    run('', async () => {
       await answered(DeckyBackend.call('utilities/set_all_plugins_disabled'));
       await restartLoader();
       await restartSteam();
@@ -251,7 +264,7 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
     restart_steam: () =>
       button('restart_steam', text('restart_steam'), () => run('', restartSteam), { first: first === 'restart_steam' }),
     turn_off: () => button('turn_off', text('turn_off_name', { name }), turnOff, { first: first === 'turn_off' }),
-    all_off: () => button('all_off', text('turn_off_name', { name: text('all_plugins') }), allOff, { confirm: true }),
+    all_off: () => button('all_off', text('turn_off_all'), allOff, { confirm: true }),
   };
   const stack = `${error.error?.stack ?? error.error}\n\nComponent stack:${error.info?.componentStack ?? ''}`;
 
@@ -264,6 +277,11 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
         {failure && (
           <div role="alert" className="failure">
             {failure}
+          </div>
+        )}
+        {report && (
+          <div role="status" className="small">
+            {text('saved', { path: report })}
           </div>
         )}
         {doing !== null ? (
@@ -314,7 +332,7 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
                 {row(
                   text('updates'),
                   update === '' ? text('up_to_date') : null,
-                  button('channel', text('channel', { name: CHANNELS[channel] ?? channel }), () => {
+                  button('channel', text('channel', { name: channelName(channel) }), () => {
                     const next = (channel + 1) % CHANNELS.length;
                     setChannel(next);
                     setUpdate(null);
@@ -363,6 +381,7 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
                           await answered(allowRemoteDebugging());
                           await answered(startSSH());
                           const ip = address();
+                          setFocused('more'); // the button goes away
                           setDebugging(ip ? text('debug_on', { ip }) : text('debug_on_no_ip'));
                         }),
                       { confirm: true },
@@ -376,10 +395,8 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
                 <div className="small">
                   {[version && `DeckyReloaded ${version}`, identifier].filter(Boolean).join(' · ')}
                 </div>
-                <pre>{stack}</pre>
-                {report ? (
-                  <div className="small">{text('saved', { path: report })}</div>
-                ) : (
+                <pre dir="ltr">{stack}</pre>
+                {!report &&
                   button('save', text('save'), () =>
                     run('', async () => {
                       const content = `DeckyReloaded ${version ?? '?'}\nReference: ${identifier}\nLikely cause: ${name}\n\n${stack}`;
@@ -394,8 +411,7 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
                         ),
                       );
                     }),
-                  )
-                )}
+                  )}
                 <div className="small" style={{ marginTop: '12px' }}>
                   {text('hint')}
                 </div>

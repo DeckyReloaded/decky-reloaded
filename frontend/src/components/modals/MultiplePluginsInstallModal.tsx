@@ -5,6 +5,7 @@ import { FaCheck, FaDownload } from 'react-icons/fa';
 
 import { DisabledPlugin, InstallType, InstallTypeTranslationMapping } from '../../plugin';
 import { versionFromTag } from '../../sources/sources';
+import Checking from './Checking';
 import InstallError from './InstallError';
 import PluginFacts from './PluginFacts';
 import PluginInstallProgress from './PluginInstallProgress';
@@ -88,6 +89,7 @@ const MultiplePluginsInstallModal: FC<MultiplePluginsInstallModalProps> = ({
   return (
     <ConfirmModal
       bOKDisabled={loading || !checks || wait > 0}
+      bCancelDisabled={loading} // the install goes on
       bAlertDialog={refused}
       closeModal={closeModal}
       onOK={async () => {
@@ -131,7 +133,7 @@ const MultiplePluginsInstallModal: FC<MultiplePluginsInstallModalProps> = ({
       }
     >
       <div>
-        {checks ? !refused && t('MultiplePluginsInstallModal.confirm') : t('PluginFacts.checking')}
+        {checks ? !refused && t('MultiplePluginsInstallModal.confirm') : <Checking />}
         <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {requests.map(({ name, version, install_type }, i) => {
             const check = checks?.[i];

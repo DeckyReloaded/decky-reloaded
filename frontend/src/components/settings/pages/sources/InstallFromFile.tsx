@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { FaFileArchive, FaLink } from 'react-icons/fa';
 
 import Logger from '../../../../logger';
+import { httpsUrl, isHttpUrl } from '../../../../sources/sources';
 import { installFromURL } from '../../../../store';
 import { getSetting } from '../../../../utils/settings';
 import { FileSelectionType } from '../../../modals/filepicker';
@@ -42,9 +43,9 @@ const InstallFromFile: FC = () => {
         icon={<FaLink style={{ display: 'block' }} />}
         button={t('SettingsDeveloperIndex.third_party_plugins.button_install')}
         value={pluginURL}
-        disabled={pluginURL.length == 0}
+        disabled={!isHttpUrl(httpsUrl(pluginURL))}
         onChange={setPluginURL}
-        onSubmit={() => installFromURL(/^https?:\/\//.test(pluginURL) ? pluginURL : 'https://' + pluginURL)}
+        onSubmit={() => installFromURL(httpsUrl(pluginURL))}
       />
     </>
   );

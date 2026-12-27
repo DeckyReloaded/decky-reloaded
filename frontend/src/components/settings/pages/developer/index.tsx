@@ -1,13 +1,4 @@
-import {
-  DialogBody,
-  DialogButton,
-  DialogControlsSection,
-  DialogControlsSectionHeader,
-  Field,
-  Navigation,
-  TextField,
-  Toggle,
-} from '@decky/ui';
+import { DialogBody, DialogButton, DialogControlsSection, Field, Navigation, TextField, Toggle } from '@decky/ui';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaReact, FaRedo, FaSteamSymbol, FaTerminal } from 'react-icons/fa';
@@ -64,7 +55,6 @@ export default function DeveloperSettings() {
   return (
     <DialogBody>
       <DialogControlsSection>
-        <DialogControlsSectionHeader>{t('SettingsDeveloperIndex.header')}</DialogControlsSectionHeader>
         <Field
           label={t('SettingsDeveloperIndex.cef_console.label')}
           description={<span style={{ whiteSpace: 'pre-line' }}>{t('SettingsDeveloperIndex.cef_console.desc')}</span>}

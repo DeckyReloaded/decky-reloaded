@@ -1,16 +1,16 @@
 {
     "BranchSelect": {
         "update_channel": {
-            "label": "アップデートチャンネル",
+            "label": "アップデートチャネル",
             "prerelease": "ベータ",
             "stable": "安定",
             "testing": "テスト"
         }
     },
     "Developer": {
-        "5secreload": "5秒以内に再読み込みされます",
-        "disabling": "React DevToolsを無効",
-        "enabling": "React DevToolsを有効"
+        "5secreload": "5秒後に再読み込みされます",
+        "disabling": "React DevToolsを無効にしています",
+        "enabling": "React DevToolsを有効にしています"
     },
     "DropdownMultiselect": {
         "button": {
@@ -20,7 +20,7 @@
     "FilePickerError": {
         "errors": {
             "file_not_found": "指定されたパスは無効です。 内容をご確認の上、正しく入力し直してください。",
-            "perm_denied": "選択したパスへのアクセス権がありません。選択したフォルダ/ファイルのアクセス権がユーザー(Steam Deckのdeckユーザー)に合わせて正しく設定されていることを確認してください。",
+            "perm_denied": "選択したパスへのアクセス権がありません。選択したフォルダー/ファイルのアクセス権がユーザー(Steam Deckのdeckユーザー)に合わせて正しく設定されていることを確認してください。",
             "unknown": "不明なエラーが発生しました。 エラー内容は次のとおりです: {{raw_error}}"
         }
     },
@@ -31,7 +31,8 @@
         "files": {
             "all_files": "すべてのファイル",
             "file_type": "ファイルの種類",
-            "show_hidden": "非表示ファイルを表示"
+            "show_hidden": "非表示ファイルを表示",
+            "none": "ここに該当するファイルはありません。"
         },
         "filter": {
             "created_asce": "作成日 (古い順)",
@@ -44,31 +45,31 @@
             "size_desc": "サイズ (大きい順)"
         },
         "folder": {
-            "label": "フォルダ",
-            "select": "このフォルダを使用",
+            "label": "フォルダー",
+            "select": "このフォルダーを使用",
             "show_more": "その他のファイルを表示"
         }
     },
     "MultiplePluginsInstallModal": {
         "confirm": "以下の変更を加えてもよろしいですか?",
         "description": {
-            "downgrade": "ダウングレード {{name}} {{version}}",
-            "install": "インストール {{name}} {{version}}",
-            "overwrite": "上書き {{name}} {{version}}",
-            "reinstall": "再インストール {{name}} {{version}}",
-            "update": "アップデート {{name}} {{version}}"
+            "downgrade": "{{name}}を{{version}}にダウングレード",
+            "install": "{{name}} {{version}}をインストール",
+            "overwrite": "{{name}}を{{version}}で上書き",
+            "reinstall": "{{name}} {{version}}を再インストール",
+            "update": "{{name}}を{{version}}にアップデート"
         },
         "ok_button": {
             "idle": "確認",
             "loading": "作業中"
         },
         "title": {
-            "downgrade_other": "{{count}} 個のプラグインをダウングレード",
-            "install_other": "{{count}} 個のプラグインをインストール",
-            "mixed_other": "{{count}} 個のプラグインを修正",
-            "overwrite_other": "{{count}} 個のプラグインを上書き",
-            "reinstall_other": "{{count}} 個のプラグインを再インストール",
-            "update_other": "{{count}} 個のプラグインをアップデート"
+            "mixed_other": "{{count}}個のプラグインを変更",
+            "downgrade_other": "{{count}}個のプラグインをダウングレード",
+            "install_other": "{{count}}個のプラグインをインストール",
+            "overwrite_other": "{{count}}個のプラグインを上書き",
+            "reinstall_other": "{{count}}個のプラグインを再インストール",
+            "update_other": "{{count}}個のプラグインをアップデート"
         }
     },
     "PluginCard": {
@@ -103,7 +104,7 @@
             "button_idle": "インストール",
             "button_processing": "インストール中",
             "desc": "{{artifact}} {{version}}をインストールしますか?",
-            "title": "{{artifact}} をインストール"
+            "title": "{{artifact}}をインストール"
         },
         "overwrite": {
             "button_idle": "上書き",
@@ -115,28 +116,27 @@
             "button_idle": "再インストール",
             "button_processing": "再インストール中",
             "desc": "{{artifact}} {{version}}を再インストールしますか?",
-            "title": "{{artifact}} を再インストール"
+            "title": "{{artifact}}を再インストール"
         },
         "update": {
             "button_idle": "アップデート",
             "button_processing": "アップデート中",
             "desc": "{{artifact}}を{{version}}にアップデートしますか?",
-            "title": "{{artifact}} をアップデート"
+            "title": "{{artifact}}をアップデート"
         },
         "disabled": "インストール後もプラグインは無効のままです"
     },
     "PluginListIndex": {
         "freeze": "アップデートを凍結",
-        "hide": "クイックアクセス: 非表示",
+        "hide": "クイックアクセスで非表示にする",
         "no_plugin": "プラグインがインストールされていません!",
         "plugin_actions": "プラグインの操作",
         "reinstall": "再インストール",
         "reload": "再読み込み",
-        "show": "クイックアクセス: 表示",
+        "show": "クイックアクセスに表示する",
         "unfreeze": "アップデートを許可",
         "uninstall": "アンインストール",
-        "update_all_other": "{{count}} 個のプラグインをアップデート",
-        "update_to": "{{name}} を更新",
+        "update_to": "{{name}}にアップデート",
         "all": {
             "label": "すべてのプラグイン",
             "off": "すべてオフにする",
@@ -153,10 +153,12 @@
             "own": "自分で並べる"
         },
         "put_back": "元に戻す",
-        "put_down": "置く"
+        "put_down": "置く",
+        "reloaded": "プラグインを再読み込みしました。",
+        "update_all_other": "{{count}}個のプラグインをアップデート"
     },
     "PluginListLabel": {
-        "hidden": "クイックアクセスメニューから表示されません",
+        "hidden": "クイックアクセスメニューに表示されません",
         "disabled": "プラグインは無効です",
         "panel_broken": "動作しません: パネルを読み込めません",
         "panel_error": "パネルでエラーが発生しました",
@@ -166,22 +168,21 @@
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",
-        "decky_update_available": "{{tag_name}} のアップデートが利用可能です!",
+        "decky_update_available": "{{tag_name}}へのアップデートが利用可能です!",
         "error": "エラー",
         "plugin_error_uninstall": "{{name}}の読み込み中に上記のエラーが発生しました。多くの場合、新しいSteamに合わせたプラグインのアップデートが必要です。アップデートを確認するか、DeckyReloadedの設定の「プラグイン」でアンインストールしてください。",
         "plugin_load_error": {
-            "toast": "{{name}} の読み込みエラー"
+            "toast": "{{name}}の読み込みエラー"
         },
         "plugin_uninstall": {
             "button": "アンインストール",
-            "desc": "{{name}} をアンインストールしてもよろしいですか?",
-            "title": "{{name}} をアンインストール"
+            "desc": "{{name}}をアンインストールしてもよろしいですか?",
+            "title": "{{name}}をアンインストール"
         },
-        "plugin_update_other": "{{count}} 個のプラグインのアップデートが利用可能です!",
         "decky_unsupported": "サポート対象外のインストール",
         "decky_unsupported_body": "公式のサポートは提供されません。",
         "plugin_auto_disabled": {
-            "desc": "Steamのインターフェースを2回続けてクラッシュさせました。DeckyReloadedの設定で再びオンにできます。",
+            "desc": "Steamのインターフェースを2回クラッシュさせました。設定で再びオンにできます。",
             "title": "{{name}}をオフにしました"
         },
         "plugin_disable": {
@@ -211,11 +212,12 @@
         "update_undone": {
             "title": "{{version}}へのアップデートを取り消しました",
             "desc": "新しいバージョンが起動しなかったため、DeckyReloadedは以前のバージョンに戻りました。"
-        }
+        },
+        "plugin_update_other": "{{count}}個のプラグインのアップデートが利用可能です!"
     },
     "PluginView": {
-        "hidden_other": "{{count}} 個のプラグインがこのリストから非表示になっています",
-        "disabled_other": "{{count}}個のプラグインが無効です"
+        "disabled_other": "{{count}}個のプラグインが無効です",
+        "hidden_other": "{{count}}個のプラグインがこのリストから非表示になっています"
     },
     "RemoteDebugging": {
         "remote_cef": {
@@ -229,11 +231,10 @@
             "desc": "CEFコンソールを開きます。デバッグ専用です。ここでの操作は不具合の原因になることがあります。プラグインを開発している場合、または開発者に頼まれた場合のみ使用してください。",
             "label": "CEFコンソール"
         },
-        "header": "その他",
         "react_devtools": {
             "desc": "React DevToolsを実行しているコンピューターへの接続を有効にします。この設定を変更するとSteamが再読み込みされます。有効にする前にIPアドレスを設定してください。接続は暗号化されません。オンの間は、ネットワーク上の誰でもこのデバイスを乗っ取れます。",
             "ip_label": "IP",
-            "label": "React DevTools を有効化"
+            "label": "React DevToolsを有効化"
         },
         "third_party_plugins": {
             "button_install": "インストール",
@@ -249,7 +250,7 @@
         "restart": {
             "button": "再起動",
             "confirm": "もう一度押す",
-            "desc": "すべてのプラグインとともにDeckyReloadedを停止し、起動します。Steamは動いたままです。",
+            "desc": "すべてのプラグインとともにDeckyReloadedを停止し、起動します。Steamのインターフェースも再起動しますが、実行中のゲームは開いたままです。",
             "label": "DeckyReloadedを再起動",
             "restarting": "再起動しています…"
         }
@@ -266,7 +267,7 @@
             "label": "開発者モード"
         },
         "notifications": {
-            "decky_updates_label": "DeckyReloadedのアップデートが利用可能",
+            "decky_updates_label": "DeckyReloadedのアップデートが利用可能な場合に通知",
             "header": "通知",
             "plugin_updates_label": "プラグインのアップデートが利用可能な場合に通知"
         },
@@ -292,14 +293,14 @@
     },
     "Store": {
         "download_progress_info": {
-            "download_remote": "外部バイナリのダウンロード",
+            "download_remote": "追加ファイルのダウンロード中",
             "download_zip": "プラグインのダウンロード中",
-            "increment_count": "ダウンロード進行中",
+            "increment_count": "プラグインのダウンロード中",
             "installing_plugin": "プラグインのインストール中",
-            "open_zip": "zipファイルを展開中",
-            "parse_zip": "zipファイルの解析中",
+            "open_zip": "zipファイルを読み込み中",
+            "parse_zip": "プラグインの展開中",
             "start": "初期化中",
-            "uninstalling_previous": "以前のコピーのアンインストール"
+            "uninstalling_previous": "以前のコピーのアンインストール中"
         },
         "store_search": {
             "label": "検索"
@@ -310,8 +311,8 @@
         },
         "store_tabs": {
             "about": "概要",
-            "alph_asce": "アルファベット(Z to A)",
-            "alph_desc": "アルファベット(A to Z)",
+            "alph_asce": "アルファベット順 (Z-A)",
+            "alph_desc": "アルファベット順 (A-Z)",
             "date_asce": "古い順",
             "date_desc": "新しい順",
             "downloads_asce": "ダウンロード数が少ない順",
@@ -324,7 +325,7 @@
                 "label": "プラグインを追加するには"
             },
             "safety": {
-                "desc": "ほとんどのプラグインは、誰もコードを確認していません。信頼できるものだけをインストールしてください。同意する前に、インストールのウィンドウでファイルの入手元と、作者が示すプラグインの必要事項を確認できます。",
+                "desc": "ほとんどのプラグインは、誰もコードを確認していません。信頼できるものだけをインストールしてください。同意する前に、インストールのウィンドウで、ファイルの入手元と、プラグインがシステムへのフルアクセスを得るかどうかを確認できます。",
                 "label": "安全性"
             },
             "sources": {
@@ -334,14 +335,24 @@
         },
         "category": {
             "all": "すべて",
-            "label": "カテゴリ",
-            "other": "その他"
+            "label": "カテゴリー",
+            "other": "その他",
+            "names": {
+                "Controllers": "コントローラ",
+                "Customization": "カスタマイズ",
+                "Frame Generation": "フレーム生成",
+                "Game Libraries": "ゲームライブラリ",
+                "Launch Options": "起動オプション",
+                "Mod Managers": "MOD管理",
+                "Performance": "パフォーマンス",
+                "Utilities": "ユーティリティ"
+            }
         },
         "errors": {
             "load_failed": "プラグインストアを読み込めませんでした。もう一度お試しください。",
             "source_failed": "{{source}}を読み込めませんでした。"
         },
-        "nothing_found": "該当するプラグインがありません。別の言葉やカテゴリをお試しください。",
+        "nothing_found": "該当するプラグインがありません。別の言葉やカテゴリーをお試しください。",
         "retry": "再試行"
     },
     "TitleView": {
@@ -357,7 +368,7 @@
             "checking": "確認中",
             "install_button": "アップデートをインストール",
             "label": "アップデート",
-            "lat_version": "アップデート: {{ver}} を実行中",
+            "lat_version": "最新の状態です: {{ver}}を実行中",
             "reloading": "再読み込み中",
             "updating": "アップデート中",
             "go_back_button": "戻す",
@@ -365,16 +376,20 @@
         },
         "auto_check": {
             "label": "アップデートを自動で確認",
-            "desc": "6時間ごとにDeckyReloadedの新しいバージョンを確認します。"
+            "desc": "6時間ごとにDeckyReloadedとプラグインの新しいバージョンを確認します。Steamのアップデートでパネルが動かなくなったときは、修正版も確認します。"
         },
         "hide_banner": {
             "label": "アップデートのバナーを隠す",
             "desc": "アップデートがあっても、プラグインリストの上にバナーを表示しません。"
+        },
+        "check_failed": {
+            "title": "アップデートを確認できませんでした",
+            "desc": "接続を確認して、もう一度お試しください。（{{reason}}）"
         }
     },
     "Backup": {
         "by_hand": "入手元が不明です。次のプラグインは手動でインストールしてください: {{names}}",
-        "confirm_desc": "DeckyReloadedの設定と、含まれる{{count}}個のプラグインの設定が現在のものと置き換わり、DeckyReloadedが再起動します。プラグインのデータはそのまま残ります。",
+        "confirm_desc": "DeckyReloadedの設定と、バックアップに含まれるプラグインの設定が、現在のものと置き換わります。DeckyReloadedとSteamのインターフェースが再起動しますが、実行中のゲームは開いたままです。プラグインのデータはそのまま残ります。",
         "confirm_title": "{{made}}のバックアップを復元しますか?",
         "failed": "うまくいきませんでした: {{reason}}",
         "header": "バックアップ",
@@ -400,13 +415,13 @@
         "cause_plugin_off": "プラグイン{{name}}はすでにオフですが、エラーはまだ出ています。",
         "cause_steam": "原因はおそらくプラグインではなくSteam自体です。",
         "cause_steam_plugins": "原因はおそらくSteam自体ですが、プラグインの可能性もあります。",
-        "channel": "チャンネル: {{name}}",
+        "channel": "チャネル: {{name}}",
         "check": "確認",
         "checking": "アップデートを確認中…",
         "confirm": "もう一度押す",
         "debug": "リモートデバッグとSSH",
-        "debug_desc": "開発者向けです。次回の起動までオンになります。",
-        "debug_on": "オン。デバッガ: http://{{ip}}:8081、SSH: deck@{{ip}}",
+        "debug_desc": "開発者向けです。デバイスを再起動するまでオンになります。",
+        "debug_on": "オン。デバッガ: http://{{ip}}:8081、SSH: {{ip}}",
         "debug_on_no_ip": "オン",
         "details": "エラーの詳細",
         "failed": "うまくいきませんでした: {{reason}}",
@@ -433,12 +448,13 @@
         "turning_off": "{{name}}をオフにしています…",
         "uninstall": "アンインストール",
         "uninstalling": "{{name}}をアンインストールしています…",
-        "until_next_start": "次回の起動までDeckyReloadedをオフ",
+        "until_next_start": "デバイスを再起動するまでDeckyReloadedをオフ",
         "up_to_date": "最新バージョンです。",
         "update_to": "{{name}}にアップデート",
         "updates": "アップデート",
         "updating": "アップデート中… {{percent}}%",
-        "working": "しばらくお待ちください…"
+        "working": "しばらくお待ちください…",
+        "turn_off_all": "すべてのプラグインをオフにする"
     },
     "Github": {
         "again": "新しいコード",
@@ -447,9 +463,9 @@
         "connect_title": "GitHubに接続",
         "connected": "接続済み",
         "connected_as": "{{login}}として接続済み",
-        "connected_desc": "GitHubは1時間に最大5000回までプラグインの問い合わせに応じます。",
+        "connected_desc": "GitHubで1時間に最大5000回までプラグインを確認できます。",
         "denied": "GitHubで接続が許可されませんでした。",
-        "desc": "GitHubが1時間に応じるプラグインの問い合わせは60回までで、ご家庭のすべての端末で共有されます。接続すると5000回になります。DeckyReloadedが読み取れるのは公開情報だけです。",
+        "desc": "GitHubでプラグインを確認できるのは1時間に60回までで、この回数はご家庭のすべてのデバイスで共有されます。接続すると5000回になります。DeckyReloadedが読み取れるのは公開情報だけです。",
         "disconnect": "接続を解除",
         "expired": "コードの有効期限が切れました。",
         "failed": "GitHubに接続できませんでした。後でもう一度お試しください。",
@@ -489,16 +505,15 @@
             "not_plugin": "このファイルにプラグインがありません。",
             "not_zip": "ZIPファイルではないか、破損しています。",
             "other_plugin": "指定されたものとは別のプラグインが入っています。",
-            "packed_wrong": "プラグインの梱包が正しくありません。直せるのは作者だけです。",
+            "packed_wrong": "プラグインのパッケージ構成が正しくありません。直せるのは作者だけです。",
             "several_plugins": "このファイルには複数のプラグインが入っています。",
             "source_code": "完成したプラグインではなくソースコードです。作者のリリースからファイルをダウンロードしてください。"
         },
         "information": "情報",
-        "more_title_other": "{{count}}個のプラグインが以前より多くを求めています",
         "outside": "入手元がありません。このファイルは誰も確認していません。",
         "refused": "インストールできません",
         "replaces": "{{name}} {{version}}と置き換わります",
-        "replaces_from": "{{name}} {{version}} ({{place}}) と置き換わります",
+        "replaces_from": "{{name}} {{version}} ({{place}})と置き換わります",
         "root": "システムへのフルアクセス (root)",
         "root_desc_other": "このデバイス上のあらゆるものを変更または削除できます。作者を信頼できる場合のみインストールしてください。",
         "root_title_other": "{{count}}個のプラグインがフルアクセスを得ます",
@@ -506,13 +521,14 @@
         "updates_also": "アップデートの入手元(追加): {{place}}",
         "updates_change": "アップデートの入手元が変わります: {{place}} (以前: {{before}})",
         "updates_from": "アップデートの入手元: {{place}}",
-        "same_folder": "同じフォルダーを使う別のプラグイン {{name}} {{version}} と置き換わります。",
-        "same_folder_no_version": "同じフォルダーを使う別のプラグイン {{name}} と置き換わります。",
-        "same_folder_unknown": "同じフォルダーを使う別のプラグインと置き換わります。"
+        "same_folder": "同じフォルダーを使う別のプラグイン{{name}} {{version}}と置き換わります。",
+        "same_folder_no_version": "同じフォルダーを使う別のプラグイン{{name}}と置き換わります。",
+        "same_folder_unknown": "同じフォルダーを使う別のプラグインと置き換わります。",
+        "more_title_other": "{{count}}個のプラグインが以前より多くの許可を求めています"
     },
     "PluginSource": {
         "author_changes": "作者が変わります",
-        "installed_from": "インストール元: {{place}}",
+        "installed_from": "インストール済み: {{place}}",
         "new_from": "新バージョン: {{place}}",
         "other_author": "別の作者によるバージョン{{version}}: {{author}}",
         "other_source": "入手元{{source}}のバージョン{{version}}",
@@ -522,7 +538,8 @@
         "unavailable_short": "{{source}}が応答しません",
         "updates_from": "アップデート: {{source}}",
         "version_gone": "入手元にバージョン{{version}}はもうありません",
-        "zip": "ZIPファイル"
+        "zip": "ZIPファイル",
+        "none": "このプラグインは、登録されているどの入手元にもありません。ファイルからもう一度インストールしてください。"
     },
     "PluginUninstall": {
         "elsewhere": "プラグインが他の場所に保存したファイルは残ります。",
@@ -540,7 +557,7 @@
         "no_plugin": "原因を見つけるには、設定で1つずつオンにしてください。",
         "all_but": "{{name}}以外をすべてオンにする",
         "all": "すべてオンにする",
-        "user": "救済ページでセーフモードをオンにしたため、プラグインはオフになっています。"
+        "user": "復旧ページでセーフモードをオンにしたため、プラグインはオフになっています。"
     },
     "SourcesSettings": {
         "add_button": "追加",
@@ -569,8 +586,7 @@
     },
     "WarnThirdParty": {
         "button_idle": "追加",
-        "button_processing": "{{timer}}秒お待ちください",
-        "desc_repo": "DeckyReloadedの誰もこのプラグインを確認していません。Steamアカウントを盗まれたり、デバイスに害が及んだりする可能性があります。作者を信頼できる場合のみ追加してください。",
+        "desc_repo": "この入手元のプラグインは、DeckyReloadedでは誰も確認していません。Steamアカウントを盗まれたり、デバイスに害が及んだりする可能性があります。入手元の作者を信頼できる場合のみ追加してください。",
         "title_repo": "入手元{{name}}を追加しますか?"
     },
     "UpdateBanner": {
@@ -594,9 +610,9 @@
         "all": "全文",
         "failed": "GitHubから変更内容を読み取れませんでした。",
         "header": "新機能",
-        "missing": "作者はこのバージョンのノートをGitHubで公開していません。",
-        "no_text": "(ノートなし)",
-        "none": "このプラグインの入手元は、変更内容のノートを提供していません。",
+        "missing": "作者はこのバージョンのパッチノートをGitHubで公開していません。",
+        "no_text": "(パッチノートなし)",
+        "none": "このプラグインの入手元は、パッチノートを提供していません。",
         "reading": "変更内容を読み込み中…",
         "title": "新機能: {{name}}"
     },
@@ -609,9 +625,9 @@
         "title": "{{name}}を{{version}}に戻しますか?"
     },
     "Rescue": {
-        "title": "DeckyReloaded 救済ページ",
+        "title": "DeckyReloaded復旧ページ",
         "intro": "Steamのインターフェースを使わずに、プラグインをオフにしたり、前のバージョンに切り替えたり、Decky Loaderに戻したりできます。プラグインはすぐに変わり、Steamが再び起動するとSteamのインターフェースに反映されます（ゲームモードに戻ると起動します）。",
-        "version": "バージョン {{version}}",
+        "version": "バージョン{{version}}",
         "panel_started": "パネルはSteamで起動しました。",
         "panel_not_started": "パネルはSteamで起動しませんでした。",
         "panel_not_in_steam": "パネルは今Steamにありません。",
@@ -625,35 +641,38 @@
         "safe_on": "セーフモードをオンにする",
         "safe_off": "セーフモードをオフにする",
         "loader": "DeckyReloaded",
-        "switch": "バージョン {{version}} に切り替える",
+        "switch": "バージョン{{version}}に切り替える",
         "switch_none": "切り替え先のバージョンは保存されていません。今使っているバージョンは次のアップデートの後に保存されます。",
         "no_systemd": "ここではDeckyReloadedがsystemdなしで動いているため、このページではバージョンの切り替えもDecky Loaderへの切り戻しもできません。",
         "busy": "アップデートをインストール中です。数分後にもう一度お試しください。何も変更されていません。",
         "decky": "Decky Loaderに戻す",
         "report": "問題レポートを保存",
         "report_saved": "レポートを保存しました: {{file}}。プラグインのログが含まれます。人に渡す前に目を通してください。",
-        "done": "完了: {{action}}。",
-        "failed": "うまくいきませんでした。詳細は問題レポートにあります。",
-        "confirm_switch": "DeckyReloadedはバージョン {{version}} で再起動します。今使っているバージョンは保存されるので、同じ方法で戻せます。バージョン {{version}} が起動しない場合、今のバージョンが自動で戻ります。",
-        "confirm_decky": "DeckyReloadedが停止し、Decky LoaderがDeckyReloadedをインストールする前と同じく、自身のプラグインと設定で起動します。DeckyReloadedのプラグインと設定は、後でまたインストールするときのために ~/homebrew-reloaded に残ります。このページへのショートカットは削除されます。",
-        "no_decky": "Decky Loaderはインストールされていません。続けるとローダーがなくなります。Decky Loaderは decky.xyz から再インストールできます。",
+        "done": "完了: 「{{action}}」。",
+        "failed": "うまくいきませんでした。詳細を確認するには、問題レポートを保存してください。",
+        "confirm_switch": "DeckyReloadedはバージョン{{version}}で再起動します。今使っているバージョンは保存されるので、同じ方法で戻せます。バージョン{{version}}が起動しない場合、今のバージョンが自動で戻ります。",
+        "confirm_decky": "DeckyReloadedが停止し、Decky LoaderがDeckyReloadedをインストールする前と同じく、自身のプラグインと設定で起動します。DeckyReloadedのプラグインと設定は、後でまたインストールするときのために~/homebrew-reloadedに残ります。このページへのショートカットは削除されます。",
+        "no_decky": "Decky Loaderはインストールされていません。続けるとローダーがなくなります。Decky Loaderはdecky.xyzから再インストールできます。",
         "cancel": "キャンセル",
         "switching": "バージョンを切り替えています。このページは20秒後に再読み込みされます。戻らない場合は、約2分後に手動で再読み込みしてください。",
         "to_decky": "Decky Loaderに戻しています。DeckyReloadedは今停止するため、このページは戻りません。Decky Loaderを使うにはゲームモードに戻ってください。",
-        "update_failed": "バージョン {{version}} が起動しなかったため、その前のバージョンが再び動いています。",
+        "update_failed": "バージョン{{version}}が起動しなかったため、その前のバージョンが再び動いています。",
         "rescue_failed": "前回の切り替えが完了しませんでした。ログ: journalctl -u decky-reloaded-rescue",
         "port_taken": "DeckyReloadedがSteamへの接続に使うポート{{port}}を別のプログラムが使用しています。そのプログラムを終了するかポートを変更してから、Steamを再起動してください。",
         "update_error": "うまくいきませんでした。何も変更されていません。デバイスがインターネットに接続されていることを確認して、もう一度お試しください。（{{reason}}）",
-        "github_limit": "現在、GitHubでこれ以上確認できません。何も変更されていません。1時間後にもう一度お試しください。"
+        "github_limit": "現在、GitHubでこれ以上確認できません。何も変更されていません。1時間後にもう一度お試しください。",
+        "remove": "DeckyReloadedを削除",
+        "confirm_remove": "DeckyReloadedが停止し、そのプラグインはゲームモードから消えます。Steamとゲームは変更されません。プラグインと設定は、後でまたインストールするときのために~/homebrew-reloadedに残ります。このページへのショートカットは削除されます。",
+        "removing": "DeckyReloadedを削除しています。DeckyReloadedは今停止するため、このページは戻りません。"
     },
     "SteamUpdate": {
         "title": "DeckyReloadedはこのバージョンのSteamではまだ動作しません。ゲームに影響はありません。",
-        "fix": "バージョン {{version}} が公開されました。ゲームが起動していないときに自動でインストールされ、その際にSteamのインターフェースが再起動します。",
+        "fix": "バージョン{{version}}が公開されました。ゲームが起動していないときに自動でインストールされ、その際にSteamのインターフェースが再起動します。",
         "no_fix": "修正版はまだありません。DeckyReloadedは引き続き確認し、自動でインストールします。",
         "unknown": "DeckyReloadedは修正版の確認またはインストールができませんでした。",
         "off": "アップデートの自動確認がオフのため、DeckyReloadedは修正版を確認しませんでした。",
         "old_title": "このバージョンのSteamはDeckyReloadedには古すぎます。ゲームに影響はありません。",
-        "old": "「設定」→「システム」でSteamをアップデートしてください。アップデートが見つからない場合は、GitHubのdocs/troubleshooting.mdにある「Steam is too old」をご覧ください。",
+        "old": "「設定」→「システム」でSteamをアップデートしてください。アップデートが見つからない場合は、github.com/DeckyReloaded/decky-reloadedのdocs/troubleshooting.mdにある「Steam is too old」をご覧ください。",
         "rescue": "デスクトップモードの「DeckyReloaded – rescue」を開くと、アップデートの確認、バージョンの切り替え、Decky Loaderに戻す操作ができます。"
     }
 }

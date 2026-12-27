@@ -8,7 +8,7 @@
         }
     },
     "Developer": {
-        "5secreload": "Uppdaterar om 5 sekunder",
+        "5secreload": "Steam läses in på nytt om 5 sekunder",
         "disabling": "Inaktiverar React DevTools",
         "enabling": "Aktiverar React DevTools"
     },
@@ -31,7 +31,8 @@
         "files": {
             "all_files": "Alla filer",
             "file_type": "Filtyp",
-            "show_hidden": "Visa dolda filer"
+            "show_hidden": "Visa dolda filer",
+            "none": "Det finns inga matchande filer här."
         },
         "filter": {
             "created_asce": "Skapad (äldsta först)",
@@ -56,7 +57,7 @@
             "install": "Installera {{name}} {{version}}",
             "overwrite": "Skriv över {{name}} med {{version}}",
             "reinstall": "Installera om {{name}} {{version}}",
-            "update": "Uppdatera {{name}} {{version}}"
+            "update": "Uppdatera {{name}} till {{version}}"
         },
         "ok_button": {
             "idle": "Bekräfta",
@@ -133,12 +134,12 @@
     },
     "PluginListIndex": {
         "freeze": "Frys uppdateringar",
-        "hide": "Snabbåtkomst: Dölj",
+        "hide": "Snabbmeny: Dölj",
         "no_plugin": "Inga insticksmoduler installerade!",
         "plugin_actions": "Åtgärder för insticksmodul",
         "reinstall": "Installera om",
-        "reload": "Uppdatera",
-        "show": "Snabbåtkomst: Visa",
+        "reload": "Starta om",
+        "show": "Snabbmeny: Visa",
         "unfreeze": "Tillåt uppdateringar",
         "uninstall": "Avinstallera",
         "update_all_one": "Uppdatera 1 insticksmodul",
@@ -160,10 +161,11 @@
             "own": "Egen"
         },
         "put_back": "Lägg tillbaka",
-        "put_down": "Lägg ner"
+        "put_down": "Lägg ner",
+        "reloaded": "Insticksmodulen har startats om."
     },
     "PluginListLabel": {
-        "hidden": "Dold från snabbåtkomstmenyn",
+        "hidden": "Dold i snabbmenyn",
         "disabled": "Insticksmodulen är avstängd",
         "panel_broken": "Fungerar inte: dess panel kan inte läsas in",
         "panel_error": "Dess panel visade ett fel",
@@ -175,9 +177,9 @@
         "decky_title": "DeckyReloaded",
         "decky_update_available": "Uppdatering till {{tag_name}} finns!",
         "error": "Fel",
-        "plugin_error_uninstall": "Inläsningen av {{name}} orsakade felet ovan. Oftast behöver insticksmodulen en uppdatering för den nya Steam. Leta efter en uppdatering, eller avinstallera den i inställningarna för DeckyReloaded under Insticksmoduler.",
+        "plugin_error_uninstall": "Inläsningen av {{name}} orsakade felet ovan. Oftast behöver insticksmodulen en uppdatering för den nya Steam-versionen. Leta efter en uppdatering, eller avinstallera den i inställningarna för DeckyReloaded under Insticksmoduler.",
         "plugin_load_error": {
-            "toast": "Fel vid inläsning {{name}}"
+            "toast": "Fel vid inläsning av {{name}}"
         },
         "plugin_uninstall": {
             "button": "Avinstallera",
@@ -189,7 +191,7 @@
         "decky_unsupported": "Installationen stöds inte",
         "decky_unsupported_body": "Ingen officiell support ges.",
         "plugin_auto_disabled": {
-            "desc": "Den kraschade Steams gränssnitt två gånger i rad. Du kan slå på den igen i inställningarna för DeckyReloaded.",
+            "desc": "Den kraschade Steams gränssnitt två gånger. Du kan slå på den igen i inställningarna.",
             "title": "{{name}} stängdes av"
         },
         "plugin_disable": {
@@ -222,10 +224,10 @@
         }
     },
     "PluginView": {
-        "hidden_one": "1 insticksmodul är dold från denna lista",
-        "hidden_other": "{{count}} insticksmoduler är dolda från denna lista",
         "disabled_one": "1 insticksmodul är avstängd",
-        "disabled_other": "{{count}} insticksmoduler är avstängda"
+        "disabled_other": "{{count}} insticksmoduler är avstängda",
+        "hidden_one": "1 insticksmodul är dold i den här listan",
+        "hidden_other": "{{count}} insticksmoduler är dolda i den här listan"
     },
     "RemoteDebugging": {
         "remote_cef": {
@@ -239,7 +241,6 @@
             "desc": "Öppnar CEF-konsollen. Bara användbar för felsökning. Det du gör där kan förstöra saker: använd den bara om du utvecklar insticksmoduler eller en utvecklare har bett dig.",
             "label": "CEF-konsoll"
         },
-        "header": "Övrigt",
         "react_devtools": {
             "desc": "Möjliggör anslutning till en dator som kör React DevTools. Om du ändrar den här inställningen läses Steam in på nytt. Ange IP-adressen innan du slår på det. Anslutningen är inte krypterad: alla i nätverket kan ta över den här enheten medan den är på.",
             "ip_label": "IP",
@@ -253,13 +254,13 @@
         },
         "valve_internal": {
             "desc1": "Aktiverar Valves interna utvecklarmeny.",
-            "desc2": "Rör ingenting i denna meny såvida inte du vet vad du gör.",
-            "label": "Aktivera Valves interna"
+            "desc2": "Rör ingenting i den här menyn om du inte vet vad du gör.",
+            "label": "Aktivera Valves interna meny"
         },
         "restart": {
             "button": "Starta om",
             "confirm": "Tryck igen",
-            "desc": "Stoppar och startar DeckyReloaded med alla insticksmoduler. Steam fortsätter att köra.",
+            "desc": "Stoppar och startar DeckyReloaded med alla insticksmoduler. Steams gränssnitt startas också om; ett spel som körs förblir öppet.",
             "label": "Starta om DeckyReloaded",
             "restarting": "Startar om…"
         }
@@ -302,12 +303,12 @@
     },
     "Store": {
         "download_progress_info": {
-            "download_remote": "Hämtar externa binärfiler",
+            "download_remote": "Hämtar extra filer",
             "download_zip": "Hämtar insticksmodul",
-            "increment_count": "Ökar hämtningsantal",
+            "increment_count": "Hämtar insticksmodul",
             "installing_plugin": "Installerar insticksmodul",
             "open_zip": "Öppnar zip-fil",
-            "parse_zip": "Tolkar zip-fil",
+            "parse_zip": "Packar upp insticksmodulen",
             "start": "Initierar",
             "uninstalling_previous": "Avinstallerar tidigare kopia"
         },
@@ -330,61 +331,75 @@
         },
         "about": {
             "adding": {
-                "desc": "DeckyReloaded har ingen egen lista över insticksmoduler: upphovspersoner lägger till sina insticksmoduler i DeckyHub eller Decky Extended. En insticksmodul kan också installeras från ett GitHub-förråd eller en fil, och kan ange var dess uppdateringar kommer ifrån.",
+                "desc": "DeckyReloaded har ingen egen lista över insticksmoduler: upphovspersoner lägger till sina insticksmoduler i DeckyHub eller Decky Extended. En insticksmodul kan också installeras från ett GitHub-repo eller en fil, och kan ange var dess uppdateringar kommer ifrån.",
                 "label": "Lägga till en insticksmodul"
             },
             "safety": {
-                "desc": "Ingen kontrollerar koden i de flesta insticksmoduler. Installera bara sådana du litar på. Innan du godkänner visar installationsfönstret var filen kommer ifrån och vad upphovspersonen säger att insticksmodulen behöver.",
+                "desc": "Ingen kontrollerar koden i de flesta insticksmoduler. Installera bara sådana du litar på. Innan du godkänner visar installationsfönstret var filen kommer ifrån och om insticksmodulen får full åtkomst till systemet.",
                 "label": "Säkerhet"
             },
             "sources": {
-                "desc": "Affären visar insticksmodulerna från varje lista du slagit på i inställningarna under ”Källor”. En insticksmodul som finns i flera listor visas en gång.",
+                "desc": "Butiken visar insticksmodulerna från varje lista du slagit på i inställningarna under ”Källor”. En insticksmodul som finns i flera listor visas en gång.",
                 "label": "Var insticksmodulerna kommer ifrån"
             }
         },
         "category": {
             "all": "Alla",
             "label": "Kategori",
-            "other": "Övrigt"
+            "other": "Övrigt",
+            "names": {
+                "Controllers": "Handkontroller",
+                "Customization": "Anpassning",
+                "Frame Generation": "Bildrutegenerering",
+                "Game Libraries": "Spelbibliotek",
+                "Launch Options": "Startalternativ",
+                "Mod Managers": "Moddhanterare",
+                "Performance": "Prestanda",
+                "Utilities": "Verktyg"
+            }
         },
         "errors": {
-            "load_failed": "Det gick inte att läsa in affären för insticksmoduler. Försök igen.",
+            "load_failed": "Det gick inte att läsa in butiken för insticksmoduler. Försök igen.",
             "source_failed": "Det gick inte att läsa in {{source}}."
         },
         "nothing_found": "Ingen insticksmodul matchar. Prova ett annat ord eller en annan kategori.",
         "retry": "Försök igen"
     },
     "TitleView": {
-        "decky_store_desc": "Öppna DeckyReloaded-affär",
+        "decky_store_desc": "Öppna DeckyReloaded-butiken",
         "settings_desc": "Öppna DeckyReloaded-inställningar"
     },
     "Updater": {
         "decky_updates": "DeckyReloaded-uppdateringar",
-        "no_patch_notes_desc": "inga patch-anteckningar för denna version",
-        "patch_notes_desc": "Patch-anteckningar",
+        "no_patch_notes_desc": "Det finns inga uppdateringsanteckningar för den här versionen.",
+        "patch_notes_desc": "Uppdateringsanteckningar",
         "updates": {
             "check_button": "Leta efter uppdateringar",
             "checking": "Letar",
             "install_button": "Installera uppdatering",
             "label": "Uppdateringar",
             "lat_version": "Uppdaterad: kör {{ver}}",
-            "reloading": "Läser om",
+            "reloading": "Läser in igen",
             "updating": "Uppdaterar",
             "go_back_button": "Gå tillbaka",
             "older": "Den senaste stabila versionen, {{ver}}, är äldre än din. Du kan gå tillbaka till den."
         },
         "auto_check": {
             "label": "Leta efter uppdateringar automatiskt",
-            "desc": "Letar efter en ny version av DeckyReloaded var 6:e timme."
+            "desc": "Letar efter nya versioner av DeckyReloaded och insticksmodulerna var 6:e timme, och efter en rättning när en Steam-uppdatering gör att panelen slutar fungera."
         },
         "hide_banner": {
             "label": "Dölj uppdateringsbannern",
             "desc": "Visa inte bannern ovanför listan med insticksmoduler när en uppdatering finns."
+        },
+        "check_failed": {
+            "title": "Det gick inte att leta efter uppdateringar",
+            "desc": "Kontrollera anslutningen och försök igen. ({{reason}})"
         }
     },
     "Backup": {
         "by_hand": "Källan är okänd, installera dessa själv: {{names}}.",
-        "confirm_desc": "Inställningarna för DeckyReloaded och för de {{count}} insticksmodulerna i den ersätter de nuvarande, och DeckyReloaded startas om. Insticksmodulernas data ligger kvar som den är.",
+        "confirm_desc": "Inställningarna för DeckyReloaded och för insticksmodulerna i säkerhetskopian ersätter de nuvarande. DeckyReloaded och Steams gränssnitt startas om; ett spel som körs förblir öppet. Insticksmodulernas data ligger kvar som den är.",
         "confirm_title": "Återställa säkerhetskopian från {{made}}?",
         "failed": "Det gick inte: {{reason}}",
         "header": "Säkerhetskopia",
@@ -415,8 +430,8 @@
         "checking": "Letar efter uppdateringar…",
         "confirm": "Tryck igen",
         "debug": "Fjärrfelsökning och SSH",
-        "debug_desc": "För utvecklare, till nästa start.",
-        "debug_on": "På. Felsökare: http://{{ip}}:8081, SSH: deck@{{ip}}",
+        "debug_desc": "För utvecklare, tills enheten startas om.",
+        "debug_on": "På. Felsökare: http://{{ip}}:8081, SSH: {{ip}}",
         "debug_on_no_ip": "På.",
         "details": "Felinformation",
         "failed": "Det gick inte: {{reason}}",
@@ -443,12 +458,13 @@
         "turning_off": "Stänger av {{name}}…",
         "uninstall": "Avinstallera",
         "uninstalling": "Avinstallerar {{name}}…",
-        "until_next_start": "DeckyReloaded till nästa start",
+        "until_next_start": "DeckyReloaded tills enheten startas om",
         "up_to_date": "Du har den senaste versionen.",
         "update_to": "Uppdatera till {{name}}",
         "updates": "Uppdateringar",
         "updating": "Uppdaterar… {{percent}} %",
-        "working": "Ett ögonblick…"
+        "working": "Ett ögonblick…",
+        "turn_off_all": "Stäng av alla insticksmoduler"
     },
     "Github": {
         "again": "Ny kod",
@@ -479,7 +495,7 @@
     "PluginDetails": {
         "author": "Upphovsperson",
         "installed": "Installerad version",
-        "repo": "Förråd",
+        "repo": "Repo",
         "source": "Källa",
         "tags": "Taggar"
     },
@@ -537,7 +553,8 @@
         "unavailable_short": "{{source}} svarar inte",
         "updates_from": "uppdateringar: {{source}}",
         "version_gone": "Källan har inte längre version {{version}}",
-        "zip": "ZIP-fil"
+        "zip": "ZIP-fil",
+        "none": "Ingen av dina källor har den här insticksmodulen. Installera om den från dess fil."
     },
     "PluginUninstall": {
         "elsewhere": "Filer som insticksmodulen sparat på andra ställen ligger kvar.",
@@ -551,7 +568,7 @@
         "title": "Säkert läge",
         "steam": "Steam stängdes eller hängde sig 3 gånger i rad, så dina insticksmoduler är avstängda.",
         "loader": "DeckyReloaded misslyckades med att starta 3 gånger i rad, så dina insticksmoduler är avstängda.",
-        "plugin": "Inläst då: {{name}}.",
+        "plugin": "Lästes in just då: {{name}}.",
         "no_plugin": "Slå på dem en i taget i inställningarna för att hitta den som orsakar felet.",
         "all_but": "Slå på alla utom {{name}}",
         "all": "Slå på alla",
@@ -559,10 +576,10 @@
     },
     "SourcesSettings": {
         "add_button": "Lägg till",
-        "add_label": "Lägg till en källa (adress till en lista eller ett GitHub-förråd)",
+        "add_label": "Lägg till en källa (adress till en lista eller ett GitHub-repo)",
         "header": "Källor för insticksmoduler",
         "install_header": "Installera från en fil eller adress",
-        "legacy": "från den gamla inställningen för egen affär",
+        "legacy": "från den gamla inställningen för egen butik",
         "no_answer": "Svarar inte",
         "plugins_one": "{{count}} insticksmodul",
         "plugins_other": "{{count}} insticksmoduler"
@@ -580,12 +597,11 @@
         },
         "quick_access": {
             "desc": "Antalet insticksmoduler och deras minne, ovanför listan med insticksmoduler.",
-            "label": "Visa i snabbåtkomstmenyn"
+            "label": "Visa i snabbmenyn"
         }
     },
     "WarnThirdParty": {
         "button_idle": "Lägg till",
-        "button_processing": "Vänta {{timer}} sekunder",
         "desc_repo": "Ingen hos DeckyReloaded kontrollerar dess insticksmoduler. De kan stjäla ditt Steam-konto eller skada enheten. Lägg bara till den om du litar på dess upphovsperson.",
         "title_repo": "Lägga till källan {{name}}?"
     },
@@ -618,7 +634,7 @@
     },
     "GoBack": {
         "button": "Gå tillbaka",
-        "desc": "Insticksmodulen går tillbaka till {{version}} med sina inställningar från före uppdateringen; det den sparat i sin data ligger kvar som nu. Version {{current}} erbjuds inte igen, en nyare gör det.",
+        "desc": "Insticksmodulen går tillbaka till {{version}} med sina inställningar från före uppdateringen; det den sparat i sin data ligger kvar som nu. Version {{current}} erbjuds inte igen, men en nyare version erbjuds när den finns.",
         "done": "Tillbaka till {{version}}.",
         "failed": "Det gick inte att gå tillbaka: {{reason}}",
         "menu": "Tillbaka till {{version}}",
@@ -648,7 +664,7 @@
         "decky": "Tillbaka till Decky Loader",
         "report": "Spara en problemrapport",
         "report_saved": "Rapporten sparades: {{file}}. Den innehåller loggarna från dina insticksmoduler: läs igenom den innan du delar den.",
-        "done": "Klart: {{action}}.",
+        "done": "Klart: ”{{action}}”.",
         "failed": "Det fungerade inte. Detaljerna finns i problemrapporten.",
         "confirm_switch": "DeckyReloaded startar om med version {{version}}. Versionen som används nu sparas, så du kan byta tillbaka på samma sätt. Om version {{version}} inte startar kommer den nuvarande tillbaka av sig själv.",
         "confirm_decky": "DeckyReloaded stängs av och Decky Loader startar med sina egna insticksmoduler och inställningar, som innan du installerade DeckyReloaded. DeckyReloadeds insticksmoduler och inställningar väntar i ~/homebrew-reloaded på en senare installation. Genvägen till den här sidan tas bort.",
@@ -660,7 +676,10 @@
         "rescue_failed": "Det senaste bytet blev inte klart. Dess logg: journalctl -u decky-reloaded-rescue",
         "port_taken": "Ett annat program använder port {{port}}, som DeckyReloaded når Steam genom. Stäng det eller byt dess port och starta sedan om Steam.",
         "update_error": "Det gick inte. Inget ändrades. Kontrollera att enheten är online och försök igen. ({{reason}})",
-        "github_limit": "GitHub tillåter inga fler kontroller just nu. Inget ändrades. Försök igen om en timme."
+        "github_limit": "GitHub tillåter inga fler kontroller just nu. Inget ändrades. Försök igen om en timme.",
+        "remove": "Ta bort DeckyReloaded",
+        "confirm_remove": "DeckyReloaded stängs av och dess insticksmoduler försvinner från spelläget; Steam och dina spel ändras inte. Insticksmodulerna och inställningarna väntar i ~/homebrew-reloaded på en senare installation. Genvägen till den här sidan tas bort.",
+        "removing": "Tar bort DeckyReloaded. Det stängs av nu, så den här sidan kommer inte tillbaka."
     },
     "SteamUpdate": {
         "title": "DeckyReloaded fungerar inte med den här versionen av Steam än. Dina spel påverkas inte.",
@@ -669,7 +688,7 @@
         "unknown": "DeckyReloaded kunde inte leta efter en rättning eller installera den.",
         "off": "Automatisk sökning efter uppdateringar är avstängd, så DeckyReloaded letade inte efter en rättning.",
         "old_title": "Den här versionen av Steam är för gammal för DeckyReloaded. Dina spel påverkas inte.",
-        "old": "Uppdatera Steam i Inställningar → System. Om ingen uppdatering hittas, se ”Steam is too old” i docs/troubleshooting.md på GitHub.",
+        "old": "Uppdatera Steam i Inställningar → System. Om ingen uppdatering hittas, se ”Steam is too old” i docs/troubleshooting.md på github.com/DeckyReloaded/decky-reloaded.",
         "rescue": "”DeckyReloaded – rescue” i skrivbordsläget öppnar en sida där du kan leta efter uppdateringar, byta version eller gå tillbaka till Decky Loader."
     }
 }

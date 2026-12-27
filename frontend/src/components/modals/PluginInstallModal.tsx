@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { InstallType, InstallTypeTranslationMapping } from '../../plugin';
 import { versionFromTag } from '../../sources/sources';
+import Checking from './Checking';
 import InstallError from './InstallError';
 import PluginFacts from './PluginFacts';
 import PluginInstallProgress from './PluginInstallProgress';
@@ -74,6 +75,7 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
   return (
     <ConfirmModal
       bOKDisabled={loading || !check || wait > 0}
+      bCancelDisabled={loading} // the install goes on
       closeModal={closeModal}
       onOK={async () => {
         if ((await agree()) === null) {
@@ -142,7 +144,7 @@ const PluginInstallModal: FC<PluginInstallModalProps> = ({
         )
       }
     >
-      {check ? <PluginFacts info={check} outside={outside(0)} /> : t('PluginFacts.checking')}
+      {check ? <PluginFacts info={check} outside={outside(0)} /> : <Checking />}
       {check && installType === InstallType.UPDATE && (
         <WhatsNew
           name={check.name}

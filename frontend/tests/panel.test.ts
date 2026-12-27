@@ -193,7 +193,7 @@ test('a new version is announced after the game, the dot is there at once', asyn
       './hooks/vr-dashboard-bar': { default: Hook },
       './settings': { getSetting: async () => ({}), setSetting: async () => {} },
     },
-    ['./utils/steam-guards', './utils/update-notices'],
+    ['./utils/steam-guards', './utils/update-notices', './sources/sources'],
   );
   const dots: boolean[] = [];
   const toasts: any[] = [];
@@ -213,12 +213,12 @@ test('a new version is announced after the game, the dot is there at once', asyn
   gameEnds();
   await settle();
   assert.equal(toasts.length, 1);
-  assert.deepEqual(toasts[0].body.props.i18nArgs, { tag_name: 'v1.0.1' });
+  assert.deepEqual(toasts[0].body.props.i18nArgs, { tag_name: '1.0.1' });
 });
 
 test('changing the update channel says when the search for updates failed', async () => {
   const failures: unknown[] = [];
-  g.DeckyPluginLoader = { updateFailed: (e: unknown) => failures.push(e) };
+  g.DeckyPluginLoader = { updateCheckFailed: (e: unknown) => failures.push(e) };
   const offline = new Error('offline');
   const { default: BranchSelect } = load('components/settings/pages/general/BranchSelect.tsx', {
     'react-i18next': { useTranslation: () => ({ t: String }) },
@@ -400,6 +400,30 @@ const quickly = (t: any) => {
   const real = setTimeout;
   t.mock.method(g, 'setTimeout', (f: any, _ms: number, ...args: any[]) => real(f, 0, ...args));
 };
+
+test('a restored backup is announced, also when no plugin is missing', async () => {
+  const known = { name: 'A', version: '1.0', artifact: 'https://a/a.zip', sha256: null, source: null };
+  const unknown = { ...known, name: 'B', artifact: null };
+  for (const [missing, told, installed] of [
+    [null, [], []],
+    [[], [[]], []],
+    [[known, unknown], [['B']], ['A']],
+  ] as const) {
+    const saved: unknown[] = [];
+    const asked: string[] = [];
+    const { installRestored } = load('backup.tsx', {
+      './utils/settings': {
+        getSetting: async () => missing,
+        setSetting: async (_: string, v: unknown) => saved.push(v),
+      },
+      './store': { requestMultiplePluginInstalls: async (list: any[]) => asked.push(...list.map((p) => p.plugin)) },
+    });
+    const restored: string[][] = [];
+    await installRestored((byHand: string[]) => restored.push(byHand));
+    assert.deepEqual([restored, asked], [told, installed]);
+    assert.deepEqual(saved, missing ? [null] : []);
+  }
+});
 
 test('a request that a network change broke is tried again, other errors are not', async () => {
   const { noAnswer, retry } = load('utils/retry.ts');

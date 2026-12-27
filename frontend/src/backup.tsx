@@ -24,15 +24,15 @@ export const backupTime = (name: string) =>
     .replace(/\.json$/, '')
     .replace(/(\d\d)\.(\d\d)\.(\d\d)$/, '$1:$2:$3');
 
-/** After the start that restored a backup: the plugins it had that are not here, in one install window. `byHand`: those
- * with nowhere to install them from. */
-export async function installRestored(byHand: (names: string[]) => void) {
+/** After the start that restored a backup: says so, and offers the plugins it had that are not here in one install window.
+ * `byHand`: those with nowhere to install them from. */
+export async function installRestored(restored: (byHand: string[]) => void) {
   const missing = await getSetting<Missing[] | null>('drl_restore_missing', null);
-  if (!Array.isArray(missing) || missing.length === 0) return;
+  if (!Array.isArray(missing)) return; // empty: restored, and nothing is missing
   await setSetting('drl_restore_missing', null); // once
   const known = missing.filter((plugin) => typeof plugin.artifact === 'string');
   const unknown = missing.filter((plugin) => typeof plugin.artifact !== 'string').map((plugin) => plugin.name);
-  if (unknown.length > 0) byHand(unknown);
+  restored(unknown);
   if (known.length === 0) return;
   await requestMultiplePluginInstalls(
     known.map((plugin) => ({

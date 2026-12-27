@@ -1,4 +1,5 @@
-import { ConfirmModal, DialogButton, Field, ModalRoot, showModal } from '@decky/ui';
+import { ConfirmModal, DialogButton, DialogHeader, Field, ModalRoot, showModal } from '@decky/ui';
+import { TFunction } from 'i18next';
 import { FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,6 +11,12 @@ import { FileSelectionType } from '../../../modals/filepicker';
 
 // A backup in one file in ~/drl-backups: docs/design/backup.md.
 
+const sayFailed = (e: unknown, t: TFunction) =>
+  DeckyPluginLoader.toaster.toast({
+    title: t('Backup.restore_label'),
+    body: t('Backup.failed', { reason: e instanceof Error ? e.message : String(e) }),
+  });
+
 const RestoreModal: FC<{ path: string; summary: BackupSummary; closeModal?(): void }> = ({
   path,
   summary,
@@ -19,13 +26,12 @@ const RestoreModal: FC<{ path: string; summary: BackupSummary; closeModal?(): vo
   const missing = summary.plugins.filter((plugin) => !plugin.installed);
   const install = missing.filter((plugin) => plugin.can_install).map((plugin) => plugin.name);
   const byHand = missing.filter((plugin) => !plugin.can_install).map((plugin) => plugin.name);
-  const [failed, setFailed] = useState<string | null>(null);
   const restore = async () => {
     try {
       await DeckyBackend.call<[string], null>('drl/restore', path);
       doRestart().catch(() => {}); // it ends before it answers
     } catch (e) {
-      setFailed(e instanceof Error ? e.message : String(e));
+      sayFailed(e, t); // Steam closes this window
     }
   };
   return (
@@ -38,27 +44,25 @@ const RestoreModal: FC<{ path: string; summary: BackupSummary; closeModal?(): vo
       strOKButtonText={t('Backup.restore_now')}
       strCancelButtonText={t('PluginFacts.cancel')}
     >
-      <div>{t('Backup.confirm_desc', { count: summary.plugins.length })}</div>
+      <div>{t('Backup.confirm_desc')}</div>
       {install.length > 0 && <div>{t('Backup.will_install', { names: install.join(', ') })}</div>}
       {byHand.length > 0 && <div>{t('Backup.by_hand', { names: byHand.join(', ') })}</div>}
-      {failed && <div style={{ color: '#ff9c8a' }}>{t('Backup.failed', { reason: failed })}</div>}
     </ConfirmModal>
   );
 };
 
-async function openBackup(path: string, failed: (reason: string) => void) {
+async function openBackup(path: string, t: TFunction) {
   try {
     const summary = await DeckyBackend.call<[string], BackupSummary>('drl/read_backup', path);
     showModal(<RestoreModal path={path} summary={summary} />);
   } catch (e) {
-    failed(e instanceof Error ? e.message : String(e));
+    sayFailed(e, t);
   }
 }
 
 const BackupListModal: FC<{ closeModal?(): void }> = ({ closeModal }) => {
   const { t } = useTranslation();
   const [names, setNames] = useState<string[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
     DeckyBackend.call<[], string[]>('drl/backups')
       .then(setNames)
@@ -66,7 +70,7 @@ const BackupListModal: FC<{ closeModal?(): void }> = ({ closeModal }) => {
   }, []);
   const open = (path: string) => {
     closeModal?.();
-    openBackup(path, (reason) => DeckyPluginLoader.toaster.toast({ title: t('Backup.restore_label'), body: reason }));
+    openBackup(path, t);
   };
   const other = async () => {
     const home = await getSetting<string>('user_info.user_home', '');
@@ -82,21 +86,20 @@ const BackupListModal: FC<{ closeModal?(): void }> = ({ closeModal }) => {
         false,
       );
       open(picked.path);
-    } catch (e) {
-      setFailed(String(e));
+    } catch {
+      // the picker was closed
     }
   };
   return (
     <ModalRoot closeModal={closeModal}>
-      <h3>{t('Backup.list_title')}</h3>
-      {names?.length === 0 && <div>{t('Backup.none')}</div>}
+      <DialogHeader>{t('Backup.list_title')}</DialogHeader>
+      {names?.length === 0 && <div style={{ marginBottom: '16px' }}>{t('Backup.none')}</div>}
       {names?.map((name) => (
         <DialogButton key={name} style={{ marginBottom: '8px' }} onClick={() => open(name)}>
           {backupTime(name)}
         </DialogButton>
       ))}
       <DialogButton onClick={other}>{t('Backup.other_file')}</DialogButton>
-      {failed && <div>{failed}</div>}
     </ModalRoot>
   );
 };

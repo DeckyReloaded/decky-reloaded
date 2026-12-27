@@ -75,9 +75,10 @@ The first workaround for decky-loader#975 is bassobr's, in
 | 2026-12-25 | Decky Loader `v4.0.0` | have | the same code as `main@374ac9b`, the base |
 | 2026-12-25 | decky-loader#1013 repeated custom store warnings (`ab065b7`, the only change in `v4.0.1-pre1`) | skip | changes `StoreSelect.tsx`, which our sources page replaced |
 | 2026-12-25 | decky-loader#1003 check the plugin name in a local ZIP | have | our installer takes the name from the ZIP's `plugin.json` before it touches anything; still open there |
-| 2026-12-25 | decky-loader#977 freeze on manual install, #972 stall when a plugin's socket closes | watch | our core and host are other code; look for the same case in tests when they land |
-| 2026-12-11 | decky-loader#951, #952 file picker with a blank start path | watch | the picker is in the core (`filepicker.rs`); test a blank path when they land |
-| 2026-12-11 | decky-loader#955 systemd: wait for the GUI, kill leftovers | watch | our unit is our own; compare when it lands |
+| 2026-12-27 | decky-loader#977 freeze on manual install, #972 stall when a plugin's socket closes | have | our core and host are other code and have neither case |
+| 2026-12-27 | decky-loader#951, #952 file picker with a blank start path | have | our own way: the home folder, and for a file the folder it is in (`filepicker.rs`) |
+| 2026-12-27 | decky-loader#955 systemd: wait for the GUI, kill leftovers | skip | `KillMode=control-group` would end plugins' scripts that restart the loader |
+| 2026-12-27 | decky-loader#960 `fetchNoCors` and redirects | watch | what plugins get back is Decky's to decide |
 | 2026-12-11 | decky-loader#897 use the system proxy | watch | the core does not read proxy settings either; only if someone needs it |
 | 2026-12-11 | decky-loader#1012 translations from Weblate | watch | texts of our own pages differ; take the ones for shared texts when it lands |
 | 2026-12-11 | decky-loader#900, #889, #739, #703, #680 (live reload off, plugin test reports, uninstall in the store, announcements, localized store) | watch | features, not fixes; to decide if they land |

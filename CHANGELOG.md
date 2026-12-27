@@ -15,6 +15,20 @@ On KDE Plasma (SteamOS) you can instead open `decky-reloaded-installer.desktop` 
 **Going back to Decky Loader:** **DeckyReloaded** in the application menu, or `bash decky-reloaded.sh uninstall`. It needs no
 internet. Decky Loader comes back as it was; DeckyReloaded's plugins and settings wait in `~/homebrew-reloaded`.
 
+**New in 1.0.0-pre.3**
+
+- The panel starts also when the network changes at that moment; before, it could stay away until Steam was restarted.
+- A message says when Steam is too old for the panel, and the rescue page when another program uses Steam's port 8080.
+- When Steam's interface crashes and plugins run, the crash screen offers to turn them all off. It also comes on Steam versions
+  where it could not find Steam's error reports.
+- An error in a plugin's Python code is in the log with its file and line. A result that cannot be sent is an error instead of a call
+  that never ends.
+- A download through the loader ends with an error when the server is silent for 5 minutes, instead of waiting for ever.
+- The file picker opens the home folder when a plugin gives no start folder, and the right folder when it gives a file.
+- With an encrypted home folder the plugins start once it is unlocked.
+- A first install, or one with `--version`, also works when GitHub takes no more requests from your network.
+- A toast that a plugin takes back also leaves the queue.
+
 **New in 1.0.0-pre.2**
 
 - Armada: an update of the system no longer changes DeckyReloaded's update channel or puts Decky Loader into its folder. On

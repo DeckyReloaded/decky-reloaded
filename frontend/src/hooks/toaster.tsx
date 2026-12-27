@@ -106,6 +106,15 @@ class Toaster extends Logger {
         } catch (e) {
           self.error('Error while dismissing toast:', e);
         }
+        // the one on screen or waiting for its turn; Steam keeps those the function is true for
+        try {
+          const { nNotificationID } = toastData;
+          window.NotificationStore.RemoveFromToastsWhere?.(
+            (other: any) => !other.decky || other.nNotificationID !== nNotificationID,
+          );
+        } catch (e) {
+          self.error('Error while dismissing a waiting toast:', e);
+        }
       },
     };
     if (toast.expiration) {

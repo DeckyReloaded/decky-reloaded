@@ -517,6 +517,38 @@ test("the panel counts as working only with Steam's menu and its router", () => 
     assert.equal(get!.call({ tabsHook: { found: tabs }, routerHook: { found: router } }), tabs && router);
 });
 
+test('a dismissed toast also leaves the queue, the others stay', () => {
+  let queue: any[] = [{ nNotificationID: 1 }];
+  g.window = {
+    NotificationStore: {
+      ProcessNotification: (_: any, toast: any) => queue.push(toast),
+      RemoveFromToastsWhere: (keep: (toast: any) => boolean) => (queue = queue.filter(keep)),
+    },
+  };
+  let id = 0;
+  const { default: Toaster } = load('hooks/toaster.tsx', {
+    '../logger': {
+      default: class {
+        log() {}
+        error() {}
+      },
+    },
+    '@decky/ui': { ESteamNotificationAction: {} },
+    '../steam-ui': { findInSteam: () => undefined },
+    '../utils/steam-guards': { nextNotificationId: () => ++id },
+  });
+  const toaster = new Toaster();
+  const [first] = ['first', 'second'].map((title) => toaster.toast({ title }));
+  first.dismiss();
+  assert.deepEqual(
+    queue.map((toast) => [toast.nNotificationID, toast.data?.title]),
+    [
+      [1, undefined], // Steam's own, with the same id
+      [2, 'second'],
+    ],
+  );
+});
+
 test('file picker: typing past the name of a file keeps the text, a pick is in the folder shown', async () => {
   const { hooks, render } = fakeReact();
   g.DeckyBackend = {

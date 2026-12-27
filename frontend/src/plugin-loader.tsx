@@ -43,6 +43,7 @@ import { refreshSteamLookups, startFeature } from './steam-ui';
 import { deinitSteamFixes, initSteamFixes } from './steamfixes';
 import { PluginUpdateMapping, checkForPluginUpdates } from './store';
 import { VerInfo, getVersionInfo } from './updater';
+import { noAnswer, retry } from './utils/retry';
 import { installProblems } from './utils/install-problems';
 import { getPluginDisplayName } from './utils/pluginHelpers';
 import { getSetting, setSetting } from './utils/settings';
@@ -695,7 +696,16 @@ class PluginLoader extends Logger {
     try {
       switch (loadType) {
         case PluginLoadType.ESMODULE_V1:
-          const importJS = () => import(`http://127.0.0.1:1337/plugins/${name}/dist/index.js?t=${Date.now()}`);
+          let url = '';
+          const importJS = () =>
+            retry(
+              () => {
+                // as the browser writes it in its error
+                url = new URL(`http://127.0.0.1:1337/plugins/${name}/dist/index.js?t=${Date.now()}`).href;
+                return import(url);
+              },
+              (e) => wanted() && noAnswer(e, url),
+            );
 
           const promise =
             timeoutMS === undefined
@@ -725,13 +735,17 @@ class PluginLoader extends Logger {
             if (timeoutMS !== undefined) timeout = setTimeout(() => controller.abort(), timeoutMS);
 
             try {
-              return await fetch(`http://127.0.0.1:1337/plugins/${name}/frontend_bundle`, {
-                credentials: 'include',
-                headers: {
-                  'X-Decky-Auth': deckyAuthToken,
-                },
-                signal,
-              });
+              return await retry(
+                () =>
+                  fetch(`http://127.0.0.1:1337/plugins/${name}/frontend_bundle`, {
+                    credentials: 'include',
+                    headers: {
+                      'X-Decky-Auth': deckyAuthToken,
+                    },
+                    signal,
+                  }),
+                (e) => wanted() && noAnswer(e),
+              );
             } catch (e: any) {
               throw 'name' in e && e.name === 'AbortError' ? timeoutException : e;
             }

@@ -954,11 +954,16 @@ async fn stop_loader() {
     }
 }
 
+/// A network change fails requests to this device too, for a moment: a file that did not load is asked for again. The
+/// text is Chromium's; the script itself failing is never a reason.
 fn panel_script(file: &str, version: &str) -> String {
     format!(
         "try{{if (window.deckyHasLoaded){{setTimeout(() => SteamClient.Browser.RestartJSContext(), 100)}}\
-         else{{window.deckyHasLoaded = true;(async()=>{{try{{await import('http://localhost:1337/frontend/{file}\
-         ?v={version}')}}catch(e){{console.error(e)}};}})();}}}}catch(e){{console.error(e)}}"
+         else{{window.deckyHasLoaded = true;(async()=>{{for(let n=1;;n++){{\
+         try{{await import('http://localhost:1337/frontend/{file}?v={version}'+(n>1?'&try='+n:''));break}}\
+         catch(e){{console.error(e);\
+         if(n>2||!String(e?.message).startsWith('Failed to fetch dynamically imported module'))break;\
+         await new Promise((r)=>setTimeout(r,n*1000))}}}}}})();}}}}catch(e){{console.error(e)}}"
     )
 }
 

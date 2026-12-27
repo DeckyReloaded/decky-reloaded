@@ -490,7 +490,7 @@ Observed in my 10 plugins (built bundles): `window.DeckyBackend.call` with `util
 
 ### 5.2 Injected script and re-injection
 
-Expression (`backend/decky_loader/helpers.py:56-57`), evaluated with `Runtime.evaluate`, `userGesture:true`: if `window.deckyHasLoaded` → `setTimeout(() => SteamClient.Browser.RestartJSContext(), 100)`; else set `deckyHasLoaded = true` and `import('http://localhost:1337/frontend/<index.js|fallback.js>?v=<loader version>')`.
+Expression (`backend/decky_loader/helpers.py:56-57`), evaluated with `Runtime.evaluate`, `userGesture:true`: if `window.deckyHasLoaded` → `setTimeout(() => SteamClient.Browser.RestartJSContext(), 100)`; else set `deckyHasLoaded = true` and `import('http://localhost:1337/frontend/<index.js|fallback.js>?v=<loader version>')`. DeckyReloaded repeats an import that did not load up to twice, with `&try=<n>` added.
 
 | Event | Behaviour | Source |
 |---|---|---|

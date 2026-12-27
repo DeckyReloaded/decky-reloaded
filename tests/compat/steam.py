@@ -15,6 +15,12 @@ DEVTOOLS_PORT = 8097  # too
 MAIN, OTHER, LEFTOVER = "MAIN", "OTHER", "LEFTOVER"
 
 
+# around the panel's import in the core's script (steam.rs, panel_script), after `tidy`
+AGAIN_START = "for(let n=1;;n++){try{await "
+AGAIN_END = ("+(n>1?'&try='+n:''));break}catch(e){console.error(e);if(n>2||!String(e?.message)"
+             ".startsWith('Failed to fetch dynamically imported module'))break;await new Promise((r)=>setTimeout(r,n*1000))}}")
+
+
 class FakeSteam:
     def __init__(self) -> None:
         self.tabs = {
@@ -102,6 +108,8 @@ class FakeSteam:
         if "deckyHasConnectedRDT" in code:
             code = "<React DevTools>" if "/* devtools */" in code else code
         code = re.sub(r"\?v=[^']*", "?v=<version>", re.sub(r"\s+", " ", code).strip())
+        # DeckyReloaded asks again for a panel file that did not load
+        code = code.replace(AGAIN_START, "try{await ").replace(AGAIN_END, ")}catch(e){console.error(e)};")
         return {**params, "expression" if "expression" in params else "functionDeclaration": code}
 
     def taken(self) -> list[list[Any]]:

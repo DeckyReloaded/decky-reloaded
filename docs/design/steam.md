@@ -66,7 +66,8 @@ for 30 s means that another program has the port: logged as often, and shown on 
 ### The panel says it started
 
 The core checks the answer to the script that puts the panel in, and logs when it throws or Steam does not answer. The
-import in it runs later, so the panel tells the core it started:
+import in it runs later, up to 3 times when the file did not load (a network change breaks requests to the device itself
+too), so the panel tells the core it started:
 
 - The panel calls `drl/panel_ready` (one argument: whether it found Steam's Quick Access menu; the answer is `null`) over its usual `/ws` connection, once per load
   of Steam's page, once its own interface is set up (the menu entry is there), without waiting for the plugins. It

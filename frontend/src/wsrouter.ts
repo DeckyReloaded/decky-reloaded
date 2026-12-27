@@ -113,7 +113,8 @@ export class WSRouter extends Logger {
         this.write({ type: MessageType.FULL_SYNC, messages });
       });
       this.ws.addEventListener('message', this.onMessage.bind(this));
-      this.ws.addEventListener('close', this.onError.bind(this));
+      // the start of the panel waits for the first connection, whichever try it is
+      this.ws.addEventListener('close', (e) => this.onError(e).then(resolve));
     });
   }
 

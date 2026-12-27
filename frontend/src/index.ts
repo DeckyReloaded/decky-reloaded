@@ -63,10 +63,15 @@ async function setupModules(ws: import('./wsrouter').WSRouter) {
   console.debug('[Decky:Boot] Frontend init');
 
   console.debug('[Decky:Boot] Authenticating with Decky backend...');
-  try {
-    window.deckyAuthToken = await fetch('http://127.0.0.1:1337/auth/token').then((r) => r.text());
-  } catch (e) {
-    return bootFailed('No answer from the loader at 127.0.0.1:1337', e);
+  // As utils/retry.ts, which cannot be imported here: a network change breaks this request too
+  for (let tries = 1; ; tries++) {
+    try {
+      window.deckyAuthToken = await fetch('http://127.0.0.1:1337/auth/token').then((r) => r.text());
+      break;
+    } catch (e) {
+      if (tries == 3) return bootFailed('No answer from the loader at 127.0.0.1:1337', e);
+      await new Promise((r) => setTimeout(r, tries * 1000));
+    }
   }
   console.debug('[Decky:Boot] Connecting to Decky backend...');
   const ws = (window.DeckyBackend = new (await import('./wsrouter')).WSRouter());

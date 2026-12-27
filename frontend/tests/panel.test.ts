@@ -396,6 +396,77 @@ test('file picker: without a start folder it opens home, for a file the folder i
   }
 });
 
+const quickly = (t: any) => {
+  const real = setTimeout;
+  t.mock.method(g, 'setTimeout', (f: any, _ms: number, ...args: any[]) => real(f, 0, ...args));
+};
+
+test('a request that a network change broke is tried again, other errors are not', async () => {
+  const { noAnswer, retry } = load('utils/retry.ts');
+  const url = 'http://127.0.0.1:1337/plugins/A%20B/dist/index.js?t=1';
+  const lost = new TypeError(`Failed to fetch dynamically imported module: ${url}`);
+  const run = async (errors: unknown[]) => {
+    const waits: number[] = [];
+    let tries = 0;
+    const attempt = async () => {
+      if (tries < errors.length) throw errors[tries++];
+      return 'here';
+    };
+    const result = await retry(
+      attempt,
+      (e: unknown) => noAnswer(e, url),
+      async (ms: number) => waits.push(ms),
+    ).catch((e: unknown) => e);
+    return [result, waits];
+  };
+  assert.deepEqual(await run([lost, lost]), ['here', [1000, 2000]]);
+  assert.deepEqual(await run([lost, lost, lost]), [lost, [1000, 2000]]);
+  // the plugin's own fault: another run would do its work twice
+  for (const own of [new TypeError('x is undefined'), new TypeError('Failed to fetch'), new Error(lost.message)])
+    assert.deepEqual(await run([own]), [own, []]);
+});
+
+test('start: the token is asked for again, and a first connection that fails does not stop the panel', async (t) => {
+  quickly(t);
+  for (const name of ['debug', 'time', 'timeEnd', 'error'] as const) t.mock.method(console, name, () => {});
+  let asked = 0;
+  t.mock.method(g, 'fetch', async () => {
+    if (++asked < 3) throw new TypeError('Failed to fetch');
+    return new Response('token');
+  });
+  g.window = { SP_REACT: {} };
+  let started = false;
+  let sockets = 0;
+  g.WebSocket = class extends EventTarget {
+    static OPEN = 1;
+    constructor() {
+      super();
+      const event = new Event(++sockets < 3 ? 'close' : 'open');
+      setImmediate(() => this.dispatchEvent(event));
+    }
+  };
+  g.deckyAuthToken = 'token';
+  const { WSRouter } = load('wsrouter.ts', {
+    './logger': {
+      default: class {
+        debug() {}
+        error() {}
+      },
+    },
+  });
+  load('index.ts', {
+    './wsrouter': { WSRouter },
+    './utils/steam-guards': { waitForSteamApp: async () => 'ready' },
+    '@decky/ui/dist/index': {},
+    get './start'() {
+      started = true;
+      return {};
+    },
+  });
+  for (let i = 0; i < 50 && !started; i++) await settle();
+  assert.deepEqual([asked, sockets, started, g.window.deckyAuthToken], [3, 3, true, 'token']);
+});
+
 test('file picker: typing past the name of a file keeps the text, a pick is in the folder shown', async () => {
   const { hooks, render } = fakeReact();
   g.DeckyBackend = {

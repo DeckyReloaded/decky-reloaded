@@ -419,6 +419,7 @@
         "cause_plugin": "Probabil din cauza pluginului {{name}}.",
         "cause_plugin_off": "Pluginul {{name}} este deja dezactivat, dar eroarea persistă.",
         "cause_steam": "Cauza este probabil Steam însuși, nu un plugin.",
+        "cause_steam_plugins": "Cauza este probabil Steam însuși, dar poate fi și un plugin.",
         "channel": "Canal: {{name}}",
         "check": "Verificați",
         "checking": "Se caută actualizări…",

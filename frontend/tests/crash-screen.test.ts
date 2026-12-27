@@ -10,11 +10,15 @@ const texts = (language: string) =>
     .CrashScreen;
 
 test('the cause decides the main action', () => {
-  const main = (source: [string, boolean, boolean], loaded: boolean) => mainActions(crashKind(source, loaded))[0];
+  const main = (source: [string, boolean, boolean], loaded: boolean) => mainActions(crashKind(source, loaded, true))[0];
   assert.equal(main(['Steam', false, true], false), 'retry');
   assert.equal(main(['the DeckyReloaded frontend', false, false], false), 'retry');
   assert.equal(main(['X', true, false], true), 'turn_off');
   assert.equal(main(['X', true, false], false), 'restart_steam');
+  // a plugin that changed Steam's own parts leaves no trace
+  assert.equal(crashKind(['Steam', false, true], false, true), 'steam_plugins');
+  assert.ok(mainActions('steam_plugins').includes('all_off'));
+  assert.equal(crashKind(['Steam', false, true], false, false), 'steam');
 });
 
 test('the gamepad goes by rows and stays at the ends', () => {

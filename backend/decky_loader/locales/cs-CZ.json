@@ -429,6 +429,7 @@
         "cause_plugin": "Pravděpodobně kvůli pluginu {{name}}.",
         "cause_plugin_off": "Plugin {{name}} je už vypnutý, ale chyba stále trvá.",
         "cause_steam": "Příčinou je pravděpodobně samotný Steam, ne plugin.",
+        "cause_steam_plugins": "Příčinou je pravděpodobně samotný Steam, ale může za to i plugin.",
         "channel": "Kanál: {{name}}",
         "check": "Zkontrolovat",
         "checking": "Kontroluji aktualizace…",

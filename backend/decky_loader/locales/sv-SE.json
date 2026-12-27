@@ -409,6 +409,7 @@
         "cause_plugin": "Troligen på grund av insticksmodulen {{name}}.",
         "cause_plugin_off": "Insticksmodulen {{name}} är redan avstängd, men felet finns kvar.",
         "cause_steam": "Orsaken är troligen Steam självt, inte en insticksmodul.",
+        "cause_steam_plugins": "Orsaken är troligen Steam självt, men det kan också vara en insticksmodul.",
         "channel": "Kanal: {{name}}",
         "check": "Kontrollera",
         "checking": "Letar efter uppdateringar…",

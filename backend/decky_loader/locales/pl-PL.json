@@ -34,6 +34,7 @@
         "cause_plugin": "Prawdopodobnie przez plugin {{name}}.",
         "cause_plugin_off": "Plugin {{name}} jest już wyłączony, ale błąd nadal występuje.",
         "cause_steam": "Przyczyną jest prawdopodobnie sam Steam, a nie plugin.",
+        "cause_steam_plugins": "Przyczyną jest prawdopodobnie sam Steam, ale może to być też plugin.",
         "channel": "Kanał: {{name}}",
         "check": "Sprawdź",
         "checking": "Sprawdzam aktualizacje…",

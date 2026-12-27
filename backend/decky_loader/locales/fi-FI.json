@@ -409,6 +409,7 @@
         "cause_plugin": "Todennäköisesti laajennuksen {{name}} takia.",
         "cause_plugin_off": "Laajennus {{name}} on jo pois käytöstä, mutta virhe on yhä olemassa.",
         "cause_steam": "Syy on todennäköisesti Steam itse, ei laajennus.",
+        "cause_steam_plugins": "Syy on todennäköisesti Steam itse, mutta se voi olla myös laajennus.",
         "channel": "Kanava: {{name}}",
         "check": "Tarkista",
         "checking": "Tarkistetaan päivityksiä…",

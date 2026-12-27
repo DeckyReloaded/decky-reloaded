@@ -467,6 +467,45 @@ test('start: the token is asked for again, and a first connection that fails doe
   assert.deepEqual([asked, sockets, started, g.window.deckyAuthToken], [3, 3, true, 'token']);
 });
 
+test("crash screen: it also comes when Steam's error store is not found", () => {
+  class Boundary {
+    render() {}
+  }
+  const patches: string[] = [];
+  g.window = {};
+  const Hook = load('errorboundary-hook.tsx', {
+    '@decky/ui': {
+      ErrorBoundary: Boundary,
+      callOriginal: 'original',
+      replacePatch: (object: any, name: string, handler: any) => {
+        patches.push(name);
+        object[name] = function (...args: any[]) {
+          return handler.call(this, args);
+        };
+      },
+    },
+    './logger': {
+      default: class {
+        log() {}
+        debug() {}
+        warn() {}
+        error() {}
+      },
+    },
+    './steam-ui': { findInSteam: () => undefined },
+    './components/DeckyErrorBoundary': { default: 'crash screen' },
+    './utils/errors': { getLikelyErrorSourceFromValveReactError: () => ['Steam', false, true] },
+    './utils/crash-guard': { CrashGuard: class {} },
+  }).default;
+  new Hook();
+  assert.deepEqual(patches, ['render']);
+  const boundary = Object.assign(new Boundary(), {
+    state: { error: {}, lastErrorKey: 1, identifierHash: 'h' },
+    props: { errorKey: 1 },
+  });
+  assert.equal((boundary.render() as any).type, 'crash screen');
+});
+
 test("the panel counts as working only with Steam's menu and its router", () => {
   const { default: Loader } = load('plugin-loader.tsx', { './logger': { default: class {} } });
   const { get } = Object.getOwnPropertyDescriptor(Loader.prototype, 'inSteam')!;

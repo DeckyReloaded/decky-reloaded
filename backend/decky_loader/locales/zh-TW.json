@@ -399,6 +399,7 @@
         "cause_plugin": "很可能是外掛程式 {{name}} 造成的。",
         "cause_plugin_off": "外掛程式 {{name}} 已關閉，但錯誤仍然存在。",
         "cause_steam": "原因很可能是 Steam 本身，而不是外掛程式。",
+        "cause_steam_plugins": "原因很可能是 Steam 本身，但也可能是外掛程式。",
         "channel": "頻道：{{name}}",
         "check": "檢查",
         "checking": "正在檢查更新…",

@@ -349,6 +349,7 @@
         "cause_plugin": "Ka gjasa për shkak të shtesës {{name}}.",
         "cause_plugin_off": "Shtesa {{name}} është fikur tashmë, por gabimi vazhdon.",
         "cause_steam": "Shkaku ka gjasa të jetë vetë Steam, jo një shtesë.",
+        "cause_steam_plugins": "Shkaku ka gjasa të jetë vetë Steam, por mund të jetë edhe një shtesë.",
         "channel": "Kanali: {{name}}",
         "check": "Kontrollo",
         "checking": "Po kontrollohen përditësimet…",

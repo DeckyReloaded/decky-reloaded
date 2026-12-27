@@ -228,6 +228,10 @@ class PluginLoader extends Logger {
     return this.tabsHook.found && this.routerHook.found;
   }
 
+  public get anyPlugin() {
+    return this.plugins.length > 0;
+  }
+
   private checkForSP(): Window | undefined {
     try {
       return findSP();

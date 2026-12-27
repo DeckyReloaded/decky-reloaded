@@ -1,18 +1,23 @@
 // What the crash screen says and offers (docs/design/crash-screen.md). No React and nothing of Steam.
 import type { ErrorSource } from './errors';
 
-export type CrashKind = 'steam' | 'loader' | 'plugin' | 'plugin_off';
-export type MainAction = 'retry' | 'restart_steam' | 'turn_off';
+export type CrashKind = 'steam' | 'steam_plugins' | 'loader' | 'plugin' | 'plugin_off';
+export type MainAction = 'retry' | 'restart_steam' | 'turn_off' | 'all_off';
 
-/** `loaded`: whether the plugin runs; one that does not was turned off before, and that did not help. */
-export function crashKind([, wasPlugin, isSteam]: ErrorSource, loaded: boolean): CrashKind {
+/**
+ * `loaded`: whether the plugin runs; one that does not was turned off before, and that did not help. `any`: whether any
+ * runs; one that changed Steam's own parts leaves no trace in an error of theirs.
+ */
+export function crashKind([, wasPlugin, isSteam]: ErrorSource, loaded: boolean, any: boolean): CrashKind {
   if (wasPlugin) return loaded ? 'plugin' : 'plugin_off';
-  return isSteam ? 'steam' : 'loader';
+  if (!isSteam) return 'loader';
+  return any ? 'steam_plugins' : 'steam';
 }
 
 /** The main one first. */
 export function mainActions(kind: CrashKind): MainAction[] {
   if (kind === 'plugin') return ['turn_off', 'retry', 'restart_steam'];
+  if (kind === 'steam_plugins') return ['retry', 'restart_steam', 'all_off'];
   return kind === 'plugin_off' ? ['restart_steam', 'retry'] : ['retry', 'restart_steam'];
 }
 
@@ -52,6 +57,7 @@ export const ENGLISH = {
   cause_plugin: 'Probably because of the plugin {{name}}.',
   cause_plugin_off: 'The plugin {{name}} is already turned off, but the error is still there.',
   cause_steam: 'The cause is probably Steam itself, not a plugin.',
+  cause_steam_plugins: 'The cause is probably Steam itself, but it can also be a plugin.',
   channel: 'Channel: {{name}}',
   check: 'Check',
   checking: 'Checking for updates…',

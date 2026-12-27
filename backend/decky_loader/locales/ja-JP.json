@@ -399,6 +399,7 @@
         "cause_plugin": "原因はおそらくプラグイン{{name}}です。",
         "cause_plugin_off": "プラグイン{{name}}はすでにオフですが、エラーはまだ出ています。",
         "cause_steam": "原因はおそらくプラグインではなくSteam自体です。",
+        "cause_steam_plugins": "原因はおそらくSteam自体ですが、プラグインの可能性もあります。",
         "channel": "チャンネル: {{name}}",
         "check": "確認",
         "checking": "アップデートを確認中…",

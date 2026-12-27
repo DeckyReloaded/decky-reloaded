@@ -86,7 +86,7 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
   const [source] = useState(() => getLikelyErrorSourceFromValveReactError(error));
   const name = source[0];
   // as it was when the screen came up: turning the plugin off must not change the screen under the user's finger
-  const [kind] = useState(() => crashKind(source, DeckyPluginLoader.hasPlugin(name)));
+  const [kind] = useState(() => crashKind(source, DeckyPluginLoader.hasPlugin(name), DeckyPluginLoader.anyPlugin));
   const isPlugin = source[1];
 
   const [focused, setFocused] = useState<string>(() => mainActions(kind)[0]);
@@ -194,6 +194,13 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
       await restartSteam();
     });
 
+  const allOff = () =>
+    run(text('turning_off', { name: text('all_plugins') }), async () => {
+      await answered(DeckyBackend.call('utilities/set_all_plugins_disabled'));
+      await restartLoader();
+      await restartSteam();
+    });
+
   const button = (
     id: string,
     label: string,
@@ -244,6 +251,7 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
     restart_steam: () =>
       button('restart_steam', text('restart_steam'), () => run('', restartSteam), { first: first === 'restart_steam' }),
     turn_off: () => button('turn_off', text('turn_off_name', { name }), turnOff, { first: first === 'turn_off' }),
+    all_off: () => button('all_off', text('turn_off_name', { name: text('all_plugins') }), allOff, { confirm: true }),
   };
   const stack = `${error.error?.stack ?? error.error}\n\nComponent stack:${error.info?.componentStack ?? ''}`;
 
@@ -301,21 +309,8 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
                       { confirm: true },
                     ),
                   )}
-                {row(
-                  text('all_plugins'),
-                  null,
-                  button(
-                    'all_off',
-                    text('turn_off'),
-                    () =>
-                      run(text('turning_off', { name: text('all_plugins') }), async () => {
-                        await answered(DeckyBackend.call('utilities/set_all_plugins_disabled'));
-                        await restartLoader();
-                        await restartSteam();
-                      }),
-                    { confirm: true },
-                  ),
-                )}
+                {!actions.includes('all_off') &&
+                  row(text('all_plugins'), null, button('all_off', text('turn_off'), allOff, { confirm: true }))}
                 {row(
                   text('updates'),
                   update === '' ? text('up_to_date') : null,

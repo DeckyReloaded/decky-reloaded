@@ -419,6 +419,7 @@
         "cause_plugin": "Probablemente por el plugin {{name}}.",
         "cause_plugin_off": "El plugin {{name}} ya está desactivado, pero el error sigue ahí.",
         "cause_steam": "La causa probablemente es Steam, no un plugin.",
+        "cause_steam_plugins": "La causa probablemente es Steam, pero también puede ser un plugin.",
         "channel": "Canal: {{name}}",
         "check": "Comprobar",
         "checking": "Buscando actualizaciones…",

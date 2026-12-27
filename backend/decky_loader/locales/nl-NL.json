@@ -409,6 +409,7 @@
         "cause_plugin": "Waarschijnlijk door de plug-in {{name}}.",
         "cause_plugin_off": "De plug-in {{name}} staat al uit, maar de fout is er nog steeds.",
         "cause_steam": "De oorzaak is waarschijnlijk Steam zelf, niet een plug-in.",
+        "cause_steam_plugins": "De oorzaak is waarschijnlijk Steam zelf, maar het kan ook een plug-in zijn.",
         "channel": "Kanaal: {{name}}",
         "check": "Controleren",
         "checking": "Controleren op updates…",

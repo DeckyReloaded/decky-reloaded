@@ -399,6 +399,7 @@
         "cause_plugin": "플러그인 {{name}} 때문일 가능성이 높습니다.",
         "cause_plugin_off": "플러그인 {{name}}은(는) 이미 꺼져 있지만 오류가 계속됩니다.",
         "cause_steam": "원인은 플러그인이 아니라 Steam 자체일 가능성이 높습니다.",
+        "cause_steam_plugins": "원인은 Steam 자체일 가능성이 높지만, 플러그인일 수도 있습니다.",
         "channel": "채널: {{name}}",
         "check": "확인",
         "checking": "업데이트 확인 중…",

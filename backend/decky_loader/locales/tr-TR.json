@@ -398,6 +398,7 @@
         "cause_plugin": "Büyük olasılıkla {{name}} eklentisi yüzünden.",
         "cause_plugin_off": "{{name}} eklentisi zaten kapalı, ama hata hâlâ var.",
         "cause_steam": "Neden büyük olasılıkla bir eklenti değil, Steam'in kendisi.",
+        "cause_steam_plugins": "Neden büyük olasılıkla Steam'in kendisi, ancak bir eklenti de olabilir.",
         "channel": "Kanal: {{name}}",
         "check": "Kontrol et",
         "checking": "Güncellemeler kontrol ediliyor…",

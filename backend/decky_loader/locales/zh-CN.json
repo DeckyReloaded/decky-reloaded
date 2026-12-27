@@ -399,6 +399,7 @@
         "cause_plugin": "很可能是插件 {{name}} 导致的。",
         "cause_plugin_off": "插件 {{name}} 已关闭，但错误仍然存在。",
         "cause_steam": "原因很可能是 Steam 本身，而不是插件。",
+        "cause_steam_plugins": "原因很可能是 Steam 本身，但也可能是插件。",
         "channel": "通道：{{name}}",
         "check": "检查",
         "checking": "正在检查更新…",

@@ -34,6 +34,7 @@
         "cause_plugin": "Probably because of the plugin {{name}}.",
         "cause_plugin_off": "The plugin {{name}} is already turned off, but the error is still there.",
         "cause_steam": "The cause is probably Steam itself, not a plugin.",
+        "cause_steam_plugins": "The cause is probably Steam itself, but it can also be a plugin.",
         "channel": "Channel: {{name}}",
         "check": "Check",
         "checking": "Checking for updates…",

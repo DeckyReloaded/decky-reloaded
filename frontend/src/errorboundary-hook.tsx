@@ -48,12 +48,10 @@ class ErrorBoundaryHook extends Logger {
         ),
     ]);
 
-    if (!initErrorReportingStore) {
-      this.error('could not find initErrorReportingStore! error boundary hook disabled!');
-      return;
-    }
+    // without it Steam's own error reports are not held back; the crash screen does not need it
+    if (!initErrorReportingStore) this.error('could not find initErrorReportingStore!');
     // will replace the existing one for us seemingly? doesnt matter anyway lol
-    const errorReportingStore = initErrorReportingStore();
+    const errorReportingStore = initErrorReportingStore?.();
 
     // NUH UH.
     // Object.defineProperty(Object.getPrototypeOf(errorReportingStore), 'reporting_enabled', {
@@ -65,7 +63,7 @@ class ErrorBoundaryHook extends Logger {
     // window.errorStore = errorReportingStore;
 
     const react15069WorkaroundRegex = /    at .+\.componentDidCatch\..+\.callback /;
-    this.errorCheckPatch = replacePatch(Object.getPrototypeOf(errorReportingStore), 'BIsBlacklisted', (args: any[]) => {
+    const checkError = (args: any[]) => {
       const [errorSource, wasPlugin, shouldReport] = getLikelyErrorSourceFromValveError(args[0]);
       this.debug('Caught an error', args, {
         errorSource,
@@ -85,7 +83,9 @@ class ErrorBoundaryHook extends Logger {
       }
       if (this.doNotReportErrors || this.disableReportingTimer) return true;
       return shouldReport ? callOriginal : true;
-    });
+    };
+    if (errorReportingStore)
+      this.errorCheckPatch = replacePatch(Object.getPrototypeOf(errorReportingStore), 'BIsBlacklisted', checkError);
 
     if (!ErrorBoundary) {
       this.error('@decky/ui could not find ErrorBoundary, skipping patch');
@@ -115,7 +115,7 @@ class ErrorBoundaryHook extends Logger {
           <DeckyErrorBoundary
             error={this.state.error}
             errorKey={this.props.errorKey}
-            identifier={`${store.product}_${store.version}_${this.state.identifierHash}`}
+            identifier={`${store?.product}_${store?.version}_${this.state.identifierHash}`}
             reset={() => this.Reset()}
           />
         );

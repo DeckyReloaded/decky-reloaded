@@ -9,7 +9,8 @@ A plugin that crashes Steam's interface is retried once and then turned off (`cr
 
 | Cause | Main action |
 |---|---|
-| Steam itself | Try again |
+| Steam itself, no plugin runs | Try again |
+| Steam itself, or a plugin that changed Steam's own parts and leaves no trace in the error | Try again; "Turn off all plugins" is next to it |
 | DeckyReloaded | Try again |
 | a plugin that was turned off, and it did not help | Restart Steam |
 | a plugin that could not be turned off | Turn the plugin off |
@@ -19,7 +20,8 @@ A plugin that crashes Steam's interface is retried once and then turned off (`cr
 From the top:
 
 1. What happened, in one sentence: `Steam's interface stopped working`, and the cause: `Probably because of the plugin X.` / `X is already
-   turned off, but the error is still there.` / `The cause is probably Steam itself, not a plugin.`
+   turned off, but the error is still there.` / `The cause is probably Steam itself, not a plugin.` (with
+   plugins running: `… but it can also be a plugin.`)
 2. The main action as the one blue button, and next to it `Try again` or `Restart Steam`, whichever is not the main one.
 3. `More options`, closed: every other action of Decky's screen.
 

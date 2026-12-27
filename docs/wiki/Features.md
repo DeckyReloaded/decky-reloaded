@@ -19,7 +19,8 @@ against their checksum.
 ## Plugins that misbehave
 
 - A plugin whose backend crashes is started again, a few times, then stopped with a note in the plugin list.
-- If Steam's interface crashes, a **crash screen** names the plugin it suspects and lets you turn it off, uninstall it or
+- A plugin that crashes Steam's interface twice within a minute is turned off by itself, and a notification says which.
+- When that does not help, a **crash screen** names the plugin it suspects and lets you turn it off, uninstall it or
   go back to its previous version, without leaving Game Mode.
 - After 3 crashes in a row, DeckyReloaded starts in **safe mode** with all plugins off, so you can find the one at fault.
 - A plugin's panel that fails to load shows an error instead of breaking the Quick Access menu.
@@ -37,7 +38,8 @@ against their checksum.
   is offered separately.
 - **Back to the previous version:** after an update, the old version and its settings are kept; the plugin's menu puts
   them back.
-- A plugin you turned off stays off after an update. Updates of a plugin can be frozen from its menu.
+- A plugin you turned off stays off after an update. With **Developer mode** on (Settings → General), updates
+  of a plugin can be frozen from its menu.
 - An update is announced once, and not while a game runs.
 - **What's new** for an update, from the author's release notes.
 
@@ -48,11 +50,11 @@ against their checksum.
 - **Uninstall** can also delete the plugin's settings, data and logs.
 - **Problem report** (Settings → General): versions, plugins and logs in one file, nothing sent.
 - **Usage:** how much memory and disk DeckyReloaded and its plugins take, optionally above the plugin list.
-- **Log** of each plugin, readable and copyable from its menu.
+- **Log** of each plugin, readable and copyable from its menu → **Information**.
 
 ## Other
 
 - **Connect to GitHub** (optional): 5000 checks an hour instead of 60, read-only access to public data.
 - Steam's stable and beta client both work.
-- The panel in 25 languages.
+- The panel in 23 languages.
 - No telemetry: DeckyReloaded sends nothing about you or your device.

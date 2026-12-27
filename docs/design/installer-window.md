@@ -32,7 +32,9 @@ running now before it says why.
   runs; installed but not running has a page of its own, anything else is a failure.
 - When Decky Loader could not start again, the button to go back stays and leads to the reason and what to do. Going back all
   the same is possible from there.
-- When Decky Loader does not start after going back, the page offers to try again or to use DeckyReloaded again.
+- When Decky Loader does not start after going back, the page offers to try again or to use DeckyReloaded again. The first page
+  offers **Use DeckyReloaded** too after a switch that did not finish, or when Decky Loader was installed over it: `rollback`
+  turns on the version in use.
 - Errors with a code the window knows are translated. The others are the script's own sentence, in English, and marked as such.
 - A new page takes no click for half a second, so a double tap never agrees to the next question.
 - A new language is one more entry in `TEXT`; texts it lacks are English. `test_window.py` keeps Polish complete.
@@ -47,7 +49,6 @@ running now before it says why.
 | `decky` | `none`, `running`, `stopped`, `parked` (waits in `~/homebrew-decky`) |
 | `drl_version`, `decky_version`, `kept_version` | a version, or left out |
 | `can_go_back`, `why_not` | `yes` or `no`, and one sentence with what is in the way and what to do |
-| `temp_password` | `left` when an earlier run could not remove the temporary password; otherwise left out |
 
 The window reads the script's text once and passes it to `bash -s state`, because going back removes the installed script
 and the window still asks afterwards. So `state` must not use `$0`.

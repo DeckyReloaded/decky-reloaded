@@ -31,8 +31,8 @@ From the top:
    | Turn off X, Uninstall X (its data stays) | uninstalling |
    | Turn off all plugins | yes |
    | Check for updates, with the channel (a press goes to the next one); when the channel's newest is older (Beta to Stable), "Go back to …" | |
-   | Turn off DeckyReloaded until the next start | yes |
-   | Remote debugging and SSH until the next start | yes |
+   | Turn off DeckyReloaded until the device restarts | yes |
+   | Remote debugging and SSH until the device restarts | yes |
 
 4. `Error details`, closed: version, reference, the error and the component stack.
 

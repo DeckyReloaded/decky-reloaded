@@ -114,7 +114,8 @@ offers that author's version or nothing.
 | The same, when the origin changes | `The author changes` (over a ZIP `The source changes`), `Installed: DeckThemes/SDH-CssLoader`, `New version: beallio/SDH-CssLoader` |
 | The same, without a checksum | `· No checksum` |
 
-"Reinstall" says so in a notification when the source no longer has the installed version.
+"Reinstall" says so in a notification when the source no longer has the installed version. When no source has the plugin,
+it says to install it again from its file.
 
 The lists stay in the panel: the pure functions are in `frontend/src/sources/sources.ts`, what asks for them in `store.tsx`.
 This protects from mix-ups, not from plugins: a plugin shares the panel with the loader and can ask for any install. The

@@ -48,8 +48,10 @@ Also:
 
 ## Steam's interface crashed
 
-DeckyReloaded shows a crash screen that names the plugin it suspects and offers to turn it off, uninstall it or go back to
-its previous version. After 3 crashes in a row it starts in **safe mode** with all plugins off; turn them on again one by
+A plugin that crashes Steam's interface twice within a minute is turned off by itself, and a notification says which: turn it
+on again in Settings → Plugins. When that does not help, DeckyReloaded shows a crash screen that names the plugin it suspects
+and offers to turn it off, uninstall it or go back to its previous version. When it names no plugin, try again; if the error
+comes back, turn off all plugins there and turn them on one by one in Settings → Plugins. After 3 crashes in a row it starts in **safe mode** with all plugins off; turn them on again one by
 one in Settings → Plugins to find the one at fault.
 
 ## Steam is too old
@@ -72,8 +74,8 @@ most often Decky Loader, started again by its own installer. `status` says so;
 
 ## A plugin does not work
 
-- Settings → Plugins → the plugin's **…** menu → **Information** shows its state and errors; **Log** shows the end of
-  its log.
+- Settings → Plugins says under the plugin's name when it crashed or was stopped. Its **…** menu → **Information** shows an
+  error of its panel; **Log** there shows the end of its log.
 - **Reload** restarts it. After an update that broke it, **Back to x.y** puts the previous version back with its
   settings.
 - If it also does not work on Decky Loader, it is a problem of the plugin: report it to its author.
@@ -88,8 +90,8 @@ bash decky-reloaded.sh uninstall
 ```
 
 Decky Loader comes back exactly as it was. DeckyReloaded's plugins and settings wait in `~/homebrew-reloaded` for the next
-install. A plugin that DeckyReloaded has and Decky Loader does not (or has in an older version) is listed, so you can
-install it there.
+install. A plugin that DeckyReloaded has and Decky Loader does not (or has in an older version) is listed
+(in the window under **Details**), so you can install it there.
 
 - **It says that Decky Loader cannot start again.** Nothing was changed yet. If your plugins are on an SD card, insert it and
   try again. If you go on all the same (`uninstall --anyway`), no loader runs until you install Decky Loader from

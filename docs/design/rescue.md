@@ -40,7 +40,7 @@ to `::1` first still reaches the port.
 |---|---|
 | `GET /rescue` | the page. `?done=<code>` or `?failed=<code>` shows a result line. The codes come from a fixed list; the URL carries no plugin names and no secret |
 | `GET /rescue/style.css` | the style sheet, built into the program |
-| `POST /rescue` | an action: form fields `do` (`off`, `on`, `all_off`, `all_on`, `safe_on`, `safe_off`, `check`, `update`, `rollback`, `decky`, `report`), `plugin` for `off`/`on`, `sure=1` for `rollback`/`decky` |
+| `POST /rescue` | an action: form fields `do` (`off`, `on`, `all_off`, `all_on`, `safe_on`, `safe_off`, `check`, `update`, `rollback`, `decky`, `report`), `plugin` for `off`/`on`, `sure=1` for `rollback`/`decky`, `remove=1` with it when Decky Loader is not installed: the next page then speaks of removing |
 | any other method | `404` without `Access-Control-*`, the same answer as a preflight for a path Decky does not have |
 
 - A `POST` answers `303 See Other` to `/rescue?done=…` or `/rescue?failed=…`. Reloading the page then does not repeat
@@ -187,8 +187,9 @@ This is `uninstall` exactly as from the terminal: Decky's folder and service com
 
 - DRL's plugins and settings wait in `~/homebrew-reloaded`;
 - why Decky Loader could not start again, when `decky-reloaded.sh state` says so (`can_go_back`, `why_not`): the script's
-  own English sentence, for example for a lost service file. When Decky Loader is not installed at all, the page has its own
-  text: going on leaves no loader, and Decky Loader can be installed again from decky.xyz.
+  own English sentence, for example for a lost service file. When Decky Loader is not installed at all, the page
+  speaks of removing DeckyReloaded, not of going back: going on leaves no loader, and Decky Loader can be installed again
+  from decky.xyz.
 
 When `state` fails or takes longer than 10 s, the page only looks whether `~/homebrew-decky/services/PluginLoader` exists.
 Going on is possible in every case.
@@ -225,7 +226,7 @@ removed.
      "Save a problem report", and why something of this is not possible.
 - The page, from top to bottom:
   1. the result of the last action, with the file of a saved report;
-  2. safe mode and why, a version that did not start, and a last switch that did not finish;
+  2. safe mode, why, and the plugin that was loading then, a version that did not start, and a last switch that did not finish;
   3. "Turn all off", "Turn all on", "Turn on/off safe mode", then a tile for each plugin with its name, version and switch.
 
 ## Translations

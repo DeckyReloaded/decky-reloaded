@@ -34,8 +34,8 @@ you install it. Going back to Decky Loader takes a few clicks and no internet.
 > Back up your data and read the [installation guide](docs/GUIDE.md) first. The installer can take you back to Decky Loader,
 > with the plugins and settings you had there.
 
-> Status: 1.0.0-pre.1, the first public beta: a test version for people who want to try it and report problems. An
-> independent fork of Decky Loader, not affiliated with SteamDeckHomebrew or Valve.
+> Status: public beta, a test version for people who want to try it and report problems. An independent fork of Decky
+> Loader, not affiliated with SteamDeckHomebrew or Valve.
 
 ## Features
 
@@ -44,13 +44,13 @@ you install it. Going back to Decky Loader takes a few clicks and no internet.
 | **[Your plugins, unchanged](docs/wiki/FAQ.md)** | Every Decky Loader plugin, its settings and folders work as they are; checked against unchanged Decky Loader, its newest stable release, with every plugin of the plugin lists before 1.0.0-pre.1 and every stable release, and with the plugin contract on every change |
 | **[Sources and store](docs/wiki/Features.md#where-plugins-come-from)** | DeckyHub and Decky Extended by default, Decky Loader's store when you turn it on, any list or GitHub repository; each plugin shown once |
 | **[Install window](docs/wiki/Features.md#before-you-install)** | Where the file is from, whether it wants root and fits the device, what else it downloads and which plugin it replaces; downloads are checked |
-| **[Crash protection](docs/wiki/Features.md#plugins-that-misbehave)** | Crashed plugins restart; a crash screen names the plugin that broke Steam's interface; safe mode after 3 crashes |
+| **[Crash protection](docs/wiki/Features.md#plugins-that-misbehave)** | Crashed plugins restart; one that crashes Steam's interface twice is turned off; a crash screen helps with the rest; safe mode after 3 crashes |
 | **[Updates you can undo](docs/wiki/Features.md#updates)** | Updates only from the same author, from the source with the newest version; **Back to x.y** restores the previous version and its settings |
 | **[Backup and report](docs/wiki/Features.md#settings-and-data)** | Settings and plugins in one file to restore on any device; a problem report that sends nothing |
 | **[Less memory](docs/measurements/2026-12-25-legion.md)** | About 145 MiB instead of Decky Loader 4.0.0's 307 MiB for the loader and 7 plugins in Python on a Legion Go 2; the gain grows with the number of plugins |
 | **[Plugins in Rust](docs/plugins/rust.md)** | A backend without Python: less memory, faster start, still runs on Decky Loader |
 
-No telemetry. The panel in 25 languages.
+No telemetry. The panel in 23 languages.
 
 <table>
 <tr>
@@ -75,7 +75,7 @@ No telemetry. The panel in 25 languages.
 </tr>
 <tr>
 <td align="center" width="50%"><a href="docs/images/rescue.png"><img src="docs/images/rescue.png" alt="The rescue page in a browser" width="100%"></a><br><a href="docs/wiki/Features.md#plugins-that-misbehave">Rescue page</a></td>
-<td align="center" width="50%"><a href="docs/images/plugin-menu.png"><img src="docs/images/plugin-menu.png" alt="A plugin's menu: information, reload, reinstall, freeze updates, disable, uninstall" width="100%"></a><br><a href="docs/wiki/Features.md#updates">Plugin menu</a></td>
+<td align="center" width="50%"><a href="docs/images/plugin-menu.png"><img src="docs/images/plugin-menu.png" alt="A plugin's menu: information, reload, reinstall, turn off, uninstall" width="100%"></a><br><a href="docs/wiki/Features.md#updates">Plugin menu</a></td>
 </tr>
 </table>
 
@@ -151,7 +151,7 @@ and removes it when it is done.
 | What you see | What to do |
 |---|---|
 | No DeckyReloaded in the Quick Access menu | In Desktop Mode open **DeckyReloaded – rescue** in the application menu |
-| Steam's interface crashed | The crash screen offers to turn off, uninstall or go back with the plugin it names |
+| Steam's interface crashed | A plugin that did it twice is turned off by itself; otherwise the crash screen offers to turn off, uninstall or go back with the plugin it names |
 | All plugins are off | Safe mode: turn them on one by one in Settings → Plugins |
 | A plugin stopped working after an update | Its **…** menu → **Back to x.y** |
 

@@ -42,10 +42,11 @@ plugin runs (a running plugin could save its settings over the restored ones whi
 3. The loader's settings from the backup replace those here, key by key. Origin records of plugins installed here stay
    as they are: the files here are those, not the ones in the backup.
    A folder that cannot be written whole gets the old one back: half a plugin's settings is worse than none.
-4. The plugins in the backup that are not installed go into `drl_restore_missing`.
+4. The plugins in the backup that are not installed go into `drl_restore_missing`, an empty list when there are none
+   (nothing when a folder failed, so that the panel does not speak of success).
 
-Once the panel is up, it clears `drl_restore_missing` and opens one install window for those with a known origin, as
-"Update all" does; the others are listed in a notification to install by hand. Their settings are already in place, so
+Once the panel is up, it clears `drl_restore_missing`, says in a notification that the backup is restored, and opens one
+install window for those with a known origin, as "Update all" does; the notification lists the others, to install by hand. Their settings are already in place, so
 they start with them.
 
 A backup holds nothing the user could not do in the panel: the settings folders and `loader.json` are theirs, the

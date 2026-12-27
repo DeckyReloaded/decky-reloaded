@@ -28,6 +28,19 @@ internet. Decky Loader comes back as it was; DeckyReloaded's plugins and setting
 - With an encrypted home folder the plugins start once it is unlocked.
 - A first install, or one with `--version`, also works when GitHub takes no more requests from your network.
 - A toast that a plugin takes back also leaves the queue.
+- Notifications show up to two lines instead of one that was cut off.
+- A restored backup is confirmed when the panel is back, and a restore that fails says why.
+- Connecting to GitHub again with **New code** works; before, the window closed.
+- A failed check for updates says so, instead of "update failed".
+- An address of a source or a file can be typed without `https://`.
+- The crash screen and the rescue page say more clearly what a button does and what went wrong; without Decky Loader on the
+  device, the rescue page speaks of removing DeckyReloaded.
+- After a switch between the loaders that did not finish, the installer's window can turn DeckyReloaded on again. After going back
+  it lists the plugins that Decky Loader does not have under **Details**.
+- Arabic: versions, dates and paths inside a sentence are no longer drawn back to front.
+- While a plugin is being moved in Settings → Plugins, a tap on another row puts it there.
+- The panel is in Arabic and in Spanish of Latin America when Steam is, and its pages are laid out right in Arabic.
+- Clearer texts in all languages.
 
 **New in 1.0.0-pre.2**
 

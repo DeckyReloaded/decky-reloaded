@@ -38,7 +38,7 @@ untouched as `~/homebrew-decky`. Only one of the two loaders runs at a time. See
 
 | System | State |
 |---|---|
-| SteamOS (x86_64) | tested on a Lenovo Legion Go 2 |
+| SteamOS (x86_64) | tested on a Lenovo Legion Go 2, not yet on a Steam Deck |
 | Armada (ARM64) | tested on an AYN Odin 3 |
 | Bazzite, CachyOS Handheld | the installer is tested; tell us how Steam's interface does |
 

@@ -35,7 +35,8 @@ crash screen is in [crash-screen.md](crash-screen.md).
 - First line name and version, second line where updates come from and the memory, then warnings.
 - The button is there only when there is something to do: an update, or one from somewhere else. "Reinstall" moves into the menu `...`.
 - `Order`: `My own` or `Alphabetical` (decided 2026-12-10). The switch in General goes away; the setting stays the same one.
-- Moving: the menu gets `Move`. The row is then held: up and down move it, A puts it down, B takes it back. The hint says that at the bottom
+- Moving: the menu gets `Move`. The row is then held: up and down move it, A puts it down, B takes it back. By touch, a tap on
+  the button of another row puts the held plugin in its place. The hint says that at the bottom
   of the screen. Decky's button for the same (X on an Xbox layout) stays, with a translated
   text.
 - Moving while `Alphabetical` is on asks nothing: the menu has no `Move` then.

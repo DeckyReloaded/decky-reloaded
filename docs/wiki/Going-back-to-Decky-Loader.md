@@ -10,7 +10,8 @@ curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/download/v1
 - Decky Loader comes back exactly as it was before you installed DeckyReloaded: its plugins, settings and version.
 - DeckyReloaded's plugins and settings wait in `~/homebrew-reloaded`. Installing DeckyReloaded again brings them back.
   An older folder of that name is kept too, with the date added to its name.
-- The installer lists the plugins Decky Loader does not have, or has in an older version, so you can install them there.
+- The installer lists the plugins Decky Loader does not have, or has in an older version (in the window under **Details**), so
+  you can install them there.
 - Before anything changes, it checks that Decky Loader can start again and tells you if it cannot.
 - DeckyReloaded is deleted only once Decky Loader answers. If it does not start, you can try again, use DeckyReloaded again, or
   remove DeckyReloaded all the same (`uninstall --anyway`).

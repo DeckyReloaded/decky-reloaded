@@ -452,22 +452,38 @@ const CONNECT: std::time::Duration = std::time::Duration::from_secs(15);
 /// How long the unload and uninstall steps may take after the loader stopped the plugin.
 const FINISH: std::time::Duration = std::time::Duration::from_secs(10);
 
-/// The lock that keeps one backend of a plugin at a time: a new one (an update, a reload, after Decky killed the shim)
-/// waits until the old one ended its steps. It never goes on without the lock while another backend holds it.
+/// The lock's file for a plugin: letters and digits of every script stay, or names in Chinese would share one.
 #[cfg(unix)]
-fn lock_path() -> io::Result<Option<PathBuf>> {
-    use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _};
-    let name: String = std::env::var("DECKY_PLUGIN_NAME")
-        .unwrap_or_default()
+fn lock_name(plugin: &str) -> String {
+    let mut name: String = plugin
         .chars()
         .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '-' {
+            if c.is_alphanumeric() || c == '-' {
                 c
             } else {
                 '_'
             }
         })
         .collect();
+    // a file name has at most 255 bytes; the number keeps long names apart
+    if name.len() > 250 {
+        let number = plugin
+            .bytes()
+            .fold(0u32, |n, b| n.wrapping_mul(31).wrapping_add(b.into()));
+        while name.len() > 240 {
+            name.pop();
+        }
+        name = format!("{name}-{number:08x}");
+    }
+    name + ".lock"
+}
+
+/// The lock that keeps one backend of a plugin at a time: a new one (an update, a reload, after Decky killed the shim)
+/// waits until the old one ended its steps. It never goes on without the lock while another backend holds it.
+#[cfg(unix)]
+fn lock_path() -> io::Result<Option<PathBuf>> {
+    use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _};
+    let name = std::env::var("DECKY_PLUGIN_NAME").unwrap_or_default();
     if name.is_empty() {
         return Ok(None); // not under a loader: the plugin's own tests
     }
@@ -486,7 +502,7 @@ fn lock_path() -> io::Result<Option<PathBuf>> {
             "{dir:?} is not root's own folder"
         )));
     }
-    Ok(Some(dir.join(format!("{name}.lock"))))
+    Ok(Some(dir.join(lock_name(&name))))
 }
 
 #[cfg(unix)]
@@ -590,8 +606,8 @@ pub fn version() -> Option<String> {
     std::env::var("DRL_VERSION").ok()
 }
 
-/// Ends the backend so the loader starts it again at once; the unload step does not run. A second restart within 10 s
-/// counts as a crash.
+/// Ends the backend so the loader starts it again at once; the unload step does not run. On DeckyReloaded a second restart
+/// within 10 s counts as a crash; on Decky Loader there is no such limit.
 pub fn restart() -> ! {
     std::process::exit(RESTART_CODE)
 }
@@ -1031,6 +1047,17 @@ mod tests {
         );
         assert!(full.join("other").exists(), "a folder not empty stays");
         std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn plugins_do_not_share_a_lock() {
+        assert_eq!(lock_name("Decky EQ-2.1_b/c"), "Decky_EQ-2_1_b_c.lock");
+        assert_ne!(lock_name("音量"), lock_name("亮度"));
+        assert_eq!(lock_name(&"a".repeat(250)), "a".repeat(250) + ".lock");
+        let long = "音".repeat(100);
+        assert!(lock_name(&long).len() <= 255);
+        assert_ne!(lock_name(&(long.clone() + "1")), lock_name(&(long + "2")));
     }
 
     #[cfg(unix)]

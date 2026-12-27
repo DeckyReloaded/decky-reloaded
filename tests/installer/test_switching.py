@@ -294,8 +294,6 @@ class StateTest(unittest.TestCase):
         self.assertEqual(device.look()["kept_version"], "0.1.0")
         (device.state / "active" / DRL).unlink()
         self.assertEqual(device.look()["drl"], "stopped")
-        (device.home / ".decky-reloaded-password").touch()
-        self.assertEqual(device.look()["temp_password"], "left")
 
     def test_steps_and_error_codes_for_the_window(self):
         device = self.device()

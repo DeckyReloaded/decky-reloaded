@@ -1427,6 +1427,7 @@ else echo "sudo asks" >>{log}; fi
         self.two_versions()
         r = self.run_script("menu")
         self.assertIn("5) Switch to version 1.0.0 (works offline)\n6) Cancel", r.stdout)
+        self.assertIn("3) Remove DeckyReloaded (your plugins and settings are kept)\n", r.stdout)  # no Decky Loader here
 
 
 if __name__ == "__main__":

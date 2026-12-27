@@ -40,7 +40,7 @@ QUIET = 120  # seconds without news, after which the window may be closed during
 TEXT = {
     "en": {
         "window": "DeckyReloaded installer",
-        "tagline": "Plugins for Gaming Mode",
+        "tagline": "Plugins for Game Mode",
         "on_device": "On this device",
         "is_none": "Not installed",
         "is_running": "Running",
@@ -50,7 +50,9 @@ TEXT = {
         "loading": "Looking at this device…",
         "install_title": "Install DeckyReloaded",
         "install_over": "It takes over from Decky Loader and starts with a copy of your plugins and settings.",
-        "install_new": "It adds plugins to the quick access menu in Gaming Mode.",
+        "install_again": "It takes over from Decky Loader and continues with the plugins and settings DeckyReloaded "
+                         "had before.",
+        "install_new": "It adds plugins to the Quick Access menu in Game Mode.",
         "keep_1": "Decky Loader and its folder stay as they are",
         "keep_2": "You can go back at any time, even without internet",
         "new_1": "Steam and your games are not changed",
@@ -84,10 +86,10 @@ TEXT = {
                   "nothing is deleted.",
         "back_3": "If you install DeckyReloaded again, it continues with them.",
         "remove_title": "Remove DeckyReloaded?",
-        "remove_1": "Plugins disappear from Gaming Mode. Steam and your games are not changed.",
+        "remove_1": "Plugins disappear from Game Mode. Steam and your games are not changed.",
         "remove_2": "Your plugins and settings are kept in {folder}. Nothing of yours is deleted.",
         "beta_title": "Install the beta?",
-        "beta_1": "It is newer but may have more problems.",
+        "beta_1": "A beta may have more problems. When none is newer than the stable version, you get the stable one.",
         "beta_2": "You can go back to Decky Loader at any time.",
         "rollback_title": "Switch to version {version}?",
         "rollback_1": "Plugins and settings stay. It works without internet.",
@@ -97,7 +99,7 @@ TEXT = {
         "password_title": "Your account has no password",
         "password_text": "The system asks for one before anything can be changed. The installer can set a temporary "
                          "one for you.",
-        "password_is": "The temporary password is {password}",
+        "password_is": "The temporary password is “{password}”",
         "password_removed": "It is removed at the end, also when something goes wrong.",
         "password_yes": "Set it and continue",
         "network_check": "Checking the internet connection…",
@@ -111,13 +113,13 @@ TEXT = {
         "work_uninstall": "Going back to Decky Loader",
         "work_remove": "Removing DeckyReloaded",
         "work_rollback": "Switching the version",
+        "work_return": "Turning DeckyReloaded on",
         "work_report": "Saving the report",
         "work_text": "Leave the device on. This takes a few minutes at most.",
         "work_quick": "Leave the device on. This is usually quick.",
         "work_quiet": "Nothing new for a while. You can close this window: the work goes on, and you can open it "
                       "again to look.",
         "work_password": "Enter your password in the window that opens.",
-        "work_password_left": "Your password is still the temporary one: {password} Enter it in the window that opens.",
         "steps_install": ["Check this device", "Download", "Copy plugins and settings", "Start DeckyReloaded",
                           "Make sure it works"],
         "steps_update": ["Check this device", "Download", "Put the new version in place", "Start DeckyReloaded",
@@ -125,13 +127,14 @@ TEXT = {
         "steps_uninstall": ["Stop DeckyReloaded", "Put Decky Loader’s folder back", "Start Decky Loader"],
         "steps_remove": ["Stop DeckyReloaded", "Set plugins and settings aside", "Clean up"],
         "steps_rollback": ["Stop DeckyReloaded", "Switch the version", "Make sure it works"],
+        "steps_return": ["Stop Decky Loader", "Start DeckyReloaded", "Make sure it works"],
         "steps_report": ["Collect the logs"],
         "step_done": "{step}, done",
         "step_now": "{step}, in progress",
         "step_next": "{step}, waiting",
         "details": "Details",
         "done_install": "DeckyReloaded is ready",
-        "done_install_text": "Return to Gaming Mode and open the quick access menu to find your plugins.",
+        "done_install_text": "Return to Game Mode and open the Quick Access menu to find your plugins.",
         "way_back": "To go back to Decky Loader, open DeckyReloaded from the application menu in Desktop Mode.",
         "done_update": "DeckyReloaded is updated",
         "done_update_text": "Your plugins and settings stayed as they were.",
@@ -146,8 +149,8 @@ TEXT = {
         "done_rollback_text": "The version before is kept, so you can switch again.",
         "done_report": "The report is saved",
         "done_report_text": "It has your plugins’ logs. Look through it before you send it to anyone.",
-        "gaming": "Return to Gaming Mode",
-        "gaming_failed": "Gaming Mode did not start. Use the Return to Gaming Mode icon on the desktop.",
+        "gaming": "Return to Game Mode",
+        "gaming_failed": "Game Mode did not start. Use the “Return to Gaming Mode” icon on the desktop.",
         "close": "Close",
         "open_folder": "Open the folder",
         "failed_install": "DeckyReloaded was not installed",
@@ -155,12 +158,13 @@ TEXT = {
         "failed_uninstall": "Going back did not finish",
         "failed_remove": "DeckyReloaded was not removed",
         "failed_rollback": "The version was not switched",
+        "failed_return": "DeckyReloaded was not turned on",
         "failed_report": "The report was not saved",
         "advice": "Try again. If it fails again, save a report.",
         "from_installer": "Message from the installer:",
         "error_no_space": "There is not enough free space. Free some and try again.",
         "error_download": "The download failed. Check the internet connection.",
-        "error_not_started": "DeckyReloaded did not start.",
+        "error_not_started": "That version of DeckyReloaded did not start.",
         "error_busy": "DeckyReloaded is installing an update right now. Try again in a few minutes.",
         "now_drl": "DeckyReloaded is running with your plugins.",
         "now_decky": "Decky Loader is running with your plugins.",
@@ -182,7 +186,8 @@ TEXT = {
         "is_changing": "Trwa zmiana",
         "loading": "Sprawdzam to urządzenie…",
         "install_title": "Zainstaluj DeckyReloaded",
-        "install_over": "Zastąpi Decky Loader i zacznie z kopią Twoich pluginów i ustawień.",
+        "install_over": "Zastąpi Decky Loader i użyje kopii Twoich pluginów i ustawień.",
+        "install_again": "Zastąpi Decky Loader i wróci do pluginów i ustawień, które DeckyReloaded miał wcześniej.",
         "install_new": "Dodaje pluginy do menu szybkiego dostępu w trybie gry.",
         "keep_1": "Decky Loader i jego folder zostają bez zmian",
         "keep_2": "Możesz wrócić w każdej chwili, nawet bez internetu",
@@ -213,23 +218,23 @@ TEXT = {
         "beta": "Pobierz betę",
         "back_title": "Wrócić do Decky Loadera?",
         "back_1": "Decky Loader uruchomi się z pluginami i ustawieniami sprzed instalacji DeckyReloaded.",
-        "back_2": "Późniejszych pluginów i zmian w nim nie będzie. Zostaną w folderze {folder}; nic nie zostanie "
-                  "usunięte.",
+        "back_2": "Nie będzie w nim pluginów dodanych ani zmian wprowadzonych później. Zostaną w folderze {folder}; "
+                  "nic nie zostanie usunięte.",
         "back_3": "Gdy znów zainstalujesz DeckyReloaded, będzie ich dalej używać.",
         "remove_title": "Usunąć DeckyReloaded?",
         "remove_1": "Pluginy znikną z trybu gry. Steam i gry zostają bez zmian.",
         "remove_2": "Pluginy i ustawienia zostaną w folderze {folder}. Nic Twojego nie zostanie usunięte.",
         "beta_title": "Zainstalować betę?",
-        "beta_1": "Jest nowsza, ale może mieć więcej błędów.",
+        "beta_1": "Beta może mieć więcej błędów. Gdy nie ma bety nowszej od wersji stabilnej, zainstaluje się stabilna.",
         "beta_2": "Możesz wrócić do Decky Loadera w każdej chwili.",
         "rollback_title": "Przełączyć na wersję {version}?",
         "rollback_1": "Pluginy i ustawienia zostają. Działa bez internetu.",
-        "rollback_2": "Obecna wersja zostanie zachowana, więc możesz przełączyć ją z powrotem.",
+        "rollback_2": "Obecna wersja zostanie zachowana, więc możesz do niej wrócić.",
         "rollback_yes": "Przełącz wersję",
         "cancel": "Anuluj",
         "password_title": "Twoje konto nie ma hasła",
         "password_text": "System wymaga hasła, zanim cokolwiek zmieni. Instalator może ustawić tymczasowe.",
-        "password_is": "Tymczasowe hasło to {password}",
+        "password_is": "Tymczasowe hasło to „{password}”",
         "password_removed": "Zostanie usunięte na końcu, także gdy coś się nie uda.",
         "password_yes": "Ustaw i kontynuuj",
         "network_check": "Sprawdzam połączenie z internetem…",
@@ -243,21 +248,22 @@ TEXT = {
         "work_uninstall": "Wracam do Decky Loadera",
         "work_remove": "Usuwam DeckyReloaded",
         "work_rollback": "Przełączam wersję",
+        "work_return": "Włączam DeckyReloaded",
         "work_report": "Zapisuję raport",
         "work_text": "Nie wyłączaj urządzenia. Potrwa to najwyżej kilka minut.",
         "work_quick": "Nie wyłączaj urządzenia. To zwykle trwa krótko.",
         "work_quiet": "Od dłuższej chwili nic nowego. Możesz zamknąć to okno: praca będzie trwać, a okno możesz "
                       "otworzyć ponownie.",
         "work_password": "Wpisz swoje hasło w oknie, które się otworzy.",
-        "work_password_left": "Twoje hasło to nadal hasło tymczasowe: {password} Wpisz je w oknie, które się otworzy.",
         "steps_install": ["Sprawdzenie urządzenia", "Pobieranie", "Kopiowanie pluginów i ustawień",
                           "Uruchomienie DeckyReloaded", "Sprawdzenie, czy działa"],
-        "steps_update": ["Sprawdzenie urządzenia", "Pobieranie", "Wstawienie nowej wersji",
+        "steps_update": ["Sprawdzenie urządzenia", "Pobieranie", "Przełączenie na nową wersję",
                          "Uruchomienie DeckyReloaded", "Sprawdzenie, czy działa"],
         "steps_uninstall": ["Zatrzymanie DeckyReloaded", "Przywrócenie folderu Decky Loadera",
                             "Uruchomienie Decky Loadera"],
-        "steps_remove": ["Zatrzymanie DeckyReloaded", "Odłożenie pluginów i ustawień", "Sprzątanie"],
+        "steps_remove": ["Zatrzymanie DeckyReloaded", "Przeniesienie pluginów i ustawień", "Sprzątanie"],
         "steps_rollback": ["Zatrzymanie DeckyReloaded", "Przełączenie wersji", "Sprawdzenie, czy działa"],
+        "steps_return": ["Zatrzymanie Decky Loadera", "Uruchomienie DeckyReloaded", "Sprawdzenie, czy działa"],
         "steps_report": ["Zbieranie logów"],
         "step_done": "{step}, gotowe",
         "step_now": "{step}, w toku",
@@ -277,7 +283,7 @@ TEXT = {
         "done_remove": "DeckyReloaded został usunięty",
         "done_remove_text": "Pluginy i ustawienia są zachowane w folderze {folder}.",
         "done_rollback": "Wersja jest przełączona",
-        "done_rollback_text": "Poprzednia wersja została zachowana, więc możesz przełączyć ją z powrotem.",
+        "done_rollback_text": "Poprzednia wersja została zachowana, więc możesz do niej wrócić.",
         "done_report": "Raport jest zapisany",
         "done_report_text": "Zawiera logi pluginów. Przejrzyj go, zanim go komuś wyślesz.",
         "gaming": "Wróć do trybu gry",
@@ -289,12 +295,13 @@ TEXT = {
         "failed_uninstall": "Powrót nie dobiegł końca",
         "failed_remove": "DeckyReloaded nie został usunięty",
         "failed_rollback": "Wersja nie została przełączona",
+        "failed_return": "DeckyReloaded nie został włączony",
         "failed_report": "Raport nie został zapisany",
         "advice": "Spróbuj ponownie. Jeśli znów się nie uda, zapisz raport.",
         "from_installer": "Komunikat instalatora:",
         "error_no_space": "Brakuje wolnego miejsca. Zwolnij trochę i spróbuj ponownie.",
         "error_download": "Pobieranie się nie udało. Sprawdź połączenie z internetem.",
-        "error_not_started": "DeckyReloaded się nie uruchomił.",
+        "error_not_started": "Ta wersja DeckyReloaded się nie uruchomiła.",
         "error_busy": "DeckyReloaded właśnie instaluje aktualizację. Spróbuj ponownie za kilka minut.",
         "now_drl": "DeckyReloaded działa, a z nim Twoje pluginy.",
         "now_decky": "Decky Loader działa, a z nim Twoje pluginy.",
@@ -314,12 +321,12 @@ STATE = {
     "drl": ("none", "running", "stopped"),
     "decky": ("none", "running", "parked", "stopped"),
     "can_go_back": ("yes", "no"),
-    "temp_password": ("left",),
     "drl_version": None, "decky_version": None, "kept_version": None, "why_not": None,
 }
 
 # What `state` must say after the work: the script's own word that it is done is not enough.
 RESULT = {"install": ("drl", "running"), "update": ("drl", "running"), "rollback": ("drl", "running"),
+          "return": ("drl", "running"),
           "uninstall": ("decky", "running"), "remove": ("drl", "none")}
 
 
@@ -347,6 +354,11 @@ def screen_for(state):
         return "manage"
     # a switch cut off half way: DeckyReloaded is not there, and Decky Loader's folder still waits or it was not started
     return "manage" if state["decky"] in ("parked", "stopped") and state["can_go_back"] == "yes" else "install"
+
+
+def turns_on(state):
+    """Whether `rollback` turns the version in use on again (`other_version` in decky-reloaded.sh): there is no other then."""
+    return state["drl"] == "none" or state["drl"] == "stopped" and state["kept_version"] == state["drl_version"]
 
 
 def running_now(state):
@@ -708,7 +720,7 @@ class Window:
         loaders = box(label(self.say("on_device"), "caption"), valign=Gtk.Align.END, vexpand=True)
         for name, key in (("DeckyReloaded", "drl"), ("Decky Loader", "decky")) if self.state else ():
             how, version = self.state[key], self.state[f"{key}_version"]
-            if self.changing and (key == "drl" or how != "none" and self.progress.kind in ("install", "uninstall")):
+            if self.changing and (key == "drl" or how != "none" and self.progress.kind in ("install", "uninstall", "return")):
                 how, version = "changing", ""
             text = self.say(f"is_{how}")
             if version and how != "none":
@@ -812,7 +824,9 @@ class Window:
 
     def home_install(self, notice):
         over = self.state["decky"] != "none"
-        self.show("install_title", notice, label(self.say("install_over" if over else "install_new"), "lead"),
+        # kept from an earlier install (PARK_DRL in decky-reloaded.sh): nothing is copied then
+        again = over and (Path.home() / "homebrew-reloaded").is_dir()
+        self.show("install_title", notice, label(self.say("install_again" if again else "install_over" if over else "install_new"), "lead"),
                   facts(*(self.say(f"{'keep' if over else 'new'}_{n}") for n in (1, 2)), promise=True), actions=(
             self.button(self.say("install"), lambda: self.begin("install"), "primary"),
             self.button(self.say("install_beta"), self.confirm_beta, "quiet")))
@@ -829,7 +843,8 @@ class Window:
         if how != "running" and not blocked and leave == "go_back":  # the sure way out comes first
             cards.reverse()
         more = Gtk.FlowBox(css_classes=["more"], selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3)
-        for shown, text, action in ((state["kept_version"], "rollback", self.confirm_rollback),
+        other = ("return", lambda: self.begin("rollback")) if turns_on(state) else ("rollback", self.confirm_rollback)
+        for shown, text, action in ((state["kept_version"], *other),
                                     (True, "report", lambda: self.begin("report")),
                                     (how != "waiting", "beta", self.confirm_beta)):
             if shown:  # the button takes the focus, not the box around it
@@ -902,6 +917,8 @@ class Window:
             kind = "update"
         elif action == "uninstall" and self.state["decky"] == "none":
             kind = "remove"
+        elif action == "rollback" and turns_on(self.state):
+            kind = "return"
         # the report has its own file: it may be about the work before, whose lines it adds
         self.work = Work(log_folder() / ("report.log" if action == "report" else "installer.log"))
         try:
@@ -972,9 +989,8 @@ class Window:
         kind = self.progress.kind or "install"
         self.names = self.words.get(f"steps_{kind}", [])
         self.steps = [box(vertical=False, gap=14, css_classes=["step"]) for _ in self.names]
-        self.asking = box(Gtk.Spinner(spinning=True), label(self.say(
-            "work_password_left" if self.state and self.state["temp_password"] else "work_password"), hexpand=True),
-            vertical=False, gap=14, css_classes=["notice"])
+        self.asking = box(Gtk.Spinner(spinning=True), label(self.say("work_password"), hexpand=True), vertical=False,
+                          gap=14, css_classes=["notice"])
         self.quiet_note = label(self.say("work_quiet"), "notice", visible=False)
         self.doing = box(label(self.say("work_text" if kind in ("install", "update") else "work_quick"), "lead"),
                          box(*self.steps), gap=18)
@@ -1031,8 +1047,10 @@ class Window:
 
     def finish_done(self, how):
         gaming = shutil.which("steamos-session-select")
+        how = "install" if how == "return" else how
         self.show(f"done_{how}", label(self.say(f"done_{how}_text"), "lead"),
                   how == "install" and self.state["decky"] != "none" and label(self.say("way_back"), "notice"),
+                  how in ("uninstall", "off") and self.lines and self.details(),  # the plugins that Decky Loader does not have
                   badge="unsure" if how == "off" else "good", actions=(
             gaming and self.button(self.say("gaming"), self.to_gaming_mode, "primary"),
             self.button(self.say("close"), self.window.close, "plain" if gaming else "primary")))

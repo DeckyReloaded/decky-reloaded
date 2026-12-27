@@ -290,7 +290,6 @@ cmd_state() {
     [ "$DECKY" = none ] || [ -z "$version" ] || printf 'decky_version=%s\n' "${version#v}"
     kept="$(other_version)"
     [ -z "$kept" ] || printf 'kept_version=%s\n' "$kept"
-    [ ! -e "$PASSWORD_NOTE" ] || echo "temp_password=left"
 }
 
 # Checks that switching to DeckyReloaded can finish, before anything is stopped or moved.
@@ -1168,12 +1167,13 @@ cmd_report() {
 }
 
 cmd_menu() {
-    local choice="" kept
+    local choice="" kept leave="Go back to Decky Loader"
     find_user
     look
     if [ "$DRL" != none ] || [ "$BACK" = yes ]; then
         kept="$(other_version)"
-        printf '1) Update DeckyReloaded\n2) Update to the latest beta\n3) Go back to Decky Loader\n4) Save a problem report\n'
+        [ "$DECKY" != none ] || leave="Remove DeckyReloaded (your plugins and settings are kept)"
+        printf '1) Update DeckyReloaded\n2) Update to the latest beta\n3) %s\n4) Save a problem report\n' "$leave"
         [ -z "$kept" ] || printf '5) Switch to version %s (works offline)\n' "$kept"
         printf '%s) Cancel\n' "$([ -z "$kept" ] && echo 5 || echo 6)"
         read -rp 'Choose: ' choice || true

@@ -2,6 +2,7 @@
 [Desktop Entry]
 Name=DeckyReloaded installer
 Comment=Install, update or remove DeckyReloaded
+Comment[pl]=Zainstaluj, zaktualizuj lub usuń DeckyReloaded
 Exec=bash -c 'd="${XDG_RUNTIME_DIR:-$HOME/.cache}/decky-reloaded"; f="$d/decky-reloaded.sh"; mkdir -p "$d"; if curl -fsSL --connect-timeout 20 --speed-limit 1000 --speed-time 30 --retry 2 -o "$f.new" https://github.com/DeckyReloaded/decky-reloaded/releases/latest/download/decky-reloaded.sh; then mv -f "$f.new" "$f"; exec bash "$f" window; fi; m="Could not download the installer. Check the internet connection and open this again."; kdialog --title DeckyReloaded --error "$m" || zenity --error --text "$m" || notify-send DeckyReloaded "$m"'
 Icon=system-software-install
 Terminal=false

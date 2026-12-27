@@ -415,11 +415,12 @@ class WindowTest(Case):
 
     def test_go_back_all_the_same(self):
         self.open(BOTH.replace("can_go_back=yes", "can_go_back=no\nwhy_not=Decky Loader cannot start again."),
-                  f"cat >state <<<'{DECKY.replace('running', 'stopped')}'")
+                  f"echo Only here: Foo; cat >state <<<'{DECKY.replace('running', 'stopped')}'")
         self.click("go_back")
         self.at("blocked_title")
         self.click("anyway")
         self.at("done_off")
+        self.says("details")  # the plugins that Decky Loader does not have
         self.assertEqual(self.calls(), ["uninstall --anyway window=1 temporary=no"])
 
     def test_decky_does_not_start(self):
@@ -432,14 +433,38 @@ class WindowTest(Case):
         self.online = False
         self.fake(off, f"cat >state <<<'{BOTH}'")
         self.click("return")
-        self.at("done_rollback")
+        self.at("done_install", "done_return")
         self.assertEqual(self.calls()[1:], ["rollback window=1 temporary=no"])
 
+    def test_use_it_again(self):
+        """Not running, and no other version is kept: the button turns on the one in use."""
+        same = STOPPED.replace("kept_version=0.3.2", "kept_version=0.4.0")
+        for state in (same, "drl=none\ndecky=stopped\ncan_go_back=yes\nkept_version=0.4.0\n"):
+            self.open(state, f"cat >state <<<'{BOTH}'")
+            self.click("return")
+            self.at("done_install", "done_return")
+        self.open(same, "exit 1")
+        self.click("return")
+        self.at("failed_return")
+        self.open(STOPPED, f"cat >state <<<'{BOTH}'")
+        self.click("rollback")
+        self.at("rollback_title")
+        self.click("rollback_yes")
+        self.at("done_rollback")
+
+    def test_install_again(self):
+        with mock.patch.dict(os.environ, {"HOME": str(self.tmp)}):
+            self.open(DECKY)
+            self.says("install_over")
+            (self.tmp / "homebrew-reloaded").mkdir()
+            self.open(DECKY, shot="install_again")
+            self.says("install_again")
+
     def test_password_window(self):
-        self.open(BOTH + "temp_password=left\n", "while [ -e work ] && [ ! -e go ]; do sleep 0.05; done; exit 126")
+        self.open(BOTH, "while [ -e work ] && [ ! -e go ]; do sleep 0.05; done; exit 126")
         self.click("update")
         self.at("work_update", "work_password")
-        self.says("work_password_left")
+        self.says("work_password")
         (self.tmp / "go").touch()
         self.at("manage_running", "manage_cancelled")
         self.says("cancelled")

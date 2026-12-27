@@ -2,6 +2,7 @@
 //! "Step 4"). The Python host makes and ends their processes when told; `host.rs` is the connection to it.
 
 use std::collections::HashMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -31,6 +32,8 @@ const GONE: &str = "the Python host is gone";
 /// The exit code a backend in Rust ends with to be started again at once (`EX_TEMPFAIL`).
 pub const RESTART_CODE: i64 = 75;
 const RESTART_AGAIN: Duration = Duration::from_secs(10);
+/// How often a locked home folder is tried again.
+const LOOK_AGAIN: Duration = Duration::from_secs(1);
 
 type Pending = HashMap<u64, oneshot::Sender<Result<(), String>>>;
 type Job = Pin<Box<dyn Future<Output = ()> + Send>>;
@@ -649,6 +652,7 @@ impl Manager {
 
     /// Starts the installed plugins one after another, in the order the folder lists them.
     async fn start_plugins(self) {
+        home_unlocked(&self.home(), |home| fs::create_dir(home), LOOK_AGAIN).await;
         let plugins = self.plugins_dir();
         if let Err(e) = owners::plugins_folder(&plugins) {
             eprintln!("core: cannot prepare the plugins folder: {e}");
@@ -882,6 +886,37 @@ impl Manager {
     }
 }
 
+/// An encrypted home (dirlock on SteamOS) is there before the user unlocks it, but its files cannot be found and none can
+/// be made: ENOKEY. Without the wait every plugin would fail to start, and none would show up after that.
+async fn home_unlocked(
+    home: &Path,
+    create: impl Fn(&Path) -> std::io::Result<()>,
+    pause: Duration,
+) {
+    const ENOKEY: i32 = 126; // Linux
+    let mut waits = false;
+    loop {
+        match create(home) {
+            Err(e) if e.raw_os_error() == Some(ENOKEY) => {}
+            made => {
+                if made.is_ok() {
+                    let _ = fs::remove_dir(home); // only a question: whoever needs it makes it, with its owner
+                }
+                if waits {
+                    eprintln!("core: the home folder is unlocked, going on");
+                }
+                return;
+            }
+        }
+        if !std::mem::replace(&mut waits, true) {
+            eprintln!(
+                "core: the home folder is encrypted and locked, plugins start once it is unlocked"
+            );
+        }
+        tokio::time::sleep(pause).await;
+    }
+}
+
 fn disabled_plugins(settings: &Settings) -> Vec<Value> {
     match settings.get("disabled_plugins") {
         Some(Value::Array(names)) => names.clone(),
@@ -898,6 +933,22 @@ pub(crate) fn settings_result<T>(result: Option<std::io::Result<T>>) -> Result<T
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn plugins_wait_for_a_locked_home_only() {
+        for (errors, asked) in [(&[126, 126, 17][..], 3), (&[2], 1), (&[13], 1)] {
+            let left = Mutex::new(errors.iter());
+            let create = |_: &Path| {
+                let code = lock(&left).next().expect("asked once too often");
+                Err(std::io::Error::from_raw_os_error(*code))
+            };
+            home_unlocked(Path::new("home"), create, Duration::from_millis(1)).await;
+            assert_eq!(errors.len() - lock(&left).len(), asked);
+        }
+        let missing = std::env::temp_dir().join(format!("drl-home-{}", std::process::id()));
+        home_unlocked(&missing, |home| fs::create_dir(home), LOOK_AGAIN).await;
+        assert!(!missing.exists());
+    }
 
     #[test]
     fn origins_move_out_of_the_users_settings_once() {

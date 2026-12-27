@@ -13,20 +13,32 @@ pub(crate) fn may_have_token(peer: SocketAddr, port: u16) -> bool {
     }
     #[cfg(target_os = "linux")]
     {
-        let tables = ["/proc/net/tcp", "/proc/net/tcp6"].map(std::fs::read_to_string);
-        // shortcut: let in when the kernel's tables cannot be read or the program is already gone, rather than lock
-        // Steam out; tighten if a system without /proc/net ever runs the loader
-        let found = tables
-            .iter()
-            .flatten()
-            .find_map(|table| owner(table, peer, port));
-        found.is_none_or(allowed)
+        let read = || ["/proc/net/tcp", "/proc/net/tcp6"].map(std::fs::read_to_string);
+        // twice, as a table that changes while it is read can miss a line
+        (0..2)
+            .find_map(|_| judge(&read(), peer, port))
+            .unwrap_or(false)
     }
     #[cfg(not(target_os = "linux"))]
     {
         let _ = port;
         true
     }
+}
+
+/// `None`: the tables do not have the connection.
+#[cfg(target_os = "linux")]
+fn judge(tables: &[std::io::Result<String>], peer: SocketAddr, port: u16) -> Option<bool> {
+    // shortcut: let in when the kernel has no such tables, rather than lock Steam out; tighten if a system without
+    // /proc/net ever runs the loader. Not on other errors: any user can use up the files the loader may open
+    let missing = |e: &std::io::Error| e.kind() == std::io::ErrorKind::NotFound;
+    if tables.iter().all(|t| t.as_ref().is_err_and(missing)) {
+        return Some(true);
+    }
+    let mut tables = tables.iter().flatten();
+    tables
+        .find_map(|table| owner(table, peer, port))
+        .map(allowed)
 }
 
 #[cfg(target_os = "linux")]
@@ -36,14 +48,17 @@ fn allowed(uid: u32) -> bool {
         || crate::host_user::ids().is_some_and(|(steam, _)| steam == uid)
 }
 
-/// The user owning the socket from `from` to the port `to` in a table of /proc/net/tcp's format:
+/// The user owning the open connection (state 01) from `from` to the port `to` in a table of /proc/net/tcp's format:
 /// `sl local_address rem_address st … uid …`. The address counts too: another user can take Steam's port on 127.0.0.2.
+/// A closed one does not count: the kernel shows what is left of it as root's, whoever opened it.
 #[cfg(any(target_os = "linux", test))]
 fn owner(table: &str, from: SocketAddr, to: u16) -> Option<u32> {
     let from = (from.ip().to_canonical(), from.port());
     table.lines().skip(1).find_map(|line| {
         let fields: Vec<&str> = line.split_whitespace().collect();
-        let ours = address(fields.get(1)?)? == from && address(fields.get(2)?)?.1 == to;
+        let ours = address(fields.get(1)?)? == from
+            && address(fields.get(2)?)?.1 == to
+            && *fields.get(3)? == "01";
         ours.then(|| fields.get(7)?.parse().ok()).flatten()
     })
 }
@@ -92,6 +107,13 @@ mod tests {
         assert_eq!(owner(&both, "127.0.0.2:41394"), Some(1001));
         assert_eq!(owner(&both, "127.0.0.1:41394"), Some(1000));
         assert_eq!(owner(&both, "[::ffff:127.0.0.2]:41394"), Some(1001));
+        // closed by its program: the kernel shows root
+        let closed = TABLE.replace(
+            "0100007F:0539 01 00000000:00000000 00:00000000 00000000  1000",
+            "0100007F:0539 05 00000000:00000000 00:00000000 00000000     0",
+        );
+        assert_ne!(closed, TABLE);
+        assert_eq!(owner(&closed, "127.0.0.1:41394"), None);
     }
 
     #[test]
@@ -116,6 +138,24 @@ mod tests {
         let table = std::fs::read_to_string("/proc/net/tcp").unwrap();
         let found = owner(&table, client.local_addr().unwrap(), to.port());
         assert_eq!(found, Some(nix::unistd::geteuid().as_raw()));
+
+        let (_server, peer) = listener.accept().unwrap();
+        assert!(may_have_token(peer, to.port()));
+        drop(client);
+        assert!(!may_have_token(peer, to.port()));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn tables_that_cannot_be_read_let_nobody_in() {
+        use std::io::{Error, ErrorKind};
+        let judge =
+            |tables: [Error; 2]| judge(&tables.map(Err), "127.0.0.1:41394".parse().unwrap(), 1337);
+        let missing = || Error::from(ErrorKind::NotFound);
+        let too_many_files = || Error::from_raw_os_error(24);
+        assert_eq!(judge([too_many_files(), too_many_files()]), None);
+        assert_eq!(judge([too_many_files(), missing()]), None);
+        assert_eq!(judge([missing(), missing()]), Some(true)); // a kernel without them
     }
 
     #[test]

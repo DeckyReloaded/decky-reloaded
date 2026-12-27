@@ -218,7 +218,13 @@ export class WSRouter extends Logger {
     this.runningCalls.set(id, resolver);
 
     this.debug(`[${id}] Calling PY method ${route} with args`, args);
-    this.write(resolver.message);
+    try {
+      this.write(resolver.message);
+    } catch (e) {
+      // arguments that JSON cannot write would also stop every FULL_SYNC
+      this.runningCalls.delete(id);
+      throw e;
+    }
 
     return resolver.promise;
   }
@@ -238,8 +244,9 @@ export class WSRouter extends Logger {
     //   - CallMessage will be resent during FULL_SYNC
     //   - Backend cleanup via missed ReceivedReplyMessage will be done during FULL_SYNC
     //   - FullSyncMessage will be resent during FULL_SYNC
+    const text = JSON.stringify(data); // also when it is discarded: what JSON cannot write must fail in call()
     if (this.ws?.readyState === WebSocket.OPEN) {
-      this.ws?.send(JSON.stringify(data));
+      this.ws.send(text);
     }
   }
 }

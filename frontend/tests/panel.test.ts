@@ -151,21 +151,16 @@ test('a call to a route that does not exist fails with the text the core sends',
 test('the update dot goes away when the channel no longer offers a newer version', async () => {
   g.DeckyBackend = { callable: () => async () => {} };
   g.window = {};
-  const { default: Loader } = load('plugin-loader.tsx', {
-    './logger': { default: class {} },
-    '@decky/ui': { sleep: async () => {} },
-  });
   const dots: boolean[] = [];
   let version: object | undefined;
-  const loader = {
-    updateVersion: async () => version,
-    deckyState: { setHasLoaderUpdate: (on: boolean) => dots.push(on) },
-    notificationService: { shouldNotify: () => false },
-    notifyPluginUpdates: async () => {},
-  };
+  const { default: Loader } = load('plugin-loader.tsx', {
+    './logger': { default: class {} },
+    './updater': { getVersionInfo: async () => version },
+  });
+  const loader = { deckyState: { setHasLoaderUpdate: (on: boolean) => dots.push(on), setVersionInfo() {} } };
   const offered = { current: '1.0.0', remote: { tag_name: '1.1.0-pre.1' } };
   for (version of [offered, { ...offered, older: true }, offered, { ...offered, remote: null }, undefined])
-    await Loader.prototype.notifyUpdates.call(loader);
+    await Loader.prototype.updateVersion.call(loader);
   assert.deepEqual(dots, [true, false, true, false, false]);
 });
 
@@ -192,6 +187,7 @@ test('a new version is announced after the game, the dot is there at once', asyn
       './hooks/router': { default: Hook },
       './hooks/vr-dashboard-bar': { default: Hook },
       './settings': { getSetting: async () => ({}), setSetting: async () => {} },
+      './updater': { getVersionInfo: async () => versionInfo },
     },
     ['./utils/steam-guards', './utils/update-notices', './sources/sources'],
   );
@@ -200,15 +196,18 @@ test('a new version is announced after the game, the dot is there at once', asyn
   const versionInfo = { current: 'v1.0.0', remote: { tag_name: 'v1.0.1' } };
   const loader = new Loader();
   Object.assign(loader, {
-    updateVersion: async () => versionInfo,
-    deckyState: { setHasLoaderUpdate: (on: boolean) => dots.push(on), publicState: () => ({ versionInfo }) },
+    deckyState: {
+      setHasLoaderUpdate: (on: boolean) => dots.push(on),
+      setVersionInfo() {},
+      publicState: () => ({ versionInfo }),
+    },
     notificationService: { shouldNotify: () => true },
     routerHook: { waitForUnlock: async () => {} },
     toaster: { toast: (toast: any) => toasts.push(toast) },
   });
   loader.notifyUpdates();
   await settle();
-  assert.deepEqual([dots, toasts.length], [[true], 0]);
+  assert.deepEqual([dots.at(-1), toasts.length], [true, 0]);
   g.window.SteamUIStore.MainRunningApp = undefined;
   gameEnds();
   await settle();
@@ -606,4 +605,316 @@ test('file picker: typing past the name of a file keeps the text, a pick is in t
     .find((b) => elements(b, (p) => p.children === 'f').length)
     .props.onClick();
   assert.deepEqual(picked, ['/g/f']);
+});
+
+const translated = { useTranslation: () => ({ t: String, i18n: { language: 'en' } }) };
+
+/** The loader after its start, with an update there is for it. */
+async function startLoader(settings: Record<string, unknown> = {}) {
+  const listeners = new Map<string, Set<any>>();
+  const answers: Record<string, any> = {
+    'drl/version_info': { current: 'v1.0.0', remote: { tag_name: 'v1.0.1' }, updatable: true, supported: true },
+    'loader/get_plugins': [],
+    'utilities/get_user_info': {},
+  };
+  const call = async (route: string, ...args: any[]) =>
+    route == 'utilities/settings/get' ? settings[args[0]] ?? args[1] : answers[route] ?? null;
+  g.DeckyBackend = {
+    call,
+    callable:
+      (route: string) =>
+      (...args: any[]) =>
+        call(route, ...args),
+    addEventListener: (event: string, listener: any) => {
+      listeners.set(event, (listeners.get(event) ?? new Set()).add(listener));
+      return listener;
+    },
+    removeEventListener: (event: string, listener: any) => listeners.get(event)?.delete(listener),
+  };
+  g.window = {};
+  g.SteamClient = {
+    UI: {
+      RegisterForUIModeChanged: (told: any) => {
+        setImmediate(told, 1);
+        return { unregister() {} };
+      },
+    },
+  };
+  class Hook {
+    add() {}
+    addRoute() {}
+    addRightSideButton() {}
+    async waitForUnlock() {}
+  }
+  const toasts: any[] = [];
+  let pluginChecks = 0;
+  const { default: Loader } = load(
+    'plugin-loader.tsx',
+    {
+      './logger': {
+        default: class {
+          log() {}
+          error() {}
+        },
+      },
+      '@decky/ui': {
+        EUIMode: { GamePad: 4 },
+        QuickAccessTab: {},
+        quickAccessMenuClasses: {},
+        vrDashboardClasses: {},
+        joinClassNames: String,
+        findSP: () => undefined,
+        sleep: settle,
+      },
+      './backup': { installRestored: async () => {} },
+      './hooks/tabs': { default: Hook },
+      './hooks/router': { default: Hook },
+      './hooks/vr-dashboard-bar': { default: Hook },
+      './hooks/toaster': {
+        default: class {
+          toast = (toast: any) => toasts.push(toast);
+        },
+      },
+      './notification-service': {
+        NotificationService: class {
+          shouldNotify = () => true;
+        },
+      },
+      './plugin': { PluginLoadType: { LEGACY_EVAL_IIFE: 0, ESMODULE_V1: 1 } },
+      './store': {
+        checkForPluginUpdates: async () => {
+          pluginChecks++;
+          return { updates: new Map(), otherUpdates: new Map() };
+        },
+      },
+    },
+    [
+      './components/DeckyState',
+      './settings',
+      './sources/sources',
+      './updater',
+      './utils/retry',
+      './utils/settings',
+      './utils/steam-guards',
+      './utils/update-notices',
+    ],
+  );
+  const loader = new Loader();
+  await new Promise((r) => setTimeout(r, 100));
+  const fire = async (event: string, ...args: any[]) => {
+    for (const listener of listeners.get(event) ?? []) await listener(...args);
+  };
+  return { loader, fire, toasts, state: () => loader.deckyState.publicState(), pluginChecks: () => pluginChecks };
+}
+
+test('a panel that is loaded again has the update dot and looks for updates, unless that is turned off', async () => {
+  const start = async (updateAutoCheck: boolean) => {
+    const { state, toasts, pluginChecks } = await startLoader({ updateAutoCheck });
+    return [state().hasLoaderUpdate, toasts.map((toast) => toast.body.props.transText), pluginChecks()];
+  };
+  assert.deepEqual(await start(true), [true, ['decky_update_available'], 2]);
+  assert.deepEqual(await start(false), [true, [], 0]);
+});
+
+test('an update of the loader that fails gives the button back, wherever it was started', async () => {
+  const { loader, fire, state } = await startLoader();
+  g.DeckyPluginLoader = loader;
+  let update = async () => {};
+  const { hooks, render } = fakeReact();
+  const { default: Updater } = load(
+    'components/settings/pages/general/Updater.tsx',
+    {
+      react: { ...hooks, lazy: () => 'lazy' },
+      'react-i18next': translated,
+      '@decky/ui': { DialogButton: 'button', gamepadDialogClasses: {} },
+      '../../../../updater': { doUpdate: () => update() },
+      '../../../../utils/hooks/useSetting': { useSetting: () => [true, () => {}] },
+      '../../../DeckyState': { useDeckyState: state },
+    },
+    ['../../../../sources/sources'],
+  );
+  const page = () => render(() => Updater());
+  const button = () => elements(page(), (p) => 'disabled' in p)[0]?.props;
+  const text = () => elements(page(), (p) => 'nProgress' in p)[0]?.props.sOperationText;
+  page();
+  await fire('updater/update_download_percentage', 37);
+  await fire('updater/finish_download');
+  assert.equal(text(), 'Updater.updates.reloading');
+  await fire('updater/update_failed');
+  assert.ok(button());
+  await fire('updater/update_download_percentage', 1);
+  assert.equal(text(), 'Updater.updates.updating');
+  await fire('updater/update_failed');
+
+  // started here, with a core that sends no such event
+  update = async () => {
+    await fire('updater/finish_download');
+    throw new Error('no');
+  };
+  await button().onClick();
+  update = () => new Promise(() => {});
+  button().onClick();
+  assert.equal(text(), 'Updater.updates.updating');
+});
+
+test('patch notes are offered only when there are some', () => {
+  for (const all of [[], [{ tag_name: 'v1.0.1' }]]) {
+    const { hooks, render } = fakeReact();
+    g.DeckyBackend = { addEventListener() {} };
+    const { default: Updater } = load('components/settings/pages/general/Updater.tsx', {
+      react: { ...hooks, lazy: () => 'lazy' },
+      'react-i18next': translated,
+      '../../../../utils/hooks/useSetting': { useSetting: () => [true, () => {}] },
+      '../../../DeckyState': { useDeckyState: () => ({ versionInfo: { current: 'v1.0.0', remote: null, all } }) },
+    });
+    const [{ props }] = elements(
+      render(() => Updater()),
+      (p) => 'onOptionsButton' in p,
+    );
+    assert.deepEqual([!!props.onOptionsButton, !!props.onOptionsActionDescription], Array(2).fill(all.length > 0));
+  }
+});
+
+test('crash screen: the buttons come back when an update from the rescue page fails', async () => {
+  const { loader, fire } = await startLoader();
+  g.DeckyPluginLoader = Object.assign(loader, { errorBoundaryHook: { temporarilyDisableReporting() {} } });
+  const { hooks, render } = fakeReact();
+  const { default: Screen } = load(
+    'components/DeckyErrorBoundary.tsx',
+    {
+      react: { ...hooks, useRef: (current: any) => hooks.useMemo(() => ({ current }), []) },
+      '../utils/errors': { getLikelyErrorSourceFromValveReactError: () => ['Steam', false, true] },
+      '../utils/settings': { getSetting: async () => 0 },
+    },
+    ['../utils/crash-screen'],
+  );
+  const buttons = () =>
+    elements(
+      render(() => Screen({ error: {}, identifier: '', reset() {} })),
+      (p) => 'data-id' in p,
+    ).length;
+  const before = buttons();
+  assert.ok(before);
+  await fire('updater/update_download_percentage', 37);
+  assert.equal(buttons(), 0);
+  await fire('updater/update_failed');
+  assert.equal(buttons(), before);
+});
+
+test('a plugin that is turned off leaves the list with its files, and stays in it when it is only updated', async () => {
+  const { loader, fire, state } = await startLoader();
+  const other = { name: 'Other', version: '1.0' };
+  loader.deckyState.setDisabledPlugins([{ name: 'P', version: '1.0' }, other]);
+  await fire('loader/unload_plugin', 'P');
+  assert.deepEqual([state().disabledPlugins, state().installedPlugins], [[other], [other]]);
+  await fire('loader/disable_plugin', 'P', '2.0');
+  assert.deepEqual(state().installedPlugins, [other, { name: 'P', version: '2.0' }]);
+});
+
+test('a panel that takes too long to load counts as one that cannot be loaded', async (t) => {
+  const { loader, fire, state, toasts } = await startLoader();
+  t.mock.method(
+    g,
+    'fetch',
+    (_: string, { signal }: RequestInit) =>
+      new Promise((_, reject) =>
+        signal!.addEventListener('abort', () => reject(Object.assign(new Error(), { name: 'AbortError' }))),
+      ),
+  );
+  loader.plugins.push({ name: 'P', version: '1.0' });
+  toasts.length = 0;
+  await fire('loader/import_plugin', 'P', '2.0', 0, true, 10);
+  assert.deepEqual(
+    state().plugins.map((p: any) => `${p.name} ${p.version}`),
+    ['P 2.0'],
+  );
+  assert.match(state().panelErrors.get('P').text, /failed to load within 0.01 second/);
+  assert.equal(toasts.length, 1);
+});
+
+test("'Turn all on' cannot be pressed again while it runs", async () => {
+  const { hooks, render } = fakeReact();
+  const answers: (() => void)[] = [];
+  const nothing = () => new Promise(() => {});
+  g.DeckyPluginLoader = { checkPluginUpdates() {} };
+  g.DeckyBackend = { call: nothing, callable: () => nothing, addEventListener() {}, removeEventListener() {} };
+  const { default: PluginList } = load('components/settings/pages/plugin_list/index.tsx', {
+    react: hooks,
+    'react-i18next': translated,
+    '../../../DeckyState': {
+      useDeckyState: () => ({
+        installedPlugins: [{ name: 'A' }, { name: 'B' }, { name: 'C' }],
+        disabledPlugins: [{ name: 'A' }, { name: 'B' }],
+        pluginOrder: [],
+        frozenPlugins: [],
+        hiddenPlugins: [],
+        panelErrors: new Map(),
+      }),
+    },
+    '../../../../plugin': { enablePlugin: () => new Promise<void>((r) => answers.push(r)) },
+  });
+  const [row] = elements(PluginList({ isDeveloper: false }), (p) => 'installed' in p && 'disabled' in p);
+  const own = fakeReact();
+  Object.assign(hooks, own.hooks);
+  const buttons = () =>
+    elements(
+      own.render(() => row.type(row.props)),
+      (p) => 'onClick' in p,
+    ).map((b) => b.props);
+  const off = () => buttons().map((b) => b.disabled);
+  assert.deepEqual(off(), [false, false]);
+  buttons()[1].onClick();
+  assert.deepEqual(off(), [true, true]);
+  for (const _ of 'AB') {
+    answers.pop()!();
+    await settle();
+  }
+  assert.deepEqual(off(), [false, false]);
+});
+
+test('a call with arguments that JSON cannot write is not kept', async () => {
+  const { WSRouter } = load('wsrouter.ts', {
+    './logger': {
+      default: class {
+        debug() {}
+      },
+    },
+  });
+  g.WebSocket = { OPEN: 1 };
+  const router = new WSRouter();
+  const sent: string[] = [];
+  router.ws = { readyState: 1, send: (text: string) => sent.push(text) };
+  const event: any = {};
+  event.target = event;
+  assert.throws(() => router.call('drl/x', event), /circular/);
+  router.call('drl/y');
+  assert.deepEqual([[...router.runningCalls.keys()], sent.length], [[2], 1]);
+  // while the loader restarts too: the call would stop the FULL_SYNC that follows
+  router.ws.readyState = 3;
+  assert.throws(() => router.call('drl/x', event), /circular/);
+  router.call('drl/z');
+  assert.deepEqual([[...router.runningCalls.keys()], sent.length], [[2, 4], 1]);
+});
+
+test('safe mode: a failure to turn the other plugins on is shown', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const toasts: any[] = [];
+  g.DeckyPluginLoader = { toaster: { toast: (toast: any) => toasts.push(toast) } };
+  g.DeckyBackend = {
+    addEventListener() {},
+    call: async (route: string) => {
+      if (route == 'drl/leave_safe_mode') throw new Error('disk full');
+      return { reason: 'steam', plugin: 'P' };
+    },
+  };
+  const { hooks, render } = fakeReact();
+  const { default: SafeModeBox } = load('components/SafeModeBox.tsx', { react: hooks, 'react-i18next': translated });
+  const box = () => render(() => SafeModeBox({}));
+  box();
+  await settle();
+  await elements(box(), (p) => p.onClick)[0].props.onClick();
+  assert.deepEqual(
+    toasts.map((toast) => [toast.title, toast.body]),
+    [['PluginLoader.plugin_disable.error', 'disk full']],
+  );
 });

@@ -324,9 +324,11 @@ function AllOnOrOff({
   disabled: readonly DisabledPlugin[];
 }) {
   const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
   const off = disabled.map((p) => p.name);
   const on = installed.map((p) => p.name).filter((name) => !off.includes(name));
   const enableAll = async () => {
+    setBusy(true);
     for (const name of off) {
       await enablePlugin(name).catch((e) =>
         DeckyPluginLoader.toaster.toast({
@@ -335,13 +337,14 @@ function AllOnOrOff({
         }),
       );
     }
+    setBusy(false);
   };
   return (
     <Field label={t('PluginListIndex.all.label')}>
       <Focusable style={{ display: 'flex', gap: '8px' }}>
         <DialogButton
           style={{ width: 'auto' }}
-          disabled={on.length === 0}
+          disabled={busy || on.length === 0}
           onClick={() =>
             showModal(
               <PluginDisableModal
@@ -355,7 +358,7 @@ function AllOnOrOff({
         >
           {t('PluginListIndex.all.off')}
         </DialogButton>
-        <DialogButton style={{ width: 'auto' }} disabled={off.length === 0} onClick={enableAll}>
+        <DialogButton style={{ width: 'auto' }} disabled={busy || off.length === 0} onClick={enableAll}>
           {t('PluginListIndex.all.on')}
         </DialogButton>
       </Focusable>

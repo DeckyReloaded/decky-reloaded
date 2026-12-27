@@ -30,6 +30,7 @@ export interface HubAsset {
   include: string[];
   exclude: string[];
   only?: boolean; // a release where several files fit is left out, instead of taking the first
+  stable?: boolean; // no prerelease, also when there is nothing else
 }
 
 // owner/name of an update source that is a repository; the core writes those always in this way.
@@ -138,7 +139,8 @@ export function sourcesToSetting(list: SourceEntry[]): { url: string; enabled: b
 export function detectFormat(data: unknown): SourceFormat | null {
   if (Array.isArray(data)) return 'decky-store';
   if (!isObject(data)) return null;
-  if (data.format === 'decky-reloaded-list' && Array.isArray(data.plugins)) return 'decky-reloaded-list';
+  if (data.format === 'decky-reloaded-list' && data.version === 1 && Array.isArray(data.plugins))
+    return 'decky-reloaded-list';
   if (data.schemaVersion !== undefined && Array.isArray(data.apps)) return 'deckyhub';
   return null;
 }
@@ -683,6 +685,7 @@ export function selectHubRelease(releases: unknown, hub: HubAsset): StorePluginV
   const candidates: { version: StorePluginVersion; prerelease: boolean; date: number }[] = [];
   for (const r of Array.isArray(releases) ? releases : []) {
     if (!isObject(r) || r.draft === true || !str(r.tag_name)) continue;
+    if (hub.stable && r.prerelease === true) continue;
     if (hub.tagInclude && !str(r.tag_name).includes(hub.tagInclude)) continue;
     const assets = (Array.isArray(r.assets) ? r.assets : []).filter((a: unknown) => {
       if (!isObject(a) || !isHttpUrl(a.browser_download_url)) return false;

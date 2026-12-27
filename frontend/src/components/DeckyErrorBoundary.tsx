@@ -131,11 +131,14 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
 
     const onProgress = (percent: number) => setDoing(text('updating', { percent }));
     const onFinish = () => setDoing(text('restarting_loader'));
+    const onFailed = () => setDoing(null); // of an update started on the rescue page; else `run` does it
     DeckyBackend.addEventListener('updater/update_download_percentage', onProgress);
     DeckyBackend.addEventListener('updater/finish_download', onFinish);
+    DeckyBackend.addEventListener('updater/update_failed', onFailed);
     return () => {
       DeckyBackend.removeEventListener('updater/update_download_percentage', onProgress);
       DeckyBackend.removeEventListener('updater/finish_download', onFinish);
+      DeckyBackend.removeEventListener('updater/update_failed', onFailed);
     };
   }, []);
 

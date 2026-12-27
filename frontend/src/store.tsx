@@ -164,7 +164,8 @@ export async function listsFor(
       return plugin && pluginRepo(plugin)?.toLowerCase() === repo.toLowerCase();
     });
     if (same && listed) return { lists }; // a list asks about it already
-    list = { url, plugins: [repoPlugin(name, repo, url)] };
+    const plugin = repoPlugin(name, repo, url);
+    list = { url, plugins: [{ ...plugin, hub: { ...plugin.hub!, stable: true } }] };
   } else {
     try {
       const plugin = findSourcePlugin(await fetchSource({ url, enabled: true }, '', false), name);

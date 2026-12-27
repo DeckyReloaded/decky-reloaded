@@ -126,6 +126,10 @@ class PluginLoader extends Logger {
     DeckyBackend.addEventListener('updater/update_download_percentage', () => {
       this.deckyState.setIsLoaderUpdating(true);
     });
+    // also of an update that was started elsewhere, as on the crash screen or the rescue page
+    DeckyBackend.addEventListener('updater/update_failed', () => {
+      this.deckyState.setIsLoaderUpdating(false);
+    });
     DeckyBackend.addEventListener(`loader/plugin_event`, this.pluginEventListener);
     DeckyBackend.addEventListener('drl/plugin_memory', this.notifyMemory.bind(this));
 
@@ -215,13 +219,15 @@ class PluginLoader extends Logger {
     Promise.all([this.getUserInfo(), this.updateVersion()])
       .then(() => this.loadPlugins())
       .then(() => this.log('Initialized'))
-      .then(() => {
+      .then(async () => {
         this.notifySupportStatus();
         this.notifyFailedUpdate();
         this.installRestored();
-      }) // TODO safeguard this
-      .then(() => sleep(30000)) // Internet might not immediately be up
-      .then(() => this.checkPluginUpdates());
+        if (!(await getSetting<boolean>('updateAutoCheck', true))) return;
+        this.checkPluginUpdates();
+        await sleep(30000); // Internet might not immediately be up
+        await this.notifyUpdates(); // the core may have sent this before the panel was connected
+      }); // TODO safeguard this
   }
 
   /** The loader has its place in Steam's Quick Access menu and its pages in Steam's router. */
@@ -302,8 +308,6 @@ class PluginLoader extends Logger {
     this.log(`Loaded ${plugins.length} plugins in ${loadEnd - loadStart}ms`);
     this.deckyState.setPluginsLoaded();
     if (careful) sleep(5000).then(() => this.loadingPlugin(null));
-
-    this.checkPluginUpdates();
   }
 
   private loadingPlugin = DeckyBackend.callable<[name: string | null], void>('drl/loading_plugin');
@@ -419,12 +423,13 @@ class PluginLoader extends Logger {
   public async updateVersion() {
     const versionInfo = await getVersionInfo();
     this.deckyState.setVersionInfo(versionInfo);
+    this.deckyState.setHasLoaderUpdate(!!newVersion(versionInfo));
 
     return versionInfo;
   }
 
   public async notifyUpdates() {
-    this.deckyState.setHasLoaderUpdate(!!newVersion(await this.updateVersion()));
+    await this.updateVersion();
     if (this.notificationService.shouldNotify('deckyUpdates')) {
       // not awaited: with a game running this takes hours
       this.updateNotices
@@ -555,15 +560,7 @@ class PluginLoader extends Logger {
   }
 
   public uninstallPlugin(name: string, title: string, buttonText: string, description: string) {
-    showModal(
-      <PluginUninstallModal
-        name={name}
-        title={title}
-        buttonText={buttonText}
-        description={description}
-        deckyState={this.deckyState}
-      />,
-    );
+    showModal(<PluginUninstallModal name={name} title={title} buttonText={buttonText} description={description} />);
   }
 
   public disablePlugin(name: string, title: string, buttonText: string, description: string) {
@@ -654,7 +651,9 @@ class PluginLoader extends Logger {
     const plugin = this.plugins.find((plugin) => plugin.name === name);
     this.dismount(plugin);
     this.plugins = this.plugins.filter((p) => p !== plugin);
-    if (!skipStateUpdate) this.deckyState.setPlugins(this.plugins);
+    if (skipStateUpdate) return;
+    this.deckyState.setDisabledPlugins(this.deckyState.publicState().disabledPlugins.filter((d) => d.name !== name));
+    this.deckyState.setPlugins(this.plugins);
   }
 
   public async importPlugin(
@@ -799,7 +798,6 @@ class PluginLoader extends Logger {
           throw new Error(`${getPluginDisplayName(name, version)} has no defined loadType.`);
       }
     } catch (e) {
-      if (e === timeoutException) throw timeoutException;
       if (!wanted()) return;
 
       this.error(`Error loading plugin ${getPluginDisplayName(name, version)}`, e);

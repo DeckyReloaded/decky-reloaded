@@ -1,7 +1,7 @@
 import { ButtonItem, PanelSection, PanelSectionRow } from '@decky/ui';
 import { FC, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaExclamationTriangle } from 'react-icons/fa';
+import { FaExclamationCircle, FaExclamationTriangle } from 'react-icons/fa';
 
 interface SafeMode {
   reason: 'steam' | 'loader' | 'user';
@@ -33,6 +33,11 @@ const SafeModeBox: FC = () => {
       await DeckyBackend.call<[string | null], void>('drl/leave_safe_mode', except);
     } catch (e) {
       console.error('[SafeMode] Could not turn the plugins on', e);
+      DeckyPluginLoader.toaster.toast({
+        title: t('PluginLoader.plugin_disable.error', { name: except }),
+        body: e instanceof Error ? e.message : `${e}`,
+        icon: <FaExclamationCircle />,
+      });
     }
     setLeaving(false);
   };

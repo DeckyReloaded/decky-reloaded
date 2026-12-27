@@ -113,9 +113,15 @@ export default function UpdaterSettings() {
       setReloading(true);
     });
 
+    const c = DeckyBackend.addEventListener('updater/update_failed', () => {
+      setUpdateProgress(-1);
+      setReloading(false);
+    });
+
     return () => {
       DeckyBackend.removeEventListener('updater/update_download_percentage', a);
       DeckyBackend.removeEventListener('updater/finish_download', b);
+      DeckyBackend.removeEventListener('updater/update_failed', c);
     };
   }, []);
 
@@ -126,8 +132,8 @@ export default function UpdaterSettings() {
   return (
     <>
       <Field
-        onOptionsActionDescription={versionInfo?.all ? t('Updater.patch_notes_desc') : undefined}
-        onOptionsButton={versionInfo?.all ? showPatchNotes : undefined}
+        onOptionsActionDescription={versionInfo?.all?.length ? t('Updater.patch_notes_desc') : undefined}
+        onOptionsButton={versionInfo?.all?.length ? showPatchNotes : undefined}
         label={t('Updater.updates.label')}
         description={
           versionInfo?.older && !checkingForUpdates ? (
@@ -165,6 +171,7 @@ export default function UpdaterSettings() {
                       await doUpdate();
                     } catch (e) {
                       setUpdateProgress(-1);
+                      setReloading(false);
                       DeckyPluginLoader.updateFailed(e);
                     }
                   }

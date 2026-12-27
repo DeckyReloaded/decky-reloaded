@@ -6,10 +6,8 @@ import { FaExclamationCircle } from 'react-icons/fa';
 
 import { uninstallPlugin } from '../../plugin';
 import { uninstallLeft } from '../../utils/install-problems';
-import { DeckyState } from '../DeckyState';
 
 interface PluginUninstallModalProps {
-  deckyState: DeckyState;
   name: string;
   title: string;
   buttonText: string;
@@ -17,14 +15,7 @@ interface PluginUninstallModalProps {
   closeModal?(): void;
 }
 
-const PluginUninstallModal: FC<PluginUninstallModalProps> = ({
-  name,
-  title,
-  buttonText,
-  description,
-  deckyState,
-  closeModal,
-}) => {
+const PluginUninstallModal: FC<PluginUninstallModalProps> = ({ name, title, buttonText, description, closeModal }) => {
   const [uninstalling, setUninstalling] = useState<boolean>(false);
   // Bytes in its settings, data and logs; null: there are none, or it is not known yet
   const [size, setSize] = useState<number | null>(null);
@@ -56,7 +47,6 @@ const PluginUninstallModal: FC<PluginUninstallModalProps> = ({
             icon: <FaExclamationCircle />,
           });
         }
-        deckyState.setDisabledPlugins(deckyState.publicState().disabledPlugins.filter((d) => d.name !== name));
         // uninstalling a plugin resets the hidden setting for it server-side
         // we invalidate here so if you re-install it, you won't have an out-of-date hidden filter
         await DeckyPluginLoader.frozenPluginsService.invalidate();

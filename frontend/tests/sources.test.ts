@@ -38,6 +38,7 @@ import {
   versionFromTag,
   wantsMore,
 } from '../src/sources/sources.ts';
+import { load } from './load.ts';
 
 const HASH = 'a'.repeat(64);
 const STORE = 'https://plugins.example/plugins';
@@ -67,6 +68,7 @@ const hubApp = (extra: object = {}) => ({
 test('detects formats by content', () => {
   assert.equal(detectFormat([]), 'decky-store');
   assert.equal(detectFormat({ format: 'decky-reloaded-list', version: 1, plugins: [] }), 'decky-reloaded-list');
+  assert.equal(detectFormat({ format: 'decky-reloaded-list', version: 2, plugins: [] }), null);
   assert.equal(detectFormat({ schemaVersion: 1, apps: [] }), 'deckyhub');
   assert.equal(detectFormat({ plugins: [] }), null);
   assert.equal(detectFormat('text'), null);
@@ -858,4 +860,17 @@ test('release text loses its Markdown marks', () => {
     ),
     'Works on Decky <3.0 and >2.5, see https://x.y/guide\nSupport for C#\nFixed __init__.py\n\n# comment\n- x\ndone',
   );
+});
+
+test("a plugin's own address never offers a prerelease, a repository added as a source does", async () => {
+  const { listsFor } = load('store.tsx', {}, ['./sources/sources']);
+  const url = 'https://github.com/owner/mine';
+  const { lists } = await listsFor('P', undefined, [], { P: { url, agreed: true } });
+  const beta = { tag_name: 'v2.0.0-beta.1', prerelease: true, assets: [asset('p.zip')] };
+  const stable = { tag_name: 'v1.1.0', assets: [asset('p.zip')] };
+  const { hub } = lists[0].plugins[0];
+  assert.equal(selectHubRelease([beta], hub), null);
+  assert.equal(selectHubRelease([beta, stable], hub)?.name, 'v1.1.0');
+  const added = repoSourcePlugin({ name: 'P' }, 'owner/mine', url);
+  assert.equal(selectHubRelease([beta], added.hub!)?.name, 'v2.0.0-beta.1');
 });

@@ -23,6 +23,7 @@ test accepts is [known-differences.json](../../tests/compat/known-differences.js
 | AI Deck, Deck Localize, DeckFAQs, Decky Easytier, Decky Trailers, DeckyDiscordIntegration, Jelly Tunes, Roku Remote, SpeedHack, SpoofDPI Armada, Wake on Controller | A (AI Deck, Decky Easytier and SpoofDPI Armada also B) | DeckyReloaded loads them right after the install; Decky Loader reports "Could not download remote binaries" and loads them only later | These plugins have no `package.json`, and Decky Loader treats a missing `package.json` as a failed download of extra files |
 | Ally Companion | B, some runs | Decky Loader logs an error, DeckyReloaded does not | Decky Loader reports the empty line at the end of what a plugin's process sends as an error |
 | Screen Recorder | A | Decky Loader logs a `BrokenPipeError`, DeckyReloaded does not | Decky Loader closes its end of the socket while the plugin still sends |
+| DeckShare | A, since 2026-12-27 | After a reload its server runs again only on DeckyReloaded | Decky Loader leaves the old server running, so the new one finds its port taken and ends; DeckyReloaded ends the old one first |
 | Launch Curtain (made for Windows only) | A | It fails on DeckyReloaded | It looks for the `data` folder by going up from `__file__` and refuses the link there |
 | Cornerman 0.1.2 | A | Its daemon does not start on DeckyReloaded | It takes its own folder out of `sys.path` by a path that is not resolved, so its `http` package hides Python's |
 

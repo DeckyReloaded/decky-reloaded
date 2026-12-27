@@ -21,6 +21,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import full  # noqa: E402
+import full_probe  # noqa: E402
 from full_probe import exceptions  # noqa: E402
 from run import RUST_BACKEND, host_user, prepare  # noqa: E402
 
@@ -67,6 +68,36 @@ class Intended(unittest.TestCase):
         self.assertEqual(full.unintended(decky, drl), {})
         self.assertIn("loaded.programs", full.unintended({"loaded": {"programs": ["mpv"]}}, drl))
         self.assertIn("loaded.programs", full.unintended(drl, decky))
+
+
+class Backends(unittest.TestCase):
+    def test_which_process_is_the_plugins(self):
+        plugins = Path("/h/plugins")
+        mine = "/h/plugins/My Plugin/bin/backend-x86_64"
+        for name, processes, backend, programs in (
+            ("Python", {5: (1, "My Plugin (/h/plugins/My Plugin/main.py)"), 6: (5, mine)}, {5}, {6: "My"}),
+            ("a relay on Decky", {5: (1, f"{mine} relay"), 6: (5, mine)}, {5}, {6: "My"}),
+            ("DeckyReloaded", {4: (1, "My Plugin (plugin host)"), 5: (4, mine)}, {5}, {}),
+        ):
+            with self.subTest(name), mock.patch.object(full_probe, "processes", lambda p=processes: p):
+                self.assertEqual(full_probe.backends(plugins), backend)
+                self.assertEqual(full_probe.others(plugins), programs)
+
+
+class Settle(unittest.IsolatedAsyncioTestCase):
+    async def settle(self, *looks):
+        """The plugin's processes at each look; the last ones stay."""
+        looks = [set(), *looks]  # the first is for the old process
+        with mock.patch.object(full_probe, "SETTLE", 0.4), mock.patch.object(full_probe, "others", lambda _: {}), \
+                mock.patch.object(full_probe, "backends", lambda _: looks.pop(0) if len(looks) > 1 else looks[0]):
+            return (await full_probe.settle(Path("/h/plugins"), set()))[0]
+
+    async def test_a_process_that_is_not_seen_once_is_alive_and_one_that_ended_dead(self):
+        self.assertEqual(await self.settle({5}, set(), {5}), "alive")
+        self.assertEqual(await self.settle({5}, set()), "dead")
+        self.assertEqual(await self.settle({5}, set(), set(), {6}), "dead")
+        self.assertEqual(await self.settle({5}, {6}), "dead")
+        self.assertEqual(await self.settle(set()), "dead")
 
 
 class Known(unittest.TestCase):

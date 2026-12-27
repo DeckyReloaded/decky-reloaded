@@ -43,12 +43,13 @@ def processes() -> dict[int, tuple[int, str]]:
 
 def backends(plugins: Path) -> set[int]:
     """Plugin processes: the loader titles them `<name> (<path>/main.py)`. A backend in Rust, which DeckyReloaded runs in
-    the place of that process, is the program in the plugin's folder that its host started."""
+    the place of that process, is the program in the plugin's folder that its host started. On Decky such a plugin can
+    turn that process into `<path>/<program> relay`, which starts the backend."""
     all = processes()
     titled = {pid: parent for pid, (parent, cmd) in all.items()
               if re.search(rf"\({re.escape(str(plugins))}/.+/main\.py\)$", cmd)}
     native = {pid for pid, (parent, cmd) in all.items()
-              if cmd.startswith(f"{plugins}/") and "(plugin host)" in all.get(parent, (0, ""))[1]}
+              if cmd.startswith(f"{plugins}/") and (cmd.endswith(" relay") or "(plugin host)" in all.get(parent, (0, ""))[1])}
     # A program the plugin starts carries the plugin's title for a moment, between fork and exec.
     return {pid for pid, parent in titled.items() if parent not in titled} | native
 
@@ -69,13 +70,15 @@ async def settle(plugins: Path, old: set[int]) -> tuple[str, list[str]]:
     while backends(plugins) & old and time.monotonic() < end:
         await asyncio.sleep(0.05)
     seen: set[int] = set()
+    missed: set[int] = set()
     started: dict[tuple[int, str], float] = {}
     programs: set[str] = set()
     end = time.monotonic() + SETTLE
     while time.monotonic() < end:
         now = backends(plugins) - old
-        if seen - now:
+        if missed - now:  # twice: a process has no command line for a moment while it becomes another program
             return "dead", []
+        missed = seen - now
         seen |= now
         running = others(plugins).items()
         started = {program: started.get(program, time.monotonic()) for program in running}

@@ -24,8 +24,10 @@ then, from the plugin's menu (Back to x.y) or from the crash screen when the plu
 
 `drl/go_back [name]` waits in the plugin's queue like an install. It stops the plugin (the host runs `_uninstall` as for
 an update), swaps the kept files into place in one step, puts the kept settings in place of the present ones, restores
-the origin record, and loads the plugin again. A turned-off plugin stays off. If the files cannot be moved, nothing
-changes and the plugin of now is loaded again.
+the origin record (or removes it, when there was none), and loads the plugin again. A turned-off plugin stays off. If
+the files cannot be moved, nothing
+changes and the plugin of now is loaded again. When `settings` is on another drive, the kept settings are copied there first:
+if they do not fit, those of now stay.
 
 The version it went back from goes into `skippedUpdates` in `loader.json` (`{name: version}`). The panel's update check
 does not offer that version; a newer one is offered as usual, and installing anything clears the entry. Nothing is kept

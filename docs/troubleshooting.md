@@ -1,11 +1,18 @@
 # When something does not work
 
-Most commands here run in Desktop Mode, in a terminal (Konsole on SteamOS), in the folder where you downloaded
-`decky-reloaded.sh`. If you no longer have it:
+Most commands here run in Desktop Mode, in a terminal (Konsole on SteamOS). First copy the script of the version you have:
+
+```sh
+cp /var/lib/decky-reloaded/app/decky-reloaded.sh .
+```
+
+If that file is gone, download it:
 
 ```sh
 curl -fsSLO https://github.com/DeckyReloaded/decky-reloaded/releases/download/v1.0.0-pre.1/decky-reloaded.sh
 ```
+
+Commands with `sudo` ask for your admin password. SteamOS has none at first: set one with `passwd`.
 
 ## First: a problem report
 
@@ -43,7 +50,8 @@ Loader. If the shortcut is gone, `bash /var/lib/decky-reloaded/app/decky-reloade
 Also:
 
 1. `bash decky-reloaded.sh status` says whether DeckyReloaded runs, and whether Decky Loader runs instead.
-2. If it is not running, restart it: `sudo systemctl restart decky-reloaded`, then switch to Game Mode again.
+2. If it is not running, restart the device, or only DeckyReloaded: `sudo systemctl restart decky-reloaded`, then switch to
+   Game Mode again.
 3. Still nothing: save a report (`bash decky-reloaded.sh report`) and open an issue.
 
 ## Steam's interface crashed
@@ -56,8 +64,8 @@ one in Settings → Plugins to find the one at fault.
 
 ## Steam is too old
 
-The panel needs the interface of current Steam clients; on an older one a message says so. Let Steam update: **Settings →
-System → Check for updates**. If Steam stays old, something blocks its updates: look for a line
+The panel needs the interface of current Steam clients; on an older one a message says so. Let Steam update: Steam's own
+**Settings → System → Check for updates**. If Steam stays old, something blocks its updates: look for a line
 `BootStrapperInhibitAll=enable` in `~/.steam/steam/steam.cfg`, delete it and restart Steam.
 
 ## Port 8080 is taken
@@ -98,8 +106,10 @@ install. A plugin that DeckyReloaded has and Decky Loader does not (or has in an
   <https://decky.xyz>.
 - **Decky Loader does not start afterwards.** Nothing was deleted. Try again (`uninstall`), or turn DeckyReloaded on again
   (`rollback`); neither needs internet. `uninstall --anyway` removes DeckyReloaded all the same.
-- **You deleted `~/homebrew`.** Decky Loader's own folder waits in `~/homebrew-decky`: go back as usual, or run `install` to
-  repair DeckyReloaded.
+- **You deleted `~/homebrew`.** Decky Loader's own folder, if you had it, waits in `~/homebrew-decky`: go back as usual, or run
+  `install` to repair DeckyReloaded.
+- **The installer refuses a mount point.** A drive mounted at `~/homebrew` or at a folder in it cannot be moved aside. Mount it
+  elsewhere, make that folder a link to it, and run the installer again.
 - **The device was turned off, or the installer was closed, half way.** Run the same again: it finishes what was left.
 
 ## The temporary password is still set

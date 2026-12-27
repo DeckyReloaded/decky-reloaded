@@ -12,8 +12,8 @@ that runs Decky Loader plugins without changes, in Decky Loader's place. Decky L
 
 On KDE Plasma (SteamOS) you can instead open `decky-reloaded-installer.desktop` from the release: a window does the same.
 
-**Going back to Decky Loader:** **DeckyReloaded** in the application menu, or `bash decky-reloaded.sh uninstall`. It needs no
-internet. Decky Loader comes back as it was; DeckyReloaded's plugins and settings wait in `~/homebrew-reloaded`.
+**Going back to Decky Loader:** **DeckyReloaded** in the application menu, or
+`bash /var/lib/decky-reloaded/app/decky-reloaded.sh uninstall`. It needs no internet. Decky Loader comes back as it was; DeckyReloaded's plugins and settings wait in `~/homebrew-reloaded`.
 
 **New in 1.0.0-pre.3**
 
@@ -41,6 +41,34 @@ internet. Decky Loader comes back as it was; DeckyReloaded's plugins and setting
 - While a plugin is being moved in Settings → Plugins, a tap on another row puts it there.
 - The panel is in Arabic and in Spanish of Latin America when Steam is, and its pages are laid out right in Arabic.
 - Clearer texts in all languages.
+- A plugin with an empty name no longer stops DeckyReloaded and all other plugins from starting.
+- With an encrypted home folder, plugins that use the system's Python modules work once it is unlocked.
+- Backups: plugins that update themselves from now on can be installed again after a restore, and those from a ZIP that is not on this
+  device are listed to install by hand. One plugin with very large settings no longer pushes out the settings of others, a
+  backup too large to restore is refused at once, and a full disk no longer leaves half a file.
+- Going back to a plugin's older version also restores where its updates come from. With the settings on a full card it keeps the
+  present ones instead of losing both.
+- A plugin can be uninstalled when the disk is full, and when its folder was deleted or damaged by hand.
+- Plugin downloads stop at 4 GiB, and a compressed one no longer fills the memory. Backups, logs, going back and
+  uninstalling with data no longer follow a link to files of the system.
+- The update button comes back after an update that failed, wherever it was started. The dot for an update stays when Steam's
+  interface restarts.
+- With **Check for updates automatically** off, the panel no longer looks for plugin updates at its start.
+- A program of another user of the device can no longer slip a request to the loader by closing its connection at once, or by
+  opening very many of them.
+- A turned-off plugin stays in the list when it could not be uninstalled. A plugin's panel that loads too slowly shows an error.
+- A plugin's own GitHub address for updates never offers a prerelease.
+- Installer: "Update DeckyReloaded" follows the channel chosen in Settings. With nothing newer it repairs the installation and
+  keeps the version you had before. A first install that did not start leaves nothing behind.
+- A new version that starts but crashes every few seconds is replaced by the one before. Until now it could pass the check.
+- Installer: installing the newest version again when it does not run no longer deletes the version you had before.
+- Plugins start also when `data` or `logs` in `~/homebrew` is a link to a drive that is not there.
+- Reports can be saved when `logs` is a link to another drive, and a new report stays when the clock went back.
+- A plugin turned off or updated right after its start ends as it should, instead of being killed after 5 seconds.
+- Installer: switching the version on a full disk no longer takes away the version that works.
+- Installer: a drive mounted at a folder in `~/homebrew` is refused, because the next start of the device could fail. Mount it
+  elsewhere and make the folder a link to it.
+- Installer: without Decky Loader, DeckyReloaded can be repaired and removed after `~/homebrew` was deleted.
 
 **New in 1.0.0-pre.2**
 
@@ -57,7 +85,7 @@ internet. Decky Loader comes back as it was; DeckyReloaded's plugins and setting
 - What differs from Decky Loader, and why:
   [known differences](https://github.com/DeckyReloaded/decky-reloaded/blob/main/docs/compat/known-differences.md).
 
-**Reporting a problem:** save a report (Settings → General → **Save report**, or `bash decky-reloaded.sh report`) and
+**Reporting a problem:** save a report (Settings → General → **Save report**, or `bash /var/lib/decky-reloaded/app/decky-reloaded.sh report`) and
 attach it to an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues). Questions go to
 [Discussions](https://github.com/DeckyReloaded/decky-reloaded/discussions), security problems to a private report
 ([SECURITY.md](https://github.com/DeckyReloaded/decky-reloaded/blob/main/SECURITY.md)).
@@ -75,8 +103,8 @@ attach it to an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues).
   DeckyReloaded on again, or remove it all the same (`uninstall --anyway`).
 - The version of DeckyReloaded you had before stays on the device after an update, so going back to it needs no network: on
   the rescue page, in the installer, or with `decky-reloaded.sh rollback`.
-- After Decky Loader's installer ran over DeckyReloaded, "Switch to version" turns DeckyReloaded on again with its plugins and
-  settings, also without internet.
+- After Decky Loader's installer ran over DeckyReloaded, **Use DeckyReloaded** in the installer's window ("Switch to version"
+  in its menu in a terminal) turns DeckyReloaded on again with its plugins and settings, also without internet.
 - A rescue page for when the panel does not show in Steam: "DeckyReloaded – rescue" (on the desktop and in the application
   menu) opens a page in the browser that turns plugins and safe mode on and off, updates DeckyReloaded, switches to the
   version before, goes back to Decky Loader and saves a report. Without a browser it shows the installer's menu.
@@ -132,7 +160,7 @@ attach it to an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues).
 - The uninstall window can also delete the plugin's settings, data and logs, and says how much that is. Off by default.
 
 **The panel**
-- Every text in all 25 languages, also the ones Decky Loader left in English or empty.
+- Every text in all 23 languages, also the ones Decky Loader left in English or empty.
 - Works on the stable and beta Steam clients, with the same `@decky/ui` 5 as Decky Loader. A Steam client from before its new
   interface (ES modules) is not supported.
 - Fixes for Steam updates can arrive as data: the loader downloads extra ways to find Steam's parts (`lookups.json`) and uses
@@ -158,8 +186,8 @@ attach it to an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues).
   and check every file against it. An old release offered under a newer version is refused.
 - The update channels are Stable and Beta, and take the highest version, not the last published one. After a switch from Beta to
   Stable the settings offer to go back to the newest stable version. The Testing page for builds of pull requests is gone.
-- The installer never goes back to an older version by itself: use `install --version TAG`. With a beta installed, `install` also
-  looks for newer betas.
+- The installer never goes back to an older version by itself: use `install --version TAG`. `install` follows the update
+  channel chosen in Settings; while none is chosen, it looks for newer betas only when a beta is installed.
 - The installer of a release first looks for a newer release and runs that release's installer instead, so an old download link
   keeps working. It tells apart no network, GitHub's limit on requests and other GitHub errors.
 - Closing the terminal or the window, or logging out, no longer interrupts an install. After a power cut, run the same again and

@@ -15,7 +15,7 @@ CDP: `files.rs`, `steam.rs`, `ws.rs`.
   loader before makes Steam's window restart first.
 - Steam's window closing within 60 s of the last time counts as a crash in a row, longer while the panel loads many plugins one by one.
   After the third the plugins are held back
-  ([plugin-host.md](plugin-host.md), "Safe mode"); the fourth load in a row is the fallback script, and then the loader
+  ([plugin-host.md](plugin-host.md), "Safe mode"); after the fourth Steam gets the fallback script, and then the loader
   stops itself.
 - Every 5 s the core asks the window for an answer. Without one for 60 s the window hangs, for example because of a plugin in an
   endless loop: the core restarts it, and it counts as a crash that began when the window stopped answering. Time asleep does not
@@ -75,7 +75,7 @@ too), so the panel tells the core it started:
 - 60 s after putting the panel in without that call, the core logs `the panel did not start in Steam` with the reason
   it can tell: Steam did not ask for `/frontend/index.js` (the import was blocked or failed), or it did and the panel
   did not finish (the error is in Steam's console). A window that closes or reloads first is not checked.
-- The full report from the settings ends with a line on Steam's window: whether the panel started, how often it was put
+- The full report from the settings has a line on Steam's window: whether the panel started, how often it was put
   in and did not start, how often Steam answered without the panel's tab, and the other tab it went into.
 
 ### When the panel does not work
@@ -136,6 +136,7 @@ a reload, a closed window and repeated crashes. React DevTools are checked only 
 - **A request cannot leave the folder it names**: 404. In Decky
   `/plugins/<name>/data//etc/shadow`, and `..%2f` in `dist`, `assets` and `data`, give any file of the system, read by
   root, without the token. None of the published plugins uses this (checked in 1278). Links in a plugin's folder still
-  work, also those that lead out of it, but not to a file that belongs to root and only root may read: 403.
+  work, also those that lead out of it, but there only to a file that everyone may read or that is the Steam user's own; any other
+  gets 403.
 
 The contract test compares 45 requests with unmodified Decky. On a Legion Go 2 a file takes 0.42 ms instead of 0.60 ms.

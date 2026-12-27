@@ -37,9 +37,10 @@ Events, progress numbers and the order of steps are Decky's (CONTRACT.md §1.5).
 goes away:
 
 1. Download the ZIP straight into `plugins/.drl-install-<n>/plugin.zip`, or copy the file there, counting its SHA-256 on
-   the way, and check it. The ZIP is never in memory whole; unpacking reads it from there too. A file the install window
+   the way, and check it. The ZIP is never in memory whole, also when the server sends it
+   compressed; unpacking reads it from there too. A file the install window
    looked into is taken from the window's own stage. A download may take as long as it needs, but fails after 60 s
-   without any data.
+   without any data or past 4 GiB.
 2. Unpack into `plugins/.drl-install-<n>/new` and find the plugin by name. The folder has no `plugin.json` of its own,
    so neither the file watcher nor a start takes it for a plugin.
 3. Download `remote_binary` files straight into it in the same way, check their SHA-256 (progress 78, so the panel says
@@ -63,7 +64,7 @@ The panel's own window gets each reason as a step code and says it in the user's
 
 **The store's install counter** only hears of plugins found in Decky's store (`source` is its address; decided
 2026-12-10). Decky reports every install from a URL, to the store chosen in the settings. Sent without
-`X-Decky-Version`: the store answers 426 to DeckyReloaded's 0.x.
+`X-Decky-Version`: the store answers 426 to any version below Decky Loader's 3.3, so to DeckyReloaded's own too.
 
 ZIP files, from the 1138 plugins of the full test: only "stored" and "deflate" are used; 37 have more than one folder at
 the top, but none has two plugins, so a ZIP with two is refused; some have names with a backslash, some have symbolic links. All as Python's `zipfile` does it: every top
@@ -84,6 +85,8 @@ made harmless.
   `logs` when they are empty;
 - with `remove_data`: these three folders with their content.
 
+The plugin's folder is moved away in one step and then deleted; on a disk too full for that it is deleted in place.
+
 With `remove_data` the route fails when something could not be deleted; without it, it answers as in Decky. The question is in the
 uninstall window: [uninstall-and-broken.md](uninstall-and-broken.md). Files a plugin wrote elsewhere are only known to the plugin
 (`_uninstall`).
@@ -99,7 +102,8 @@ the requests in `install_plugins`; null for a ZIP or URL. The panel reads it to
 keep a plugin with one source of updates: [sources.md](sources.md). Plugins installed earlier have no entry.
 
 About 120 plugins update themselves through `install_plugin`, often from a file they downloaded first. That keeps the `source`, and for
-a file the `artifact` too; without an entry before, a file writes none. The user's own file or address has the version `dev`.
+a file the `artifact` too, with `"other_file": true`: `sha256` is then not of the file at that address, and a restored backup asks
+for it without the checksum. Without an entry before, a file writes none. The user's own file or address has the version `dev`.
 
 ## Other operations
 
@@ -120,7 +124,7 @@ In `updater.rs`. Routes, answers and events stay those of `updater.py`. What is 
 | The old files are gone | they stay until the new version works. A version that does not start is replaced by the old one, and a notification says so (decided 2026-12-10; below) |
 | The unit comes from the branch (`main`), so it can be newer than the release | it is in the release |
 | Testing builds of pull requests can be installed | not offered: they cannot be signed. `get_testing_versions` answers `[]`, `download_testing_version` an `UpdateError` |
-| A failed update is not in the log | logged, and answered with an error as now |
+| A failed update is not in the log | logged, answered with an error as now, and told to the panel (`updater/update_failed`), whoever started it |
 
 Unchanged: the check every 6 hours (first after 30 s, off with `updateAutoCheck`), the SELinux label, `KEEP_SYSTEMD_SERVICE` (read from our service
 file only, not from the environment: Armada sets it there for Decky Loader),
@@ -167,8 +171,8 @@ and its packages' own license files.
 own installer and lets its own updater take a newer one from a stand-in for GitHub (`DRL_GITHUB_TEST_URL`), through the
 panel's routes: it must see the release, check its signature, replace itself, and the new version must answer and stay.
 Real releases are signed only with my offline key, so the old version is built from its own commit with a
-test key in `dist/release-key.pem`; everything else is that version's code. Two cases: from `v1.0.0-pre.1` (from when it
-is released) to this commit, and from this commit as `1.0.0-pre.1` to the same commit as `1.0.0` (a stable release is the
+test key in `dist/release-key.pem`; everything else is that version's code. Two cases: from `v1.0.0-pre.1`
+to this commit, and from this commit as `1.0.0-pre.1` to the same commit as `1.0.0` (a stable release is the
 last beta with another number).
 
 ### The installer script
@@ -181,13 +185,21 @@ What `dist/decky-reloaded.sh` does besides copying files (tests: `tests/installe
   end, after the line `#WINDOW`, and the Release workflow publishes the copy from the package. So the window and the script
   are always of one version, under one checksum.
 - The stable channel takes no release whose tag is a beta (`-pre.N`), even one not marked as a prerelease;
-  the Release workflow refuses both mix-ups. An installed beta makes `install` look at betas too, as the core does. It never
+  the Release workflow refuses both mix-ups. `install` follows the channel chosen in the panel (`branch` in
+  `settings/loader.json`), as the core does; while none is noted there, an installed beta makes it look at betas too. So after
+  `install --beta` in the channel Stable, a later `install` takes no further betas. It never
   goes back to an older version by itself: when nothing newer is out, it says so, and with which command to go back
-  (`--version TAG`). While there is no stable release at all, `install` takes the newest beta and says that it is a test
-  version.
+  (`--version TAG`). A beta that does not run is repaired with the newest beta, also in the channel Stable. While there is no
+  stable release at all, `install` takes the newest beta and says that it is a test version.
+- When the newest version is installed already and runs, `install` downloads nothing: it sets up the folders, the shortcuts and
+  the service file and starts the loader again. The version before stays kept. When this fails, or is
+  stopped while the loader is still stopping, the version in use is started again. If that one does not stay up, the version
+  before is used, and only then Decky Loader. Stopped later, the next run or the next start of the device finishes it.
 - The first copy of Decky Loader's `~/homebrew` leaves out `branch` from `settings/loader.json`: Decky's channel is about
   Decky's releases, so the core picks the channel from the version it runs (a beta: Beta), as it does without Decky.
-- `~/homebrew` as a mount point is refused before anything stops: it cannot be moved aside for Decky Loader. Ctrl+C or a
+- `~/homebrew`, or `plugins`, `settings`, `data` or `logs` in it, as a mount point is refused before anything stops: it cannot
+  be moved aside for Decky Loader, and systemd mounts nothing over the link that `~/homebrew/plugins` becomes, which can stop
+  the next boot. Links to a drive mounted elsewhere are fine. Ctrl+C or a
   closed window while `~/homebrew` is copied brings Decky Loader back as it was.
 - A command that fails while no loader runs (a folder or `/etc` that cannot be written) ends like a version that does not
   start: the version before runs again, or else Decky Loader. A stop from outside does not wait for that, because the device
@@ -211,7 +223,7 @@ What `dist/decky-reloaded.sh` does besides copying files (tests: `tests/installe
 - `install --version TAG`: that release, also an older one to go back to by hand; its signature is checked as for the
   newest. The channel setting is not changed.
 - `report`: the panel's report for when the panel or the loader does not start ([report.md](report.md)), without sudo; also
-  in the menu of the desktop launcher.
+  in the installer's window and in its text menu.
 - `uninstall` first lists the plugins that Decky Loader's parked folder does not have, or has in an older version (by
   name from `plugin.json`, version from `package.json`, `sort -V`). They stay in `~/homebrew-reloaded`; Decky Loader's
   folder is not changed. The plugin files are read as the user, never as root.
@@ -223,10 +235,11 @@ What `dist/decky-reloaded.sh` does besides copying files (tests: `tests/installe
   not put it in again by itself ([steam.md](steam.md), "When the panel does not work").
 - What is unpacked or copied is flushed to the disk (`sync -f`) before anything leads there or `~/homebrew` is parked, as in
   the core.
-- When a first install does not start, the copy of `~/homebrew` it made is removed again. Kept as `~/homebrew-reloaded`, it
-  would come back at the next install, older than what Decky Loader has by then.
+- When a first install does not start, its version and the copy of `~/homebrew` it made are removed again. The copy, kept as
+  `~/homebrew-reloaded`, would come back at the next install, older than what Decky Loader has by then.
 - `decky-was-enabled` says whether Decky Loader comes back running. When it is missing though `~/homebrew` is
   DeckyReloaded's (SteamOS was installed again and kept `/home`), Decky Loader counts as in use if its parked folder has it.
+  After an install that stopped before it took over, `uninstall` leaves Decky Loader on or off as it is.
 - `install`, `rollback` and `uninstall` hold the lock `/var/lib/decky-reloaded/.slots.lock`, which the core's update
   and its watcher hold too, and refuse while the watcher runs ([rescue.md](rescue.md), "One change of the slots at a
   time").
@@ -265,11 +278,11 @@ account that may not use `sudo` keeps the temporary password, and the script say
 - `~/homebrew-reloaded` from an earlier time never stops it: it gets the date added to its name.
 - Decky Loader must answer on its port three times in a row before anything of DeckyReloaded is deleted. When it does not,
   the script says so and leaves the program where it was: `uninstall` tries again, `rollback` turns DeckyReloaded on
-  again, both without a network. `uninstall --anyway` removes DeckyReloaded all the same.
+  again when it ran before, both without a network. `uninstall --anyway` removes DeckyReloaded all the same.
 - Decky Loader installed later, over DeckyReloaded's folder, keeps that folder. `install`, or `rollback` without a network,
   turns DeckyReloaded on again.
 - When the user deletes `~/homebrew`, the loader begins a new one. It is DeckyReloaded's while Decky Loader's waits in
-  `~/homebrew-decky`: `install` and `uninstall` go on as usual.
+  `~/homebrew-decky`, or while DeckyReloaded's service is there and no Decky Loader is: `install` and `uninstall` go on as usual.
 
 #### Cut off half way
 
@@ -294,7 +307,8 @@ Before the link changes, `previous` names the version in use, which did run, and
 the end of the trial rewrites or removes the first and removes the second.
 
 1. It restarts the service and asks it for `/auth/token` once a second.
-2. Ten answers in a row: the version works. The one before is kept as `previous` when it can switch back by itself
+2. Ten answers in a row with the same token: the version works. Each start of the loader makes a new token, so one that
+   crashes and is back between two questions does not pass. The one before is kept as `previous` when it can switch back by itself
    (it has `decky-reloaded.sh`), else removed ([rescue.md](rescue.md), "Keeping the version before").
 3. systemd gave up on the service, or there were no ten answers in a row within about 90 s: it stops the service, puts
    the link and the unit back, writes the version to `.update-failed` and starts the old one. An error on the way is logged, the
@@ -309,8 +323,9 @@ before the watching ended. For that one `previous` is there already, so the resc
 offline, and safe mode counts its starts again after 10 minutes. Without `systemd-run` the service is just restarted.
 
 `dist/decky-reloaded.sh` does the same when it updates an installed DeckyReloaded: back to the version before, and to
-Decky Loader only when that one does not start either. When it finds a `trial` that was cut off and the version in use does
-not answer, it takes the one before as the version in use, so the new files never replace the only version that works.
+Decky Loader only when that one does not start either. When the version in use does not run and its `trial` was cut off, or it is
+the one downloaded again, the script takes the one before as the version in use, so the new files never replace the only version
+that works.
 
 `DRL_GITHUB_TEST_URL` in the service's environment points all of this at a test server instead of GitHub.
 

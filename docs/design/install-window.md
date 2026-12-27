@@ -52,7 +52,7 @@ A list, one entry per plugin:
 | `installed` | `version`, `root` and `updates` (the address the user agreed to) of the plugin it replaces, or null |
 | `same_folder` | `name` and `version` of what is in the folder this one unpacks into, when it is not an older version of the same plugin: the install replaces it. Read leniently, so a plugin that does not load is named too; either is null when it cannot be read. Null when the folder is missing or empty |
 | `folder` | the folder it unpacks into |
-| `root`, `backend` | the `root` flag; whether it has a `main.py` |
+| `root`, `backend` | the `root` flag; whether it has a backend (`main.py` or one in Rust) |
 | `arch`, `fits`, `device` | the CPUs `backend` names, else those of the programs in the file; whether one of them runs on this device; the device's |
 | `downloads` | number and hosts of `remote_binary` |
 | `checksum` | `ok` or `missing`; a wrong one is an error |

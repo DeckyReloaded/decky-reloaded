@@ -28,7 +28,7 @@ From the top:
    | Action | Asks |
    |---|---|
    | Restart DeckyReloaded | |
-   | Turn off X, Uninstall X (its data stays) | uninstalling |
+   | Back to version Y of X, when one is kept; Uninstall X (its data stays) | both |
    | Turn off all plugins | yes |
    | Check for updates, with the channel (a press goes to the next one); when the channel's newest is older (Beta to Stable), "Go back to …" | |
    | Turn off DeckyReloaded until the device restarts | yes |
@@ -39,7 +39,8 @@ From the top:
 "Asks" means the button turns red and says `Press again` for 5 s. No window: windows are Steam's, which just failed.
 
 While something runs, the buttons are replaced by what is being done (`Turning off X…`, `Restarting Steam…`). When it fails, the buttons come
-back with the reason. A call the loader does not answer within 20 s counts as failed (60 s for uninstalling and looking for updates).
+back with the reason. A call the loader does not answer within 20 s counts as failed (60 s for uninstalling and looking for updates,
+120 s for going back to a plugin's version before).
 
 ## How it is built
 

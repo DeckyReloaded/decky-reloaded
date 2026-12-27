@@ -1,6 +1,7 @@
 # Architecture
 
-DeckyReloaded runs every Decky Loader plugin unchanged (the contract: [compat/CONTRACT.md](compat/CONTRACT.md)).
+DeckyReloaded runs Decky Loader plugins unchanged (the contract: [compat/CONTRACT.md](compat/CONTRACT.md); [known
+differences](compat/known-differences.md)).
 The loader is in Rust; Python only runs the plugins. Nothing is left of Decky's backend but the modules plugins import.
 This page says what runs where today. Keep it current: a change that moves or adds a piece updates this page in the
 same commit.
@@ -63,7 +64,7 @@ pages may not: other origins cannot read the answers, and a request whose `Host`
 | `updater/*` (`get_version_info` gives plugins Decky's version as `current`, `drl/version_info` gives the panel DeckyReloaded's), the check every 6 hours, going back when a new version does not start, `drl/failed_update` (new API), only signed releases; the version before kept as `previous`, one change of the program's folders at a time (`.slots.lock`) | `updater.rs`, `signature.rs` | the whole program is replaced at once: [design/installer.md](design/installer.md); the version kept: [design/rescue.md](design/rescue.md) |
 | The rescue page `/rescue` (DRL only) for when the panel does not show, with its desktop shortcut, written once at start; it can also look for an update and install it | `rescue.rs`, `rescue.css` | plain forms, no script; only its own forms are taken: [design/rescue.md](design/rescue.md) |
 | Steam's window (CDP): loading the panel, `execute_in_tab`, CSS, tab ids, module scopes, React DevTools; `drl/panel_ready` (new API); when the panel does not work with this Steam, a message in Game Mode and the update that repairs it; what the core looks for in Steam (port, origin, the panel's tab) in `steam.json` | `steam.rs`, `steam.json`, `steam_state.js`, `message.js` | timeouts instead of waiting for ever, another tab of Steam's page when the usual one is missing: [design/steam.md](design/steam.md) |
-| Files of the panel and of plugins: `/frontend`, `/static`, `/locales`, `/plugins/*` | `files.rs` | a request cannot leave the folder it names, unlike in Decky; links can, but not to files only root may read: [design/steam.md](design/steam.md). A plugin's `assets` (also as `dist/assets/…`) and `data` are sent sandboxed ([design/rescue.md](design/rescue.md)) |
+| Files of the panel and of plugins: `/frontend`, `/static`, `/locales`, `/plugins/*` | `files.rs` | a request cannot leave the folder it names, unlike in Decky; links can, but only to files that everyone may read or that are the Steam user's own: [design/steam.md](design/steam.md). A plugin's `assets` (also as `dist/assets/…`) and `data` are sent sandboxed ([design/rescue.md](design/rescue.md)) |
 | `/fetch`, `utilities/http_request` | `requests.rs`, `net.rs` | HTTPS with `rustls` and `graviola`: [design/installer.md](design/installer.md). Needs a CPU with AVX2 and ADX |
 | Remote debugging, SSH, `utilities/restart_webhelper`, `close_cef_socket` | `system.rs` | only with systemd |
 | `utilities/_call_legacy_utility`, `POST /methods/*` | `legacy.rs`, `routes.rs` | old utilities with named arguments |
@@ -94,7 +95,7 @@ older client with the webpack interface the panel does not start and a message s
 | What | Where | Run |
 |---|---|---|
 | Contract with plugins (8 minimal plugins, one with a backend in Rust (`compat-rust`), against the newest stable Decky Loader; in CI also as root, against Decky run as root on the same disposable machine, less two faults Decky shows there by chance (`without_decky_faults` in `run.py`); `compat-native` is a `main.py` that relays to a program) | `tests/compat/` | `scripts/dev/compat.sh`, CI |
-| Real plugins on Decky and on DeckyReloaded, sandboxed ([design/full-compat-test.md](design/full-compat-test.md)); the differences it accepts are in [known-differences.json](../tests/compat/known-differences.json) | `tests/compat/full.py` | `scripts/dev/full-compat.sh`, before a stage checkpoint |
+| Real plugins on Decky and on DeckyReloaded, sandboxed ([design/full-compat-test.md](design/full-compat-test.md)); the differences it accepts are in [known-differences.json](../tests/compat/known-differences.json) | `tests/compat/full.py` | `scripts/dev/full-compat.sh`, before a stable release |
 | Python host and installer unit tests | `tests/backend/`, `tests/installer/` | `scripts/dev/test-backend.sh`, CI |
 | Core unit and integration tests | `crates/*/src`, `crates/drl-core/tests/` | `scripts/dev/check-rust.sh`, CI |
 | The `drl-plugin` library and the example plugin | `crates/drl-plugin`, `examples/rust-plugin` | `scripts/dev/check-rust.sh`, CI |

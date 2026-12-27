@@ -40,7 +40,8 @@ npx -y pnpm@10 pack --pack-destination ../decky-reloaded/frontend/vendor
 ```
 
 Then remove the old tarball from `frontend/vendor/`, change the file name in `frontend/package.json` and run
-`npx -y pnpm@10 install` in `frontend/` to refresh the lockfile. The tarball keeps the library's `LICENSE`
+`npx -y pnpm@10 install` in `frontend/` to refresh the lockfile. Run `python scripts/third-party.py` to write
+`dist/THIRD-PARTY.txt` again, and change the version in the table above. The tarball keeps the library's `LICENSE`
 (LGPL-2.1); `NOTICE` names the fork as its source.
 
 To take an upstream fix: `git fetch upstream --tags` in the fork, then merge or cherry-pick the upstream commit into

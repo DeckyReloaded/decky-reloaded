@@ -12,16 +12,19 @@ open an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues).
 
 ## Found by the full compatibility test
 
-Part A (1138 plugins, as the user) ends with 13 plugins that differ, part B (401 plugins, with root) with four, and in
-some runs a fifth. Each of them works on DeckyReloaded at least as well as on Decky Loader. The list the
+Part A (1195 plugins, as the user) ends with 15 plugins that differ, part B (414 plugins, with root) with four. All but
+Cornerman and Launch Curtain work on DeckyReloaded at least as well as on Decky Loader. The list the
 test accepts is [known-differences.json](../../tests/compat/known-differences.json).
 
 | Plugin | Part | What is different | Why |
 |---|---|---|---|
 | SteamU | A | On Decky Loader its files stay behind after an uninstall; on DeckyReloaded they are removed | SteamU ends its own process 1.5 s after the request to stop. On Decky Loader that is before its `_unload` and `_uninstall` run; DeckyReloaded runs both |
-| Legion Go 2 Controller | A, B | Its clean-up when it stops runs to the end on DeckyReloaded only | Its `_unload` starts a clean-up program that runs for some seconds; Decky Loader kills the plugin before `_unload` gets that far |
+| Legion Go 2 Controller | A, B, earlier runs | Its clean-up when it stops runs to the end on DeckyReloaded only | Its `_unload` starts a clean-up program that runs for some seconds; Decky Loader kills the plugin before `_unload` gets that far |
 | AI Deck, Deck Localize, DeckFAQs, Decky Easytier, Decky Trailers, DeckyDiscordIntegration, Jelly Tunes, Roku Remote, SpeedHack, SpoofDPI Armada, Wake on Controller | A (AI Deck, Decky Easytier and SpoofDPI Armada also B) | DeckyReloaded loads them right after the install; Decky Loader reports "Could not download remote binaries" and loads them only later | These plugins have no `package.json`, and Decky Loader treats a missing `package.json` as a failed download of extra files |
 | Ally Companion | B, some runs | Decky Loader logs an error, DeckyReloaded does not | Decky Loader reports the empty line at the end of what a plugin's process sends as an error |
+| Screen Recorder | A | Decky Loader logs a `BrokenPipeError`, DeckyReloaded does not | Decky Loader closes its end of the socket while the plugin still sends |
+| Launch Curtain (made for Windows only) | A | It fails on DeckyReloaded | It looks for the `data` folder by going up from `__file__` and refuses the link there |
+| Cornerman 0.1.2 | A | Its daemon does not start on DeckyReloaded | It takes its own folder out of `sys.path` by a path that is not resolved, so its `http` package hides Python's |
 
 ## Differences on purpose
 
@@ -30,8 +33,8 @@ These are left out of the comparison because DeckyReloaded does them differently
 - **A backend that crashes is started again.** Decky Loader leaves it stopped, and calls from the plugin's panel never
   get an answer. DeckyReloaded starts it again (after 2 s, 10 s, 30 s; a fourth crash within 10 minutes stops it), and
   calls in the meantime get an error.
-- **Plugins stop cleanly.** When the loader stops, Decky Loader kills many plugins before their `_unload` ends (171 of
-  1138 in part A). DeckyReloaded waits for them.
+- **Plugins stop cleanly.** When the loader stops, Decky Loader kills many plugins before their `_unload` ends (237 of
+  1195 in part A). DeckyReloaded waits for them.
 - **Programs a plugin leaves running are ended** (SIGTERM) when it is turned off, uninstalled, reloaded, updated or
   crashes; Decky Loader leaves them running. A program with a session of its own (`start_new_session=True`) stays, and
   so does every program when only the loader restarts ([design](../design/plugin-host.md#programs-a-plugin-leaves-running)).
@@ -59,6 +62,12 @@ These are left out of the comparison because DeckyReloaded does them differently
   error too; on Decky Loader that call never ends.
 - **Requests name DeckyReloaded.** `fetchNoCors`, `http_request` and `helpers.user_agent` send
   `DeckyReloaded/<version> (…)` as `User-Agent` instead of `Decky/<version> (…)`, unless the plugin sets its own.
+- **A long answer through `fetchNoCors` is not cut off.** Decky Loader ends every request after 5 minutes; DeckyReloaded ends
+  it only when the server sends nothing for 5 minutes.
+- **The file picker** opens the home folder when a plugin gives no start folder, and the file's folder when it gives a file;
+  Decky Loader does neither.
+- **Plugin files have limits**: a download of at most 4 GiB, and a ZIP that unpacks to at most 4 GiB and 100,000 files.
+- **A plugin from a plain `http://` address** on another device is installed only when its SHA-256 is given.
 - **Parts of the loader itself are gone from the modules `helpers` and `localplatform`**, which plugins can import: in
   `helpers` the web server's middleware, the inject script and the names of the SSH and debugger services; in
   `localplatform` `chmod`, `service_restart`, `restart_webhelper`, `close_cef_socket`, the server's settings

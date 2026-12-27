@@ -35,8 +35,8 @@ loader do that.
 - The installer, which runs as root, checks a release the same way. Files it writes in the user's settings are written with
   the user's rights, so a link there leads it nowhere the user could not go.
 - ZIP files never create links, keep no permission bits, cannot write outside the plugin's folder and unpack to at most
-  100,000 files and 4 GiB. Every test run feeds the install window and the unpacking 2,000 damaged ZIPs
-  (`damaged_zips_are_refused_not_followed` in `inspect.rs`).
+  100,000 files and 4 GiB; a download has the same 4 GiB at most. Every test run feeds the install
+  window and the unpacking 2,000 damaged ZIPs (`damaged_zips_are_refused_not_followed` in `inspect.rs`).
 - Files served over HTTP never leave the folder named in the URL, except through a link to a file everyone may read or
   the Steam user's own. Those from a plugin's `assets` and `data`, also asked for as `dist/assets/…`, come with
   `Content-Security-Policy: sandbox`.
@@ -45,7 +45,9 @@ loader do that.
 - Where updates of a plugin may come from (the origin the user agreed to) and a backup waiting for the next start are
   kept in `/var/lib/decky-reloaded`, which only root can change.
 - The loader makes and hands to the user only folders in `~/homebrew` (not in `plugins`) or folders the user owns
-  already; a link elsewhere is followed with the user's rights.
+  already; a link elsewhere is followed with the user's rights. Plugins' `settings`, `data` and `logs` are read for a
+  backup or a log, replaced and deleted only in such folders too, or on a drive where
+  everybody may write.
 - The GitHub token is stored readable by root only and is never shown or logged.
 - Backups are created readable by the user only (0600).
 - No telemetry: the loader only downloads (lists, releases, plugins); it never uploads data about the device or plugins.

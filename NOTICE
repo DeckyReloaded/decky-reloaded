@@ -3,6 +3,9 @@ Copyright (C) the DeckyReloaded contributors
 
 DeckyReloaded is an independent fork of Decky Loader and is not affiliated with SteamDeckHomebrew.
 
+crates/drl-plugin and examples/rust-plugin are licensed under MIT or Apache-2.0, at your option
+(crates/drl-plugin/LICENSE-MIT, crates/drl-plugin/LICENSE-APACHE).
+
 This product includes software from these projects:
 
 Decky Loader

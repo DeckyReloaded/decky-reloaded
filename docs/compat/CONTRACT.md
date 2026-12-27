@@ -1,10 +1,10 @@
 # Decky Loader plugin contract
 
-Inventory of everything Decky Loader (upstream `SteamDeckHomebrew/decky-loader`, `v4.0.0`, commit `374ac9b`) exposes to plugins or does to them. The line numbers are those of that commit; the tests compare with the newest stable release ([development.md](../development.md)). It is the compatibility target for a re-implementation of the loader core: an existing plugin must work unchanged if every item below behaves the same.
+Inventory of everything Decky Loader (upstream `SteamDeckHomebrew/decky-loader`, `v4.0.0`, commit `374ac9b`) exposes to plugins or does to them. The line numbers are those of that commit; the tests compare with the newest stable release ([development.md](../development.md)). It is the compatibility target for a re-implementation of the loader core: an existing plugin must work unchanged if every item below behaves the same. Where DeckyReloaded differs on purpose is in [known differences](known-differences.md).
 
 Conventions:
 
-- Paths without a prefix are relative to this repository: `backend/decky_loader/…` (Python) and `frontend/src/…` (TypeScript). `DFL:` = `../decky-frontend-lib/src/` (`@decky/ui` 5.0.4). `API:` = `@decky/api` 1.2.0 `dist/index.js` / `src/types.ts` (npm package, the library plugins bundle).
+- Paths without a prefix are those of [Decky Loader at `374ac9b`](https://github.com/SteamDeckHomebrew/decky-loader/tree/374ac9bbe242945d5a2bbe83deb23e16437dbf4e): `backend/decky_loader/…` (Python) and `frontend/src/…` (TypeScript). Many of these files are not in this repository. `DFL:` = `../decky-frontend-lib/src/` (`@decky/ui` 5.0.4). `API:` = `@decky/api` 1.2.0 `dist/index.js` / `src/types.ts` (npm package, the library plugins bundle).
 - `path:line` points at the code that establishes the claim. Comments and docstrings were treated as hints only.
 - **[undocumented]** marks behaviour that is not described in upstream docs or docstrings but that plugins can observe or depend on.
 - "Loader" = the Python process (`PluginLoader`, runs as root under systemd). "Host user" = the unprivileged user (normally `deck`). "Homebrew" = `UNPRIVILEGED_PATH` (normally `/home/deck/homebrew`).
@@ -81,7 +81,7 @@ Steps of `_install(artifact, name, version, hash)` (`backend/decky_loader/browse
 9. Progress 90 (`installing_plugin`), hash check + extract. Hash mismatch → log `SHA-256 Mismatch!!!! <name> (Version: <v>)`, nothing installed; **on update the old version is already deleted** [undocumented].
 10. Progress 95 (`download_remote`), remote binaries, then ownership (1.7).
 11. Success: stop a still-loaded instance, `sleep(1)`, append name to `pluginOrder` **only for new installs**, then `Loader.import_plugin(<dir>/main.py, <folder>)` which starts the backend and emits `loader/import_plugin`.
-12. Remote-binary or chown failure → log and return (watcher stays disabled, no finish event).
+12. Remote-binary failure → log and return (watcher stays disabled, no finish event). A plugin without `package.json` counts as one: it is unpacked, but loaded only at the next start [undocumented]. A chown failure alone does not stop the install.
 13. Re-enable watcher, emit `loader/plugin_download_finish(name)`.
 
 Installs from `confirm_plugin_install` with a list run sequentially (`browser.py:321-326`).
@@ -602,7 +602,7 @@ Things the code alone cannot settle; to be checked on a device (SteamOS, loader 
 1. **multiprocessing start method.** No `set_start_method` call exists; the release is built with Python 3.14, whose POSIX default is `forkserver`, not `fork`. Whether the frozen PyInstaller binary actually forks (inheriting the loader's `sys.modules`, logging and `sys.path`) or spawns via forkserver changes what a plugin process sees (2.1, 2.3, Q8). Check `ps` parentage and `multiprocessing.get_start_method()` inside a plugin.
 2. Exact inherited environment of a plugin process under the frozen binary (PyInstaller variables such as `LD_LIBRARY_PATH`, `_MEIPASS2`, `PYTHONPATH`), and the final `sys.path` order.
 3. Which system Python paths `get_system_pythonpaths()` adds on current SteamOS, and whether any plugin relies on system site-packages.
-4. Whether `_uninstall` reliably runs on uninstall/update given the SIGTERM race (Q18).
+4. Answered: `_unload` and `_uninstall` do not always run (Q18). A plugin can miss the SIGTERM (SteamDeckHomebrew/decky-loader#975) and is then killed after 5 s ([known differences](known-differences.md)).
 5. Whether plugin processes survive a `systemctl stop` that hits `TimeoutStopSec=15` with `KillMode=process`.
 6. Current Steam CDP tab titles/URLs (5.1): the title list includes legacy names; confirm which one matches today and whether `Page.domContentEventFired` still fires on JS context restarts.
 7. Behaviour of `/plugins/{name}/dist|assets|data/{path}` with `..` segments (aiohttp path normalisation vs. `os.path.join`).

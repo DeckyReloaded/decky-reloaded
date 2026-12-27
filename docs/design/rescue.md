@@ -129,8 +129,9 @@ systemd-run --unit=decky-reloaded-rescue --setenv=DRL_INSTALLER_UPDATED=1 --sete
   `previous` names that slot, **only when that slot has
   `decky-reloaded.sh`**. "Confirmed working" means the updater's watcher saw ten answers in a row, or the installer's
   `healthy` passed.
-- **When a version fails** (`put_back`, `back_to_previous`), the failed slot is removed and `previous` too. Only a
-  version that ran is offered.
+- **When a version fails** (`put_back`, `back_to_previous`), the failed slot is removed and `previous` too, also after a first
+  install. Only a version that ran is offered. A `rollback` that fails before it switches, for example on a full disk, leaves the kept
+  version.
 - **A new update or install removes `previous` only right before it unpacks.** A download that fails, a wrong
   signature or too little room leave the kept version as it was. The new version is then unpacked into the kept slot
   (`unpack` empties it), and every Python but the one in use and the new one's is removed before the new Python is
@@ -163,8 +164,8 @@ runs, and says so at once.
 
 1. It refuses when there is no `previous`, its slot, its script or its Python is missing, the lock is held or
    `decky-reloaded-update` is active. Nothing is changed.
-2. It stops the service, saves the unit as `.prev`, writes `previous` and `trial`, switches the `app` link (`use_slot`), writes
-   the unit from the kept slot (`write_unit`), runs `daemon-reload` and starts the service. When the unit has
+2. It stops the service, saves the unit as `.prev` (whole or not at all), writes `previous` and `trial`, switches the `app` link
+   (`use_slot`), writes the unit from the kept slot (`write_unit`), runs `daemon-reload` and starts the service. When the unit has
    `Environment=KEEP_SYSTEMD_SERVICE=1`, the user's own unit is left as it is, as the core's updates do.
 3. If `healthy` passes, the slot it left becomes `previous` (it has the script, since it ran it). A second rollback
    then goes forward again; the page says "Switch to version X", not "back".
@@ -221,12 +222,14 @@ removed.
 - `lang` is the page language, with `dir="rtl"` for Arabic.
 - The bar at the side has what concerns DeckyReloaded itself, and stays in place while the plugins scroll. In a window
   narrower than 52rem it stands below the rest, so that the result of an action is on top:
-  1. the version and whether the panel started in Steam since the core started (`steam.rs`, the same as the full report);
+  1. the version, and whether the panel started in Steam, did not start, or is not there now (`steam.rs`, the same as the full
+     report);
   2. "Update to X" when the last check found one, "Check for updates", "Switch to version X", "Go back to Decky Loader",
      "Save a problem report", and why something of this is not possible.
 - The page, from top to bottom:
   1. the result of the last action, with the file of a saved report;
-  2. safe mode, why, and the plugin that was loading then, a version that did not start, and a last switch that did not finish;
+  2. safe mode, why, and the plugin that was loading then, another program that uses Steam's port, a version that did not start,
+     and a last switch that did not finish;
   3. "Turn all off", "Turn all on", "Turn on/off safe mode", then a tile for each plugin with its name, version and switch.
 
 ## Translations

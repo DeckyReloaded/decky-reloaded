@@ -45,7 +45,7 @@ DeckyReloaded too, because that is our second name. It does two things:
 Decky's own unit and puts `services/PluginLoader` into the active `~/homebrew`. Stopping `plugin_loader` stops DeckyReloaded through
 the shared name, so afterwards Decky runs with DeckyReloaded's folder, DeckyReloaded is disabled and `status` says Decky is running.
 Nothing is lost: Decky's own folder is still in `~/homebrew-decky`. Installing DeckyReloaded again takes the name back (Decky's
-new unit is kept in `/var/lib/decky-reloaded`), and going back to Decky afterwards restores Decky's folder as usual.
+new unit is kept in `/home/.decky-reloaded`), and going back to Decky afterwards restores Decky's folder as usual.
 
 `decky-reloaded.sh status` says so, with or without root: our service file is there, `plugin_loader.service` is a file and not our
 link, and `~/homebrew` is DeckyReloaded's folder. It tells to run `install`, and `uninstall` after it to go back to Decky

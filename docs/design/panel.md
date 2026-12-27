@@ -13,9 +13,9 @@ crash screen is in [crash-screen.md](crash-screen.md).
 
 | Page | What is on it |
 |---|---|
-| General | DeckyReloaded: version, updates, channel; notifications; usage; backup; developer mode |
+| General | DeckyReloaded: version, updates, channel; notifications; usage; backup; developer mode; about, with the problem report |
 | Plugins | the list, see below |
-| Sources (new) | the lists with their order; add a list; install from a ZIP or an address |
+| Sources (new) | the lists with their order; add a list; the connection to GitHub; install from a ZIP or an address |
 | Developer | only with developer mode |
 
 - A source shows its name and a short state (`1143 plugins`, `Not answering`). The address is only shown for the user's own lists. A list that is turned off shows no
@@ -48,7 +48,8 @@ crash screen is in [crash-screen.md](crash-screen.md).
 An update of DeckyReloaded, or a set of plugin updates, is announced once, also over restarts (`announcedLoaderUpdate` and
 `announcedPluginUpdates` in the settings), and only when no game runs and the lock screen is gone
 (`utils/update-notices.ts`). A Steam that does not say whether a game runs counts as no game. The banner and the dots stay until
-the update is installed.
+the update is installed, also when the panel is loaded again. 30 s after its start the panel asks once itself, because the core's
+word may have come before it. With `updateAutoCheck` off it does not.
 
 ### Usage
 

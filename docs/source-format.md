@@ -28,25 +28,28 @@ The format is open: any loader or tool may read it, and anyone may host a list i
 
 An entry is a superset of the `StorePlugin` object of the official Decky store API, so code that
 reads that store can read this list. Readers must ignore fields they do not know.
+An entry needs `name` and at least one version with `name` and `artifact`; DeckyReloaded leaves out an entry without them.
 
 Fields shared with the Decky store:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `id` | number | Stable id, see below. |
+| `id` | number or string | Stable id, see below. |
 | `name` | string | `name` from the plugin's `plugin.json`. |
 | `author` | string | `author` from `plugin.json`. |
 | `description` | string | Usually `publish.description` in `plugin.json`, else `""`. |
 | `tags` | string[] | Usually `publish.tags` in `plugin.json`. Sorted, no duplicates. |
 | `image_url` | string | Usually `publish.image` in `plugin.json`, else `""`. |
 | `versions` | array | Newest first, at most 5. See below. |
+| `downloads` | number | Optional. How often it was downloaded; the store sorts by it. |
+| `updated` | string | Optional. When the newest version was published, ISO 8601 UTC; the store sorts by it. |
 
 Extra fields:
 
 | Field | Type | Meaning |
 |---|---|---|
 | `repo` | string | GitHub repository, `owner/name`. |
-| `ai` | string | `yes`, `no` or `partly`: whether AI tools wrote a substantial part of the plugin, as stated by the author. Informative only; it never affects acceptance. |
+| `ai` | string | `yes`, `no` or `partly`: whether AI tools wrote a substantial part of the plugin, as stated by the author. Informative only. |
 | `license` | string or null | SPDX id reported by GitHub for the repository, `null` if unknown. |
 | `root` | bool | `true` if `flags` in `plugin.json` contains `root` (the plugin's backend runs as root). |
 | `api_version` | number or null | `api_version` from `plugin.json`. |

@@ -1,6 +1,7 @@
 # Features
 
-Everything Decky Loader does, DeckyReloaded does the same way. On top of that:
+DeckyReloaded does what Decky Loader does, apart from test builds of pull requests and some
+[known differences](../compat/known-differences.md). On top of that:
 
 ## Where plugins come from
 
@@ -13,8 +14,8 @@ Everything Decky Loader does, DeckyReloaded does the same way. On top of that:
 ## Before you install
 
 The install window looks into the file first and shows where it is from, whether it wants full access (root), whether it fits the
-device, what else it downloads, where its updates come from and which plugin it replaces. Downloads are checked
-against their checksum.
+device, what else it downloads, where its updates come from and which plugin it replaces. A download is checked
+against its checksum; when the source gives none, the window says **No checksum**.
 
 ## Plugins that misbehave
 
@@ -45,8 +46,9 @@ against their checksum.
 
 ## Settings and data
 
-- **Backup and restore** (Settings → General): DeckyReloaded's settings, your plugins and their settings in one file in
-  `~/drl-backups`. Restoring on another device installs the missing plugins.
+- **Backup and restore** (Settings → General): DeckyReloaded's settings, the list of your plugins and their settings in one
+  file in `~/drl-backups`. Restoring on another device downloads the missing plugins again; those from a ZIP file you install
+  yourself. Other data of plugins is not in it. Plugin settings can hold passwords: keep the file to yourself.
 - **Uninstall** can also delete the plugin's settings, data and logs.
 - **Problem report** (Settings → General): versions, plugins and logs in one file, nothing sent.
 - **Usage:** how much memory and disk DeckyReloaded and its plugins take, optionally above the plugin list.

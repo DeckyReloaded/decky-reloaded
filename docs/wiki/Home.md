@@ -1,7 +1,7 @@
 # DeckyReloaded
 
-DeckyReloaded is a plugin loader for the Steam Deck and other SteamOS handhelds. It runs every
-[Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) plugin without changes, and adds what a loader should
+DeckyReloaded is a plugin loader for the Steam Deck and other SteamOS handhelds. It runs
+[Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) plugins without changes, and adds what a loader should
 do for you: plugins that crash are restarted, Steam's interface recovers from a bad plugin, updates can be undone, and
 you see what a plugin does before you install it.
 

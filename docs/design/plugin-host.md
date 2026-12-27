@@ -117,9 +117,9 @@ keeps the processes and knows nothing else. For a disabled plugin the folders ar
 
 Per folder in the plugins folder that has a `plugin.json`, in the order the system lists them (Decky does not sort):
 
-- `plugin.json`: `name`, `author` and `flags` are required; `package.json`, if it exists, must have `version`.
+- `plugin.json`: `name` (not empty), `author` and `flags` are required; `package.json`, if it exists, must have `version`.
   Anything else missing or broken: the plugin is left out and the log says why, the other plugins load.
-- `load_type` is 1 when `package.json` has `"type": "module"`, else 0. No `main.py`: passive, no process.
+- `load_type` is 1 when `package.json` has `"type": "module"`, else 0. Neither `main.py` nor a backend in Rust: passive, no process.
 - Two folders with the same `name`: the later one replaces the earlier one, as in Decky.
 
 As in Decky, nobody sees a half-loaded list: `/auth/token` answers and the panel goes into Steam only after the last plugin
@@ -131,7 +131,8 @@ was started. The list keeps Decky's order: a plugin loaded again moves to the en
   after another, but enable, disable and install next to them.
 - **Start:** every plugin in list order, without events, as in Decky.
 - **Reload** (`loader/reload_plugin`, file change, crash, installer): the old process ends, the new one starts, then event `loader/import_plugin`
-  with `name, version, load_type, true, 15000`. `loader/reload_plugin` answers `null` at once.
+  with `name, version, load_type, true, 15000`. `loader/reload_plugin` answers `null` at once. A turned-off plugin is not
+  started: the event is `loader/disable_plugin` with `name, version`.
 - **File change:** a plugin that is already loaded reloads only with the `debug` flag; a new folder is loaded.
 - **Disable:** writes `disabled_plugins`, ends the process, event `loader/disable_plugin`. Already disabled and not running: nothing.
 - **Enable:** removes it from `disabled_plugins`, then like a reload. Decky's 1 s wait in between is dropped: the old

@@ -1,7 +1,8 @@
 # Measurements
 
-Start, stop, memory and idle CPU of the loader, compared with an unchanged Decky Loader on the same device. Taken at
-the start and at the end of stage 1 (the Rust core), on the Legion Go 2 (x86_64) and on the AYN Odin (aarch64).
+Start, stop, memory and idle CPU of the loader, on the Legion Go 2 (x86_64) and on the AYN Odin 3 (aarch64). The newest
+comparison, with Decky Loader 4.0.0, is [2026-12-25-legion.md](2026-12-25-legion.md); the README takes its numbers from
+there. The older reports compare with Decky Loader 3.3.1 or with earlier builds of DeckyReloaded.
 
 ## Method
 

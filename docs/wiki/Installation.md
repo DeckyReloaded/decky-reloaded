@@ -19,8 +19,8 @@ If you have no admin (sudo) password yet, the installer offers to set a temporar
 
 On KDE Plasma, which SteamOS has, you can instead download `decky-reloaded-installer.desktop` from the
 [newest release](https://github.com/DeckyReloaded/decky-reloaded/releases) and open it: a window installs DeckyReloaded with a
-few clicks. GNOME's Files does not run downloaded launchers: run `bash decky-reloaded.sh window` there. Without GTK 4 a text
-menu opens instead.
+few clicks. GNOME's Files does not run downloaded launchers: download `decky-reloaded.sh` from the same page instead and run
+`bash decky-reloaded.sh window` in the folder it is in. Without GTK 4 a text menu opens instead.
 
 After installing, the same window is **DeckyReloaded** in the application menu: update, switch to the version you had before, go
 back to Decky Loader, save a report. Going back and switching the version need no internet.
@@ -42,6 +42,9 @@ untouched as `~/homebrew-decky`. Only one of the two loaders runs at a time. See
 | Armada (ARM64) | tested on an AYN Odin 3 |
 | Bazzite, CachyOS Handheld | the installer is tested; tell us how Steam's interface does |
 
+On x86_64 the processor needs AVX2 and ADX (Intel since Broadwell, AMD since Zen); the installer checks it before it changes
+anything.
+
 Windows and desktop Linux without Steam's Game Mode are not supported.
 
 ## Updates
@@ -54,6 +57,9 @@ When the panel does not work after a Steam update, a message in Game Mode says s
 itself as soon as no game runs, unless you turned automatic update checks off.
 
 ## Installer commands
+
+Once DeckyReloaded is installed, first copy the script of the version you have:
+`cp /var/lib/decky-reloaded/app/decky-reloaded.sh .`
 
 ```
 bash decky-reloaded.sh install                  newest release of your channel

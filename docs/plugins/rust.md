@@ -13,7 +13,7 @@ The panel stays what it is in any plugin: JavaScript built from Decky's plugin t
 ```
 plugin.json          the plugin's manifest, below
 package.json         name and version, as in any plugin
-main.py              crates/drl-plugin/shim/main.py, unchanged: only Decky Loader runs it
+main.py              crates/drl-plugin/shim/main.py of DeckyReloaded's repository, unchanged: only Decky Loader runs it
 dist/index.js        the panel
 Cargo.toml, src/     the backend: a binary called `backend`
 ```
@@ -34,8 +34,9 @@ Cargo.toml, src/     the backend: a binary called `backend`
 ```
 
 - `api_version` is 1: the panel calls methods with a list of arguments.
-- `backend` names a program for each processor; leave one out and the plugin is not offered there. DeckyReloaded
-  refuses to install a plugin with no program for the device, and one whose `protocol` is newer than its own.
+- `backend` names a program for each processor. DeckyReloaded refuses to install a plugin with no program for the device's
+  processor, and one whose `protocol` is newer than its own. Decky Loader installs both; without a program for the
+  processor, every call there fails with an error.
 - `flags` work as for any plugin: with `root` the backend runs as root.
 - `updates` in `decky_reloaded` is optional: the plugin's own source of updates, a GitHub repository or a list
   ([source-format.md](../source-format.md)). A Python plugin may use it as well. Other fields are ignored.
@@ -56,16 +57,19 @@ drl-plugin = "0.1.0-pre.1"
 `src/main.rs`:
 
 ```rust
-use drl_plugin::{Plugin, Settings, emit, info, json};
+use drl_plugin::{Plugin, info, json};
 
-fn main() {
+fn plugin() -> Plugin {
     Plugin::new()
         .method("add", |args| async move {
             Ok(json!(args[0].as_i64().unwrap_or(0) + args[1].as_i64().unwrap_or(0)))
         })
         .on_main(|| async { info!("started") })
         .on_unload(|| async { info!("stopping") })
-        .run()
+}
+
+fn main() {
+    plugin().run()
 }
 ```
 
@@ -89,22 +93,30 @@ without running any step. Read files from the
 plugin's own folder at the start, not in `.on_unload` or `.on_uninstall`: an update may already have removed them.
 
 `drl_plugin::restart()` ends the backend so it is started again at once, not counted as a crash, on both loaders (on
-Decky Loader the shim starts it again). A second restart within 10 s counts as a crash.
+Decky Loader the shim starts it again). The unload step does not run: put back what has to be put back before the call. On
+DeckyReloaded a second restart within 10 s counts as a crash; Decky Loader has no such limit, so do not restart in a loop.
 
 `drl_plugin::available()` and `version()` say whether the plugin runs on DeckyReloaded and which one; on Decky Loader
 they give `false` and `None`. A plugin works the same on both loaders. The panel's API is Decky Loader's: calls and
 events that start with `drl/` are private to DeckyReloaded's own panel and may change in any version.
 
-Everything runs on one thread, so a method may hold `Rc` and `RefCell` (see `examples/rust-plugin`). A method that
+Everything runs on one thread, so a method may hold `Rc` and `RefCell` (see `examples/rust-plugin`). Work that
+blocks (copying a large file, waiting for a program with `std::process`) holds up every other call: give it to
+`tokio::task::spawn_blocking`, with `tokio = { version = "1", features = ["rt"] }` in `Cargo.toml`. A method that
 panics answers its call with an error; the others go on. The plugin's log says where it panicked, but not the message,
 which may hold a path or a secret.
 
 ## Testing without a device
 
 ```rust
-#[test]
-fn adds() {
-    assert_eq!(plugin().call("add", vec![json!(2), json!(3)]), Ok(json!(5)));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adds() {
+        assert_eq!(plugin().call("add", vec![json!(2), json!(3)]), Ok(json!(5)));
+    }
 }
 ```
 
@@ -114,13 +126,16 @@ both give the same answers.
 
 ## Building
 
+In a clone of [DeckyReloaded's repository](https://github.com/DeckyReloaded/decky-reloaded) (a plugin made from the template
+below has its own `scripts/build.sh`):
+
 ```sh
 scripts/build-rust-plugin.sh path/to/plugin
 ```
 
 builds both processors (`x86_64` and `aarch64`, static musl, linked by `rust-lld`: no C compiler, any host) and writes
-`out/<folder>/` and `out/<folder>.zip`, which both loaders install. Install the ZIP under Sources in the
-settings. It needs the targets once: `rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl`, and
+`out/<folder>/` and `out/<folder>.zip`, which both loaders install. Install the ZIP in
+Settings → Sources on DeckyReloaded, or on the Developer page of Decky Loader's settings. It needs the targets once: `rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl`, and
 in `.cargo/config.toml`:
 
 ```toml
@@ -137,8 +152,8 @@ linker = "rust-lld"
 backend in `backend/`, the panel from Decky's plugin template, `main.py`, and `scripts/build.sh`, which tests, builds
 both processors and packs the ZIP. It keeps `main.py` equal to the shim of the `drl-plugin` version it uses.
 
-The template also has a GitHub Actions workflow that runs `scripts/build.sh` and uploads the ZIP (not tried yet). It
-does not build for Decky's store: the ZIP is what both loaders install.
+The template also has a GitHub Actions workflow that runs `scripts/build.sh` on every push to `main` and every pull request, and
+uploads the ZIP. It does not build for Decky's store: the ZIP is what both loaders install.
 
 ## What it does not do
 

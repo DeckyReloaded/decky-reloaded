@@ -37,9 +37,18 @@ from. Decky Loader ignores it.
 }
 ```
 
-The address is your GitHub repository (the newest release that is not a prerelease, and its ZIP) or a plugin list in
-[DeckyReloaded's format](source-format.md). Updates come only from the same author; the user is asked when the address
-changes. Python plugins get nothing else from DeckyReloaded: the Decky Loader API is the whole API.
+The address is one of these, always with `https://`:
+
+- your GitHub repository, `https://github.com/you/your-plugin`: the newest release that is not a prerelease, and its ZIP.
+  Only one file of the release may have `.zip` in its name (a `plugin.zip.sha256` counts too), else the release is skipped.
+  Its tag must hold the version number, the same as `version` in `package.json`: `v1.2.3` for `1.2.3`;
+- a plugin list in [DeckyReloaded's format](source-format.md), an address that ends in `.json`. Use it when your releases have
+  several ZIPs: the list names the right one.
+
+Any other address is ignored, with a line in the loader's log.
+
+Updates come only from the same author or from the address your plugin names; a version from another author is offered
+separately. The user is asked when the address changes. Python plugins get nothing else from DeckyReloaded: the Decky Loader API is the whole API.
 
 Calls and events that start with `drl/` are private to DeckyReloaded's own panel. They may change or disappear in any
 version, so do not use them in a plugin.
@@ -53,5 +62,7 @@ the `drl-plugin` library and the
 
 ## Getting your plugin to users
 
-DeckyReloaded keeps no plugin list of its own. Add your plugin to DeckyHub or Decky Extended, which DeckyReloaded reads
-by default; users can also add your GitHub repository as a source, or install the ZIP from a release.
+DeckyReloaded keeps no plugin list of its own. Add your plugin to
+[DeckyHub](https://github.com/mazillka/deckyhub-registry) or [Decky Extended](https://decky-extended-plugins.beallio.com/),
+which DeckyReloaded reads by default; users can also add your GitHub repository as a source (it needs `plugin.json` at its root,
+and releases as above), or install the ZIP from a release.

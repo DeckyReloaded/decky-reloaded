@@ -59,7 +59,6 @@ Actions: `install [--beta]`, `uninstall [--anyway]`, `rollback`, `report`, with 
 |---|---|
 | `DRL_WINDOW=1` | print `@step N/M`, never read from a terminal |
 | `DRL_TEMP_PASSWORD=yes` | the user agreed to the temporary password. Without it the script never sets one |
-| `DRL_WINDOW_LOG` | the file with the output |
 
 | Action | Steps |
 |---|---|

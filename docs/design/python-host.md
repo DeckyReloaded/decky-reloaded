@@ -82,7 +82,7 @@ from [plugin-host.md](plugin-host.md), "Channel", protocol 4:
 | direction | type | fields | effect |
 |---|---|---|---|
 | host → core | `hello` | `protocol: 4`, `python`, `token`, `user_agent`, `files`, `version`, `repo`, `branch`, `pr`, `decky` (`DECKY_VERSION`) | ready |
-| core → host | `start` | `id`, `name`, `flags`, `file` (its `main.py`), `folder`, `plugins` (the folder of all plugins), `version`, `author`, `api_version`, `backend` (a program to run instead of `main.py`, or null), `protocol` | forks the plugin |
+| core → host | `start` | `id`, `name`, `flags`, `file` (its `main.py`), `folder`, `plugins` (the folder of all plugins), `shown` (the same folder as plugins are told it, `~/homebrew/plugins`), `version`, `author`, `api_version`, `backend` (a program to run instead of `main.py`, or null), `protocol` | forks the plugin |
 | core → host | `stop` | `pid`, `clean` (bool) | SIGTERM, SIGKILL after 5 s; `clean`: its programs end too ([plugin-host.md](plugin-host.md), "Programs a plugin leaves running") |
 | host → core | `plugin_started` | `id` of `start`, `name`, `pid`, `socket` (path), `label` (name with version, for logs), `native` (it runs `backend`) | calls can go to it |
 | host → core | `plugin_exited` | `name`, `pid`, `code` (negative: the signal), `expected` (it was asked to end) | |
@@ -95,7 +95,7 @@ from [plugin-host.md](plugin-host.md), "Channel", protocol 4:
 - The core gone, or SIGTERM: the host ends every plugin, then itself. A host that was killed cannot do that, so the core ends them and starts over, and systemd starts the service again.
 - Before its `hello` a host locks the homebrew folder (`flock`), and keeps it locked until it ends. When the core was killed, its
   host may still be ending plugins while the next one starts: that one waits for the lock, 8 s at most, so an old copy of a
-  plugin does not undo what the new one sets.
+  plugin does not undo what the new one sets. In an encrypted home still locked then, it takes the lock at the first `start`.
 - Memory: the host turns the kernel's huge pages off for itself, the plugins and the programs these start, because a plugin uses
   only a part of each 2 MiB. A minute after its start each Python plugin
   gives back what glibc kept from it. Both together save about 10% of the whole loader's memory with 16 plugins.
@@ -109,7 +109,7 @@ from [plugin-host.md](plugin-host.md), "Channel", protocol 4:
 | a plugin's folders in `settings`, `data`, `logs`, owners and modes | same owners and modes, checked by the contract and full tests |
 | watching the plugins folder | `inotify`; starts 10 s after the start, only `dist/index.js`, `main.py` and `plugin.json`; copied files make one reload, not one each (`watcher.rs`) |
 | remote debugging on or off at the start (`cef_forward`) | |
-| what the system's Python adds to `sys.path` | asked once, as the normal user |
+| what the system's Python adds to `sys.path` | asked once, as the normal user; an encrypted home still locked then: at the first `start` |
 | calls nothing else takes (`refusals.rs`) | see below |
 
 **Refusals.** An unknown route gets `RouteNotFoundError`, an unknown plugin or

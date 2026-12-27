@@ -12,7 +12,7 @@
 [![Tested on](https://img.shields.io/badge/tested_on-Legion_Go_2%2C_Odin_3-6E40C9?style=flat-square&logoColor=white&logo=lenovo)](#requirements)
 [![SteamOS](https://img.shields.io/badge/SteamOS-Stable_and_Beta-0E7490?style=flat-square&logoColor=white&logo=steam)](#requirements)
 
-**A plugin loader for SteamOS handhelds that runs every Decky Loader plugin without changes.** It restarts plugins that
+**A plugin loader for SteamOS handhelds that runs Decky Loader plugins without changes.** It restarts plugins that
 crash, gets Steam's interface back from a bad plugin, lets you undo an update and shows where a plugin comes from before
 you install it. Going back to Decky Loader takes a few clicks and no internet.
 
@@ -41,12 +41,12 @@ you install it. Going back to Decky Loader takes a few clicks and no internet.
 
 | | What it does |
 |---|---|
-| **[Your plugins, unchanged](docs/wiki/FAQ.md)** | Every Decky Loader plugin, its settings and folders work as they are; checked against unchanged Decky Loader, its newest stable release, with every plugin of the plugin lists before 1.0.0-pre.1 and every stable release, and with the plugin contract on every change |
+| **[Your plugins, unchanged](docs/wiki/FAQ.md)** | Decky Loader plugins, their settings and folders work as they are; checked against unchanged Decky Loader, its newest stable release, with every plugin of the plugin lists before 1.0.0-pre.1 and every stable release, and with the plugin contract on every change |
 | **[Sources and store](docs/wiki/Features.md#where-plugins-come-from)** | DeckyHub and Decky Extended by default, Decky Loader's store when you turn it on, any list or GitHub repository; each plugin shown once |
-| **[Install window](docs/wiki/Features.md#before-you-install)** | Where the file is from, whether it wants root and fits the device, what else it downloads and which plugin it replaces; downloads are checked |
+| **[Install window](docs/wiki/Features.md#before-you-install)** | Where the file is from, whether it wants root and fits the device, what else it downloads and which plugin it replaces; downloads are checked when the source gives a checksum |
 | **[Crash protection](docs/wiki/Features.md#plugins-that-misbehave)** | Crashed plugins restart; one that crashes Steam's interface twice is turned off; a crash screen helps with the rest; safe mode after 3 crashes |
 | **[Updates you can undo](docs/wiki/Features.md#updates)** | Updates only from the same author, from the source with the newest version; **Back to x.y** restores the previous version and its settings |
-| **[Backup and report](docs/wiki/Features.md#settings-and-data)** | Settings and plugins in one file to restore on any device; a problem report that sends nothing |
+| **[Backup and report](docs/wiki/Features.md#settings-and-data)** | Settings and the list of plugins in one file; a restore downloads the plugins again; a problem report that sends nothing |
 | **[Less memory](docs/measurements/2026-12-25-legion.md)** | About 145 MiB instead of Decky Loader 4.0.0's 307 MiB for the loader and 7 plugins in Python on a Legion Go 2; the gain grows with the number of plugins |
 | **[Plugins in Rust](docs/plugins/rust.md)** | A backend without Python: less memory, faster start, still runs on Decky Loader |
 
@@ -82,7 +82,8 @@ No telemetry. The panel in 23 languages.
 **What you give up compared with Decky Loader**
 
 - It is new and has one maintainer; Decky Loader has a team and years of use.
-- It needs Linux with systemd and a processor with AVX2. There is no Windows version.
+- It needs Linux with systemd and, on x86_64, a processor with AVX2 and ADX (Intel since Broadwell, AMD since Zen). There is
+  no Windows version.
 - The plugin sources that are on by default are not reviewed by Decky Loader's team. Their store is in the list and can be
   turned on.
 - No test builds from pull requests.
@@ -106,7 +107,7 @@ Not checked yet: a Steam Deck itself, and Steam's interface on Bazzite and Cachy
 | **Armada** (ARM64) | ✅ tested on an AYN Odin 3 |
 | **Bazzite, CachyOS Handheld** | ⚠️ installer tested, Steam's interface not yet |
 | **Steam client** | ✅ Stable and Beta |
-| **Decky Loader plugins** | ✅ all, compared with the newest stable Decky Loader; [known differences](docs/compat/known-differences.md) |
+| **Decky Loader plugins** | ✅ all but one (Cornerman), compared with the newest stable Decky Loader; [known differences](docs/compat/known-differences.md) |
 | **Windows, Linux without Game Mode** | ❌ not supported |
 
 More about other systems: [the installer on other systems](docs/design/other-systems.md).
@@ -136,15 +137,16 @@ and removes it when it is done.
 
 - **Update:** Settings → General → **Check for updates**. Choose **Stable** or **Beta** in **Update channel**.
 - **Back to Decky Loader:** in Desktop Mode, **DeckyReloaded** in the application menu → **Go back to Decky Loader**, or
-  `bash decky-reloaded.sh uninstall`. It needs no internet. Decky Loader comes back exactly as it was; DeckyReloaded's
-  plugins wait in `~/homebrew-reloaded` for the next time.
+  `bash /var/lib/decky-reloaded/app/decky-reloaded.sh uninstall`. It needs no internet. Decky Loader comes back exactly as it
+  was; DeckyReloaded's plugins wait in `~/homebrew-reloaded` for the next time.
 - **A chosen version:** `bash decky-reloaded.sh install --version TAG`. Every release is signed and checked.
 
 ## Quick start
 
 1. Open the Quick Access menu and the plug icon: your plugins are there, as on Decky Loader.
 2. Open the **store** (the shop icon at the top) and install a plugin; the install window shows what it does first.
-3. In **Settings → Sources**, turn on Decky Loader's store or add another list if you want more plugins.
+3. Open DeckyReloaded's **Settings** (the gear icon at the top) → **Sources** and turn on Decky Loader's store or add another
+   list if you want more plugins.
 
 ## Common problems
 

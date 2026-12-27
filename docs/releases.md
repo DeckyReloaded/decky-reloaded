@@ -50,17 +50,29 @@ The Release workflow builds a draft, only from `main` and only for a tag that do
 `scripts/sign-release.sh` then signs the draft offline and publishes it, and GitHub makes the tag at that moment. A spare key
 covers the loss of the first one, not its theft ([installer](design/installer.md#signed-releases)).
 
+When `crates/drl-plugin` changed since its last version on crates.io, raise the `version` in its `Cargo.toml` (and in
+`Cargo.lock`) before the release, and run `cargo publish -p drl-plugin` from the released commit. crates.io never takes the
+same version twice.
+
+After a release, renew the [wiki](https://github.com/DeckyReloaded/decky-reloaded/wiki):
+`python scripts/dev/wiki.py <clone of decky-reloaded.wiki.git>`, then commit and push that clone.
+
 ## Release notes
 
 A release's notes are its section of [CHANGELOG.md](../CHANGELOG.md). Every beta of a version takes that version's
 section: `1.0.0-pre.1`, `1.0.0-pre.2` and `1.0.0` all use `## [1.0.0]`. Its date (`YYYY-MM-DD` until then) is set on the
-day of the release. A list "New in 1.0.0-pre.N" at its top says what changed since the beta before; it goes before the
-stable release.
+day of the release. A list "New in 1.0.0-pre.N" at its top says what changed since the beta before; these lists are
+removed for the stable release.
 
 ## Until the first stable release
 
-README.md, CHANGELOG.md, docs/wiki/Installation.md, docs/wiki/Going-back-to-Decky-Loader.md and
-docs/troubleshooting.md link the installer of `v1.0.0-pre.1`: `releases/latest` finds only stable releases. That
-installer runs the installer of the newest release in place of itself ([installer](design/installer.md#the-installer-script)), so the link stays good. For
-1.0.0, switch those links to `releases/latest/download/decky-reloaded.sh`; the Release workflow refuses a stable
-release while any of them (CHANGELOG.md: the version's section) still links a beta's installer.
+README.md, CHANGELOG.md, docs/wiki/Installation.md and docs/troubleshooting.md link the installer of `v1.0.0-pre.1`:
+`releases/latest` finds only stable releases. Its `install` runs the installer of the newest release in place of itself
+([installer](design/installer.md#the-installer-script)), so the link stays good for installing. Its other commands stay those of
+`v1.0.0-pre.1`: for them, name the copy on the device, `/var/lib/decky-reloaded/app/decky-reloaded.sh`.
+
+For 1.0.0, switch those links to `releases/latest/download/decky-reloaded.sh`; the Release workflow refuses a stable
+release while any of them (CHANGELOG.md: the version's section) still links a beta's installer. It checks only the links. By
+hand, also take out what is true only until then: "Status: public beta, a test version…" in README.md, "Until 1.0.0 every
+release is a beta…" in README.md and docs/wiki/Installation.md, and this section. Do it on the day of the release:
+`releases/latest` answers 404 until 1.0.0 is published.

@@ -11,8 +11,8 @@ Settings → General → Backup. One file holds what is needed to set DeckyReloa
 - `plugins`: each installed plugin with its folder, version and origin record (`drl_plugin_origins`: where it was
   installed from, with the file's SHA-256).
 - `files`: each plugin's folder in `settings`, file by file, as text or in hex, with its mode. Links are not followed,
-  and each file must still be below the folder once open. At most 50 MB in all. A plugin whose settings cannot be read, or
-  whose folder is hidden (a restore takes none), is left out by name: the panel says which (`skipped` in the answer of
+  and each file must still be below the folder once open. At most 50 MB in all. A plugin whose settings cannot be read or do
+  not fit, or whose folder is hidden (a restore takes none), is left out by name: the panel says which (`skipped` in the answer of
   `drl/backup`).
 
 Not in it: plugin `data` (it can be hundreds of MB), logs, the plugins' own files (they are installed again from where
@@ -29,7 +29,8 @@ and DeckyReloaded, and a backup must stay.
 The user picks a backup from `~/drl-backups` or any `.json` file (an SD card, for example). The core checks it first:
 the format number, and every folder and file name in `files` must be one plain part of a path (no `..`, no `/`, no
 folder starting with `.`); hex must be whole bytes. The panel then shows its time and plugins, which of them are
-missing here, and which of those it cannot install because their origin is not known.
+missing here, and which of those it cannot install because their origin is not known or is a file
+that is not on this device.
 
 Agreeing writes the backup to `.drl-restore.json` in `/var/lib/decky-reloaded` (root's, 0600: the user cannot put one
 there that is restored without asking) and restarts DeckyReloaded. At the next start, before any
@@ -40,7 +41,7 @@ plugin runs (a running plugin could save its settings over the restored ones whi
    one above without following a link, so a link the user puts in the way cannot lead root's writes elsewhere. They get
    the user as owner and the modes from the backup (0600 when none is given).
 3. The loader's settings from the backup replace those here, key by key. Origin records of plugins installed here stay
-   as they are: the files here are those, not the ones in the backup.
+   as they are, also when there is none: the files here are those, not the ones in the backup.
    A folder that cannot be written whole gets the old one back: half a plugin's settings is worse than none.
 4. The plugins in the backup that are not installed go into `drl_restore_missing`, an empty list when there are none
    (nothing when a folder failed, so that the panel does not speak of success).

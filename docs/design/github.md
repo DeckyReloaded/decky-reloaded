@@ -16,10 +16,10 @@ On the page "Sources", a section "GitHub":
 
 - Not connected: one sentence about what it is for, and `Connect`.
 - `Connect` opens a window: a QR code of `github.com/login/device`, the code of 8 characters, how long it is still valid, and "Waiting for
-  your approval…". The user opens the page on a phone or a computer, signs in there and types the code. The window closes by itself.
+  you…". The user opens the page on a phone or a computer, signs in there and types the code. The window closes by itself.
 - Connected: `Connected as X`, how many questions are left this hour, and `Disconnect`.
 
-The store has `Connect GitHub` too, in the line with search and sorting, all the time and not only when the limit is reached (decided
+The store has `Connect` too, under the label `GitHub`, in the line with search and sorting, all the time and not only when the limit is reached (decided
 2026-12-11). It is gone once connected; `Disconnect` is on the page "Sources". The message about the limit points to it.
 
 The password is never typed on the console, and DeckyReloaded never sees it.

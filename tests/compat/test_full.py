@@ -217,6 +217,8 @@ class Exceptions(unittest.TestCase):
 
     def test_names_only(self):
         self.assertEqual(exceptions(self.LOG), ["OSError", "json.JSONDecodeError"])
+        failed_call = "[ERROR]: Method x of P (v1.0) failed!\nTraceback (most recent call last):\n  File \"/p/a.py\"\nKeyError: 1\n"
+        self.assertEqual(exceptions(failed_call + self.LOG), ["OSError", "json.JSONDecodeError"])
 
     def test_only_the_plugins(self):
         self.assertEqual(exceptions(self.LOG, "/p/"), ["json.JSONDecodeError"])

@@ -46,6 +46,16 @@ class Plugin:
         with_it = subprocess.Popen(["sleep", "60"])
         apart = subprocess.Popen(["sleep", "60"], start_new_session=True)
         return [with_it.pid, apart.pid]
+    async def fail(self):
+        raise ValueError("no luck")
+    async def unsendable(self):
+        return {1, 2}
+    async def old_file_name(self):
+        return "caf\\udce9.iso"
+    async def fail_with_old_file_name(self):
+        raise ValueError("caf\\udce9.iso")
+    async def not_a_number(self):
+        return float("nan")
     async def hang(self):
         time.sleep(60)
     async def crash(self):
@@ -73,7 +83,9 @@ class ForkHost(unittest.TestCase):
         env = {"DRL_HOST_SOCKET": path, **os.environ, "UNPRIVILEGED_PATH": str(self.home), "PRIVILEGED_PATH": str(self.home),
                "UNPRIVILEGED_USER": pwd.getpwuid(os.getuid()).pw_name}
         env.pop("LD_LIBRARY_PATH", None)
-        self.host = subprocess.Popen([sys.executable, str(backend / "drl_host.py")], env=env)
+        self.log = Path(self.tmp.name) / "log"
+        with self.log.open("w") as log:
+            self.host = subprocess.Popen([sys.executable, str(backend / "drl_host.py")], env=env, stderr=log)
         self.addCleanup(self.host.wait)
         self.addCleanup(self.host.terminate)  # not killed: that would leave the plugins running
         listener.settimeout(20)
@@ -157,6 +169,18 @@ class ForkHost(unittest.TestCase):
         self.send(type="stop", pid=a["pid"])  # gone: nothing happens, also not to another process with its number
         self.call(b, "crash")
         self.assertEqual(self.read(), {"type": "plugin_exited", "name": "B", "pid": b["pid"], "code": 7, "expected": False})
+
+    def test_a_failed_method_leaves_its_traceback_and_always_an_answer(self):
+        started = self.start("A")
+        for method, text in [("fail", "no luck"), ("unsendable", "set is not JSON serializable"),
+                             ("old_file_name", "can't encode character"), ("fail_with_old_file_name", "caf\\udce9.iso"),
+                             ("not_a_number", "not JSON compliant")]:
+            answer = self.call(started, method, {"method": method, "args": [], "id": "1"})
+            self.assertEqual((answer["success"], answer["id"]), (False, "1"))
+            self.assertIn(text, answer["res"])
+        log = self.log.read_text()
+        self.assertIn("Method fail of A (v1.0) failed!\nTraceback (most recent call last):", log)
+        self.assertRegex(log, r'main\.py", line \d+, in fail')
 
     def test_a_packed_build_tells_plugins_the_decky_it_was_compared_with(self):
         packed = Path(self.tmp.name) / "packed"

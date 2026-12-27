@@ -54,7 +54,9 @@ These are left out of the comparison because DeckyReloaded does them differently
   compare it with the Decky they need. `current` in the answer of `updater/get_version_info` is the same version; the
   releases in that answer are DeckyReloaded's.
 - **A failed call to a backend tells the panel why.** The JavaScript error has the text of the Python exception in
-  `message`; on Decky Loader `message` is empty and the text is only in `stack`.
+  `message`; on Decky Loader `message` is empty and the text is only in `stack`. The Python traceback is in the plugin's log
+  and in the journal; Decky Loader logs nothing. A result that JSON cannot hold (`NaN`, a `set`, a broken file name) is such an
+  error too; on Decky Loader that call never ends.
 - **Requests name DeckyReloaded.** `fetchNoCors`, `http_request` and `helpers.user_agent` send
   `DeckyReloaded/<version> (…)` as `User-Agent` instead of `Decky/<version> (…)`, unless the plugin sets its own.
 - **Parts of the loader itself are gone from the modules `helpers` and `localplatform`**, which plugins can import: in

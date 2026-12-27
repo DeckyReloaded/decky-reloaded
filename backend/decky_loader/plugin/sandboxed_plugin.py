@@ -240,7 +240,12 @@ class SandboxedPlugin:
                     raise Exception("api_version 1 or newer is required to call methods with index-based arguments")
                 # New args
                 d["res"] = await getattr(self.Plugin, data["method"])(*data["args"])
+            # in here: a result that cannot be sent is an error too, else the call never ends
+            answer = dumps(d, ensure_ascii=False, allow_nan=False)
+            answer.encode()
+            return answer
         except Exception as e:
-            d["res"] = str(e)
+            self.log.error(f"Method {data['method']} of {self.get_display_name()} failed!\n{format_exc()}")
+            d["res"] = str(e).encode(errors="backslashreplace").decode()
             d["success"] = False
         return dumps(d, ensure_ascii=False)

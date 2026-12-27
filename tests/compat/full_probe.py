@@ -93,6 +93,8 @@ def tree(root: Path) -> list[str]:
 def exceptions(text: str, only_plugin: str = "") -> list[str]:
     """Exception types of the tracebacks in a log; with `only_plugin` those whose text names that folder."""
     found = set()
+    # a failed call: Decky logs nothing of it (docs/compat/known-differences.md)
+    text = re.sub(r"Method .* failed!\nTraceback \(most recent call last\):", "", text)
     for block in text.split("Traceback (most recent call last):")[1:]:
         lines = block.splitlines()
         last = next((i for i, line in enumerate(lines) if line and not line[0].isspace()), None)

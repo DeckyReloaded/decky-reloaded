@@ -7,12 +7,12 @@ run in WSL. Python always runs in WSL (Python 3.14 only).
 | Script | Where | What |
 |---|---|---|
 | `check.sh` | Git Bash | **everything below that a change has to pass, with one command**: the panel, Rust, the release build, `compat.sh`, `test-backend.sh`, shellcheck, actionlint, and as a warning `pnpm audit --prod` |
-| `check-rust.sh` | Git Bash | `cargo fmt`, `clippy -D warnings` for Windows and Linux, `cargo test` on Windows, Linux tests in WSL, `cargo deny` |
+| `check-rust.sh` | Git Bash | `cargo fmt`, `clippy -D warnings` for Windows and Linux, `cargo test` on Windows, Linux tests in WSL, `cargo deny`, and that `dist/THIRD-PARTY.txt` is up to date |
 | `test-backend.sh` | WSL | unit tests of the Python host and the installer (`-W error`), pyright error count must not grow over `HEAD` |
 | `compat.sh` | WSL | the contract test (`tests/compat`, user mode) against the newest stable Decky Loader, and the tests of `tests/compat` |
 | `../decky_release.py` | anywhere (Python) | the newest stable Decky Loader: version, commit, released program, source. Every test and script asks it, so no version is written down here |
-| `../../tests/compat/plugin_list.py` | WSL | pins the plugins of the full test again, from both plugin lists |
-| `full-compat.sh` | WSL | the full compatibility test: real plugins, sandboxed, on Decky and on DeckyReloaded (about 40 minutes); ends with `IDENTICAL` or `DIFFERENT` (a difference in `known-differences.json` is not one). `--every 8`: a sample |
+| `../../tests/compat/plugin_list.py` | WSL | pins the plugins of the full test again, from both plugin lists; needs `GITHUB_TOKEN` |
+| `full-compat.sh` | WSL | the full compatibility test: real plugins, sandboxed, on Decky and on DeckyReloaded (about 40 minutes); ends with `IDENTICAL` or `DIFFERENT` (a difference in `known-differences.json` is not one). `--out <folder>` is required; `--every 8`: a sample |
 | `metadata.sh` | WSL | does the core read and unpack plugins like Decky: every plugin the full test downloaded, Rust against `PluginWrapper` and Python's `zipfile` |
 | `../pack.sh` | WSL | the files of a release for one CPU, into `target/dev/release`: `bash scripts/pack.sh x86_64 target/x86_64-unknown-linux-musl/release/drl-core 0.1.0 target/dev/release`; `../check-release.sh` starts them (needs root) |
 | `vm.py` | WSL with KVM | a test machine in QEMU without a window: start from an ISO, screen to PNG, keys, stop (`docs/design/other-systems.md`); needs `qemu-system-x86 qemu-utils ovmf` and the `kvm` group |
@@ -25,7 +25,8 @@ run in WSL. Python always runs in WSL (Python 3.14 only).
 | `legacy-updaters.py` | WSL (Python) | would every released version of a plugin take a release ZIP from its own updater: `python3.14 legacy-updaters.py <plugin repo> <ZIP>`, the code of each tag, one process per tag |
 | `blackguard.py` | a device with DeckyReloaded, Game Mode | a black layer on Steam's page while Magic Black cannot cover the OLED screen (tests that restart Steam or the loader); stops after 15 minutes or at `/tmp/drl-blackguard.stop` |
 
-Each of the others ends with `ALL OK` or `FAIL: ...` and a matching exit code.
+`check.sh`, `check-rust.sh`, `test-backend.sh`, `compat.sh`, `metadata.sh`, `wiki.py` and `legacy-updaters.py` end with `ALL OK`
+or `FAIL: ...` and a matching exit code.
 
 `compat.sh` and `full-compat.sh` need the core and the test's Rust backend
 (`cargo build --release -p drl-core -p compat-rust-backend --target x86_64-unknown-linux-musl`); `pack.sh` packs the frontend that
@@ -42,6 +43,6 @@ PowerShell: `wsl -e bash scripts/dev/<script>` in the repository folder.
   the scripts create their own venvs under `~/.cache/`.
 - Node 26 (as CI) and pnpm 10 (`npx -y pnpm@10 install` in `frontend/`).
 
-`inspect.rs` against unpacking, on every downloaded plugin of the full test (about 2 minutes; after `cargo test --release -p drl-core --lib --target
+`inspect.rs` against unpacking, on real plugins, each as `<folder>/<list>/<plugin>/plugin.zip` (about 2 minutes; after `cargo test --release -p drl-core --lib --target
 x86_64-unknown-linux-musl --no-run`, in WSL):
-`DRL_PLUGINS_DIR=../.work/plugins target/x86_64-unknown-linux-musl/release/deps/drl_core-<hash> --ignored --nocapture same_as_unpacking`.
+`DRL_PLUGINS_DIR=<folder> target/x86_64-unknown-linux-musl/release/deps/drl_core-<hash> --ignored --nocapture same_as_unpacking`.

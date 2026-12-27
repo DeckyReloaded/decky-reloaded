@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Every check of this repository with one command, from Git Bash on Windows with WSL (README.md here). Independent ones run
 # at once. Prints one line per check, the end of the log of each that failed, then "ALL OK" or the list of failures.
-# Not here: the contract test as root and the package on ARM64 (CI), the full compatibility test (full-compat.sh).
+# Not here: the contract test and the installer as root, the update test and the package on ARM64 (CI), the full
+# compatibility test (full-compat.sh).
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit
 logs=$(mktemp -d)

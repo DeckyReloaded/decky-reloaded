@@ -1,5 +1,5 @@
 # Part B of the full compatibility test (docs/design/full-compat-test.md): root plugins and the official store, with
-# real root. Started by hand, before a stage checkpoint. The plugins run without a network in a throwaway machine.
+# real root. Started by hand, before a stable release. The plugins run without a network in a throwaway machine.
 name: Full compatibility test
 
 on:

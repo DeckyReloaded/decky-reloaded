@@ -18,8 +18,9 @@ case "${1:-}" in
         unit=plugin_loader ;;
     drl)
         dir="${2:?the folder with decky-reloaded-<cpu>.tar.gz and python-*.tar.gz}"
-        pack=$(ls "$dir"/decky-reloaded-"$(uname -m)".tar.gz)
-        python=$(ls "$dir"/python-*-"$(uname -m)".tar.gz | tail -1)
+        cpu=$(uname -m); [ "$cpu" != aarch64 ] || cpu=arm64
+        pack=$(ls "$dir"/decky-reloaded-"$cpu".tar.gz)
+        python=$(ls "$dir"/python-*-"$cpu".tar.gz | tail -1)
         bash "$here/decky-reloaded.sh" install --file "$pack" --python-file "$python"
         unit=decky-reloaded ;;
     *) echo "usage: switch-loader.sh decky | drl <release folder>"; exit 1 ;;

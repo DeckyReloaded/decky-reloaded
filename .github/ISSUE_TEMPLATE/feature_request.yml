@@ -1,6 +1,6 @@
 name: Feature request
 description: An idea for DeckyReloaded itself (not a plugin)
-labels: [feature request]
+labels: [enhancement]
 body:
   - type: textarea
     attributes:

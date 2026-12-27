@@ -95,7 +95,7 @@ older client with the webpack interface the panel does not start and a message s
 | What | Where | Run |
 |---|---|---|
 | Contract with plugins (8 minimal plugins, one with a backend in Rust (`compat-rust`), against the newest stable Decky Loader; in CI also as root, against Decky run as root on the same disposable machine, less two faults Decky shows there by chance (`without_decky_faults` in `run.py`); `compat-native` is a `main.py` that relays to a program) | `tests/compat/` | `scripts/dev/compat.sh`, CI |
-| Real plugins on Decky and on DeckyReloaded, sandboxed ([design/full-compat-test.md](design/full-compat-test.md)); the differences it accepts are in [known-differences.json](../tests/compat/known-differences.json) | `tests/compat/full.py` | `scripts/dev/full-compat.sh`, before a stable release |
+| Real plugins on Decky and on DeckyReloaded, sandboxed ([design/full-compat-test.md](design/full-compat-test.md)); the differences it accepts are in [known-differences.json](../tests/compat/known-differences.json) | `tests/compat/full.py` | `.github/workflows/full-compat.yml` or `scripts/dev/full-compat.sh`, before a stable release |
 | Python host and installer unit tests | `tests/backend/`, `tests/installer/` | `scripts/dev/test-backend.sh`, CI |
 | Core unit and integration tests | `crates/*/src`, `crates/drl-core/tests/` | `scripts/dev/check-rust.sh`, CI |
 | The `drl-plugin` library and the example plugin | `crates/drl-plugin`, `examples/rust-plugin` | `scripts/dev/check-rust.sh`, CI |

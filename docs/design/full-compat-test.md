@@ -1,7 +1,7 @@
 # Full compatibility test
 
-Status: part A is built (`tests/compat/full.py`, run with `scripts/dev/full-compat.sh`); so is B
-(`.github/workflows/full-compat.yml`, started by hand on GitHub); C is run by hand on a device
+Status: parts A and B are built (`tests/compat/full.py`). `.github/workflows/full-compat.yml`, started by hand on GitHub, runs
+both, A on four machines; `scripts/dev/full-compat.sh` runs A in WSL. C is run by hand on a device
 (`scripts/dev/panels.py`), with a sample of the plugins.
 
 The contract test (`tests/compat/`, minimal plugins) says whether the loader keeps its promises; this test says
@@ -18,7 +18,7 @@ counted as "no longer published" and does not fail the run; one that could not b
 
 ## Plugins
 
-List of 2026-12-25: 1195 plugins with a downloadable release (121 from the official store, 1074 only on DeckyHub), 322
+List of 2026-12-27: 1218 plugins with a downloadable release (121 from the official store, 1097 only on DeckyHub), 329
 with the root flag. One is left out: `decky-windows-tool` ships the WinRing0 driver, which
 Windows Defender quarantines. The list, addresses and SHA-256 are pinned in
 `tests/compat/full-plugins.json`, so both loaders get the same ZIPs and a run can be repeated.
@@ -28,8 +28,8 @@ Windows Defender quarantines. The list, addresses and SHA-256 are pinned in
 
 | Part | Where | Plugins | Covers |
 |---|---|---|---|
-| A. Backend, user mode | WSL, in a sandbox | all 1195 (root plugins run as the user) | install, load, calls, reload, disable, uninstall |
-| B. Backend, root mode | disposable GitHub Actions machine, started by hand | the 322 root plugins and the 121 official ones (414 together) | the same, with real root and the switch to the normal user |
+| A. Backend, user mode | disposable GitHub Actions machines or WSL, in a sandbox | all 1218 (root plugins run as the user) | install, load, calls, reload, disable, uninstall |
+| B. Backend, root mode | disposable GitHub Actions machine, started by hand | the 329 root plugins and the 121 official ones (421 together) | the same, with real root and the switch to the normal user |
 | C. Panel | Legion, in Steam | about 30 picked official plugins and my own | the panel opens, no new errors |
 
 **Sandbox (A, B).** These are other people's programs, so no network, no Windows drives, no home folder, no access to

@@ -1,5 +1,6 @@
-# Part B of the full compatibility test (docs/design/full-compat-test.md): root plugins and the official store, with
-# real root. Started by hand, before a stable release. The plugins run without a network in a throwaway machine.
+# Parts A and B of the full compatibility test (docs/design/full-compat-test.md): every plugin as a normal user, on four
+# machines, and the root plugins and the official store with real root. Started by hand, before a stable release. The
+# plugins run without a network in a throwaway machine.
 name: Full compatibility test
 
 on:
@@ -9,10 +10,19 @@ permissions:
   contents: read
 
 jobs:
-  root:
-    name: Root mode
+  plugins:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-26.04
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "User mode 1", id: user-1, args: "--every 4 --start 0"}
+          - {name: "User mode 2", id: user-2, args: "--every 4 --start 1"}
+          - {name: "User mode 3", id: user-3, args: "--every 4 --start 2"}
+          - {name: "User mode 4", id: user-4, args: "--every 4 --start 3"}
+          - {name: "Root mode", id: root, args: "--part-b"}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,11 +47,19 @@ jobs:
           rustup target add x86_64-unknown-linux-musl
           cargo build --locked --release -p drl-core --target x86_64-unknown-linux-musl
       - name: Run
-        run: >
-          sudo -E env "DRL_DECKY_CACHE=$DRL_DECKY_CACHE" "$RUNNER_TEMP/venv/bin/python" -I tests/compat/full.py --part-b --jobs 12
-          --zips "$RUNNER_TEMP/zips" --out "$RUNNER_TEMP/full"
+        env:
+          MODE: ${{ matrix.id }}
+          ARGS: ${{ matrix.args }}
+        run: |
+          # the sandbox is a user namespace, which Ubuntu's AppArmor refuses by default
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          read -ra args <<<"$ARGS"
+          run=("$RUNNER_TEMP/venv/bin/python" -I tests/compat/full.py "${args[@]}" --jobs 12 --zips "$RUNNER_TEMP/zips" --out "$RUNNER_TEMP/full")
+          # as root also Decky runs as root: only on a machine that is thrown away
+          if [ "$MODE" = root ]; then sudo -E env "DRL_DECKY_CACHE=$DRL_DECKY_CACHE" "${run[@]}"
+          else "${run[@]}"; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: full-compat-root
+          name: full-compat-${{ matrix.id }}
           path: ${{ runner.temp }}/full

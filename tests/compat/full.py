@@ -4,7 +4,7 @@
 Linux only, Python 3.14 with requirements.txt. Every run of a plugin gets its own sandbox: no network, no home folder,
 no other mounts or processes. The plugins are other people's programs, never run them outside it.
 
-    python full.py --out <folder> [--zips <folder>] [--part-b] [--jobs 8] [--only NAME]… [--limit N] [--redo]
+    python full.py --out <folder> [--zips <folder>] [--part-b] [--jobs 8] [--only NAME]… [--limit N] [--every N [--start N]] [--redo]
 
 full-plugins.json pins the plugins: release, address and SHA-256 (made by plugin_list.py). ZIPs are kept in --zips and
 downloaded when missing. Results are kept per plugin in --out, so an interrupted run continues where it stopped; a
@@ -247,13 +247,14 @@ def main() -> int:
     ap.add_argument("--only", action="append", default=[], metavar="NAME")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--every", type=int, default=1, metavar="N", help="a sample: every Nth plugin of the list")
+    ap.add_argument("--start", type=int, default=0, metavar="N", help="with --every: leave out the first N plugins")
     ap.add_argument("--redo", action="store_true", help="run plugins that already have a result again")
     args = ap.parse_args()
     if not CORE.is_file():
         sys.exit(f"build {CORE} first (scripts/dev/README.md)")
     plugins = [p for p in json.loads(LIST.read_text(encoding="utf-8"))
                if (not args.only or p["name"] in args.only)
-               and (not args.part_b or p["root"] or p["source"] == "official")][:args.limit:args.every]
+               and (not args.part_b or p["root"] or p["source"] == "official")][args.start:args.limit:args.every]
     args.out.mkdir(parents=True, exist_ok=True)
     args.zips.mkdir(parents=True, exist_ok=True)
     results = []

@@ -464,7 +464,7 @@ class Work:
         self.file.parent.mkdir(parents=True, exist_ok=True)
         if self.file.exists() and self.has_ended():
             self.file.unlink()  # someone may still hold its lock
-        env = {**os.environ, "DRL_WINDOW": "1", "DRL_WINDOW_LOG": str(self.file)}
+        env = {**os.environ, "DRL_WINDOW": "1"}
         env.pop("DRL_TEMP_PASSWORD", None)
         if temporary:
             env["DRL_TEMP_PASSWORD"] = "yes"

@@ -49,11 +49,12 @@ esac
 
 class Token(http.server.BaseHTTPRequestHandler):
     works = staticmethod(lambda: True)
+    token = staticmethod(lambda: b"token")  # another one after each start of a loader
 
     def do_GET(self):
         self.send_response(200 if self.path in ("/auth/token", "/rescue") and type(self).works() else 503)
         self.end_headers()
-        self.wfile.write(b"token")
+        self.wfile.write(type(self).token())
 
     def log_message(self, *args):
         pass
@@ -372,7 +373,7 @@ esac
         self.assertEqual(self.run_script("install", "--beta").returncode, 0)
         r = self.run_script("install")  # a beta gets the newest beta, here the same one
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("Downloading DeckyReloaded v1.1.0-pre.1\n", r.stdout)
+        self.assertIn("DeckyReloaded 1.1.0-pre.1 is the newest version", r.stdout)
         releases("1.0.0", "v1.0.0")
         r = self.run_script("install")
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -386,6 +387,162 @@ esac
         self.assertTrue(list(self.drl_dir.glob("app/backend/decky_loader-1.0.0.dist-info")))
         # the version left does not come back by itself (crates/drl-core/src/updater.rs, `tried`)
         self.assertEqual((self.drl_dir / ".tried-for-steam").read_text(), "1.1.0-pre.1\n")
+
+    def release(self, version, *tags, rescue=True):
+        self.fake_github({"decky-reloaded-x86_64.tar.gz": program(version.encode(), version=version, rescue=rescue),
+                          "python-1-x86_64.tar.gz": self.python.read_bytes()}, tags=tags or (f"v{version}",))
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_an_update_with_nothing_newer_keeps_the_version_before(self):
+        self.serve_token()
+        for version in ("0.1.0", "0.2.0"):
+            self.release(version)
+            self.assertEqual(self.run_script("install").returncode, 0)
+        [shortcut] = self.shortcuts()
+        shortcut.unlink()
+        r = self.run_script("install")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("Downloading", r.stdout)
+        self.assertEqual(self.shortcuts(), [shortcut])  # it still repairs
+        self.assertEqual(self.unit_state(DRL), (True, True))
+        self.assertIn("drl_version=0.2.0\nkept_version=0.1.0\n", self.run_script("state").stdout)
+        # what a run cut off while it unpacked has left is not offered
+        (self.drl_dir / "previous").unlink()
+        self.assertEqual(self.run_script("install").returncode, 0)
+        self.assertNotIn("kept_version", self.run_script("state").stdout)
+        # one that does not run is installed again
+        (self.state / "active" / DRL).unlink()
+        self.assertIn("Downloading DeckyReloaded v0.2.0\n", self.run_script("install").stdout)
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_the_newest_version_downloaded_again_leaves_the_one_before(self):
+        self.serve_token()
+        for version in ("0.1.0", "0.2.0"):
+            self.release(version)
+            self.assertEqual(self.run_script("install").returncode, 0)
+        active = self.state / "active" / DRL
+        active.unlink()  # only stopped
+        r = self.run_script("install")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Downloading DeckyReloaded v0.2.0\n", r.stdout)
+        self.assertIn("drl_version=0.2.0\nkept_version=0.1.0\n", self.run_script("state").stdout)
+        # it does not start any more
+        core = self.drl_dir / "app/drl-core"
+        Token.works = lambda: core.read_bytes() != b"0.2.0"
+        self.addCleanup(setattr, Token, "works", lambda: True)
+        self.env["DRL_HEALTH_TIMEOUT"] = "2"
+        r = self.run_script("install")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("The version before is running again.", r.stderr)
+        self.assertEqual(core.read_bytes(), b"0.1.0")
+        self.assertEqual(self.unit_state(DRL), (True, True))
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_the_newest_version_that_crashes_again_and_again_gives_way_to_the_one_before(self):
+        self.serve_token()
+        for version in ("0.1.0", "0.2.0"):
+            self.release(version)
+            self.assertEqual(self.run_script("install").returncode, 0)
+        core = self.drl_dir / "app/drl-core"
+        starts = iter(range(1000))
+        Token.token = lambda: b"%d" % next(starts) if core.read_bytes() == b"0.2.0" else b"token"
+        self.addCleanup(setattr, Token, "token", lambda: b"token")
+        self.env |= {"DRL_HEALTH_TIMEOUT": "3", "DRL_HEALTH_STEADY": "2"}
+        r = self.run_script("install")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("The version before is running again.", r.stderr)
+        self.assertEqual(core.read_bytes(), b"0.1.0")
+        self.assertEqual(self.unit_state(DRL), (True, True))
+        self.assertTrue((self.home / "homebrew").is_dir())
+
+    def test_a_version_that_crashes_again_and_again_is_not_taken_for_one_that_works(self):
+        self.serve_token()
+        self.install(b"one", "python-1", "1.0.0")
+        core = self.drl_dir / "app/drl-core"
+        starts = iter(range(1000))
+        # it is back before the next question, each time
+        Token.token = lambda: b"%d" % next(starts) if core.read_bytes() == b"two" else b"token"
+        self.addCleanup(setattr, Token, "token", lambda: b"token")
+        self.env |= {"DRL_HEALTH_TIMEOUT": "3", "DRL_HEALTH_STEADY": "2"}
+        self.build(b"two", "python-2", "2.0.0", rescue=True)
+        r = self.run_script("install", "--file", str(self.program), "--python-file", str(self.python))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("The version before is running again.", r.stderr)
+        self.assertEqual(core.read_bytes(), b"one")
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_a_repair_that_fails_or_is_stopped_leaves_the_loader_running(self):
+        self.serve_token()
+        self.release("0.2.0")
+        self.assertEqual(self.run_script("install").returncode, 0)
+        stub = Path(self.env["DRL_SYSTEMCTL"])
+        for name, old, new in (
+            ("cannot be written", "  daemon-reload) true ;;",
+             '  daemon-reload) [ -f "$STUB_STATE/failed-once" ] || { touch "$STUB_STATE/failed-once"; exit 1; } ;;'),
+            ("stopped", '  stop) rm -f "$STUB_STATE/active/$unit" ;;',
+             '  stop) rm -f "$STUB_STATE/active/$unit"; kill -TERM $PPID ;;'),
+        ):
+            with self.subTest(name):
+                self.assertIn(old, STUB)
+                stub.write_text(STUB.replace(old, new))
+                r = self.run_script("install")
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("It runs again as before.", r.stderr)
+                self.assertEqual(self.unit_state(DRL), (True, True))
+                self.assertIn("drl_version=0.2.0\n", self.run_script("state").stdout)
+                self.assertTrue((self.home / "homebrew").is_dir())
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_a_first_install_that_did_not_start_leaves_no_version(self):
+        self.install_decky()
+        self.serve_token()
+        self.env["DRL_HEALTH_TIMEOUT"] = "2"
+        core = self.drl_dir / "app/drl-core"
+        Token.works = lambda: not core.exists() or core.read_bytes() != b"1.1.0-pre.1"
+        self.addCleanup(setattr, Token, "works", lambda: True)
+        self.release("1.1.0-pre.1", "v1.1.0-pre.1", "v1.0.0")
+        self.assertIn("did not start", self.run_script("install", "--beta").stderr)
+        self.assertEqual(self.slots(), ([], None))
+        self.assertEqual(self.unit_state(DECKY), (True, True))
+        self.release("1.0.0", "v1.1.0-pre.1", "v1.0.0")
+        r = self.run_script("install")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("kept_version", self.run_script("state").stdout)
+        # one that ran, and is not the loader in use, stays the one to return to
+        self.assertEqual(self.run_script("uninstall", "--keep-files").returncode, 0)
+        self.release("1.1.0-pre.1", "v1.1.0-pre.1", "v1.0.0")
+        self.assertIn("did not start", self.run_script("install", "--beta").stderr)
+        self.assertEqual((core.read_bytes(), self.slots()), (b"1.0.0", (["app", "app-a"], None)))
+
+    @unittest.skipUnless(shutil.which("jq"), "the setting is read with jq, as on SteamOS")
+    def test_the_panels_channel_counts(self):
+        self.serve_token()
+        self.release("1.1.0-pre.1")
+        self.assertEqual(self.run_script("install", "--beta").returncode, 0)
+        settings = self.hb / "settings/loader.json"
+        settings.write_text('{"branch": 0}')
+        self.release("1.1.0-pre.2", "v1.1.0-pre.2", "v1.0.0")
+        r = self.run_script("install")
+        self.assertIn("DeckyReloaded 1.1.0-pre.1 is installed and there is nothing newer. To go back to v1.0.0", r.stdout)
+        # it does not run: only another beta can repair it
+        (self.state / "active" / DRL).unlink()
+        r = self.run_script("install")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Downloading DeckyReloaded v1.1.0-pre.2\n", r.stdout)
+        self.release("1.1.0", "v1.1.0")
+        self.assertEqual(self.run_script("install").returncode, 0)
+        self.release("1.2.0-pre.1", "v1.2.0-pre.1", "v1.1.0")
+        for branch, message in (("0", "1.1.0 is the newest"), ("-1", "1.1.0 is the newest"), ("1", "Downloading DeckyReloaded v1.2.0-pre.1")):
+            settings.write_text(f'{{"branch": {branch}}}')
+            self.assertIn(message, self.run_script("install").stdout, branch)
+
+    @unittest.skipUnless(shutil.which("jq"), "the setting is read with jq, as on SteamOS")
+    def test_deckys_channel_is_not_ours(self):
+        self.install_decky()
+        self.serve_token()
+        (self.hb / "settings/loader.json").write_text('{"branch": 1}')
+        self.release("1.0.0", "v1.1.0-pre.1", "v1.0.0")
+        self.assertIn("Downloading DeckyReloaded v1.0.0\n", self.run_script("install").stdout)
 
     def stamped(self, tag):
         """This installer as the Release workflow publishes it in release `tag`."""
@@ -410,6 +567,13 @@ esac
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("Using the installer of v1.0.1-pre.1, newer than this one (v1.0.0)", r.stdout)
         self.assertIn("newer installer: 1 install --beta\n", r.stdout)
+        # the channel chosen in the panel counts
+        (self.root / "home/.decky-reloaded/plugins").mkdir(parents=True)
+        (self.hb / ".decky-reloaded").touch()
+        (self.hb / "settings/loader.json").write_text('{"branch": 1}')
+        self.assertIn("newer installer: 1 install\n", run("install").stdout)
+        (self.hb / "settings/loader.json").unlink()
+        (self.hb / ".decky-reloaded").unlink()
         # this copy goes on: stable has nothing newer, it ran once already, a release is chosen, a wrong checksum
         for args, env in [(("install",), {}), (("install", "--beta"), {"DRL_INSTALLER_UPDATED": "1"}),
                           (("install", "--beta", "--version", "v1.0.0"), {})]:
@@ -651,6 +815,7 @@ echo "$* $(readlink {self.drl_dir}/app) $([ -e {self.home}/homebrew-decky ] && e
         self.assertEqual(self.run_script("install", *self.local).returncode, 0)
         self.assertEqual([line.split() for line in (self.tmp / "synced").read_text().splitlines()],
                          [["-f", f"{self.drl_dir}/app-b", "app-a", "parked"],
+                          [f"{self.drl_dir}/{DRL}.prev.new", "app-a", "parked"],
                           [f"{self.drl_dir}/previous", "app-a", "parked"]])
 
     def test_failed_update_goes_back_to_the_version_before(self):
@@ -796,6 +961,15 @@ echo "$* $(readlink {self.drl_dir}/app) $([ -e {self.home}/homebrew-decky ] && e
         self.assertEqual(self.run_script("uninstall").returncode, 0)
         self.assertEqual(self.unit_state(DECKY), (False, False))
 
+    def test_uninstall_after_an_install_that_stopped_early_leaves_decky_off(self):
+        self.install_decky(enabled=False)
+        self.assertNotEqual(self.run_script("install", *self.local, "--sha256", "0" * 64).returncode, 0)
+        self.assertTrue(self.drl_dir.exists())
+        r = self.run_script("uninstall")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.unit_state(DECKY), (False, False))
+        self.assertFalse(self.drl_dir.exists())
+
     def test_uninstall_recreates_missing_decky_unit(self):
         self.install_decky()
         self.serve_token()
@@ -856,6 +1030,30 @@ echo "$* $(readlink {self.drl_dir}/app) $([ -e {self.home}/homebrew-decky ] && e
                 self.assertEqual(self.run_script("uninstall").returncode, 0)
                 self.assertEqual(os.readlink(self.home / linked), str(card))
                 self.assertEqual(self.user_file.read_text(), '{"keep": true}')
+
+    def test_a_mount_point_in_homebrew_stops_before_any_change(self):
+        self.install_decky()
+        self.serve_token()
+        card = self.tmp / "card"
+        card.mkdir()
+        mountpoint = self.tmp / "fast/mountpoint"  # follows links, as the real one
+        mountpoint.write_text('#!/bin/bash\n[ "$(realpath -- "${@: -1}")" = "$MOUNTED" ]\n')
+        mountpoint.chmod(0o755)
+        for name in ("", "plugins", "settings", "data", "logs"):
+            with self.subTest(name):
+                folder = self.hb / name
+                folder.mkdir(exist_ok=True)
+                self.env["MOUNTED"] = str(folder)
+                r = self.run_script("install", *self.local)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(f"make {folder} a link to it; nothing was changed.", r.stderr.replace("/ ", " "))
+                self.assertEqual(self.unit_state(DECKY), (True, True))
+                self.assertFalse(self.park("decky").exists())
+        # what the message advises
+        (self.hb / "plugins").rmdir()
+        (self.hb / "plugins").symlink_to(card)
+        self.env["MOUNTED"] = str(card)
+        self.assertEqual(self.run_script("install", *self.local).returncode, 0)
 
     def test_goes_on_after_an_interrupted_switch(self):
         self.install_decky()
@@ -1234,6 +1432,26 @@ else echo "sudo asks" >>{log}; fi
         self.assertEqual(self.slots(), (["app", "app-b"], None))
         self.assertEqual(self.pythons(), ["python-2"])
         self.assertEqual((self.drl_dir / ".update-failed").read_text().strip(), "1.0.0")
+
+    def test_a_full_disk_takes_neither_version(self):
+        self.two_versions()
+        unit = self.root / "etc/systemd/system" / DRL
+        before = unit.read_text()
+        cp = self.tmp / "fast/cp"  # as on a full /var: an empty file and an error
+        cp.write_text('#!/bin/bash\ncase "${@: -1}" in *.prev*) : >"${@: -1}"; echo "No space left on device" >&2; exit 1 ;; esac\n'
+                      'exec /usr/bin/cp "$@"\n')
+        cp.chmod(0o755)
+        r = self.run_script("rollback")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("The version before is running again.", r.stderr)
+        self.assertEqual((unit.read_text(), self.unit_state(DRL)), (before, (True, True)))
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"two")
+        self.assertEqual(self.slots(), (["app", "app-a", "app-b"], "app-a"))
+        # a new version that was never tried is not kept
+        self.build(b"three", "python-2", "3.0.0", rescue=True)
+        r = self.run_script("install", *self.local[:1], str(self.program), "--python-file", str(self.python))
+        self.assertIn("The version before is running again.", r.stderr)
+        self.assertEqual((unit.read_text(), self.slots()), (before, (["app", "app-b"], None)))
 
     def test_rollback_changes_nothing_when_it_cannot_be_done(self):
         self.serve_token()

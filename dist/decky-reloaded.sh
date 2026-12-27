@@ -57,8 +57,8 @@ find_pythons() {
     [ -d "$PYTHONS" ] || [ ! -d "$SYSROOT/var/opt/decky-reloaded" ] || PYTHONS="$SYSROOT/var/opt/decky-reloaded"
 }
 
-# Releases are signed offline with one of these keys, now one (docs/design/installer.md, "Signed releases"); the same as
-# dist/release-key.pem.
+# Releases are signed offline with one of these keys, the other is a spare (docs/design/installer.md, "Signed releases");
+# the same as dist/release-key.pem.
 RELEASE_KEY='-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAGL6/1/tiM+cf6wzqKmf41NIn81G3gjr6Yfsfi9MY1hU=
 -----END PUBLIC KEY-----
@@ -219,10 +219,10 @@ finish_cut_switch() {
 }
 
 # Is ~/homebrew DeckyReloaded's? Also when the user deleted it and the loader began a new one, which has no marker: Decky
-# Loader's is parked then.
+# Loader's is parked then, or there is none and the service is ours.
 is_ours() {
-    [ -f "$MARKER" ] || { [ -d "$PLUGINS_DIR" ] && exists "$PARK_DECKY" && [ -d "$HOMEBREW" ] \
-        && ! exists "$HOMEBREW/services/PluginLoader"; }
+    [ -f "$MARKER" ] || { [ -d "$PLUGINS_DIR" ] && [ -d "$HOMEBREW" ] && ! exists "$HOMEBREW/services/PluginLoader" \
+        && { exists "$PARK_DECKY" || { [ -f "$UNIT_DIR/$UNIT" ] && ! has_decky_unit; }; }; }
 }
 
 # Is DeckyReloaded the loader in use? Its folder is in place and its service is there.
@@ -296,11 +296,13 @@ cmd_state() {
 check_switch_to_drl() {
     [ -f "$MARKER" ] && return 0
     exists "$PARK_DECKY" && die "$PARK_DECKY already exists. Move it away and run this again; nothing was changed."
-    if [ -d "$HOMEBREW" ] && mountpoint -q "$HOMEBREW" 2>/dev/null; then
-        die "$HOMEBREW is a mount point and cannot be moved aside for Decky Loader. Mount it inside instead (e.g. ~/homebrew/plugins); nothing was changed."
-    fi
+    local dir need free
+    # the folders in it too: systemd mounts nothing over a link, which ~/homebrew/plugins becomes, and can stop the boot there
+    for dir in "$HOMEBREW" "$HOMEBREW"/{plugins,settings,data,logs}; do
+        [ -L "$dir" ] || ! mountpoint -q "$dir" 2>/dev/null \
+            || die "$dir is a mount point and cannot be moved aside for Decky Loader. Mount the drive elsewhere and make $dir a link to it; nothing was changed."
+    done
     [ -e "$PARK_DRL" ] || [ ! -d "$HOMEBREW" ] && return 0
-    local need free
     need=$(( $(du -skcH "$HOMEBREW" "$HOMEBREW"/{plugins,settings,data,logs} 2>/dev/null | tail -1 | cut -f1) + 102400 ))
     free="${DRL_FREE_KB:-$(df -Pk "$USER_HOME" | awk 'NR==2 {print $4}')}"
     [ "$free" -gt "$need" ] || error_code no-space
@@ -463,17 +465,22 @@ keeps_own_unit() { grep -q '^Environment=KEEP_SYSTEMD_SERVICE=1' "$UNIT_DIR/$UNI
 # is turned off now; `trial` says that NEW has not shown yet that it works (as crates/drl-core/src/updater.rs, `replace`).
 start_trial() {
     rm -f "$DRL_DIR/$UNIT.prev"
-    keeps_own_unit || cp "$UNIT_DIR/$UNIT" "$DRL_DIR/$UNIT.prev"
+    if ! keeps_own_unit; then  # whole or not at all: an empty service file never starts
+        cp "$UNIT_DIR/$UNIT" "$DRL_DIR/$UNIT.prev.new"
+        sync "$DRL_DIR/$UNIT.prev.new"
+        mv -f "$DRL_DIR/$UNIT.prev.new" "$DRL_DIR/$UNIT.prev"
+    fi
     echo "$OLD" >"$DRL_DIR/previous"
     sync "$DRL_DIR/previous" || true  # the loader is stopped here: go on
     touch "$DRL_DIR/trial"
     use_slot "$NEW"
 }
 
-# The device was turned off during the trial of the version in use, and that one does not answer: the one before is in use
-# again, so the next version does not take its place. Sets OLD and NEW again.
+# The version in use does not run, and the device was turned off during its trial or it is what was downloaded again: the one
+# before is in use again, so the new files do not take its place. Sets OLD and NEW again.
 leave_broken_trial() {
-    [ -f "$DRL_DIR/trial" ] && [ -n "$(kept_version)" ] && ! answers || return 0
+    [ -f "$DRL_DIR/trial" ] || [ "v$(version_in "$APP")" = "${TAG:-}" ] || return 0
+    [ -n "$(kept_version)" ] && ! runs "$UNIT" || return 0
     use_slot "$NEW"
     [ ! -f "$DRL_DIR/$UNIT.prev" ] || keeps_own_unit || mv -f "$DRL_DIR/$UNIT.prev" "$UNIT_DIR/$UNIT"
     find_slots
@@ -481,13 +488,16 @@ leave_broken_trial() {
 
 # Puts the version before back after the new one did not start; fails when that one does not start either.
 back_to_previous() {
+    local used
+    used="$(readlink "$APP" || true)"
     "$SYSTEMCTL" stop "$UNIT" >/dev/null 2>&1 || true
-    use_slot "$OLD" || return 1
+    [ "$used" = "$OLD" ] || use_slot "$OLD" || return 1
     [ ! -f "$DRL_DIR/$UNIT.prev" ] || mv -f "$DRL_DIR/$UNIT.prev" "$UNIT_DIR/$UNIT"
     "$SYSTEMCTL" reset-failed "$UNIT" >/dev/null 2>&1 || true
     "$SYSTEMCTL" daemon-reload
     "$SYSTEMCTL" start "$UNIT" >/dev/null 2>&1 || true
-    rm -rf "${DRL_DIR:?}/$NEW" "$DRL_DIR/previous"  # only a version that ran is kept
+    # only a version that ran is kept: not a new one, nor the kept one when it was tried now
+    [ -z "${UNPACKED:-}" ] && [ "$used" = "$OLD" ] || rm -rf "${DRL_DIR:?}/$NEW" "$DRL_DIR/previous"
     remove_unused
     healthy "$UNIT" "$HEALTH_STEADY"
 }
@@ -499,7 +509,7 @@ remove_unused() {
     used="$(readlink "$APP")"
     python="$(cat "$APP/python")"
     other=app-a; [ "$used" != app-a ] || other=app-b
-    rm -f "$DRL_DIR/$UNIT.prev" "$DRL_DIR/trial"
+    rm -f "$DRL_DIR/$UNIT.prev" "$DRL_DIR/$UNIT.prev.new" "$DRL_DIR/trial"
     if [ -f "$DRL_DIR/$other/decky-reloaded.sh" ] && kept="$(cat "$DRL_DIR/$other/python" 2>/dev/null)" && [ -n "$kept" ]; then
         echo "$other" >"$DRL_DIR/previous"
     else
@@ -556,8 +566,11 @@ slot_lock() {
 
 fail_new() { drop_new; die "$@"; }
 # The new version's folder is the kept one until `previous` is gone: then it is the new version's. One that is in use
-# already was not made by this run (cmd_rollback).
+# goes only when this run unpacked it: then the version from before is in use again, or none.
 drop_new() {
+    if [ -n "${UNPACKED:-}" ] && [ "$(readlink "$APP")" = "$NEW" ]; then
+        if [ -n "$OLD" ]; then use_slot "$OLD"; else rm -f "$APP"; fi
+    fi
     [ -f "$DRL_DIR/previous" ] || [ "$(readlink "$APP")" = "$NEW" ] || rm -rf "${DRL_DIR:?}/$NEW"
     rm -rf "$DRL_DIR"/*.tar.gz "$PYTHONS"/*.new
 }
@@ -597,6 +610,7 @@ prepare_new() {
     fi
     leave_broken_trial
     rm -f "$DRL_DIR/previous"
+    UNPACKED=1
     unpack "$DRL_DIR/program.tar.gz" "$DRL_DIR/$NEW"
     used="$(cat "$APP/python" 2>/dev/null || true)"
     for dir in "$PYTHONS"/*; do  # the kept version's
@@ -741,8 +755,9 @@ signed_sums() {
 # this copy goes on.
 update_myself() {
     local prerelease arg sha url dir rc=0
-    prerelease="$(on_beta)"
     [ -n "$INSTALLER_RELEASE" ] && [ -z "${DRL_INSTALLER_UPDATED:-}" ] && command -v jq >/dev/null || return 0
+    find_user
+    prerelease="$(on_beta)"
     for arg in "$@"; do
         case "$arg" in
             --version | --file) return 0 ;;
@@ -775,8 +790,19 @@ is_newer_release() {
         | [.a, .b, .c, (.p // "1e18")] | map(tonumber); ($a | k) > ($b | k)' >/dev/null 2>&1
 }
 
-# `true` when the version in use is a beta: then "the newest" is the newest beta or stable release.
-on_beta() { [[ "$(version_in "$APP")" == *-* ]] && echo true || echo false; }
+# `true` when "the newest" is the newest beta or stable release: in the panel's channel Beta or, as long as the panel has
+# noted none, when the version in use is a beta. As crates/drl-core/src/updater.rs, `channel`; needs find_user.
+on_beta() {
+    local branch=""
+    ! is_ours || branch="$(as_user jq .branch "$HOMEBREW/settings/loader.json" 2>/dev/null || true)"
+    case "$branch" in
+        0) echo false ;;
+        1) echo true ;;
+        *) is_beta "$(version_in "$APP")" && echo true || echo false ;;
+    esac
+}
+
+is_beta() { [[ "$1" == *-* ]]; }
 
 check_sha() {  # file, expected sha256 (empty: no check)
     [ -z "$2" ] || [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] \
@@ -827,15 +853,20 @@ give_decky_name_back() {
     fi
 }
 
-answers() { curl -fs --max-time 2 "http://127.0.0.1:$PORT/auth/token" >/dev/null 2>&1; }
+token() { curl -fs --max-time 2 "http://127.0.0.1:$PORT/auth/token" 2>/dev/null; }
+
+answers() { token >/dev/null; }
 
 runs() { "$SYSTEMCTL" is-active --quiet "$1" && answers; }
 
-# Waits until service $1 has answered $2 times in a row; fails when it does not.
+# Waits until service $1 has answered $2 times in a row; fails when it does not. Each start of a loader makes a new token: one
+# that crashes again and again can be back between two questions.
 healthy() {
-    local end=$((SECONDS + HEALTH_TIMEOUT)) in_a_row=0
+    local end=$((SECONDS + HEALTH_TIMEOUT)) in_a_row=0 now before=""
     while [ "$SECONDS" -lt "$end" ]; do
-        if runs "$1"; then
+        if "$SYSTEMCTL" is-active --quiet "$1" && now="$(token)"; then
+            [ "$now" = "$before" ] || in_a_row=0
+            before="$now"
             in_a_row=$((in_a_row + 1))
             [ "$in_a_row" -lt "$2" ] || return 0
         else
@@ -849,8 +880,7 @@ healthy() {
 }
 
 cmd_install() {
-    local prerelease version="" file="" sha="" python_file="" python_sha="" tag installed
-    prerelease="$(on_beta)"
+    local prerelease="" version="" file="" sha="" python_file="" python_sha="" tag installed
     while [ $# -gt 0 ]; do
         case "$1" in
             --beta | --prerelease) prerelease=true ;;  # --prerelease: the old name
@@ -883,15 +913,27 @@ cmd_install() {
         check_sha "$DRL_DIR/program.tar.gz" "$sha"
         prepare_new file "$python_file" "$python_sha"
     else
-        find_release "$prerelease" "$version"
-        tag="$TAG"
         installed="$(version_in "$APP")"
+        [ -n "$prerelease" ] || prerelease="$(on_beta)"
+        find_release "$prerelease" "$version"
+        # in the channel Stable, a beta that does not run is still repaired with a beta
+        if [ -z "$version" ] && [ "$prerelease" = false ] && is_beta "$installed" \
+            && is_newer_release "$installed" "$TAG" && ! runs "$UNIT"; then
+            find_release true
+        fi
+        tag="$TAG"
         if [ -z "$version" ] && [ -n "$installed" ] && is_newer_release "$installed" "$tag"; then
             say "DeckyReloaded $installed is installed and there is nothing newer. To go back to $tag, run: install --version $tag"
             runs "$UNIT" || die "DeckyReloaded $installed does not run, and there is no newer version."
             exit 0
         fi
         next_step
+        if [ -z "$version" ] && [ "v$installed" = "$tag" ] && runs "$UNIT"; then
+            say "DeckyReloaded $installed is the newest version. It is set up and started again, without a download."
+            RAN=1
+            turn_on_again "$tag"
+            return 0
+        fi
         say "Downloading DeckyReloaded $tag"
         fetch_asset "decky-reloaded-$CPU.tar.gz" "$DRL_DIR/program.tar.gz"
         prepare_new release
@@ -899,6 +941,13 @@ cmd_install() {
     fi
 
     turn_on "$tag"
+}
+
+# Turns on the version that `app` leads to already, called $1 in the messages. The kept one stays.
+turn_on_again() {
+    drop_new  # what a run that was cut off left
+    NEW="$OLD" OLD=""
+    turn_on "$1"
 }
 
 # Makes version NEW the loader in use, called $1 in the messages. OLD, when it ran, comes back if NEW does not start.
@@ -977,6 +1026,16 @@ put_back() {  # why
     if [ "$UPDATING" = true ] && back_to_previous; then
         die "$1 The version before is running again."
     fi
+    if [ -n "${RAN:-}" ]; then  # the version in use was only set up again
+        "$SYSTEMCTL" reset-failed "$UNIT" >/dev/null 2>&1 || true
+        "$SYSTEMCTL" daemon-reload || true
+        "$SYSTEMCTL" enable --now "$UNIT" >/dev/null 2>&1 || true
+        ! healthy "$UNIT" "$HEALTH_STEADY" || die "$1 It runs again as before."
+        if [ -n "$(kept_version)" ]; then  # it crashes again and again
+            OLD="$(cat "$DRL_DIR/previous")"
+            ! back_to_previous || die "$1 The version before is running again."
+        fi
+    fi
     printf 'Error: %s Putting back what was there before.\n' "$1" >&2
     drop_new
     cmd_uninstall --keep-files
@@ -1003,19 +1062,24 @@ ask_before_leaving() {
 }
 
 cmd_uninstall() {
-    local keep=false cef
+    local keep=false cef again="" never=""
     [[ " $* " != *" --keep-files "* ]] || keep=true
     STEPS=3 AT=0
     next_step
     resolve_user
     rm -rf "$DRL_DIR.removed" "$SYSROOT"/{opt,var/opt}/decky-reloaded.removed
-    if ! is_ours && [ ! -d "$DRL_DIR" ] && ! { exists "$PARK_DECKY" && ! exists "$HOMEBREW"; }; then
-        remove_shortcuts
-        remove_whole "$PYTHONS"
-        say "DeckyReloaded is not installed."
-        return 0
+    if ! is_ours && ! { exists "$PARK_DECKY" && ! exists "$HOMEBREW"; }; then
+        if [ ! -d "$DRL_DIR" ]; then
+            remove_shortcuts
+            remove_whole "$PYTHONS"
+            say "DeckyReloaded is not installed."
+            return 0
+        fi
+        # left by an install that never took over from Decky Loader: that one stays as it is, on or off
+        [ -f "$UNIT_DIR/$UNIT" ] || [ -f "$DRL_DIR/decky-was-enabled" ] || never=yes
     fi
     slot_lock
+    [ -z "$never" ] || echo no >"$DRL_DIR/decky-was-enabled" || true
     finish_cut_switch
     tell_what_decky_lacks
     say "Stopping DeckyReloaded"
@@ -1038,8 +1102,9 @@ cmd_uninstall() {
     next_step
     # nothing of DeckyReloaded goes before Decky Loader runs: `uninstall` can try again, `rollback` turns DeckyReloaded on
     if ! start_decky_if_it_was_on; then
+        [ -z "$(other_version)" ] || again=", or return to DeckyReloaded (rollback)"
         [[ " $* " == *" --anyway "* ]] \
-            || die "Decky Loader is back in its place, but it does not start. Nothing was deleted: try again (uninstall), or return to DeckyReloaded (rollback). Both work without internet. To remove DeckyReloaded all the same: uninstall --anyway"
+            || die "Decky Loader is back in its place, but it does not start. Nothing was deleted: try again (uninstall)$again, also without internet. To remove DeckyReloaded all the same: uninstall --anyway"
         say "Decky Loader does not start. Its folder is as it was."
     fi
     if [ ! -e "$HOMEBREW/services/PluginLoader" ] && [ -f "$DRL_DIR/cef-made" ]; then
@@ -1221,9 +1286,8 @@ cmd_rollback() {
     if ! can_switch; then
         finish_cut_switch
         check_switch_to_drl
-        NEW="$OLD" OLD=""
         say "Turning DeckyReloaded $version on again"
-        turn_on "$version"
+        turn_on_again "$version"
         return 0
     fi
     next_step

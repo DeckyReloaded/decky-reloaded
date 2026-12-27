@@ -376,6 +376,23 @@ class StateTest(unittest.TestCase):
                 device.check_back()
                 self.assertTrue((device.park("reloaded") / "plugins/a/plugin.json").exists())
 
+    def test_the_folder_in_use_deleted_without_decky(self):
+        for then in ("uninstall", "install"):
+            with self.subTest(then=then):
+                device = self.device(decky=False)
+                device.run_well("install", *device.local)
+                device.plugin(device.hb, "p", "Mine", "1.0")
+                shutil.rmtree(device.hb)
+                (device.hb / "settings").mkdir(parents=True)
+                (device.hb / "plugins").symlink_to(device.beside / "plugins")
+                self.assertEqual(device.look()["drl"], "running")
+                if then == "install":
+                    self.assertNotIn("Decky Loader's folder", device.run_well("install", *device.local))
+                    device.check_running()
+                device.run_well("uninstall")
+                device.check_back()
+                self.assertTrue((device.park("reloaded") / "plugins/p/plugin.json").exists())
+
     def test_a_python_deleted_half_way_is_not_taken_for_a_whole_one(self):
         device = self.device()
         device.run_well("install", *device.local)
@@ -457,6 +474,21 @@ class StateTest(unittest.TestCase):
                     device.check_running()
                     device.run_well("uninstall")
                 device.check_back()
+
+    def test_neither_loader_starts(self):
+        """Only a version that ran is offered to return to."""
+        device = self.device()
+        self.addCleanup(setattr, Token, "works", Token.works)
+        Token.works = lambda: False
+        device.env["DRL_HEALTH_TIMEOUT"] = "1"
+        done = device.run_script("install", *device.local)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("Decky Loader is back in its place, but it does not start.", done.stderr)
+        self.assertNotIn("rollback", done.stderr)
+        self.assertNotIn("kept_version", device.look())
+        Token.works = lambda: True
+        device.run_well("uninstall")
+        device.check_back()
 
     def test_removed_all_the_same_when_decky_does_not_start(self):
         device = self.device()

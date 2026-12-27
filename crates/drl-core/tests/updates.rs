@@ -274,9 +274,14 @@ printf '%s\n' \"$@\" >> {}
         })
         .await;
         let program = dir.join("app/drl-core");
+        let starts = std::sync::atomic::AtomicUsize::new(0);
         let loader = serve(move |path| {
             let works = std::fs::read(&program).is_ok_and(|text| text != b"broken");
-            (works && path == "/auth/token").then(Vec::new)
+            let token = match std::fs::read(&program).is_ok_and(|text| text == b"crashes") {
+                true => starts.fetch_add(1, Ordering::Relaxed).to_string(), // another start each time
+                false => "token".into(),
+            };
+            (works && path == "/auth/token").then(|| token.into())
         })
         .await;
 
@@ -553,6 +558,16 @@ async fn a_version_that_does_not_start_is_replaced_by_the_old_one() {
     }
 }
 
+/// systemd has it back so soon that every question is answered.
+#[tokio::test]
+async fn a_version_that_crashes_again_and_again_is_replaced_too() {
+    let mut me = with_release("crashes", "crashes", "python-2").await;
+    me.update().await;
+    assert_eq!(me.installed()[0], "crashes");
+    me.watch().await;
+    assert_eq!(me.installed(), V1);
+}
+
 /// The old program comes back and the service starts, whatever else fails.
 #[tokio::test]
 async fn starts_the_old_version_also_without_its_service_file() {
@@ -665,9 +680,10 @@ async fn a_failed_download_changes_nothing() {
         me.call("updater/check_for_updates", json!([])).await;
         let (path, expected) = (format!("/files/{what}-{CPU}.tar.gz"), "SHA-256");
         me.publish(&path, "something else");
-        let (_, answer) = me.call("updater/do_update", json!([])).await;
+        let (events, answer) = me.call("updater/do_update", json!([])).await;
         let message = answer["error"]["message"].as_str().unwrap();
         assert!(message.contains(expected), "{message}");
+        assert_eq!(events.last(), Some(&json!(["updater/update_failed", []])));
         assert_eq!(me.installed(), V1);
         assert_eq!(me.left(), ONLY_V1);
         assert_eq!(me.read(["systemd-run.log", "systemctl.log"]), ["", ""]);

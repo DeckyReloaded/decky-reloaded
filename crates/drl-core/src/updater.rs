@@ -605,6 +605,10 @@ impl Updater {
         }
         .await;
         lock(&self.state).updating = false;
+        if done.is_err() {
+            // whoever started it: the panel shows the progress of every update
+            self.manager.event("updater/update_failed", json!([]));
+        }
         done.map(|()| Value::Null)
     }
 
@@ -1151,14 +1155,19 @@ pub async fn watch(args: &[String]) -> Result<(), String> {
 }
 
 /// Whether the loader answers for a while without a break: one that crashes again and again also answers now and then.
+/// systemd can have it back between two questions, so only answers with the same token count: each start makes a new one.
 async fn starts(place: &Place) -> bool {
     let mut in_a_row = 0;
+    let mut before = None;
     for _ in 0..place.patience {
-        let answer = tokio::time::timeout(Duration::from_secs(2), answers(&place.address)).await;
-        in_a_row = match answer {
-            Ok(Ok(true)) => in_a_row + 1,
-            _ => 0,
+        let answer = tokio::time::timeout(Duration::from_secs(2), token(&place.address)).await;
+        let token = answer.ok().and_then(Result::ok).flatten();
+        in_a_row = match token {
+            Some(_) if token == before => in_a_row + 1,
+            Some(_) => 1,
+            None => 0,
         };
+        before = token;
         if in_a_row >= place.steady {
             return true;
         }
@@ -1172,14 +1181,16 @@ async fn starts(place: &Place) -> bool {
 }
 
 /// Answered once all plugins are loaded.
-async fn answers(address: &str) -> io::Result<bool> {
+async fn token(address: &str) -> io::Result<Option<Vec<u8>>> {
     let mut stream = tokio::net::TcpStream::connect(address).await?;
     let request =
         format!("GET /auth/token HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n");
     stream.write_all(request.as_bytes()).await?;
-    let mut status = [0; 12];
-    stream.read_exact(&mut status).await?;
-    Ok(status.ends_with(b" 200"))
+    let mut answer = vec![];
+    stream.take(64 * 1024).read_to_end(&mut answer).await?;
+    let ready = answer.get(..12).is_some_and(|s| s.ends_with(b" 200"));
+    let body = answer.windows(4).position(|end| end == b"\r\n\r\n");
+    Ok(body.filter(|_| ready).map(|at| answer.split_off(at + 4)))
 }
 
 /// Decky's nightly channel; not here.

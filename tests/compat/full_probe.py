@@ -23,6 +23,8 @@ from run import Client, free_port, installed_layout, normalize, stop, wait_http 
 
 MISSING = "drl_compat_missing_method"  # no plugin has it, so the plugin's own process must answer with an error
 SETTLE = float(os.environ.get("DRL_FULL_SETTLE", "5"))  # seconds a plugin gets for `_main`
+# Decky takes the empty line at the end of a plugin's socket for a message; by chance, with any plugin.
+END_OF_SOCKET = re.compile(r'File "/media/stage/decky/.*, in on_new_message\n +data = loads\(message\)\n')
 HELPERS = ("multiprocessing", "(plugin host)", "full_probe.py", "/media/")  # loader and test processes, not the plugin's
 
 
@@ -101,7 +103,9 @@ def exceptions(text: str, only_plugin: str = "") -> list[str]:
     for block in text.split("Traceback (most recent call last):")[1:]:
         lines = block.splitlines()
         last = next((i for i, line in enumerate(lines) if line and not line[0].isspace()), None)
-        if last is not None and only_plugin in "\n".join(lines[:last]):
+        if last is None or (END_OF_SOCKET.search(block) and lines[last].startswith("json.decoder.JSONDecodeError")):
+            continue
+        if only_plugin in "\n".join(lines[:last]):
             found.add(re.split(r"[:\s]", lines[last], maxsplit=1)[0])
     return sorted(found)
 

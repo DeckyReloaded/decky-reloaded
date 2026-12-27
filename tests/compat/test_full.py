@@ -251,6 +251,13 @@ class Exceptions(unittest.TestCase):
         failed_call = "[ERROR]: Method x of P (v1.0) failed!\nTraceback (most recent call last):\n  File \"/p/a.py\"\nKeyError: 1\n"
         self.assertEqual(exceptions(failed_call + self.LOG), ["OSError", "json.JSONDecodeError"])
 
+    def test_the_end_of_deckys_socket_is_no_error(self):
+        said = ("Traceback (most recent call last):\n  File \"/media/stage/{}/backend/decky_loader/plugin/sandboxed_plugin.py\", line 193, "
+                "in on_new_message\n    data = loads(message)\n  File \"/python/json/decoder.py\", line 363, in raw_decode\n"
+                "json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)\n")
+        self.assertEqual(exceptions(said.format("decky") + "Traceback (most recent call last):\n  File \"/p/a.py\"\nKeyError: 1\n"), ["KeyError"])
+        self.assertEqual(exceptions(said.format("drl")), ["json.decoder.JSONDecodeError"])
+
     def test_only_the_plugins(self):
         self.assertEqual(exceptions(self.LOG, "/p/"), ["json.JSONDecodeError"])
 

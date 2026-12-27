@@ -191,9 +191,9 @@
             "desc": "Êtes-vous sûr.e de vouloir désinstaller {{name}} ?",
             "title": "Désinstaller {{name}}"
         },
-        "plugin_update_many": "Mises à jour disponible pour {{count}} plugins !",
+        "plugin_update_many": "Mises à jour disponibles pour {{count}} plugins !",
         "plugin_update_one": "Mise à jour disponible pour 1 plugin !",
-        "plugin_update_other": "Mises à jour disponible pour {{count}} plugins !",
+        "plugin_update_other": "Mises à jour disponibles pour {{count}} plugins !",
         "decky_unsupported": "Installation non prise en charge",
         "decky_unsupported_body": "Aucune assistance officielle ne sera fournie.",
         "plugin_auto_disabled": {

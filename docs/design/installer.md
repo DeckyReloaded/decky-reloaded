@@ -22,7 +22,8 @@ aiohttp with `certifi`.
 - TCP keepalive ends a request whose server is gone, for example after sleep. Otherwise it could wait for ever.
 
 `/fetch` stays a proxy without changes to the body: headers as in CONTRACT.md §3.5, the reply is streamed and not
-decompressed. Its `auth` token is the one the host sends in its `hello`.
+decompressed. Its `auth` token is the one the host sends in its `hello`. A server silent for 5 minutes within its answer ends it
+with an error; the time the reader takes does not count, and a stream may last as long as it likes.
 `utilities/http_request` knows the options of aiohttp listed in [python-host.md](python-host.md), "What moved to
 the core", and refuses the rest.
 

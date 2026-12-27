@@ -1,12 +1,14 @@
 //! `/fetch` and `utilities/http_request`: requests the panel and plugins make through the loader, because Steam's
 //! page may not make them itself. What the core cannot do as aiohttp does is refused.
 
+use std::pin::Pin;
+use std::task::{Context, Poll, ready};
 use std::time::Duration;
 
 use bytes::Bytes;
 use graviola::hashing::{Hash, HashContext, Sha256};
 use http_body_util::BodyExt;
-use hyper::body::Incoming;
+use hyper::body::{Frame, Incoming, SizeHint};
 use hyper::header::{self, HeaderMap, HeaderName, HeaderValue};
 use hyper::http::request::Parts;
 use hyper::{Method, Response, StatusCode};
@@ -18,6 +20,8 @@ use crate::routes::RouteError;
 use crate::{Body, plain, strip_hop_by_hop};
 
 const TOTAL: Duration = Duration::from_secs(5 * 60);
+/// How long a server may stay silent within its answer to `/fetch`. The answer as a whole has no limit: a radio plays on.
+const SILENCE: Duration = Duration::from_secs(5 * 60);
 
 /// What the host tells in its `hello`.
 #[derive(Clone)]
@@ -76,12 +80,56 @@ pub async fn fetch(
             return Some(response);
         }
     };
-    let mut response = Response::new(reply.body.boxed());
+    let body = Watched {
+        body: reply.body,
+        limit: SILENCE,
+        silent: None,
+    };
+    let mut response = Response::new(body.boxed());
     *response.status_mut() = reply.status;
     *response.headers_mut() = reply.headers;
     strip_hop_by_hop(response.headers_mut());
     allow_steam(response.headers_mut(), origin);
     Some(response)
+}
+
+/// A server's answer, which fails once the server is silent for `limit`. Time the reader takes does not count.
+struct Watched<B> {
+    body: B,
+    limit: Duration,
+    silent: Option<Pin<Box<tokio::time::Sleep>>>,
+}
+
+impl<B> hyper::body::Body for Watched<B>
+where
+    B: hyper::body::Body<Data = Bytes, Error: std::error::Error + Send + Sync + 'static> + Unpin,
+{
+    type Data = Bytes;
+    type Error = Box<dyn std::error::Error + Send + Sync>;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, Self::Error>>> {
+        if let Poll::Ready(frame) = Pin::new(&mut self.body).poll_frame(cx) {
+            self.silent = None;
+            return Poll::Ready(frame.map(|frame| frame.map_err(Into::into)));
+        }
+        let limit = self.limit;
+        let silent = self
+            .silent
+            .get_or_insert_with(|| Box::pin(tokio::time::sleep(limit)));
+        ready!(silent.as_mut().poll(cx));
+        Poll::Ready(Some(Err("the server stopped answering".into())))
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.body.is_end_stream()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.body.size_hint()
+    }
 }
 
 fn unquote(text: &str) -> String {
@@ -489,6 +537,49 @@ fn unpack(packing: &str, packed: Bytes) -> std::io::Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Sends one part, then nothing more once `stops`.
+    struct Server {
+        parts: u32,
+        stops: bool,
+    }
+
+    impl hyper::body::Body for Server {
+        type Data = Bytes;
+        type Error = std::io::Error;
+
+        fn poll_frame(
+            mut self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+        ) -> Poll<Option<Result<Frame<Bytes>, Self::Error>>> {
+            if self.stops && self.parts > 0 {
+                return Poll::Pending;
+            }
+            self.parts += 1;
+            Poll::Ready(Some(Ok(Frame::data(Bytes::from_static(b"part")))))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_server_that_stops_in_the_middle_of_its_answer() {
+        let limit = Duration::from_millis(100);
+        let answer = |stops| Watched {
+            body: Server { parts: 0, stops },
+            limit,
+            silent: None,
+        };
+        let mut stopped = answer(true);
+        assert!(stopped.frame().await.unwrap().is_ok());
+        let ended = tokio::time::timeout(limit * 50, stopped.frame()).await;
+        // an error, so the reader does not take the part for all of it
+        assert!(ended.unwrap().unwrap().is_err());
+
+        let mut slowly_read = answer(false);
+        for _ in 0..2 {
+            assert!(slowly_read.frame().await.unwrap().is_ok());
+            tokio::time::sleep(limit * 2).await;
+        }
+    }
 
     #[test]
     fn query_values() {

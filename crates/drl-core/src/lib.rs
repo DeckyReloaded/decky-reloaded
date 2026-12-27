@@ -51,7 +51,7 @@ use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::{TokioIo, TokioTimer};
 use tokio::net::TcpListener;
 
-pub(crate) type Body = BoxBody<Bytes, hyper::Error>;
+pub(crate) type Body = BoxBody<Bytes, Box<dyn std::error::Error + Send + Sync>>;
 
 /// Hop-by-hop headers belong to one connection and are not passed on (RFC 9110 §7.6.1).
 const HOP_BY_HOP: [HeaderName; 6] = [

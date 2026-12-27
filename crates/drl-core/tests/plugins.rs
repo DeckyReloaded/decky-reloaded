@@ -793,6 +793,8 @@ async fn safe_mode_holds_plugins_back_until_they_are_turned_on() {
         .sort_by_key(|p| p[0].to_string());
     assert_eq!(plugins, all_off);
     assert_eq!(core.disabled(), json!(["D"])); // the user's own choice is kept apart
+    let page = rescue(core.addr, "GET", "", "").await;
+    assert!(page.contains("Loading at the time: B."), "{page}");
 
     // reloading does not start one, the user does
     let _ = core.manager.call("loader/reload_plugin", &[json!("C")]);
@@ -1697,6 +1699,8 @@ async fn the_rescue_page_turns_plugins_off_and_on() {
     std::fs::create_dir_all(core.dir.join("logs")).unwrap();
     let answer = post("do=report").await.unwrap();
     assert!(answer.contains("?done=report\r\n"), "{answer}");
+    let failed = rescue(addr, "GET", "?failed=report", "").await;
+    assert!(failed.contains("Could not save the report"), "{failed}");
     let page = rescue(addr, "GET", "?done=report", "").await;
     assert!(
         page.contains(&format!("{}/logs/report-", core.dir.display())),

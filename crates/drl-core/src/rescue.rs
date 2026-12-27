@@ -248,7 +248,21 @@ impl Texts {
     /// With `{{name}}` filled in, escaped.
     fn with(&self, key: &str, name: &str, value: &str) -> String {
         self.get(key)
-            .replace(&format!("{{{{{name}}}}}"), &escape(value))
+            .replace(&format!("{{{{{name}}}}}"), &self.value(value))
+    }
+
+    /// A name or a version, escaped. Between Arabic words "1.0.0-pre.2" would be shown as "pre.2-1.0.0".
+    fn value(&self, value: &str) -> String {
+        let value = escape(value);
+        if self.right_to_left() {
+            format!("<bdi dir=\"ltr\">{value}</bdi>")
+        } else {
+            value
+        }
+    }
+
+    fn right_to_left(&self) -> bool {
+        self.language == "ar-AA"
     }
 }
 
@@ -339,6 +353,7 @@ fn result_line(routes: &Routes, texts: &Texts, query: &str) -> Option<(bool, Str
         ("failed", "busy" | "none" | "not_ready" | "no_systemd") => {
             texts.get(&format!("Rescue.{}", refusal_key(code)))
         }
+        ("failed", "report") => texts.get("SettingsGeneralIndex.report.failed"),
         ("failed", _) => texts.get("Rescue.failed"),
         _ => return None,
     };
@@ -369,11 +384,7 @@ fn refusal_key(code: &str) -> &'static str {
 const LOGO: &str = "<svg class=\"logo\" width=\"80\" height=\"80\" viewBox=\"0 0 256 256\" aria-hidden=\"true\"><path d=\"M54 44A14 14 0 0 1 68 58V198A14 14 0 0 1 40 198V58A14 14 0 0 1 54 44ZM106 44H139A77 77 0 0 1 139 198V205Q139 216 129 211L94 190Q85 184 94 178L129 157Q139 152 139 163V170A49 49 0 0 0 139 72H106A14 14 0 0 1 106 44Z\"/></svg>";
 
 fn start_page(texts: &Texts, head: &str) -> String {
-    let dir = if texts.language == "ar-AA" {
-        "rtl"
-    } else {
-        "ltr"
-    };
+    let dir = if texts.right_to_left() { "rtl" } else { "ltr" };
     format!(
         "<!DOCTYPE html>\n<html lang=\"{}\" dir=\"{dir}\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width\">{head}<title>{title}</title>\
@@ -508,7 +519,13 @@ async fn page(routes: &Routes, texts: &Texts, result: &Option<(bool, String)>) -
             texts.get("SafeMode.title"),
             texts.get(&format!("SafeMode.{why}")),
         );
-        warn(&mut out, &format!("<strong>{title}:</strong> {why}"));
+        let plugin = safe_mode["plugin"].as_str();
+        let plugin = plugin.map(|name| texts.with("SafeMode.plugin", "name", name));
+        let plugin = plugin.unwrap_or_default();
+        warn(
+            &mut out,
+            &format!("<strong>{title}:</strong> {why} {plugin}"),
+        );
     }
     if let Some(port) = routes.steam().port_taken() {
         let taken = texts.with("Rescue.port_taken", "port", &port.to_string());
@@ -566,7 +583,7 @@ async fn page(routes: &Routes, texts: &Texts, result: &Option<(bool, String)>) -
         let _ = write!(
             out,
             "<li{class}><span>{shown} <small>{}</small></span>{}</li>",
-            escape(version),
+            texts.value(version),
             form(
                 action,
                 &[("plugin", name)],
@@ -654,7 +671,7 @@ async fn act(routes: &Routes, texts: &Texts, fields: &[(String, String)]) -> Res
                 *crate::plugins::lock(&LAST_REPORT) = Some(file);
                 done("report")
             }
-            None => failed("failed"),
+            None => failed("report"),
         },
         "check" => {
             let checking = routes.later("updater/check_for_updates", &[]);
@@ -699,7 +716,8 @@ async fn act(routes: &Routes, texts: &Texts, fields: &[(String, String)]) -> Res
                 "uninstall"
             };
             tokio::spawn(switch(place, command));
-            html(switching(texts, action))
+            let removed = field("remove") == Some("1");
+            html(switching(texts, if removed { "remove" } else { action }))
         }
         _ => failed("failed"),
     }
@@ -758,6 +776,7 @@ async fn why_not_decky(routes: &Routes, texts: &Texts, place: &Place) -> Option<
 
 async fn confirmation(routes: &Routes, texts: &Texts, place: &Place, action: &str) -> String {
     let mut out = start_page(texts, "");
+    let mut fields = vec![("sure", "1")];
     let (question, label, why) = if action == "rollback" {
         let version = place.kept().unwrap_or_default();
         (
@@ -766,11 +785,21 @@ async fn confirmation(routes: &Routes, texts: &Texts, place: &Place, action: &st
             None,
         )
     } else {
-        (
-            texts.get("Rescue.confirm_decky"),
-            texts.get("Rescue.decky"),
-            why_not_decky(routes, texts, place).await,
-        )
+        let why = why_not_decky(routes, texts, place).await;
+        if why.as_ref() == Some(&texts.get("Rescue.no_decky")) {
+            fields.push(("remove", "1")); // for the words of the next page
+            (
+                texts.get("Rescue.confirm_remove"),
+                texts.get("Rescue.remove"),
+                why,
+            )
+        } else {
+            (
+                texts.get("Rescue.confirm_decky"),
+                texts.get("Rescue.decky"),
+                why,
+            )
+        }
     };
     let _ = write!(out, "<p class=\"lead\">{question}</p>");
     if let Some(why) = why {
@@ -779,7 +808,7 @@ async fn confirmation(routes: &Routes, texts: &Texts, place: &Place, action: &st
     let _ = write!(
         out,
         "<div class=\"row\">{}<a class=\"button quiet\" href=\"/rescue\">{}</a></div>{}",
-        form(action, &[("sure", "1")], " class=\"primary\"", &label),
+        form(action, &fields, " class=\"primary\"", &label),
         texts.get("Rescue.cancel"),
         end_page(texts, "")
     );
@@ -790,6 +819,7 @@ fn switching(texts: &Texts, action: &str) -> String {
     let (next, text) = match action {
         "update" => (Some(UPDATING), "Rescue.switching"),
         "rollback" => (Some("/rescue"), "Rescue.switching"),
+        "remove" => (None, "Rescue.removing"),
         _ => (None, "Rescue.to_decky"),
     };
     let refresh = next

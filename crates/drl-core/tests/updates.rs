@@ -1025,7 +1025,7 @@ async fn the_rescue_page_switches_to_the_kept_version() {
 
     let answer = me.rescue("do=decky").await;
     assert!(
-        answer.contains("Go back to Decky Loader") && answer.contains("value=\"1\""),
+        answer.contains("Remove DeckyReloaded") && answer.contains("value=\"1\""),
         "{answer}"
     );
     me.rescue("do=decky&sure=1").await;
@@ -1056,6 +1056,19 @@ async fn the_rescue_page_says_why_decky_loader_could_not_start_again() {
         std::fs::write(me.dir.join("app/decky-reloaded.sh"), script).unwrap();
         let answer = me.rescue("do=decky").await;
         assert!(answer.contains("value=\"1\""), "{answer}"); // going on is always possible
+        // without Decky Loader the page says what happens: DeckyReloaded is removed
+        let removes = expected == Some(gone);
+        assert_eq!(
+            answer.contains(">Remove DeckyReloaded<"),
+            removes,
+            "{answer}"
+        );
+        assert_eq!(answer.contains("name=\"remove\""), removes, "{answer}");
+        assert_eq!(
+            answer.contains("DeckyReloaded stops, and Decky Loader"),
+            !removes,
+            "{answer}"
+        );
         let class = "<p class=\"result failed\">";
         match expected {
             Some(why) => assert!(answer.contains(&format!("{class}{why}")), "{answer}"),

@@ -298,9 +298,11 @@ pub(crate) fn apply_pending(manager: &Manager) {
     let Some(backup) = backup.filter(|backup| check(backup).is_ok()) else {
         return eprintln!("core: the backup that waited is broken");
     };
+    let mut whole = true;
     for (folder, tree) in backup["files"].as_object().into_iter().flatten() {
         if let Err(e) = put_tree(&home.join("settings"), folder, tree) {
             eprintln!("core: the settings in {folder} are not restored: {e}");
+            whole = false;
         }
     }
     let here: Vec<String> = installed::scan(&manager.plugins_dir())
@@ -334,12 +336,9 @@ pub(crate) fn apply_pending(manager: &Manager) {
                 s.set(key, value.clone())?;
             }
         }
-        let missing = if missing.is_empty() {
-            Value::Null
-        } else {
-            missing.clone().into()
-        };
-        s.set(MISSING, missing)
+        // an empty list too: the panel says that the backup is restored, which is not so when a folder failed
+        let told = whole || !missing.is_empty();
+        s.set(MISSING, told.then(|| missing.clone()).into())
     });
     let kept = manager.trusted(|t| t.set(ORIGINS, origins.into()));
     let written = match (written, kept) {
@@ -565,6 +564,30 @@ mod tests {
         put_tree(&home.join("settings"), "a", &backup["files"]["a"]).unwrap();
         let back = fs::read_to_string(home.join("settings/a/d\\s.json"));
         assert_eq!(back.unwrap(), "{}");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_panel_hears_of_a_restore_unless_a_folder_failed() {
+        let dir = std::env::temp_dir().join(format!("drl-backup-told-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let home = dir.join("homebrew");
+        fs::create_dir_all(home.join("settings")).unwrap();
+        let manager = Manager::new(home.clone());
+        let half = json!({"f": {"text": "1"}, "f/x": {"text": "2"}});
+        for (files, told) in [
+            (json!({"a": {"f": {"text": "1"}}}), json!([])),
+            (json!({"a": half}), Value::Null),
+        ] {
+            let backup = json!({"drl_backup": FORMAT, "made": "2026-01-02 03.04.05", "settings": {}, "plugins": [], "files": files});
+            fs::write(home.join(PENDING), backup.to_string()).unwrap();
+            apply_pending(&manager);
+            assert!(!home.join(PENDING).exists());
+            assert_eq!(
+                manager.settings(|s| s.get(MISSING).cloned()),
+                Some(Some(told))
+            );
+        }
         fs::remove_dir_all(&dir).unwrap();
     }
 

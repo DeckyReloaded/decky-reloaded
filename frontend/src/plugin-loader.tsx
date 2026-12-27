@@ -223,8 +223,9 @@ class PluginLoader extends Logger {
       .then(() => this.checkPluginUpdates());
   }
 
-  public get inQuickAccess() {
-    return this.tabsHook.found;
+  /** The loader has its place in Steam's Quick Access menu and its pages in Steam's router. */
+  public get inSteam() {
+    return this.tabsHook.found && this.routerHook.found;
   }
 
   private checkForSP(): Window | undefined {

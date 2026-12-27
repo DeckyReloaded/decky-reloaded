@@ -76,6 +76,11 @@ class RouterHook extends Logger {
     });
   }
 
+  /** Without it there is no store, no settings and no page of a plugin. */
+  public get found() {
+    return !!this.Route;
+  }
+
   private async patchGamepadRouter() {
     const root = getReactRoot(document.getElementById('root') as any);
     const findRouterNode = () =>

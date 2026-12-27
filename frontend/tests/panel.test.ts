@@ -467,6 +467,17 @@ test('start: the token is asked for again, and a first connection that fails doe
   assert.deepEqual([asked, sockets, started, g.window.deckyAuthToken], [3, 3, true, 'token']);
 });
 
+test("the panel counts as working only with Steam's menu and its router", () => {
+  const { default: Loader } = load('plugin-loader.tsx', { './logger': { default: class {} } });
+  const { get } = Object.getOwnPropertyDescriptor(Loader.prototype, 'inSteam')!;
+  for (const [tabs, router] of [
+    [true, true],
+    [true, false],
+    [false, true],
+  ])
+    assert.equal(get!.call({ tabsHook: { found: tabs }, routerHook: { found: router } }), tabs && router);
+});
+
 test('file picker: typing past the name of a file keeps the text, a pick is in the folder shown', async () => {
   const { hooks, render } = fakeReact();
   g.DeckyBackend = {

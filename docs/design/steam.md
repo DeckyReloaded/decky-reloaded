@@ -69,7 +69,7 @@ The core checks the answer to the script that puts the panel in, and logs when i
 import in it runs later, up to 3 times when the file did not load (a network change breaks requests to the device itself
 too), so the panel tells the core it started:
 
-- The panel calls `drl/panel_ready` (one argument: whether it found Steam's Quick Access menu; the answer is `null`) over its usual `/ws` connection, once per load
+- The panel calls `drl/panel_ready` (one argument: whether it found Steam's Quick Access menu and router; the answer is `null`) over its usual `/ws` connection, once per load
   of Steam's page, once its own interface is set up (the menu entry is there), without waiting for the plugins. It
   ignores an error: a core before this one does not know the route. The fallback script does not call it.
 - 60 s after putting the panel in without that call, the core logs `the panel did not start in Steam` with the reason
@@ -80,7 +80,7 @@ too), so the panel tells the core it started:
 
 ### When the panel does not work
 
-A panel that did not start, or did not find the Quick Access menu, is most often a Steam update that DeckyReloaded does not
+A panel that did not start, or did not find the Quick Access menu or the router, is most often a Steam update that DeckyReloaded does not
 know yet. The core keeps running, so it deals with it (`without_panel` in `steam.rs`):
 
 1. It waits until the panel should have been there: 60 s since it was put in, Steam's own `App` says that its start is done,

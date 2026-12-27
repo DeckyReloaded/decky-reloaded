@@ -198,6 +198,9 @@ What `dist/decky-reloaded.sh` does besides copying files (tests: `tests/installe
 - A `GITHUB_TOKEN` goes to `curl` on stdin, not among its arguments. It says which of these stopped it: no network,
   GitHub's limit on requests without a login (403 with `x-ratelimit-remaining: 0`, or 429; with the time from
   `x-ratelimit-reset`), or another HTTP error.
+- Over that limit it goes on without the list when it knows the release: the one from `--version`, or for a first install the one
+  this copy comes from. The files come from the release's fixed addresses; the signature and the checksums are checked as always,
+  only the size is not known. An installed DeckyReloaded is never told that way that there is nothing newer.
 - `scripts/pack.sh` writes the release's tag into the packed copy (`INSTALLER_RELEASE`). Before `install`
   changes anything, that copy looks for the release the command would use (the same channel
   rules; `--beta` counts). When that release is newer and has a `decky-reloaded.sh` in its signed `SHA256SUMS`, it is

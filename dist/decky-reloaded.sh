@@ -640,6 +640,7 @@ get_releases() {
         RELEASES="$(sed '$d' <<<"$answer")"
         return 0
     elif [ "$status" = 429 ] || { [ "$status" = 403 ] && [ "$left" = 0 ]; }; then
+        LIMITED=true
         reset="$( [[ "$reset" =~ ^[0-9]+$ ]] && date -d "@$reset" '+%H:%M' 2>/dev/null || true)"
         FAILED="GitHub takes no more requests from this network for now (a limit for everyone without a GitHub login). Try again ${reset:+after }${reset:-in an hour}."
     else
@@ -666,12 +667,36 @@ pick_release() {
     TAG="$(jq -r .tag_name <<<"$RELEASE")"
 }
 
+# Over GitHub's limit for its list of releases the files can still be downloaded. Sets TAG and DIRECT to release $1
+# (`--version`), or for a first install to the one this copy comes from; fails when neither is known.
+known_release() {
+    local tag="${1:+v${1#v}}"
+    [ -n "$tag" ] || [ -n "$(version_in "$APP")" ] || tag="$INSTALLER_RELEASE"
+    [ "${LIMITED:-false}" = true ] && [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-pre\.?[0-9]+)?$ ]] || return 1
+    TAG="$tag"
+    DIRECT="https://github.com/$REPO/releases/download/$TAG"
+    say "GitHub does not list the releases for now (its limit for this network). Going on with $TAG."
+}
+
+# Prints the address of asset $1 of RELEASE and its size; without a list only the address.
+asset() {
+    if [ -n "${DIRECT:-}" ]; then
+        echo "$DIRECT/$1"
+    else
+        jq -r --arg a "$1" '.assets[] | select(.name == $a) | "\(.browser_download_url) \(.size)"' <<<"$RELEASE"
+    fi
+}
+
 # Sets RELEASE (JSON) and TAG to release $2 (`--version`), or else to the highest stable version (or highest of any
 # kind with --beta). Before the first stable release the highest beta, said plainly.
 find_release() {
     local prerelease="$1" wanted="${2:-}"
     command -v jq >/dev/null || die "jq is required."
-    get_releases || { [ -z "${FAILED_CODE:-}" ] || error_code "$FAILED_CODE"; die "$FAILED"; }
+    if ! get_releases; then
+        known_release "$wanted" || { [ -z "${FAILED_CODE:-}" ] || error_code "$FAILED_CODE"; die "$FAILED"; }
+        signed_sums || die "$FAILED"
+        return 0
+    fi
     if ! pick_release "$prerelease" "$wanted"; then
         [ -z "$wanted" ] || die "release v${wanted#v} not found in $REPO."
         die "no release found in $REPO."
@@ -683,11 +708,11 @@ find_release() {
 
 # Sets SUMS to RELEASE's SHA256SUMS when it is signed with a key in RELEASE_KEY; otherwise says why in FAILED.
 signed_sums() {
-    local name url files line key="" ok=true
+    local name url _ files line key="" ok=true
     command -v openssl >/dev/null || { FAILED="openssl is required."; return 1; }
     files="$(mktemp -d)"
     for name in SHA256SUMS SHA256SUMS.sig; do
-        url="$(jq -r --arg a "$name" '.assets[] | select(.name == $a) | .browser_download_url' <<<"$RELEASE")"
+        url="" && read -r url _ < <(asset "$name") || true
         [ -n "$url" ] || { FAILED="release $TAG is not signed: it has no $name."; ok=false; break; }
         curl -fsSL --max-time 30 -o "$files/$name" "$url" || { FAILED="download of $name failed."; ok=false; break; }
     done
@@ -762,15 +787,14 @@ check_sha() {  # file, expected sha256 (empty: no check)
 # Downloads asset $1 of RELEASE to $2, checking its size and its checksum in the signed SUMS.
 fetch_asset() {
     local name="$1" dest="$2" url="" size="" sha
-    read -r url size < <(jq -r --arg a "$name" '.assets[] | select(.name == $a)
-        | "\(.browser_download_url) \(.size)"' <<<"$RELEASE") || true
+    read -r url size < <(asset "$name") || true
     [ -n "$url" ] || fail_new "release $TAG has no $name build."
     sha="$(awk -v n="$name" '$2 == n || $2 == "*" n { print tolower($1); exit }' <<<"$SUMS")"
     [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || fail_new "$name is not in the signed checksums of release $TAG."
     # shellcheck disable=SC2086  # no progress bar in the window's log
     curl -fL ${DRL_WINDOW:+-sS} --connect-timeout 20 --speed-limit 1000 --speed-time 60 -o "$dest" "$url" \
         || { error_code download; fail_new "download of $name failed."; }
-    [ "$(stat -c %s "$dest")" = "$size" ] || fail_new "download of $name is incomplete."
+    [ -z "$size" ] || [ "$(stat -c %s "$dest")" = "$size" ] || fail_new "download of $name is incomplete."
     check_sha "$dest" "$sha"
 }
 

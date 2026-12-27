@@ -279,12 +279,12 @@ case "$url" in
 esac
 [ ! -e {gh}/offline ] || exit 6
 case "$url" in
-  */releases*)
+  https://api.github.com/*)
     status=$(cat {gh}/status 2>/dev/null || echo 200)
     {{ echo "HTTP/2 $status"; cat {gh}/headers 2>/dev/null; }} > "$dump"
     [ "$status" = 200 ] && cat {gh}/releases.json || echo '{{"message": "no"}}'
     [ -z "$write" ] || printf '\\n%s' "$status" ;;
-  *) cp "{gh}/files/${{url##*/}}" "$out" ;;
+  *) echo "$url" >> {gh}/downloads; cp "{gh}/files/${{url##*/}}" "$out" ;;
 esac
 """)
         (bin_dir / "curl").chmod(0o755)
@@ -431,6 +431,43 @@ esac
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn("GitHub", r.stdout)
         self.assertIn("Done.", r.stdout)
+
+    @unittest.skipUnless(shutil.which("jq"), "release downloads need jq, as on SteamOS")
+    def test_over_githubs_limit_a_known_release_is_still_installed(self):
+        self.install_decky()
+        self.serve_token()
+        good = {"decky-reloaded-x86_64.tar.gz": program(b"core", version="1.0.0-pre.2"),
+                "python-1-x86_64.tar.gz": self.python.read_bytes()}
+
+        def limited(**more):
+            self.fake_github(good, **more)
+            (self.tmp / "gh/status").write_text("403")
+            (self.tmp / "gh/headers").write_text("x-ratelimit-remaining: 0\n")
+
+        script = self.stamped("v1.0.0-pre.2")
+        install = lambda *args: subprocess.run(["bash", str(script), "install", *args], env=self.env, capture_output=True,
+                                               text=True, timeout=120)
+        # its signature and its checksum count as always
+        for more, message in [({"signed_with": "other"}, "not signed with DeckyReloaded's key"),
+                              ({"digest_of": {"decky-reloaded-x86_64.tar.gz": "0" * 64}}, "checksum mismatch")]:
+            limited(**more)
+            r = install()
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn(message, r.stderr)
+            self.assertEqual(self.unit_state(DECKY), (True, True))
+        limited()
+        r = install()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Going on with v1.0.0-pre.2.", r.stdout)
+        self.assertEqual((self.drl_dir / "app/drl-core").read_bytes(), b"core")
+        for url in (self.tmp / "gh/downloads").read_text().split():
+            self.assertRegex(url, "^https://github.com/[^/]+/[^/]+/releases/download/v1.0.0-pre.2/[^/]+$")
+        # an old copy must not take itself for the newest, but a version asked for is known
+        r = install()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no more requests from this network", r.stderr)
+        for wanted, works in [("../x", False), ("1.0.0-pre.2", True)]:
+            self.assertEqual(install("--version", wanted).returncode == 0, works, wanted)
 
     @unittest.skipUnless(shutil.which("jq"), "the channel is left out with jq, as on SteamOS")
     def test_deckys_update_channel_stays_with_decky(self):

@@ -12,7 +12,8 @@ open an [issue](https://github.com/DeckyReloaded/decky-reloaded/issues).
 
 ## Found by the full compatibility test
 
-Part A (1195 plugins, as the user) ends with 15 plugins that differ, part B (414 plugins, with root) with four. All but
+In the last run part A (1218 plugins, as the user) ends with 13 plugins that differ, part B (421 plugins, with root) with three;
+the table also has those of earlier runs. All but
 Cornerman and Launch Curtain work on DeckyReloaded at least as well as on Decky Loader. The list the
 test accepts is [known-differences.json](../../tests/compat/known-differences.json).
 
@@ -34,8 +35,8 @@ These are left out of the comparison because DeckyReloaded does them differently
 - **A backend that crashes is started again.** Decky Loader leaves it stopped, and calls from the plugin's panel never
   get an answer. DeckyReloaded starts it again (after 2 s, 10 s, 30 s; a fourth crash within 10 minutes stops it), and
   calls in the meantime get an error.
-- **Plugins stop cleanly.** When the loader stops, Decky Loader kills many plugins before their `_unload` ends (237 of
-  1195 in part A). DeckyReloaded waits for them.
+- **Plugins stop cleanly.** When the loader stops, Decky Loader kills many plugins before their `_unload` ends (590 of
+  1218 in part A). DeckyReloaded waits for them.
 - **Programs a plugin leaves running are ended** (SIGTERM) when it is turned off, uninstalled, reloaded, updated or
   crashes; Decky Loader leaves them running. A program with a session of its own (`start_new_session=True`) stays, and
   so does every program when only the loader restarts ([design](../design/plugin-host.md#programs-a-plugin-leaves-running)).
@@ -51,7 +52,7 @@ These are left out of the comparison because DeckyReloaded does them differently
   as the user cannot swap a plugin's code. `~/homebrew/plugins` leads there and every `DECKY_*` path stays the same, but
   a backend without root cannot write into its own plugin folder, and `__file__`, with every path made from it, is in
   `/home/.decky-reloaded/plugins`: going up from it does not lead to `~/homebrew`, `DECKY_HOME` does
-  ([for plugin authors](../for-plugin-authors.md)). Of 1195 plugins tested, one for SteamOS is hurt by this: the daemon of
+  ([for plugin authors](../for-plugin-authors.md)). Of 1218 plugins tested, one for SteamOS is hurt by this: the daemon of
   Cornerman 0.1.2 does not start.
 - **A plugin without root has none of root's groups.** Decky Loader leaves it the groups of its own process.
 - **`DECKY_VERSION` is the version of Decky Loader** that DeckyReloaded is compared with, not DeckyReloaded's own: plugins

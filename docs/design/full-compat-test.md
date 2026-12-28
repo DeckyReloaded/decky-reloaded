@@ -198,6 +198,13 @@ of those. SteamU and the 11 plugins without a `package.json` differ as before, a
 Part B on commit `c1c8c90` (run 51851787102), 414 plugins with real root: 383 work, 17 need the network to install, 14 are broken at source.
 Four differ, all known: AI Deck, Decky Easytier, SpoofDPI Armada and Ally Companion. No regression.
 
+Both parts on GitHub, 2026-12-28, on the code of 1.0.0-pre.3 (run 52353055052), compared with Decky Loader 4.0.0: a new list of 1218 plugins.
+Part A: 1142 work on Decky, 49 need the network to install, 27 are broken at source; Decky had to kill 590 on stop, DeckyReloaded none of
+those. 13 differ, all known: SteamU, Cornerman, DeckShare and ten without a `package.json`. Part B, 421 plugins with real root: 390 work, 17
+need the network to install, 14 are broken at source; AI Deck, Decky Easytier and SpoofDPI Armada differ. No regression.
+One plugin, Timeout, was not tested in that run, which failed for it: the file of its release was replaced four minutes after the
+start. With the new file it was run alone afterwards, on the same code: `IDENTICAL`. It is in the numbers above.
+
 ## What it does not prove
 
 - Plugin functions that need the network, a game, SteamOS services or hardware are only started, not exercised.

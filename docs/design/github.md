@@ -5,7 +5,7 @@ The connection is optional (decided 2026-12-09).
 ## Why
 
 GitHub answers 60 questions an hour per address when nobody is signed in, and 5000 an hour per user when somebody is. The store asks one
-question for each plugin of DeckyHub whose newest version it needs. The 60 are shared by everything in the house: other consoles, other
+question for each plugin of DeckyHub whose newest version it needs and that DeckyHub's index of releases does not have. The 60 are shared by everything in the house: other consoles, other
 plugins that ask GitHub themselves, other programs. On my Legion they run out just from restarting the loader a few times.
 
 It does not help plugins that ask GitHub on their own: they do not get the connection.

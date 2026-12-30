@@ -60,6 +60,9 @@ export interface SourceEntry {
 }
 
 export const DECKYHUB_URL = 'https://raw.githubusercontent.com/mazillka/deckyhub-registry/main/registry/apps.json';
+// The releases of DeckyHub's plugins as GitHub's API answers them, without the notes; DeckyHub builds it every hour.
+export const DECKYHUB_RELEASES_URL =
+  'https://raw.githubusercontent.com/mazillka/deckyhub-registry/release-index/releases-lite.json';
 export const DECKY_EXTENDED_URL = 'https://decky-extended-plugins.beallio.com/plugins.json';
 export const DECKY_STORE_URL = 'https://plugins.deckbrew.xyz/plugins';
 
@@ -712,8 +715,20 @@ export function selectHubRelease(releases: unknown, hub: HubAsset): StorePluginV
   return candidates[0]?.version ?? null;
 }
 
-// DeckyHub releases from the GitHub API, which allows 60 unauthenticated requests per hour per IP.
-// Results are kept across loader restarts; a stale one is revalidated with its ETag and used when the limit is hit.
+export const RELEASE_INDEX_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+// What DeckyHub's index says about a repository's releases. `undefined`: nothing, so GitHub has to be asked; that also
+// holds for an index that is no longer updated.
+export function indexedReleases(index: unknown, repo: string, now: number): unknown[] | undefined {
+  if (!isObject(index) || !isObject(index.releases)) return undefined;
+  if (!(now - Date.parse(str(index.generatedAt)) < RELEASE_INDEX_MAX_AGE_MS)) return undefined;
+  const releases = index.releases[repo.toLowerCase()];
+  return Array.isArray(releases) ? releases : undefined;
+}
+
+// DeckyHub releases that its index does not have come from the GitHub API, which allows 60 unauthenticated requests per
+// hour per IP. Results are kept across loader restarts; a stale one is revalidated with its ETag and used when the limit
+// is hit.
 
 export const RELEASE_FRESH_MS = 60 * 60 * 1000;
 export const RELEASE_STORAGE_KEY = 'drl-hub-releases';

@@ -1,5 +1,7 @@
 import { DisabledPlugin, InstallType, Plugin, installPlugin, installPlugins } from './plugin';
 import {
+  DECKYHUB_RELEASES_URL,
+  DECKYHUB_URL,
   PluginOrigin,
   ReleaseNote,
   ReleaseRequestError,
@@ -10,6 +12,7 @@ import {
   fetchHubRelease,
   findSourcePlugin,
   firstRelease,
+  indexedReleases,
   installedRepo,
   nameHubRepos,
   newestUpdate,
@@ -195,6 +198,24 @@ async function githubReleases(repo: string, etag: string | null): Promise<Respon
   return new Response(status === 304 ? null : body, { status, headers });
 }
 
+// DeckyHub's index, one download for all its plugins; dropped after a while, since it is large. Without it: undefined.
+let releaseIndex: Promise<unknown> | undefined;
+
+function getReleaseIndex(): Promise<unknown> {
+  if (!releaseIndex) {
+    releaseIndex = fetch(DECKYHUB_RELEASES_URL, { signal: AbortSignal.timeout(LIST_TIMEOUT_MS) })
+      .then((response) => (response.ok ? response.json() : undefined))
+      .catch(() => undefined);
+    setTimeout(() => (releaseIndex = undefined), LIST_CACHE_MS);
+  }
+  return releaseIndex;
+}
+
+async function hubReleases(repo: string, etag: string | null): Promise<Response> {
+  const releases = indexedReleases(await getReleaseIndex(), repo, Date.now());
+  return releases ? new Response(JSON.stringify(releases)) : githubReleases(repo, etag);
+}
+
 // What changed in a plugin's releases on GitHub: docs/design/whats-new.md. null: no repository is known for it.
 export async function getReleaseNotes(
   name: string,
@@ -217,14 +238,15 @@ export async function getReleaseNotes(
 // Requests in flight, so several cards asking at once share one GitHub request.
 const releaseRequests = new Map<string, Promise<StorePluginVersion | null>>();
 
-// Newest installable version of a plugin; DeckyHub entries are resolved from GitHub on demand.
+// Newest installable version of a plugin; DeckyHub entries are looked up on demand, in its index or else on GitHub.
 export async function getLatestVersion(plugin: SourcePlugin): Promise<StorePluginVersion | null> {
   if (!plugin.hub) return plugin.versions[0] ?? null;
   const key = JSON.stringify(plugin.hub);
   let request = releaseRequests.get(key);
   if (!request) {
     request = fetchHubRelease(plugin.hub, {
-      releases: githubReleases,
+      // the index has only the releases that DeckyHub's own entries take
+      releases: plugin.source === DECKYHUB_URL ? hubReleases : githubReleases,
       storage: localStorage,
       now: Date.now,
     });

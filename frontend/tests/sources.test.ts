@@ -8,11 +8,13 @@ import {
   DECKY_STORE_URL,
   GithubRateLimitError,
   RELEASE_FRESH_MS,
+  RELEASE_INDEX_MAX_AGE_MS,
   detectFormat,
   fetchHubRelease,
   findSourcePlugin,
   firstRelease,
   httpsUrl,
+  indexedReleases,
   installKind,
   isHttpUrl,
   mergePlugins,
@@ -364,6 +366,29 @@ test('DeckyHub releases are kept across restarts, revalidated by ETag and surviv
   store.set('drl-hub-releases', 'not json');
   reply = () => new Response(JSON.stringify(release), { status: 200 });
   assert.deepEqual(await fetchHubRelease(hubAsset, deps), expected);
+});
+
+test("DeckyHub's index answers for its plugins, and GitHub is asked for the rest", () => {
+  const now = Date.parse('2026-12-30T12:00:00Z');
+  const asset = { name: 'p.zip', browser_download_url: 'https://x/p.zip', size: 1, digest: `sha256:${HASH}` };
+  const release = { tag_name: 'v1.0.0', prerelease: false, published_at: '2026-12-01T00:00:00Z', assets: [asset] };
+  const index = { generatedAt: '2026-12-30T11:17:00Z', releases: { 'author/plugin': [release], 'author/no-file': [] } };
+
+  const found = indexedReleases(index, 'Author/Plugin', now);
+  assert.deepEqual(selectHubRelease(found, { repo: 'Author/Plugin', include: ['.zip'], exclude: [] }), {
+    name: 'v1.0.0',
+    hash: HASH,
+    artifact: 'https://x/p.zip',
+  });
+  // Known to have no file: that is an answer too.
+  assert.deepEqual(indexedReleases(index, 'author/no-file', now), []);
+
+  assert.equal(indexedReleases(index, 'other/plugin', now), undefined);
+  assert.equal(indexedReleases(index, 'constructor', now), undefined);
+  assert.equal(indexedReleases(index, 'author/plugin', now + RELEASE_INDEX_MAX_AGE_MS), undefined);
+  for (const broken of [undefined, null, [], {}, { releases: index.releases }, { ...index, releases: null }])
+    assert.equal(indexedReleases(broken, 'author/plugin', now), undefined);
+  assert.equal(indexedReleases({ ...index, releases: { 'author/plugin': 'v1' } }, 'author/plugin', now), undefined);
 });
 
 // Cut from the real lists of 2026-12-10: Decky Extended goes on with CSS Loader of another author under the same name.

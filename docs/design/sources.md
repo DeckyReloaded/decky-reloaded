@@ -90,7 +90,9 @@ the plugin's own source, or else from the first that has it. `newestUpdate` in `
   others count. If it is the plugin's own source and no address says who wrote the installed plugin, there is no update, as above.
 - A release whose file is the installed one is not offered again, when its tag has a higher number than the plugin in it.
 - The list the update came from becomes the plugin's own source.
-- Cost: one GitHub request per hour for every installed plugin that DeckyHub lists, also when it came from another list. GitHub allows 60.
+- Cost: DeckyHub's index of releases (`releases-lite.json`, about 0.5 MB compressed), one download for all its plugins. GitHub is asked,
+  at most once per hour and plugin, only when the index does not load, is older than a day or does not have the repository. GitHub allows 60.
+  A new release can be an hour late: DeckyHub builds the index every hour.
 
 ### An update from somewhere else
 

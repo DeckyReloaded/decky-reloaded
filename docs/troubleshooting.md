@@ -99,6 +99,9 @@ most often Decky Loader, started again by its own installer. `status` says so;
   error of its panel; **Log** there shows the end of its log.
 - **Reload** restarts it. After an update that broke it, **Back to x.y** puts the previous version back with its
   settings.
+- A plugin that refuses to write through links (`cannot follow a link`) can fail to save under DeckyReloaded: one that
+  works out Decky's folder from where its own files are, instead of `decky.DECKY_HOME`, reaches `data`, `settings` and
+  `logs` through links. Known with Launch Curtain.
 - If it also does not work on Decky Loader, it is a problem of the plugin: report it to its author.
 
 ## Going back to Decky Loader

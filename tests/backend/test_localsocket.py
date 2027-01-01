@@ -16,7 +16,7 @@ from decky_loader.localplatform.localsocket import TAKE_EVENTS, UnixSocket  # no
 
 
 class ListenAtEof(unittest.TestCase):
-    def test_handles_last_message_then_returns_at_eof(self):
+    def test_handles_whole_messages_then_returns_at_eof(self):
         received: list[str] = []
 
         async def on_new_message(line: str):
@@ -35,7 +35,7 @@ class ListenAtEof(unittest.TestCase):
         done = threading.Event()
         threading.Thread(target=lambda: (asyncio.run(listen()), done.set()), daemon=True).start()
         self.assertTrue(done.wait(5), "listener kept looping at EOF")
-        self.assertEqual(received, ['{"id": 1}\n', '{"id": 2}'])
+        self.assertEqual(received, ['{"id": 1}\n'])  # the cut-off one is dropped
 
 
 @unittest.skipUnless(hasattr(asyncio, "open_unix_connection"), "Unix sockets")

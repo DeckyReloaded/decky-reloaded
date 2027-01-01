@@ -126,7 +126,7 @@ class UnixSocket:
             line = await self._read_single_line(reader)
             if line == TAKE_EVENTS:
                 self.server_writer, self.events_taken = writer, True
-            elif line:
+            elif line.endswith("\n"):  # without it the connection closed partway through the message
                 asyncio.create_task(self.on_new_message(line)).add_done_callback(_)
             # At EOF reads return at once without yielding; looping on would block the plugin's event loop,
             # so its SIGTERM handler (and _unload) never ran and the loader had to SIGKILL it.

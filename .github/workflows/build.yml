@@ -19,6 +19,11 @@ on:
 permissions:
   contents: read
 
+# a new push to a pull request stops the build of the one before; a release is never stopped
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     name: Build DeckyReloaded (Linux x86_64 and arm64)

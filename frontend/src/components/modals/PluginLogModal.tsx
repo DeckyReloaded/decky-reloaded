@@ -26,25 +26,28 @@ export async function copyText(text: string): Promise<void> {
   if (!copied) throw new Error('copy refused');
 }
 
-// The end of a plugin's newest log (from this start), tokens hidden by the core.
-const PluginLogModal: FC<{ name: string; closeModal?(): void }> = ({ name, closeModal }) => {
+// The end of a plugin's newest log, or without `name` of the loader's (from this start), tokens hidden by the core.
+const PluginLogModal: FC<{ name?: string; closeModal?(): void }> = ({ name, closeModal }) => {
   const { t } = useTranslation();
   const [log, setLog] = useState<PluginLog | null | undefined>();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    DeckyBackend.call<[string], PluginLog | null>('drl/plugin_log', name)
-      .then(setLog)
-      .catch((e) => {
-        console.error(`Could not read the log of ${name}`, e);
-        setFailed(true);
-      });
+    const read = name
+      ? DeckyBackend.call<[string], PluginLog | null>('drl/plugin_log', name)
+      : DeckyBackend.call<[], PluginLog>('drl/loader_log');
+    read.then(setLog).catch((e) => {
+      console.error(`Could not read the log of ${name ?? 'the loader'}`, e);
+      setFailed(true);
+    });
   }, [name]);
+
+  const title = name ?? t('PluginLog.loader');
 
   const copy = () =>
     copyText(log!.text).then(
-      () => DeckyPluginLoader.toaster.toast({ title: name, body: t('PluginLog.copied') }),
-      () => DeckyPluginLoader.toaster.toast({ title: name, body: t('PluginLog.copy_failed') }),
+      () => DeckyPluginLoader.toaster.toast({ title, body: t('PluginLog.copied') }),
+      () => DeckyPluginLoader.toaster.toast({ title, body: t('PluginLog.copy_failed') }),
     );
 
   const hasText = !!log?.text;
@@ -64,7 +67,7 @@ const PluginLogModal: FC<{ name: string; closeModal?(): void }> = ({ name, close
       closeModal={closeModal}
       onOK={hasText ? copy : closeModal}
       onCancel={closeModal}
-      strTitle={t('PluginLog.title', { name })}
+      strTitle={name ? t('PluginLog.title', { name }) : title}
       strOKButtonText={hasText ? t('PluginLog.copy') : t('PluginLog.close')}
       strCancelButtonText={t('PluginLog.close')}
     >

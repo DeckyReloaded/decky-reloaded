@@ -614,6 +614,7 @@
         "failed": "Günlük okunamadı.",
         "file": "~/homebrew/logs/{{file}} dosyasının son satırları. Belirteçler gizlenir.",
         "none": "Bu eklentinin günlüğü yok.",
+        "loader": "Yükleyici günlüğü",
         "reading": "Günlük okunuyor…",
         "title": "Günlük: {{name}}"
     },

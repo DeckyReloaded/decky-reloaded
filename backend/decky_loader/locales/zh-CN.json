@@ -603,6 +603,7 @@
         "failed": "无法读取日志。",
         "file": "~/homebrew/logs/{{file}} 的最后几行。令牌已隐藏。",
         "none": "此插件没有日志。",
+        "loader": "加载器日志",
         "reading": "正在读取日志…",
         "title": "日志：{{name}}"
     },

@@ -619,6 +619,7 @@
         "failed": "Het logboek kon niet worden gelezen.",
         "file": "De laatste regels van ~/homebrew/logs/{{file}}. Tokens zijn verborgen.",
         "none": "Deze plug-in heeft geen logboek.",
+        "loader": "Logboek van de loader",
         "reading": "Logboek lezen…",
         "title": "Logboek: {{name}}"
     },

@@ -635,6 +635,7 @@
         "failed": "Le journal n'a pas pu être lu.",
         "file": "Les dernières lignes de ~/homebrew/logs/{{file}}. Les jetons sont masqués.",
         "none": "Ce plugin n'a pas de journal.",
+        "loader": "Journal du chargeur",
         "reading": "Lecture du journal…",
         "title": "Journal : {{name}}"
     },

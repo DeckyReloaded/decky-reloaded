@@ -651,6 +651,7 @@
         "failed": "Nie udało się odczytać logu.",
         "file": "Ostatnie linie ~/homebrew/logs/{{file}}. Tokeny są ukryte.",
         "none": "Ten plugin nie ma logu.",
+        "loader": "Dziennik programu ładującego",
         "reading": "Czytanie logu…",
         "title": "Log: {{name}}"
     },

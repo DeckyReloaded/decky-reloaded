@@ -619,6 +619,7 @@
         "failed": "Loggen kunde inte läsas.",
         "file": "De sista raderna i ~/homebrew/logs/{{file}}. Tokens är dolda.",
         "none": "Den här insticksmodulen har ingen logg.",
+        "loader": "Laddarens logg",
         "reading": "Läser loggen…",
         "title": "Logg: {{name}}"
     },

@@ -619,6 +619,7 @@
         "failed": "Das Protokoll konnte nicht gelesen werden.",
         "file": "Die letzten Zeilen von ~/homebrew/logs/{{file}}. Tokens sind ausgeblendet.",
         "none": "Dieses Plugin hat kein Protokoll.",
+        "loader": "Protokoll des Loaders",
         "reading": "Protokoll wird gelesen…",
         "title": "Protokoll: {{name}}"
     },

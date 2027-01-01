@@ -160,6 +160,8 @@
             "off_desc": "Eles continuam instalados com as configurações. Ative-os de novo aqui, todos de uma vez ou um por um."
         },
         "disable": "Desativar",
+        "divider_add": "Adicionar uma linha acima",
+        "divider_remove": "Remover a linha acima",
         "enable": "Ativar",
         "move": "Mover",
         "order": {

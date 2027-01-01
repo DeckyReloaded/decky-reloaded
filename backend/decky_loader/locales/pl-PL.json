@@ -307,6 +307,8 @@
             "off_desc": "Pluginy i ich ustawienia zostaną na urządzeniu. Możesz je tu ponownie włączyć, wszystkie naraz albo po jednym."
         },
         "disable": "Wyłącz",
+        "divider_add": "Dodaj linię powyżej",
+        "divider_remove": "Usuń linię powyżej",
         "enable": "Włącz",
         "freeze": "Zablokuj aktualizacje",
         "hide": "Szybki dostęp: ukryj",

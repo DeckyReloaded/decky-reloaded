@@ -160,6 +160,8 @@
             "off_desc": "Siguen instalados con sus ajustes. Vuelve a activarlos aquí, todos a la vez o uno a uno."
         },
         "disable": "Desactivar",
+        "divider_add": "Añadir una línea encima",
+        "divider_remove": "Quitar la línea de encima",
         "enable": "Activar",
         "move": "Mover",
         "order": {

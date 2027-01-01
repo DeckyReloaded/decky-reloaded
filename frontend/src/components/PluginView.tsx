@@ -21,6 +21,8 @@ const Opened: FC<PropsWithChildren<{ onOpened(): void }>> = ({ children, onOpene
   return <>{children}</>;
 };
 
+const divider = { height: '2px', margin: '8px 0', background: 'rgba(255, 255, 255, 0.2)' };
+
 const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
   const {
     plugins,
@@ -33,6 +35,7 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
     activePlugin,
     pluginOrder,
     sortPlugins,
+    dividers,
     setActivePlugin,
     closeActivePlugin,
     setPanelError,
@@ -114,8 +117,10 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
           {pluginsLoaded && installedPlugins.length === 0 && (
             <PanelSectionRow>{t('PluginListIndex.no_plugin')}</PanelSectionRow>
           )}
-          {pluginList.map(({ name, icon }) => (
+          {pluginList.map(({ name, icon }, i) => (
             <PanelSectionRow key={name}>
+              {/* the lines are the user's own grouping, which an alphabetical list would tear apart */}
+              {i > 0 && !sortPlugins && dividers.includes(name) && <div style={divider} />}
               <ButtonItem layout="below" onClick={() => setActivePlugin(name)}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <span style={{ display: 'flex', justifyContent: 'center', width: '24px', flexShrink: 0 }}>

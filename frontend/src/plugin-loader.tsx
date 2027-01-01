@@ -598,6 +598,8 @@ class PluginLoader extends Logger {
       this.deckyState.setPluginOrder(pluginOrder);
     });
 
+    getSetting<string[]>('pluginDividers', []).then((dividers) => this.deckyState.setDividers(dividers));
+
     // Grab and set sort plugins setting
     getSetting<boolean>('sortPlugins', false).then((sortPlugins) => {
       this.debug('sortPlugins: ', sortPlugins);

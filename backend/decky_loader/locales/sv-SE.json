@@ -153,6 +153,8 @@
             "off_desc": "De förblir installerade med sina inställningar. Slå på dem igen här, alla på en gång eller en i taget."
         },
         "disable": "Stäng av",
+        "divider_add": "Lägg till en linje ovanför",
+        "divider_remove": "Ta bort linjen ovanför",
         "enable": "Slå på",
         "move": "Flytta",
         "order": {

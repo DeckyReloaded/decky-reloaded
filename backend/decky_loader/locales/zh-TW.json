@@ -146,6 +146,8 @@
             "off_desc": "外掛程式及其設定仍會保留。您可以在這裡重新開啟，全部或逐一都可以。"
         },
         "disable": "停用",
+        "divider_add": "在上方加入分隔線",
+        "divider_remove": "移除上方分隔線",
         "enable": "啟用",
         "move": "移動",
         "order": {

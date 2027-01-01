@@ -146,6 +146,8 @@
             "off_desc": "插件及其设置仍会保留。你可以在这里重新开启，全部或逐个都行。"
         },
         "disable": "停用",
+        "divider_add": "在上方添加分隔线",
+        "divider_remove": "移除上方分隔线",
         "enable": "启用",
         "move": "移动",
         "order": {

@@ -17,6 +17,7 @@ interface PublicDeckyState {
   installedPlugins: (Plugin | DisabledPlugin)[];
   pluginsLoaded: boolean; // false while they are loading after the start
   pluginOrder: string[];
+  dividers: string[];
   sortPlugins: boolean;
   frozenPlugins: string[];
   hiddenPlugins: string[];
@@ -42,6 +43,7 @@ export class DeckyState {
   private _installedPlugins: (Plugin | DisabledPlugin)[] = [];
   private _pluginsLoaded: boolean = false;
   private _pluginOrder: string[] = [];
+  private _dividers: string[] = [];
   private _sortPlugins: boolean = false;
   private _frozenPlugins: string[] = [];
   private _hiddenPlugins: string[] = [];
@@ -64,6 +66,7 @@ export class DeckyState {
       installedPlugins: this._installedPlugins,
       pluginsLoaded: this._pluginsLoaded,
       pluginOrder: this._pluginOrder,
+      dividers: this._dividers,
       sortPlugins: this._sortPlugins,
       frozenPlugins: this._frozenPlugins,
       hiddenPlugins: this._hiddenPlugins,
@@ -100,6 +103,11 @@ export class DeckyState {
 
   setPluginsLoaded() {
     this._pluginsLoaded = true;
+    this.notifyUpdate();
+  }
+
+  setDividers(dividers: string[]) {
+    this._dividers = dividers;
     this.notifyUpdate();
   }
 
@@ -192,6 +200,7 @@ interface DeckyStateContext extends PublicDeckyState {
   setPanelError(name: string, error: unknown, opened?: boolean): void;
   clearPanelError(name: string, onlyOpened?: boolean): void;
   setPluginOrder(pluginOrder: string[]): void;
+  setDividers(dividers: string[]): void;
   setDisabledPlugins(disabled: DisabledPlugin[]): void;
   setSortPlugins(sortPlugins: boolean): void;
   closeActivePlugin(): void;
@@ -234,6 +243,7 @@ export const DeckyStateContextProvider: FC<Props> = ({ children, deckyState }) =
   const clearPanelError = deckyState.clearPanelError.bind(deckyState);
   const closeActivePlugin = deckyState.closeActivePlugin.bind(deckyState);
   const setPluginOrder = deckyState.setPluginOrder.bind(deckyState);
+  const setDividers = deckyState.setDividers.bind(deckyState);
   const setDisabledPlugins = deckyState.setDisabledPlugins.bind(deckyState);
   const setSortPlugins = deckyState.setSortPlugins.bind(deckyState);
 
@@ -248,6 +258,7 @@ export const DeckyStateContextProvider: FC<Props> = ({ children, deckyState }) =
         clearPanelError,
         closeActivePlugin,
         setPluginOrder,
+        setDividers,
         setDisabledPlugins,
         setSortPlugins,
       }}

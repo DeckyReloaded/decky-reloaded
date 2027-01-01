@@ -157,6 +157,8 @@
             "off_desc": "Rămân instalate, cu setările lor. Reactivați-le aici, toate odată sau pe rând."
         },
         "disable": "Dezactivați",
+        "divider_add": "Adaugă o linie deasupra",
+        "divider_remove": "Elimină linia de deasupra",
         "enable": "Activați",
         "move": "Mutați",
         "order": {

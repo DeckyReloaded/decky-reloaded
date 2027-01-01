@@ -1,5 +1,5 @@
 //! Notices plugins that are copied into the plugins folder or changed there (`FileChangeHandler` in Decky's `loader.py`).
-//! Only the files that make a plugin: `plugin.json`, `main.py` and `dist/index.js`.
+//! Only the files that make a plugin: `plugin.json`, `main.py` and `dist/index.js`. And a plugin's folder taken away.
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
@@ -60,6 +60,8 @@ impl Watcher {
         let events = AddWatchFlags::IN_CREATE
             | AddWatchFlags::IN_CLOSE_WRITE
             | AddWatchFlags::IN_MOVED_TO
+            | AddWatchFlags::IN_MOVED_FROM
+            | AddWatchFlags::IN_DELETE
             | AddWatchFlags::IN_ONLYDIR;
         let watch = self.inotify.add_watch(&self.path(&place), events)?;
         self.places.insert(watch, place);
@@ -85,6 +87,14 @@ impl Watcher {
             else {
                 continue;
             };
+            let gone = AddWatchFlags::IN_DELETE | AddWatchFlags::IN_MOVED_FROM;
+            if event.mask.intersects(gone) {
+                // inside a plugin, files come and go while it is updated
+                if matches!(place, Place::All) {
+                    folders.extend(name.into_string());
+                }
+                continue;
+            }
             let folder = match place {
                 // the files in a new folder may be there already
                 Place::All => {
@@ -149,6 +159,11 @@ mod tests {
         assert_eq!(seen().await, "moved");
         fs::write(plugins.join("moved/dist/index.js"), "").unwrap();
         assert_eq!(seen().await, "moved");
+        // a plugin taken away, moved out or deleted
+        fs::rename(plugins.join("moved"), dir.join("moved")).unwrap();
+        assert_eq!(seen().await, "moved");
+        fs::remove_dir_all(plugins.join("old")).unwrap();
+        assert_eq!(seen().await, "old");
         let _ = fs::remove_dir_all(&dir);
     }
 }

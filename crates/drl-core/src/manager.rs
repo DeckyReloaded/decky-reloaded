@@ -740,6 +740,10 @@ impl Manager {
                 }
             }
             for folder in folders {
+                if !plugins.join(&folder).exists() {
+                    self.unload_deleted(folder);
+                    continue;
+                }
                 if !plugins.join(&folder).join("plugin.json").is_file() {
                     continue;
                 }
@@ -754,6 +758,24 @@ impl Manager {
                 }
             }
         }
+    }
+
+    /// Someone deleted the plugin's folder by hand. Its `_unload` runs, not `_uninstall`: the files are gone already.
+    #[cfg(target_os = "linux")]
+    fn unload_deleted(&self, folder: String) {
+        let Some(name) = self.name_of(&folder) else {
+            return;
+        };
+        let me = self.clone();
+        self.queue(&name.clone(), async move {
+            // an install or uninstall may have run since
+            if me.plugins_dir().join(&folder).exists() || me.name_of(&folder).is_none() {
+                return;
+            }
+            me.event("loader/unload_plugin", json!([name]));
+            me.end(&name, true).await;
+            me.forget(&name);
+        });
     }
 
     /// The host is gone; what waits for it goes on.

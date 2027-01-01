@@ -18,6 +18,7 @@ installed and running (`plugin_loader` for Decky Loader, `decky-reloaded` for De
 | `pss_mib` | sum of PSS of those processes (shared pages counted once): the main memory figure |
 | `rss_mib`, `cgroup_mib` | RSS sum and the cgroup's `memory.current` (includes page cache), for reference |
 | `cpu_idle_pct` | the cgroup's CPU time over the next 60 s, in % of one core, with the device idle in Game Mode |
+| `cpu_by_process` | the same 60 s split by process (`/proc/<pid>/stat`), the busiest first; processes that used none are left out |
 | `panel_s` | from `systemctl start` until Steam's page, which the loader reloads, lists every enabled plugin: the Quick Access menu is ready |
 | `steam_heap_mib` | the JavaScript heap of Steam's page after the settling time (`performance.memory`) |
 

@@ -6,6 +6,7 @@
 import asyncio
 import os
 import sys
+import gc
 import threading
 import unittest
 from pathlib import Path
@@ -36,6 +37,28 @@ class ListenAtEof(unittest.TestCase):
         threading.Thread(target=lambda: (asyncio.run(listen()), done.set()), daemon=True).start()
         self.assertTrue(done.wait(5), "listener kept looping at EOF")
         self.assertEqual(received, ['{"id": 1}\n'])  # the cut-off one is dropped
+
+    def test_a_waiting_call_is_not_collected(self):
+        ended: list[bool] = []
+
+        async def on_new_message(line: str):
+            try:
+                await asyncio.get_running_loop().create_future()  # only the task itself refers to it
+            finally:
+                ended.append(True)
+
+        async def run():
+            sock = UnixSocket()
+            sock.on_new_message = on_new_message
+            reader = asyncio.StreamReader()
+            reader.feed_data(b'{"id": 1}\n')
+            reader.feed_eof()
+            await sock._listen_for_method_call(reader, None)  # pyright: ignore[reportArgumentType]
+            await asyncio.sleep(0)
+            gc.collect()
+            self.assertEqual(ended, [])
+
+        asyncio.run(run())
 
 
 @unittest.skipUnless(hasattr(asyncio, "open_unix_connection"), "Unix sockets")

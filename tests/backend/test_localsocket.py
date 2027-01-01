@@ -27,7 +27,7 @@ class ListenAtEof(unittest.TestCase):
             sock = UnixSocket()
             sock.on_new_message = on_new_message
             reader = asyncio.StreamReader()
-            reader.feed_data(b'{"id": 1}\n{"id": 2}')
+            reader.feed_data(b'{"id": 1}\n{"id": "\xd0')  # cut inside a two-byte character
             reader.feed_eof()
             await sock._listen_for_method_call(reader, None)  # pyright: ignore[reportArgumentType]
             await asyncio.sleep(0)

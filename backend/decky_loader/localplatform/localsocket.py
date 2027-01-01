@@ -107,7 +107,7 @@ class UnixSocket:
             else:
                 break
 
-        return line.decode("utf-8")
+        return line.decode("utf-8", errors="replace")  # a closed socket can cut a character in two
     
     async def _write_single_line(self, writer: asyncio.StreamWriter, message : str):
         if not message.endswith("\n"):

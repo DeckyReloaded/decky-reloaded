@@ -9,6 +9,7 @@ mod github;
 #[cfg(unix)]
 pub mod host;
 mod host_user;
+pub use host_user::warn_of_other_loader;
 pub mod inspect;
 pub mod installed;
 pub mod installer;

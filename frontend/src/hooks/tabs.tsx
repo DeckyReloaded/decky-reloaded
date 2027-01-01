@@ -79,6 +79,8 @@ class TabsHook extends Logger {
       'TabsHook',
     );
 
+    // a way from lookups.json may find something else: then there is no menu to patch
+    if (!qamBrowserViewRenderer) return;
     this.qamBrowserViewPatch = afterPatch(qamBrowserViewRenderer, 'type', patchHandler);
     if (qamEmbeddedRenderer) this.qamEmbeddedPatch = afterPatch(qamEmbeddedRenderer, 'type', patchHandler);
     this.found = true;

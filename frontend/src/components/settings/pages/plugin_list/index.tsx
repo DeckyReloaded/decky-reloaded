@@ -42,6 +42,7 @@ import {
 } from '../../../../store';
 import { useMemory } from '../../../../utils/hooks/useMemory';
 import { byOrder, droppedOnto, movedInOrder } from '../../../../utils/order';
+import { MOST_PINNED } from '../../../../utils/pinned';
 import { getPluginDisplayName } from '../../../../utils/pluginHelpers';
 import { setSetting } from '../../../../utils/settings';
 import { PanelError, useDeckyState } from '../../../DeckyState';
@@ -122,8 +123,10 @@ function PluginRow(props: PluginRowProps) {
     onDrop,
   } = props;
   const { name, version } = plugin;
-  const { frozenPlugins, hiddenPlugins } = useDeckyState();
-  const { frozenPluginsService, hiddenPluginsService } = DeckyPluginLoader;
+  const { frozenPlugins, hiddenPlugins, pinnedPlugins, installedPlugins } = useDeckyState();
+  const { frozenPluginsService, hiddenPluginsService, pinnedPluginsService } = DeckyPluginLoader;
+  // without those that are gone, which would count toward the most
+  const pinned = pinnedPlugins.filter((n) => installedPlugins.some((p) => p.name === n));
 
   const showCtxMenu = (e: MouseEvent | GamepadEvent) => {
     showContextMenu(
@@ -154,6 +157,18 @@ function PluginRow(props: PluginRowProps) {
           <MenuItem onSelected={() => confirmGoBack(name, previous, version)}>
             {t('GoBack.menu', { version: previous })}
           </MenuItem>
+        )}
+        {pinned.includes(name) ? (
+          <MenuItem onSelected={() => pinnedPluginsService.update(pinned.filter((n) => n !== name))}>
+            {t('PluginListIndex.unpin')}
+          </MenuItem>
+        ) : (
+          !disabled &&
+          pinned.length < MOST_PINNED && (
+            <MenuItem onSelected={() => pinnedPluginsService.update([...pinned, name])}>
+              {t('PluginListIndex.pin')}
+            </MenuItem>
+          )
         )}
         {!disabled &&
           (hidden ? (

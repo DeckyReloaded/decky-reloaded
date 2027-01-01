@@ -26,12 +26,14 @@ import PluginDisableModal from './components/modals/PluginDisableModal';
 import PluginInstallModal from './components/modals/PluginInstallModal';
 import PluginUninstallModal from './components/modals/PluginUninstallModal';
 import NotificationBadge from './components/NotificationBadge';
+import PinnedTab from './components/PinnedTab';
 import PluginView from './components/PluginView';
 import { QuickAccessVisibleStateProvider, useQuickAccessVisible } from './components/QuickAccessVisibleState';
 import WithSuspense from './components/WithSuspense';
 import ErrorBoundaryHook from './errorboundary-hook';
 import { FrozenPluginService } from './frozen-plugins-service';
 import { HiddenPluginsService } from './hidden-plugins-service';
+import { PinnedPluginsService } from './pinned-plugins-service';
 import RouterHook from './hooks/router';
 import TabsHook from './hooks/tabs';
 import Toaster from './hooks/toaster';
@@ -42,6 +44,7 @@ import { InstallType, Plugin, PluginLoadType } from './plugin';
 import { refreshSteamLookups, startFeature } from './steam-ui';
 import { deinitSteamFixes, initSteamFixes } from './steamfixes';
 import { versionFromTag } from './sources/sources';
+import { pinnedTabs } from './utils/pinned';
 import { PluginUpdateMapping, checkForPluginUpdates } from './store';
 import { VerInfo, getVersionInfo } from './updater';
 import { noAnswer, retry } from './utils/retry';
@@ -82,6 +85,9 @@ const callPluginMethod = DeckyBackend.callable<[pluginName: string, method: stri
 const newVersion = (info?: VerInfo | null) =>
   info?.remote?.tag_name != info?.current && !info?.older ? info?.remote?.tag_name : undefined;
 
+// after Decky's own tab
+const FIRST_PINNED_TAB = QuickAccessTab.Decky + 1;
+
 class PluginLoader extends Logger {
   private plugins: Plugin[] = [];
   public errorBoundaryHook: ErrorBoundaryHook = new ErrorBoundaryHook();
@@ -95,6 +101,8 @@ class PluginLoader extends Logger {
 
   public frozenPluginsService = new FrozenPluginService(this.deckyState);
   public hiddenPluginsService = new HiddenPluginsService(this.deckyState);
+  public pinnedPluginsService = new PinnedPluginsService(this.deckyState);
+  private pinned: Plugin[] = []; // those that have a tab of their own now
   public notificationService = new NotificationService(this.deckyState);
 
   private reloadLock: boolean = false;
@@ -233,6 +241,27 @@ class PluginLoader extends Logger {
   /** The loader has its place in Steam's Quick Access menu and its pages in Steam's router. */
   public get inSteam() {
     return this.tabsHook.found && this.routerHook.found;
+  }
+
+  private showPinnedTabs() {
+    const { pinnedPlugins, plugins } = this.deckyState.publicState();
+    const next = pinnedTabs(pinnedPlugins, plugins);
+    if (next.length === this.pinned.length && next.every((plugin, i) => plugin === this.pinned[i])) return;
+
+    this.pinned.forEach((_, i) => this.tabsHook.removeById(FIRST_PINNED_TAB + i));
+    this.pinned = next;
+    next.forEach(({ name, icon }, i) =>
+      this.tabsHook.add({
+        id: FIRST_PINNED_TAB + i,
+        title: null,
+        icon,
+        content: (
+          <DeckyStateContextProvider deckyState={this.deckyState}>
+            <PinnedTab key={name} name={name} />
+          </DeckyStateContextProvider>
+        ),
+      }),
+    );
   }
 
   public get anyPlugin() {
@@ -606,6 +635,8 @@ class PluginLoader extends Logger {
 
     this.frozenPluginsService.init();
     this.hiddenPluginsService.init();
+    this.deckyState.eventBus.addEventListener('update', () => this.showPinnedTabs());
+    this.pinnedPluginsService.init().catch((e) => this.error('Could not read the pinned plugins', e));
     this.notificationService.init();
     refreshSteamLookups();
   }

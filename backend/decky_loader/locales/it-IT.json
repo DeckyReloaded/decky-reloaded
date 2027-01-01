@@ -142,6 +142,7 @@
         "freeze": "Congela aggiornamenti",
         "hide": "Accesso rapido: nascondi",
         "no_plugin": "Nessun plugin installato!",
+        "pin": "Fissa in una scheda propria",
         "plugin_actions": "Azioni del plugin",
         "reinstall": "Reinstalla",
         "reload": "Ricarica",
@@ -167,6 +168,7 @@
         "put_back": "Rimetti",
         "put_down": "Posa",
         "reloaded": "Il plugin è stato ricaricato.",
+        "unpin": "Rimuovi scheda",
         "update_all_many": "Aggiorna {{count}} plugin",
         "update_all_other": "Aggiorna {{count}} plugin",
         "update_all_one": "Aggiorna un plugin"

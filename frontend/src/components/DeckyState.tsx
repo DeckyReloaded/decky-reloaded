@@ -20,6 +20,7 @@ interface PublicDeckyState {
   sortPlugins: boolean;
   frozenPlugins: string[];
   hiddenPlugins: string[];
+  pinnedPlugins: string[];
   activePlugin: Plugin | null;
   updates: PluginUpdateMapping | null;
   otherUpdates: OtherUpdateMapping | null;
@@ -45,6 +46,7 @@ export class DeckyState {
   private _sortPlugins: boolean = false;
   private _frozenPlugins: string[] = [];
   private _hiddenPlugins: string[] = [];
+  private _pinnedPlugins: string[] = [];
   private _activePlugin: Plugin | null = null;
   private _updates: PluginUpdateMapping | null = null;
   private _otherUpdates: OtherUpdateMapping | null = null;
@@ -67,6 +69,7 @@ export class DeckyState {
       sortPlugins: this._sortPlugins,
       frozenPlugins: this._frozenPlugins,
       hiddenPlugins: this._hiddenPlugins,
+      pinnedPlugins: this._pinnedPlugins,
       activePlugin: this._activePlugin,
       updates: this._updates,
       otherUpdates: this._otherUpdates,
@@ -115,6 +118,11 @@ export class DeckyState {
 
   setFrozenPlugins(frozenPlugins: string[]) {
     this._frozenPlugins = frozenPlugins;
+    this.notifyUpdate();
+  }
+
+  setPinnedPlugins(pinnedPlugins: string[]) {
+    this._pinnedPlugins = pinnedPlugins;
     this.notifyUpdate();
   }
 

@@ -135,6 +135,7 @@
             "name": "Alfabetike",
             "own": "E imja"
         },
+        "pin": "Fikso si skedë më vete",
         "plugin_actions": "Veprimet e shtesës",
         "put_back": "Vëre mbrapsht",
         "put_down": "Lëshoje",
@@ -142,6 +143,7 @@
         "reload": "Ringarko",
         "show": "Qasje e shpejtë: shfaq",
         "unfreeze": "Lejo përditësimet",
+        "unpin": "Hiq skedën",
         "update_all_one": "Përditëso 1 shtesë",
         "update_all_other": "Përditëso {{count}} shtesa",
         "update_to": "Përditëso në {{name}}",

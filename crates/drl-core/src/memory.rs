@@ -98,7 +98,11 @@ fn process(stat: &str) -> Option<Process> {
         parent: rest.next()?.parse().ok()?,
         group: rest.next()?.parse().ok()?,
         // utime, stime, cutime and cstime are fields 14 to 17
-        cpu: rest.skip(8).take(4).filter_map(|n| n.parse::<u64>().ok()).sum(),
+        cpu: rest
+            .skip(8)
+            .take(4)
+            .filter_map(|n| n.parse::<u64>().ok())
+            .sum(),
     })
 }
 

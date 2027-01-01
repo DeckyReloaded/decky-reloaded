@@ -174,11 +174,12 @@ export function readCachedLookups(storage: LookupsDeps['storage']): Lookups {
 /** Downloads lookups.json at most every LOOKUPS_REFRESH_MS; the loader uses it from its next start. */
 export async function refreshLookups(
   deps: LookupsDeps,
+  force = false, // download also when the copy is new: something is not found now
 ): Promise<{ result: 'fresh' | 'updated' | 'failed'; errors: string[] }> {
   const cached = readCache(deps.storage);
-  if (cached && deps.now - cached.fetchedAt < LOOKUPS_REFRESH_MS) return { result: 'fresh', errors: [] };
+  if (!force && cached && deps.now - cached.fetchedAt < LOOKUPS_REFRESH_MS) return { result: 'fresh', errors: [] };
   try {
-    const res = await deps.fetch(LOOKUPS_URL, { cache: 'no-store' });
+    const res = await deps.fetch(LOOKUPS_URL, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
     if (!res.ok) return { result: 'failed', errors: [`HTTP ${res.status}`] };
     const text = await res.text();
     if (text.length > LOOKUPS_MAX_BYTES) return { result: 'failed', errors: ['file too large'] };

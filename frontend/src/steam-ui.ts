@@ -35,14 +35,19 @@ export function findInSteam<T>(id: string, ways: Array<() => T | undefined | nul
   return undefined;
 }
 
-/** Downloads newer lookups in the background; they apply from the loader's next start. */
-export async function refreshSteamLookups() {
-  const { result, errors } = await refreshLookups({
-    fetch: window.fetch.bind(window),
-    storage: localStorage,
-    now: Date.now(),
-  });
+/**
+ * Downloads newer lookups. In the background they apply from the loader's next start; with `now`, for something that is
+ * not found, at once. Whether there are lookups to try again with.
+ */
+export async function refreshSteamLookups(now = false): Promise<boolean> {
+  const { result, errors } = await refreshLookups(
+    { fetch: window.fetch.bind(window), storage: localStorage, now: Date.now() },
+    now,
+  );
   if (result != 'fresh') logger.debug(`lookups.json: ${result}`, ...errors);
+  if (!now || result != 'updated') return false;
+  dataLookups = undefined; // read them again
+  return true;
 }
 
 /** Runs one loader feature's setup; a failure is logged and the rest of the loader keeps going. */

@@ -53,13 +53,16 @@ word may have come before it. With `updateAutoCheck` off it does not.
 
 ### Usage
 
-`drl/memory`: `{"total": …, "plugins": {name: …}}` (`memory.rs`), and `drl/disk`: a number. Both in bytes.
+`drl/memory`: `{"total": …, "plugins": {name: …}, "cpu": {name: …}}` (`memory.rs`), and `drl/disk`: a number. Memory and disk
+are in bytes; `cpu` is the CPU time used so far in ticks of 1/100 s.
 
 - Memory is the share of every process (PSS), so what they have in common counts once. A plugin's number includes the programs it started, also those with a process
   group of their own. What somebody else started is not counted, such as a service a plugin installed. On the
   Legion: 331 MB altogether, 79 ms to read all 23 processes from a shell script.
 - Disk: the loader with its Python, the plugins, and their settings, data and logs; on the Legion 771 MB. Read once when the page opens, links not
   followed.
+- CPU: the list of plugins shows each one's percent of one core since the read before, so from the second read on.
+  It counts the same processes as the memory does.
 - Memory is read every 5 s while the page, the list of plugins or the line is on the screen, never otherwise.
 
 ## Store
@@ -81,7 +84,8 @@ word may have come before it. With `updateAutoCheck` off it does not.
 ## Not in this part
 
 - Stars, reviews and pictures fetched from GitHub.
-- CPU per plugin and disk space per plugin (decided 2026-12-10: not wanted).
+- Disk space per plugin (decided 2026-12-10: not wanted). CPU per plugin was decided against then too, and asked for
+  on 2027-01-01.
 
 ## Rules for all of it
 

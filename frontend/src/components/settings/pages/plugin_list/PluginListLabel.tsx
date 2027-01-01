@@ -22,6 +22,7 @@ interface PluginListLabelProps {
   version?: string;
   source: PluginSourceInfo | null;
   memory?: number;
+  cpu?: number; // percent of one core
   state?: PluginState;
   panelError?: PanelError;
 }
@@ -45,12 +46,14 @@ const PluginListLabel: FC<PluginListLabelProps> = ({
   disabled,
   source,
   memory,
+  cpu,
   state,
   panelError,
 }) => {
   const { t } = useTranslation();
   const seconds = useSecondsUntil(state?.state === 'restarting' ? state.at : undefined);
-  const facts = [source?.place, memory && megabytes(memory)].filter(Boolean).join(' · ');
+  const load = cpu !== undefined && `CPU ${cpu.toLocaleString(undefined, { maximumFractionDigits: 1 })} %`;
+  const facts = [source?.place, memory && megabytes(memory), load].filter(Boolean).join(' · ');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
       <div>

@@ -95,6 +95,7 @@ interface PluginRowProps {
   isDeveloper: boolean;
   source: PluginSourceInfo | null;
   memory?: number;
+  cpu?: number;
   state?: PluginState;
   update?: StorePluginVersion;
   otherUpdate?: StorePluginVersion;
@@ -241,6 +242,7 @@ function PluginRow(props: PluginRowProps) {
             hidden={hidden}
             source={props.source}
             memory={props.memory}
+            cpu={props.cpu}
             state={props.state}
             panelError={panelError}
           />
@@ -513,6 +515,7 @@ export default function PluginList({ isDeveloper }: { isDeveloper: boolean }) {
                 isDeveloper={isDeveloper}
                 source={sources && sourceInfo(name, sources, updates?.get(name), otherUpdate, t)}
                 memory={memory?.plugins[name]}
+                cpu={memory?.cpuPercent?.[name]}
                 state={pluginStates[name]}
                 update={updates?.get(name)}
                 otherUpdate={otherUpdate}

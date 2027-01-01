@@ -75,6 +75,8 @@ fn used(groups: &[i64]) -> HashMap<i64, u64> {
 struct Process {
     parent: i64,
     group: i64,
+    /// CPU time it has used, with that of the programs it waited for, in ticks of 1/100 s.
+    cpu: u64,
 }
 
 fn read(pid: i64, file: &str) -> Option<String> {
@@ -95,29 +97,39 @@ fn process(stat: &str) -> Option<Process> {
     Some(Process {
         parent: rest.next()?.parse().ok()?,
         group: rest.next()?.parse().ok()?,
+        // utime, stime, cutime and cstime are fields 14 to 17
+        cpu: rest
+            .skip(8)
+            .take(4)
+            .filter_map(|n| n.parse::<u64>().ok())
+            .sum(),
     })
 }
 
 /// Bytes of memory the loader takes with all plugins, and each of `plugins` (name and process) with the programs it
-/// started. What processes share counts once.
+/// started. What processes share counts once. `cpu`: the CPU time each of `plugins` has used so far (`Process::cpu`).
 pub fn usage(plugins: &HashMap<String, i64>) -> Value {
     let all = processes();
     let leaders: HashSet<i64> = plugins.values().copied().collect();
     let mut total = 0;
     let mut used: HashMap<i64, u64> = HashMap::new();
-    for pid in all.keys() {
+    let mut cpu: HashMap<i64, u64> = HashMap::new();
+    for (pid, process) in &all {
         let Some(owner) = owner(*pid, &all, &leaders, std::process::id().into()) else {
             continue;
         };
         let bytes = read(*pid, "smaps_rollup").map_or(0, |text| kib(&text, &["Pss:"]));
         total += bytes;
         *used.entry(owner).or_default() += bytes;
+        *cpu.entry(owner).or_default() += process.cpu;
     }
-    let plugins: serde_json::Map<String, Value> = plugins
-        .iter()
-        .filter_map(|(name, pid)| Some((name.clone(), (*used.get(pid)?).into())))
-        .collect();
-    json!({"total": total, "plugins": plugins})
+    let by_name = |values: &HashMap<i64, u64>| -> serde_json::Map<String, Value> {
+        plugins
+            .iter()
+            .filter_map(|(name, pid)| Some((name.clone(), (*values.get(pid)?).into())))
+            .collect()
+    };
+    json!({"total": total, "plugins": by_name(&used), "cpu": by_name(&cpu)})
 }
 
 /// The plugin a process belongs to, else `core` when it comes from there, else `None`. A program with a group of its own
@@ -185,7 +197,11 @@ mod tests {
 
     #[test]
     fn a_program_belongs_to_the_plugin_that_started_it() {
-        let process = |parent, group| Process { parent, group };
+        let process = |parent, group| Process {
+            parent,
+            group,
+            cpu: 0,
+        };
         // 1 core, 2 host, 3 and 4 plugins, 5 a program of 3 in a group of its own with 6 below it, 7 left by 4, 8 a stranger
         let all = HashMap::from([
             (1, process(0, 1)),
@@ -209,6 +225,8 @@ mod tests {
         let found = process("12 (a) b (c) S 7 9 9 0 -1").unwrap();
         assert_eq!((found.parent, found.group), (7, 9));
         assert!(process("12 (a").is_none());
+        let busy = process("12 (a) S 7 9 9 0 -1 0 0 0 0 0 30 12 3 1 20").unwrap();
+        assert_eq!(busy.cpu, 46);
     }
 
     #[cfg(target_os = "linux")]

@@ -17,6 +17,7 @@ import { FaExclamation } from 'react-icons/fa';
 import { versionFromTag } from '../../../../sources/sources';
 import { VerInfo, checkForUpdates, doUpdate } from '../../../../updater';
 import { useSetting } from '../../../../utils/hooks/useSetting';
+import { answered } from '../../../DeckyErrorBoundary';
 import { useDeckyState } from '../../../DeckyState';
 import InlinePatchNotes from '../../../patchnotes/InlinePatchNotes';
 import WithSuspense from '../../../WithSuspense';
@@ -159,7 +160,7 @@ export default function UpdaterSettings() {
                 ? async () => {
                     setCheckingForUpdates(true);
                     try {
-                      setVersionInfo(await checkForUpdates());
+                      setVersionInfo(await answered(checkForUpdates(), 60));
                     } catch (e) {
                       DeckyPluginLoader.updateCheckFailed(e);
                     }

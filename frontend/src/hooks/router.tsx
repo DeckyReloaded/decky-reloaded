@@ -49,10 +49,7 @@ class RouterHook extends Logger {
     window.__ROUTER_HOOK_INSTANCE?.deinit?.();
     window.__ROUTER_HOOK_INSTANCE = this;
 
-    const isRoute = (e: any) => typeof e == 'function' && /routePath:[\w$]+\.match\?\.path./.test(e.toString());
-    this.Route = findInSteam('route', [() => findVar(isRoute)]);
-    // An undefined Route rendered into Steam's router would crash all of Steam's interface
-    if (!this.Route) this.error('Without Route the store, settings and plugin pages are not added');
+    this.findRoute();
 
     this.modeChangeRegistration = SteamClient.UI.RegisterForUIModeChanged((mode: EUIMode) => {
       this.debug(`UI mode changed to ${mode}`);
@@ -74,6 +71,13 @@ class RouterHook extends Logger {
           break;
       }
     });
+  }
+
+  findRoute() {
+    const isRoute = (e: any) => typeof e == 'function' && /routePath:[\w$]+\.match\?\.path./.test(e.toString());
+    this.Route = findInSteam('route', [() => findVar(isRoute)]);
+    // An undefined Route rendered into Steam's router would crash all of Steam's interface
+    if (!this.Route) this.error('Without Route the store, settings and plugin pages are not added');
   }
 
   /** Without it there is no store, no settings and no page of a plugin. */

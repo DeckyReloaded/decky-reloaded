@@ -54,6 +54,7 @@ declare global {
   window?.DeckyPluginLoader?.deinit();
   window.DeckyPluginLoader = new PluginLoader();
   DeckyPluginLoader.init();
+  if (!DeckyPluginLoader.inSteam) await DeckyPluginLoader.retryWithRepairs();
   // once per start of the panel: without it, or without Steam's menu or router, the core looks for a newer version
   // (docs/design/steam.md)
   DeckyBackend.call<[boolean]>('drl/panel_ready', DeckyPluginLoader.inSteam).catch(() => {});

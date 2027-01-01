@@ -208,6 +208,15 @@ resolve_user() {
     [ -d "$USER_HOME" ] || die "home folder of $TARGET_USER not found."
 }
 
+# A loader the user's own systemd starts takes the same port and starts the same plugins, next to ours.
+check_user_loader() {
+    local link
+    for link in {"$USER_HOME/.config","$SYSROOT/etc"}/systemd/user/*.wants/"$DECKY_UNIT"; do
+        [ -L "$link" ] || [ -e "$link" ] || continue
+        die "another plugin loader starts with $TARGET_USER's session ($DECKY_UNIT of systemd --user). Turn it off as $TARGET_USER with: systemctl --user disable --now $DECKY_UNIT - then run this again; nothing was changed."
+    done
+}
+
 # What a switch that was cut off left half done, so that this one can start.
 finish_cut_switch() {
     rm -rf "$HOMEBREW.drl-copy"
@@ -896,6 +905,7 @@ cmd_install() {
     STEPS=5 AT=0
     next_step
     resolve_user
+    check_user_loader
     find_cpu
     mkdir -p "$DRL_DIR"
     mkdir -p "$PYTHONS" 2>/dev/null || { PYTHONS="$SYSROOT/var/opt/decky-reloaded"; mkdir -p "$PYTHONS"; }

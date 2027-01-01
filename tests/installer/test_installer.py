@@ -155,6 +155,16 @@ class InstallerTest(unittest.TestCase):
             (self.state / kind).mkdir(exist_ok=True)
             (self.state / kind / DECKY).touch()
 
+    def test_refuses_a_loader_of_the_users_systemd(self):
+        wants = self.home / ".config/systemd/user/default.target.wants"
+        wants.mkdir(parents=True)
+        (wants / DECKY).symlink_to("../plugin_loader.service")  # the unit's own link, also when it leads nowhere
+        r = self.run_script("install", *self.local)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn(f"systemctl --user disable --now {DECKY}", r.stderr)
+        self.assertFalse(self.drl_dir.exists())
+        self.assertEqual(self.user_file.read_text(), '{"keep": true}')
+
     def run_script(self, *args):
         return subprocess.run(["bash", str(SCRIPT), *args], env=self.env, capture_output=True, text=True,
                               timeout=60, stdin=subprocess.DEVNULL)  # no terminal, as a test runner may have one

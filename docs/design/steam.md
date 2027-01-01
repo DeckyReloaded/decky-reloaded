@@ -123,6 +123,12 @@ background with Steam's `fetch`, keeps it in Steam's `localStorage` (`drl.steamL
 a way that is not valid is dropped and the built-in ways always stay. `steam-watch` checks those ways, with
 `needles.json`, against every stable and beta Steam and proposes new ones. The core neither reads nor checks it.
 
+**A repair for a panel that does not work.** When the panel starts without Steam's Quick Access menu or router, it does
+not wait for its next start: it downloads `lookups.json` at once, also when the copy it has is new, and looks for the
+missing ones again, before it tells the core how it started. Steam is not restarted: a closed window would count as a
+crash. A download gives up after 15 s. This repairs only what the loader finds with `findInSteam`; a panel that stops
+earlier, in `@decky/ui`, still needs a release.
+
 The contract test has a stand-in for Steam's browser (`tests/compat/steam.py`) and compares what it is asked, also after
 a reload, a closed window and repeated crashes. React DevTools are checked only there, not on a device.
 

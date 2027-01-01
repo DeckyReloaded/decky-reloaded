@@ -115,6 +115,20 @@ test('refresh downloads, caches and serves from cache until stale', async () => 
   assert.equal(calls, 2);
 });
 
+test('a repair is downloaded at once, also when the copy is new', async () => {
+  const storage = memoryStorage();
+  let calls = 0;
+  const fetch = async (_url: string, init?: RequestInit) => {
+    assert.ok(init?.signal); // it gives up sometime
+    calls++;
+    return new Response(JSON.stringify({ format: 1, lookups: {} }));
+  };
+
+  await refreshLookups({ fetch, storage, now: 1000 });
+  assert.equal((await refreshLookups({ fetch, storage, now: 2000 }, true)).result, 'updated');
+  assert.equal(calls, 2);
+});
+
 test('a failed or bad download keeps the old cache', async () => {
   const storage = memoryStorage({ fetchedAt: 0, data: okFile });
   const now = LOOKUPS_REFRESH_MS * 2;

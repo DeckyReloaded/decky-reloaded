@@ -235,6 +235,13 @@ class PluginLoader extends Logger {
     return this.tabsHook.found && this.routerHook.found;
   }
 
+  /** For a panel that is not in Steam: gets the newest lookups and looks for the menu and the router again. */
+  public async retryWithRepairs() {
+    if (!(await refreshSteamLookups(true)) || window.DeckyPluginLoader !== this) return; // or replaced meanwhile
+    if (!this.tabsHook.found) startFeature('Quick Access tab', () => this.tabsHook.init());
+    if (!this.routerHook.found) startFeature('pages', () => this.routerHook.findRoute());
+  }
+
   public get anyPlugin() {
     return this.plugins.length > 0;
   }

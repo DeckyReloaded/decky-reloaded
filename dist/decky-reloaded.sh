@@ -879,6 +879,13 @@ healthy() {
     return 1
 }
 
+# Every missing program at once, so that one run says all there is to install.
+need_tools() {
+    local tool missing=""
+    for tool in "$@"; do command -v "$tool" >/dev/null || missing="$missing $tool"; done
+    [ -z "$missing" ] || die "not installed:$missing. Install it with your system's package manager and run this again."
+}
+
 cmd_install() {
     local prerelease="" version="" file="" sha="" python_file="" python_sha="" tag installed
     while [ $# -gt 0 ]; do
@@ -893,6 +900,8 @@ cmd_install() {
         esac
         shift
     done
+    need_tools tar gzip sha256sum "$SYSTEMCTL"
+    [ -n "$file" ] || need_tools curl jq openssl  # a release is looked up, downloaded and its signature checked
     STEPS=5 AT=0
     next_step
     resolve_user

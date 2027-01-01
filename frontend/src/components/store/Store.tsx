@@ -18,6 +18,7 @@ import Logger from '../../logger';
 import { StoreEntry, sortEntries, sourceLabel, storeEntries } from '../../sources/sources';
 import { findInSteam } from '../../steam-ui';
 import { SortDirections, SortOptions, SourceLoadResult, getOrigins, loadSources } from '../../store';
+import { fitsSearch } from '../../utils/search';
 import { useDeckyState } from '../DeckyState';
 import { connectGithub } from '../modals/GithubConnectModal';
 import PluginRow from './PluginRow';
@@ -128,13 +129,10 @@ const BrowseTab: FC<{ setPluginCount: Dispatch<SetStateAction<number | null>> }>
   }, [pluginList]);
 
   const shown = useMemo(() => {
-    const search = searchFieldValue.trim().toLowerCase();
     return (pluginList ?? []).filter(
-      (entry) =>
-        (category === ALL || (entry.category ?? OTHER) === category) &&
-        [entry.plugin.name, entry.plugin.description, entry.plugin.author, ...entry.plugin.tags].some((text) =>
-          text.toLowerCase().includes(search),
-        ),
+      ({ plugin, category: own }) =>
+        (category === ALL || (own ?? OTHER) === category) &&
+        fitsSearch(plugin.name, [plugin.description, plugin.author, ...plugin.tags], searchFieldValue),
     );
   }, [pluginList, searchFieldValue, category]);
 

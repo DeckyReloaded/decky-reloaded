@@ -127,6 +127,28 @@ def cpu_usec(cg: Path) -> int:
     raise ValueError("no usage_usec in cpu.stat")
 
 
+def process_ticks(cg: Path, proc: Path = Path("/proc")) -> dict[str, tuple[str, int]]:
+    """Each process of the service: its command and the CPU time it has used, in clock ticks."""
+    found = {}
+    for pid in (cg / "cgroup.procs").read_text().split():
+        try:
+            stat = (proc / pid / "stat").read_text()
+            command = (proc / pid / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace").strip()
+        except OSError:  # it ended meanwhile
+            continue
+        # the name in parentheses may have spaces and parentheses of its own; utime and stime are fields 14 and 15
+        name, rest = stat[stat.index("(") + 1:stat.rindex(")")], stat[stat.rindex(")") + 1:].split()
+        found[pid] = (command[:80] or name, int(rest[11]) + int(rest[12]))
+    return found
+
+
+def cpu_by_process(before: dict, after: dict, seconds: float, ticks_per_second: int) -> list[dict]:
+    """Percent of one core of each process that used any between the two readings, the busiest first."""
+    used = [(command, ticks - before[pid][1]) for pid, (command, ticks) in after.items() if pid in before]
+    return [{"process": command, "pct": round(ticks / ticks_per_second / seconds * 100, 2)}
+            for command, ticks in sorted(used, key=lambda u: -u[1]) if ticks > 0]
+
+
 def run_once(unit: str, expected: int, settle: int, window: int) -> dict:
     t = time.monotonic()
     subprocess.run(["systemctl", "stop", unit], check=True)
@@ -148,10 +170,12 @@ def run_once(unit: str, expected: int, settle: int, window: int) -> dict:
         heap = round(evaluate("window.gc?.(); performance.memory.usedJSHeapSize", 10) / 2**20, 1)
     except (OSError, RuntimeError, StopIteration, KeyError, TypeError, ValueError):
         heap = None
-    u0, w0 = cpu_usec(cg), time.monotonic()
+    before, u0, w0 = process_ticks(cg), cpu_usec(cg), time.monotonic()
     time.sleep(window)
     cpu = (cpu_usec(cg) - u0) / ((time.monotonic() - w0) * 1e6) * 100
-    return {"stop_s": stop_s, "ready_s": ready_s, "plugins_s": plugins_s, "panel_s": panel_s, "steam_heap_mib": heap, **mem, "cpu_idle_pct": round(cpu, 2)}
+    processes = cpu_by_process(before, process_ticks(cg), time.monotonic() - w0, os.sysconf("SC_CLK_TCK"))
+    return {"stop_s": stop_s, "ready_s": ready_s, "plugins_s": plugins_s, "panel_s": panel_s, "steam_heap_mib": heap, **mem, "cpu_idle_pct": round(cpu, 2),
+            "cpu_by_process": processes}
 
 
 CALL_PLUGIN = "DRL Call Latency"

@@ -28,6 +28,8 @@ pub mod rescue;
 pub mod routes;
 pub mod safe_mode;
 pub mod signature;
+#[cfg(unix)]
+pub mod sleep;
 pub mod steam;
 pub mod supervisor;
 mod system;

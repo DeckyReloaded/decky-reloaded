@@ -57,7 +57,7 @@ drl-plugin = "0.1.0-pre.1"
 `src/main.rs`:
 
 ```rust
-use drl_plugin::{Plugin, info, json};
+use drl_plugin::{Event, Plugin, info, json};
 
 fn plugin() -> Plugin {
     Plugin::new()
@@ -65,6 +65,11 @@ fn plugin() -> Plugin {
             Ok(json!(args[0].as_i64().unwrap_or(0) + args[1].as_i64().unwrap_or(0)))
         })
         .on_main(|| async { info!("started") })
+        .on_event(|event| async move {
+            if event == Event::Suspend {
+                // the device waits for this, up to 3 s for all plugins together
+            }
+        })
         .on_unload(|| async { info!("stopping") })
 }
 
@@ -95,6 +100,9 @@ plugin's own folder at the start, not in `.on_unload` or `.on_uninstall`: an upd
 `drl_plugin::restart()` ends the backend so it is started again at once, not counted as a crash, on both loaders (on
 Decky Loader the shim starts it again). The unload step does not run: put back what has to be put back before the call. On
 DeckyReloaded a second restart within 10 s counts as a crash; Decky Loader has no such limit, so do not restart in a loop.
+
+- `.on_event`: a game starts or ends (`Event::GameStart(app id)`, `GameStop`), the device goes to sleep or wakes up
+  (`Suspend`, `Resume`). Sleep waits for the plugins up to 3 s altogether. Only on DeckyReloaded.
 
 `drl_plugin::available()` and `version()` say whether the plugin runs on DeckyReloaded and which one; on Decky Loader
 they give `false` and `None`. A plugin works the same on both loaders. The panel's API is Decky Loader's: calls and

@@ -100,7 +100,7 @@ shim is one Python process more next to the binary, so a Rust plugin costs there
 costs nothing.
 
 DeckyReloaded's extras do not exist under the shim. The library says so (`drl_plugin::available()` is false) and every extra has a
-plain fallback.
+plain fallback (an event simply never comes).
 
 ## Protocol, version 1
 
@@ -112,6 +112,7 @@ One JSON object per line on the Unix socket the binary serves. The base is Decky
 | in | `{"id", "method", "args"}` (args a list, `api_version` 1) | `{"type": 1, "id", "res", "success"}` |
 | out | `{"type": 2, "event", "args"}` | none: an event for the panel |
 | in | `{"uninstall": true}`, maybe with `"confirm": true` | `{}` with `confirm`; the next stop runs the uninstall step after the unload step |
+| in, DeckyReloaded only | `{"drl_event", "args"}` | `{}` once handled |
 | in, the shim only | `{"lifecycle": "unload" \| "uninstall", "id"}` | a reply to `id` once the step ran |
 
 - Legacy calls (`api_version` 0, named arguments) are refused: Rust plugins start at `api_version` 1.

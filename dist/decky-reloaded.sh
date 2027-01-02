@@ -387,9 +387,10 @@ own_plugins() {
             [ -e "$PLUGINS_DIR/${entry##*/}" ] || mv "$entry" "$PLUGINS_DIR/" || return 1
         done
         if rmdir "$link" 2>/dev/null; then :; else
-            rm -rf "$link.left"
-            mv "$link" "$link.left" || return 1
-            say "Plugins already in DeckyReloaded's folder are kept; the copies from ~/homebrew are in $link.left"
+            local left="$link.left"  # an earlier one stays
+            ! exists "$left" || left="$left-$(date '+%Y-%m-%d_%H.%M.%S')"
+            mv -T "$link" "$left" || return 1
+            say "Plugins already in DeckyReloaded's folder are kept; the copies from ~/homebrew are in $left"
         fi
     fi
     # earlier versions kept for going back live next to the plugins now

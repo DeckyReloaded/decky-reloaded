@@ -515,6 +515,17 @@ class StateTest(unittest.TestCase):
                 self.assertTrue((device.hb / "services/PluginLoader").exists())
                 self.assertFalse((device.hb / "plugins").is_symlink())
 
+    def test_an_earlier_plugins_left_stays(self):
+        device = self.device(decky=False)
+        device.run_well("install", *device.local)
+        device.plugin(device.beside, "a", "Some plugin", "1.0")
+        (device.hb / "plugins").unlink()  # a real folder again, with a plugin that is there already
+        device.plugin(device.hb, "a", "Some plugin", "0.9")
+        (device.hb / "plugins.left/earlier").mkdir(parents=True)
+        device.run_well("install", *device.local)
+        self.assertTrue((device.hb / "plugins.left/earlier").is_dir())
+        self.assertEqual(len(list(device.hb.glob("plugins.left-*/a/plugin.json"))), 1)
+
     def test_going_back_twice(self):
         device = self.device()
         device.run_well("install", *device.local)

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { test } from 'node:test';
 
-import { ENGLISH, crashKind, fill, mainActions, nextButton } from '../src/utils/crash-screen.ts';
+import { ENGLISH, crashKind, fill, leftOut, mainActions, nextButton } from '../src/utils/crash-screen.ts';
 
 const texts = (language: string) =>
   JSON.parse(readFileSync(new URL(`../../backend/decky_loader/locales/${language}.json`, import.meta.url), 'utf8'))
@@ -50,4 +50,12 @@ test('the texts are the same as in the translations', () => {
   assert.deepEqual(ENGLISH, texts('en-US'));
   assert.deepEqual(Object.keys(texts('pl-PL')).sort(), Object.keys(ENGLISH).sort());
   assert.equal(fill('{{a}} and {{b}}', { a: '$&' }), '$& and {{b}}');
+});
+
+test('an update that wants more, or was refused, is left out', () => {
+  const checks = [{ more: false }, { more: true }, { more: false, error: {} }];
+  assert.deepEqual(
+    leftOut(checks, (check) => check.more),
+    [1, 2],
+  );
 });

@@ -523,6 +523,9 @@ class PluginLoader extends Logger {
     }
   }
 
+  /** Set while the crash screen installs: it cannot use Steam's windows. */
+  public takeInstallPrompt?: (requestId: string) => void;
+
   // Plugins look for the listener of this event by the name of this method
   public addPluginInstallPrompt(
     artifact: string,
@@ -548,6 +551,7 @@ class PluginLoader extends Logger {
     request_id: string,
     requests: { name: string; version: string; hash: string; install_type: InstallType }[],
   ) {
+    if (this.takeInstallPrompt) return this.takeInstallPrompt(request_id);
     showModal(
       <MultiplePluginsInstallModal
         requestId={request_id}

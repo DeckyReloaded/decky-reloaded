@@ -14,6 +14,8 @@ The code is `crates/drl-core/src/rescue.rs` and `dist/decky-reloaded.sh`.
 |---|---|---|
 | Turn one plugin off or on | the same code as `utilities/disable_plugin` / `enable_plugin` (`manager.rs`), which also lets safe mode go for that plugin | no |
 | Turn all off, turn all on | the same, for each plugin; "all on" turns on every plugin that is off | no |
+| Uninstall one plugin, after asking | `utilities/uninstall_plugin`; its settings, data and logs stay | no |
+| Put a plugin back one version, after asking | `drl/go_back`, for the plugins that have a kept version | no |
 | Safe mode on, off | on: `enter_safe_mode("user")`; off: `leave_safe_mode(None)` | no |
 | Check for updates | `updater/check_for_updates`, as in the settings | no |
 | Update to the newer version the last check found | `updater/do_update`: the usual update with its signature, trial and going back | yes |
@@ -23,8 +25,7 @@ The code is `crates/drl-core/src/rescue.rs` and `dist/decky-reloaded.sh`.
 
 It does not:
 
-- Install or update plugins. That needs the install window.
-- Put a plugin back one version (`drl/go_back`).
+- Install or update plugins. That needs the install window and the panel, which knows what has an update.
 - Show logs. The report is the log.
 - Reload or repair Steam. In Desktop Mode, going back to Game Mode starts Steam again, and that loads the panel anew.
 - Answer from another device: like every route, it answers only to trusted local users.

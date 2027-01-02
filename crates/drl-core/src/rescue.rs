@@ -346,8 +346,11 @@ fn result_line(routes: &Routes, texts: &Texts, query: &str) -> Option<(bool, Str
                 texts.with("Rescue.update_error", "reason", &reason)
             }
         }
-        ("done", "off" | "on" | "all_off" | "all_on" | "safe_on" | "safe_off") => {
-            let action = texts.get(&format!("Rescue.{}", button(code)));
+        (
+            "done",
+            "off" | "on" | "all_off" | "all_on" | "safe_on" | "safe_off" | "uninstall" | "go_back",
+        ) => {
+            let action = texts.get(&button(code));
             texts.get("Rescue.done").replace("{{action}}", &action)
         }
         ("failed", "busy" | "none" | "not_ready" | "no_systemd") => {
@@ -361,15 +364,18 @@ fn result_line(routes: &Routes, texts: &Texts, query: &str) -> Option<(bool, Str
 }
 
 /// The text key of the button that does `action`.
-fn button(action: &str) -> &'static str {
-    match action {
+fn button(action: &str) -> String {
+    let own = match action {
+        "uninstall" => return "PluginListIndex.uninstall".into(),
+        "go_back" => return "GoBack.button".into(),
         "off" => "turn_off",
         "on" => "turn_on",
         "all_off" => "all_off",
         "all_on" => "all_on",
         "safe_on" => "safe_on",
         _ => "safe_off",
-    }
+    };
+    format!("Rescue.{own}")
 }
 
 fn refusal_key(code: &str) -> &'static str {
@@ -567,6 +573,7 @@ async fn page(routes: &Routes, texts: &Texts, result: &Option<(bool, String)>) -
     if plugins.is_empty() {
         let _ = write!(out, "<p>{}</p>", texts.get("Rescue.no_plugins"));
     }
+    let kept = crate::previous::all(&manager.beside_plugins());
     out.push_str("<ul class=\"plugins\">");
     for (name, version, off) in &plugins {
         let (action, label, class) = if *off {
@@ -580,10 +587,19 @@ async fn page(routes: &Routes, texts: &Texts, result: &Option<(bool, String)>) -
             " class=\"switch\" role=\"switch\" aria-checked=\"{}\" aria-label=\"{shown}\" title=\"{label}\"",
             !off
         );
+        let more = |action: &str, label: String| {
+            form(action, &[("plugin", name)], " class=\"quiet\"", &label)
+        };
+        let back = kept[name].as_str().map(|version| {
+            let label = texts.with("GoBack.menu", "version", version);
+            more("go_back", label)
+        });
         let _ = write!(
             out,
-            "<li{class}><span>{shown} <small>{}</small></span>{}</li>",
+            "<li{class}><span>{shown} <small>{}</small></span><div class=\"row\">{}{}{}</div></li>",
             texts.value(version),
+            back.unwrap_or_default(),
+            more("uninstall", texts.get("PluginListIndex.uninstall")),
             form(
                 action,
                 &[("plugin", name)],
@@ -625,6 +641,34 @@ async fn act(routes: &Routes, texts: &Texts, fields: &[(String, String)]) -> Res
             }
             let answer = manager.later(route, &[name.into()]);
             match answer {
+                Some(answer) => match answer.await {
+                    Ok(_) => done(action),
+                    Err(_) => failed("failed"),
+                },
+                None => failed("failed"),
+            }
+        }
+        "uninstall" | "go_back" => {
+            if !manager.ready() {
+                return failed("not_ready");
+            }
+            let Some(name) = field("plugin") else {
+                return failed("failed");
+            };
+            let listed = manager.listed().into_iter().any(|(n, _, _)| n == name);
+            let kept = crate::previous::all(&manager.beside_plugins());
+            let version = kept[name].as_str();
+            if !listed || (action == "go_back" && version.is_none()) {
+                return failed("failed");
+            }
+            if field("sure") != Some("1") {
+                return html(plugin_confirmation(texts, action, name, version));
+            }
+            let route = match action {
+                "uninstall" => "utilities/uninstall_plugin",
+                _ => "drl/go_back",
+            };
+            match routes.later(route, &[name.into()]) {
                 Some(answer) => match answer.await {
                     Ok(_) => done(action),
                     Err(_) => failed("failed"),
@@ -774,8 +818,48 @@ async fn why_not_decky(routes: &Routes, texts: &Texts, place: &Place) -> Option<
     }
 }
 
-async fn confirmation(routes: &Routes, texts: &Texts, place: &Place, action: &str) -> String {
+fn plugin_confirmation(texts: &Texts, action: &str, name: &str, version: Option<&str>) -> String {
+    let (question, why, label) = if action == "uninstall" {
+        (
+            texts.with("PluginLoader.plugin_uninstall.desc", "name", name),
+            texts.get("CrashScreen.plugin_desc"),
+            texts.get("PluginListIndex.uninstall"),
+        )
+    } else {
+        let version = version.unwrap_or_default();
+        let title = texts.with("GoBack.title", "name", name);
+        (
+            title.replace("{{version}}", &texts.value(version)),
+            texts.with("GoBack.desc", "version", version),
+            texts.get("GoBack.button"),
+        )
+    };
+    let fields = [("plugin", name), ("sure", "1")];
+    ask(
+        texts,
+        &question,
+        Some(("why", why)),
+        &form(action, &fields, " class=\"primary\"", &label),
+    )
+}
+
+/// A page that asks before `yes` is done. `why`: a class and a line under the question.
+fn ask(texts: &Texts, question: &str, why: Option<(&str, String)>, yes: &str) -> String {
     let mut out = start_page(texts, "");
+    let _ = write!(out, "<p class=\"lead\">{question}</p>");
+    if let Some((class, why)) = why {
+        let _ = write!(out, "<p class=\"{class}\">{why}</p>");
+    }
+    let _ = write!(
+        out,
+        "<div class=\"row\">{yes}<a class=\"button quiet\" href=\"/rescue\">{}</a></div>{}",
+        texts.get("Rescue.cancel"),
+        end_page(texts, "")
+    );
+    out
+}
+
+async fn confirmation(routes: &Routes, texts: &Texts, place: &Place, action: &str) -> String {
     let mut fields = vec![("sure", "1")];
     let (question, label, why) = if action == "rollback" {
         let version = place.kept().unwrap_or_default();
@@ -801,18 +885,9 @@ async fn confirmation(routes: &Routes, texts: &Texts, place: &Place, action: &st
             )
         }
     };
-    let _ = write!(out, "<p class=\"lead\">{question}</p>");
-    if let Some(why) = why {
-        let _ = write!(out, "<p class=\"result failed\">{why}</p>");
-    }
-    let _ = write!(
-        out,
-        "<div class=\"row\">{}<a class=\"button quiet\" href=\"/rescue\">{}</a></div>{}",
-        form(action, &fields, " class=\"primary\"", &label),
-        texts.get("Rescue.cancel"),
-        end_page(texts, "")
-    );
-    out
+    let why = why.map(|why| ("result failed", why));
+    let yes = form(action, &fields, " class=\"primary\"", &label);
+    ask(texts, &question, why, &yes)
 }
 
 fn switching(texts: &Texts, action: &str) -> String {

@@ -619,6 +619,7 @@
         "failed": "Regjistri nuk u lexua dot.",
         "file": "Rreshtat e fundit të ~/homebrew/logs/{{file}}. Tokenët janë të fshehur.",
         "none": "Kjo shtesë nuk ka regjistër.",
+        "loader": "Regjistri i ngarkuesit",
         "reading": "Po lexohet regjistri…",
         "title": "Regjistri: {{name}}"
     },

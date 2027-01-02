@@ -619,6 +619,7 @@
         "failed": "The log could not be read.",
         "file": "The last lines of ~/homebrew/logs/{{file}}. Tokens are hidden.",
         "none": "This plugin has no log.",
+        "loader": "Loader log",
         "reading": "Reading the log…",
         "title": "Log: {{name}}"
     },

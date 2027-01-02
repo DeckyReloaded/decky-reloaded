@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useDeckyState } from '../../../DeckyState';
 import BackupSettings from './BackupSettings';
 import BranchSelect from './BranchSelect';
+import LoaderLogField from './LoaderLogField';
 import NotificationSettings from './NotificationSettings';
 import ReportField from './ReportField';
 import UpdaterSettings from './Updater';
@@ -60,6 +61,7 @@ export default function GeneralSettings({
             {versionInfo?.gitPR ? ` (#${versionInfo.gitPR})` : ''})
           </div>
         </Field>
+        <LoaderLogField />
         <ReportField />
       </DialogControlsSection>
     </DialogBody>

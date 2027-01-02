@@ -635,6 +635,7 @@
         "failed": "Jurnalul nu a putut fi citit.",
         "file": "Ultimele rânduri din ~/homebrew/logs/{{file}}. Tokenurile sunt ascunse.",
         "none": "Acest plugin nu are jurnal.",
+        "loader": "Jurnalul încărcătorului",
         "reading": "Se citește jurnalul…",
         "title": "Jurnal: {{name}}"
     },

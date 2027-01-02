@@ -619,6 +619,7 @@
         "failed": "Lokia ei voitu lukea.",
         "file": "Tiedoston ~/homebrew/logs/{{file}} viimeiset rivit. Todennustunnisteet on piilotettu.",
         "none": "Tällä laajennuksella ei ole lokia.",
+        "loader": "Lataajan loki",
         "reading": "Luetaan lokia…",
         "title": "Loki: {{name}}"
     },

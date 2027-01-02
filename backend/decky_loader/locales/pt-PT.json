@@ -635,6 +635,7 @@
         "failed": "Não foi possível ler o registo.",
         "file": "As últimas linhas de ~/homebrew/logs/{{file}}. Os tokens estão ocultos.",
         "none": "Este plugin não tem registo.",
+        "loader": "Registo do carregador",
         "reading": "A ler o registo…",
         "title": "Registo: {{name}}"
     },

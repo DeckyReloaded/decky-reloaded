@@ -223,6 +223,14 @@ fn tail(mut file: File) -> io::Result<String> {
     Ok(lines[lines.len().saturating_sub(TAIL_LINES)..].join("\n"))
 }
 
+/// The end of the loader's log of this start, tokens hidden, as `plugin_log` gives a plugin's.
+pub(crate) fn loader_log() -> Value {
+    let journal = journal();
+    let lines: Vec<&str> = journal.lines().collect();
+    let end = lines[lines.len().saturating_sub(TAIL_LINES)..].join("\n");
+    json!({"file": "journalctl -u decky-reloaded", "text": hidden(&end)})
+}
+
 /// Tokens a log may show: GitHub's and any sent as `Bearer`.
 fn hidden(text: &str) -> String {
     let tokens = Regex::new(r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|(?i:bearer)\s+[A-Za-z0-9._~+/=-]{16,}")

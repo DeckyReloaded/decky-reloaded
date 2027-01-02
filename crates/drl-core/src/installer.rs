@@ -269,6 +269,7 @@ impl Installer {
                     }
                 })
             }
+            ("drl/loader_log", []) => blocking(|| Ok(crate::report::loader_log())),
             ("drl/previous_versions", []) => {
                 let beside = self.manager.beside_plugins();
                 blocking(move || Ok(previous::all(&beside)))

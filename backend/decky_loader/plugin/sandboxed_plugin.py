@@ -30,6 +30,14 @@ def give_memory_back() -> None:
     ctypes.CDLL(None).malloc_trim(0)
 
 
+def shown_file(flags: list[str], file: str, plugin_path: str, shown: str) -> str:
+    """What `__file__` says in `main.py`. A plugin without root gets the `~/homebrew/plugins` path, as on Decky Loader:
+    some find `~/homebrew` from it and refuse to write through the links beside the real folder. The code is still
+    read from the real folder. A root plugin keeps the real path: the user could change what the other one leads to."""
+    if "root" in flags or not file.startswith(path.join(plugin_path, "")):
+        return file
+    return path.join(shown, path.relpath(file, plugin_path))
+
 class SandboxedPlugin:
     def __init__(self,
                  name: str,
@@ -144,6 +152,7 @@ class SandboxedPlugin:
             assert spec is not None
             module = module_from_spec(spec)
             assert spec.loader is not None
+            module.__file__ = shown_file(self.flags, self.file, self.plugin_path, self.shown)
             spec.loader.exec_module(module)
             # TODO fix self weirdness once plugin.json versioning is done. need this before WS release!
             if self.api_version > 0:

@@ -21,7 +21,8 @@ What is different, and why it should not matter:
   change; `~/homebrew/plugins` leads there, and `DECKY_PLUGIN_DIR` is still `~/homebrew/plugins/<plugin>`. A backend without
   root cannot write into its own plugin folder here (on Decky Loader it can, and loses it at every update): keep what
   you write in `DECKY_PLUGIN_SETTINGS_DIR`, `DECKY_PLUGIN_RUNTIME_DIR` or `DECKY_PLUGIN_LOG_DIR`. `__file__` is in
-  `/home/.decky-reloaded/plugins`: use it for the plugin's own files, and `DECKY_HOME` to find `~/homebrew`.
+  `/home/.decky-reloaded/plugins`, except in `main.py` of a backend without root, where it is under `~/homebrew/plugins`
+  as on Decky Loader. Use `DECKY_HOME` to find `~/homebrew`.
 - **Programs your plugin leaves running are ended** (SIGTERM) when it is turned off, uninstalled, reloaded, updated or
   crashes; Decky Loader leaves them running. Start one that has to stay with `start_new_session=True`.
 - **A plugin the user turned off stays off** after an update or a reinstall; Decky Loader turns it on again.

@@ -31,5 +31,5 @@ Decky Loader ignores the key and starts the plugin as always.
 
 - The first call takes as long as a start does.
 - It helps only plugins whose authors add the key.
-- The panel does not say that a backend has not started yet.
+- The plugin list says `Starts when first used` until then; the Quick Access menu does not.
 - Not measured: how many plugins' panels call their backend at once, and how much memory this saves on a device.

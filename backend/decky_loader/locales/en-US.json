@@ -54,6 +54,9 @@
         "no_answer": "DeckyReloaded does not answer.",
         "plugin": "Plugin {{name}}",
         "plugin_desc": "Uninstalling keeps its data.",
+        "plugins_current": "All plugins are up to date.",
+        "plugins_left": "Not updated: {{names}}. Update them from the plugin list.",
+        "plugins_updated": "Updated: {{count}}",
         "restart": "Restart",
         "restart_steam": "Restart Steam",
         "restarting_loader": "Restarting DeckyReloaded…",
@@ -71,9 +74,11 @@
         "uninstalling": "Uninstalling {{name}}…",
         "until_next_start": "DeckyReloaded until the device restarts",
         "up_to_date": "You have the newest version.",
+        "update_all": "Update all",
         "update_to": "Update to {{name}}",
         "updates": "Updates",
         "updating": "Updating… {{percent}}%",
+        "updating_plugins": "Updating plugins…",
         "working": "One moment…"
     },
     "Developer": {

@@ -462,16 +462,21 @@ class PluginLoader extends Logger {
     await this.notifyPluginUpdates();
   }
 
+  /** Like `checkPluginUpdates`, but says why it could not look. */
+  public async findPluginUpdates(): Promise<PluginUpdateMapping> {
+    const frozenPlugins = this.deckyState.publicState().frozenPlugins;
+
+    const { updates, otherUpdates } = await checkForPluginUpdates(
+      this.deckyState.publicState().installedPlugins.filter((p) => !frozenPlugins.includes(p.name)),
+    );
+    this.deckyState.setUpdates(updates);
+    this.deckyState.setOtherUpdates(otherUpdates);
+    return updates;
+  }
+
   public async checkPluginUpdates(): Promise<PluginUpdateMapping | null> {
     try {
-      const frozenPlugins = this.deckyState.publicState().frozenPlugins;
-
-      const { updates, otherUpdates } = await checkForPluginUpdates(
-        this.deckyState.publicState().installedPlugins.filter((p) => !frozenPlugins.includes(p.name)),
-      );
-      this.deckyState.setUpdates(updates);
-      this.deckyState.setOtherUpdates(otherUpdates);
-      return updates;
+      return await this.findPluginUpdates();
     } catch (error) {
       this.error('Failed to check for plugin updates', error);
       return null;
@@ -523,6 +528,9 @@ class PluginLoader extends Logger {
     }
   }
 
+  /** Set while the crash screen installs: it cannot use Steam's windows. */
+  public takeInstallPrompt?: (requestId: string) => void;
+
   // Plugins look for the listener of this event by the name of this method
   public addPluginInstallPrompt(
     artifact: string,
@@ -548,6 +556,7 @@ class PluginLoader extends Logger {
     request_id: string,
     requests: { name: string; version: string; hash: string; install_type: InstallType }[],
   ) {
+    if (this.takeInstallPrompt) return this.takeInstallPrompt(request_id);
     showModal(
       <MultiplePluginsInstallModal
         requestId={request_id}

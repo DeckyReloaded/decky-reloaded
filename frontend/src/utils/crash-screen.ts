@@ -21,6 +21,17 @@ export function mainActions(kind: CrashKind): MainAction[] {
   return kind === 'plugin_off' ? ['restart_steam', 'retry'] : ['retry', 'restart_steam'];
 }
 
+/**
+ * The places of the updates the crash screen leaves out: refused ones, and those only the install window can tell about:
+ * that they want more than the installed version has, or replace another plugin in the same folder.
+ */
+export function leftOut<T extends { error?: unknown; same_folder?: unknown }>(
+  checks: T[],
+  wantsMore: (check: T) => unknown,
+): number[] {
+  return checks.flatMap((check, i) => (check.error || check.same_folder || wantsMore(check) ? [i] : []));
+}
+
 export interface Box {
   left: number;
   top: number;
@@ -77,6 +88,9 @@ export const ENGLISH = {
   no_answer: 'DeckyReloaded does not answer.',
   plugin: 'Plugin {{name}}',
   plugin_desc: 'Uninstalling keeps its data.',
+  plugins_current: 'All plugins are up to date.',
+  plugins_left: 'Not updated: {{names}}. Update them from the plugin list.',
+  plugins_updated: 'Updated: {{count}}',
   restart: 'Restart',
   restart_steam: 'Restart Steam',
   restarting_loader: 'Restarting DeckyReloaded…',
@@ -94,9 +108,11 @@ export const ENGLISH = {
   uninstalling: 'Uninstalling {{name}}…',
   until_next_start: 'DeckyReloaded until the device restarts',
   up_to_date: 'You have the newest version.',
+  update_all: 'Update all',
   update_to: 'Update to {{name}}',
   updates: 'Updates',
   updating: 'Updating… {{percent}}%',
+  updating_plugins: 'Updating plugins…',
   working: 'One moment…',
 };
 

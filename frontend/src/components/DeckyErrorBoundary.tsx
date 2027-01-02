@@ -1,9 +1,20 @@
 import i18n from 'i18next';
 import { FC, ReactNode, useEffect, useRef, useState } from 'react';
 
-import { disablePlugin, uninstallPlugin } from '../plugin';
+import { InstallType, disablePlugin, uninstallPlugin } from '../plugin';
+import { wantsMore } from '../sources/sources';
+import { checkInstall, requestMultiplePluginInstalls } from '../store';
 import { VerInfo, checkForUpdates, doRestart, doShutdown, doUpdate } from '../updater';
-import { CrashText, Direction, ENGLISH, crashKind, fill, mainActions, nextButton } from '../utils/crash-screen';
+import {
+  CrashText,
+  Direction,
+  ENGLISH,
+  crashKind,
+  fill,
+  leftOut,
+  mainActions,
+  nextButton,
+} from '../utils/crash-screen';
 import { ValveReactErrorInfo, getLikelyErrorSourceFromValveReactError } from '../utils/errors';
 import { getSetting, setSetting } from '../utils/settings';
 
@@ -115,6 +126,7 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
   const [debugging, setDebugging] = useState<string | null>(null);
   const [report, setReport] = useState<string | null>(null);
   const [previous, setPrevious] = useState<string>(); // the version kept from before the last update
+  const [plugins, setPlugins] = useState<string | null>(null); // what updating them came to
 
   useEffect(() => {
     if (!source[2]) DeckyPluginLoader.errorBoundaryHook.temporarilyDisableReporting();
@@ -215,6 +227,36 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
       await answered(DeckyBackend.call('utilities/set_all_plugins_disabled'));
       await restartLoader();
       await restartSteam();
+    });
+
+  // Without the install window: what it would have to ask about is left for the plugin list
+  const updatePlugins = () =>
+    run(text('updating_plugins'), async () => {
+      setPlugins(null);
+      const updates = await answered(DeckyPluginLoader.findPluginUpdates(), 60);
+      if (updates.size === 0) return setPlugins(text('plugins_current'));
+      const names = [...updates.keys()];
+      const prompt = new Promise<string>((resolve, reject) => {
+        DeckyPluginLoader.takeInstallPrompt = resolve;
+        requestMultiplePluginInstalls(
+          [...updates].map(([plugin, selectedVer]) => ({ installType: InstallType.UPDATE, plugin, selectedVer })),
+        ).catch(reject);
+      });
+      const requestId = await answered(prompt, 60).finally(() => (DeckyPluginLoader.takeInstallPrompt = undefined));
+      const checks = await answered(checkInstall(requestId), 300); // it downloads them
+      if (!checks) throw new Error(text('no_answer'));
+      const skip = leftOut(checks, (check) => !check.error && wantsMore(check));
+      if (skip.length === names.length) await answered(DeckyBackend.call('utilities/cancel_plugin_install', requestId));
+      else await answered(DeckyBackend.call('drl/confirm_install', requestId, skip), 600);
+      const left = skip.map((i) => names[i]);
+      setPlugins(
+        [
+          text('plugins_updated', { count: names.length - left.length }),
+          left.length > 0 && text('plugins_left', { names: left.join(', ') }),
+        ]
+          .filter(Boolean)
+          .join('. '),
+      );
     });
 
   const button = (
@@ -356,6 +398,11 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
                           setUpdate(newest && newest !== info.current ? newest : '');
                         }),
                       ),
+                )}
+                {row(
+                  text('all_plugins'),
+                  plugins,
+                  button('update_plugins', text('update_all'), updatePlugins, { confirm: true }),
                 )}
                 {row(
                   text('until_next_start'),

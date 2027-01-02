@@ -99,6 +99,7 @@ async fn main() -> ExitCode {
         "core: listening on {public}, the Python host has pid {}",
         child.id().unwrap_or_default()
     );
+    drl_core::warn_of_other_loader();
     #[cfg(unix)]
     let host_pid = child.id().map(|id| nix::unistd::Pid::from_raw(id as i32));
 

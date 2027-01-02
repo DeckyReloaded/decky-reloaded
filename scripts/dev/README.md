@@ -10,6 +10,7 @@ run in WSL. Python always runs in WSL (Python 3.14 only).
 | `check-rust.sh` | Git Bash | `cargo fmt`, `clippy -D warnings` for Windows and Linux, `cargo test` on Windows, Linux tests in WSL, `cargo deny`, and that `dist/THIRD-PARTY.txt` is up to date |
 | `test-backend.sh` | WSL | unit tests of the Python host and the installer (`-W error`), pyright error count must not grow over `HEAD` |
 | `compat.sh` | WSL | the contract test (`tests/compat`, user mode) against the newest stable Decky Loader, and the tests of `tests/compat` |
+| `deck-test.py` | anywhere (Python, SSH) | backend and sandboxed installer tests on a real Steam Deck that has DeckyReloaded |
 | `../decky_release.py` | anywhere (Python) | the newest stable Decky Loader: version, commit, released program, source. Every test and script asks it, so no version is written down here |
 | `../../tests/compat/plugin_list.py` | WSL | pins the plugins of the full test again, from both plugin lists; needs `GITHUB_TOKEN` |
 | `full-compat.sh` | WSL | the full compatibility test: real plugins, sandboxed, on Decky and on DeckyReloaded (about 40 minutes); ends with `IDENTICAL` or `DIFFERENT` (a difference in `known-differences.json` is not one). `--out <folder>` is required; `--every 8`: a sample |

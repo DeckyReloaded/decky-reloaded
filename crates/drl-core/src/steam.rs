@@ -949,6 +949,7 @@ impl Crashes {
 
 async fn stop_loader() {
     eprintln!("core: Steam's window keeps crashing, stopping the loader");
+    crate::host_user::warn_of_other_loader(); // two loaders in one window make it crash
     if let Err(e) = run("systemctl", &["stop", "--no-block", "decky-reloaded"]).await {
         eprintln!("core: {e}");
     }

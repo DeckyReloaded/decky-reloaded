@@ -74,6 +74,19 @@ DeckyReloaded reaches Steam's interface on port 8080, as Decky Loader does. When
 container, Syncthing, a torrent client) has it, the panel cannot start: the rescue page and `journalctl -u decky-reloaded` say
 that another program answers there. `sudo ss -ltnp 'sport = :8080'` names it. Give that program another port and restart Steam.
 
+## Another loader starts with your session
+
+Installing stops with `another plugin loader starts with …'s session`, or `journalctl -u decky-reloaded` names one: a
+`plugin_loader.service` of your own systemd (some loader builds set one up without root). Both loaders use port 1337 and
+start the same plugins, which can make Steam's interface crash until DeckyReloaded stops. Turn the other one off, as your
+own user and without `sudo`:
+
+```
+systemctl --user disable --now plugin_loader.service
+```
+
+Then install or restart DeckyReloaded.
+
 ## Port 1337 is taken
 
 `journalctl -u decky-reloaded` says `cannot listen on 127.0.0.1:1337`: another program already uses the loader's port,
@@ -86,6 +99,9 @@ most often Decky Loader, started again by its own installer. `status` says so;
   error of its panel; **Log** there shows the end of its log.
 - **Reload** restarts it. After an update that broke it, **Back to x.y** puts the previous version back with its
   settings.
+- A plugin that refuses to write through links (`cannot follow a link`) can fail to save under DeckyReloaded: one that
+  works out Decky's folder from where its own files are, instead of `decky.DECKY_HOME`, reaches `data`, `settings` and
+  `logs` through links. Known with Launch Curtain.
 - If it also does not work on Decky Loader, it is a problem of the plugin: report it to its author.
 
 ## Going back to Decky Loader

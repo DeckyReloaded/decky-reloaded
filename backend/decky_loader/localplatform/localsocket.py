@@ -4,6 +4,14 @@ from typing import Any, Callable, Coroutine
 BUFFER_LIMIT = 2 ** 20  # 1 MiB
 TAKE_EVENTS = '{"events": true}\n'  # from the DeckyReloaded core: the plugin's events go to this connection only
 
+_tasks: set[asyncio.Future[Any]] = set()
+
+def keep(task: asyncio.Future[Any]) -> asyncio.Future[Any]:
+    """asyncio holds tasks only weakly: one nobody else refers to can be collected before it is done."""
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+    return task
+
 class UnixSocket:
     def __init__(self):
         '''
@@ -99,7 +107,7 @@ class UnixSocket:
             else:
                 break
 
-        return line.decode("utf-8")
+        return line.decode("utf-8", errors="replace")  # a closed socket can cut a character in two
     
     async def _write_single_line(self, writer: asyncio.StreamWriter, message : str):
         if not message.endswith("\n"):
@@ -118,16 +126,18 @@ class UnixSocket:
             self.server_writer = writer
         while self.active and self.on_new_message:
 
-            def _(task: asyncio.Task[str|None]):
+            def _(task: asyncio.Future[str|None]):
+                if task.cancelled():
+                    return
                 res = task.result()
                 if res is not None:
-                    asyncio.create_task(self._write_single_line(writer, res))
+                    keep(asyncio.create_task(self._write_single_line(writer, res)))
 
             line = await self._read_single_line(reader)
             if line == TAKE_EVENTS:
                 self.server_writer, self.events_taken = writer, True
-            elif line:
-                asyncio.create_task(self.on_new_message(line)).add_done_callback(_)
+            elif line.endswith("\n"):  # without it the connection closed partway through the message
+                keep(asyncio.create_task(self.on_new_message(line))).add_done_callback(_)
             # At EOF reads return at once without yielding; looping on would block the plugin's event loop,
             # so its SIGTERM handler (and _unload) never ran and the loader had to SIGKILL it.
             if reader.at_eof():

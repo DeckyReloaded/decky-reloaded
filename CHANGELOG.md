@@ -15,6 +15,12 @@ On KDE Plasma (SteamOS) you can instead open `decky-reloaded-installer.desktop` 
 **Going back to Decky Loader:** **DeckyReloaded** in the application menu, or
 `bash /var/lib/decky-reloaded/app/decky-reloaded.sh uninstall`. It needs no internet. Decky Loader comes back as it was; DeckyReloaded's plugins and settings wait in `~/homebrew-reloaded`.
 
+**Not yet released**
+
+- Installing stops when another plugin loader starts with your session (`systemctl --user`), and DeckyReloaded's log names
+  one it finds: two loaders could make Steam's interface crash until DeckyReloaded stopped.
+- A plugin no longer treats a message cut off by a closed connection as a call, and a waiting call is no longer lost.
+
 **New in 1.0.0-pre.3**
 
 - The panel starts also when the network changes at that moment; before, it could stay away until Steam was restarted.

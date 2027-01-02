@@ -52,10 +52,10 @@ test('the texts are the same as in the translations', () => {
   assert.equal(fill('{{a}} and {{b}}', { a: '$&' }), '$& and {{b}}');
 });
 
-test('an update that wants more, or was refused, is left out', () => {
-  const checks = [{ more: false }, { more: true }, { more: false, error: {} }];
+test('an update that wants more, replaces another plugin or was refused is left out', () => {
+  const checks = [{ more: false }, { more: true }, { error: {} }, { same_folder: {} }];
   assert.deepEqual(
-    leftOut(checks, (check) => check.more),
-    [1, 2],
+    leftOut<{ more?: boolean; error?: object; same_folder?: object }>(checks, (check) => check.more),
+    [1, 2, 3],
   );
 });

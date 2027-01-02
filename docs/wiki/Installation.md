@@ -28,6 +28,26 @@ back to Decky Loader, save a report. Going back and switching the version need n
 You can close the terminal or the window during an install; it goes on. If the device loses power, run the same again: it
 finishes.
 
+## Without GitHub on the device
+
+For a device that cannot reach GitHub: on another computer, download these from the
+[release](https://github.com/DeckyReloaded/decky-reloaded/releases) and copy them into one folder on the device:
+
+- `decky-reloaded.sh`
+- `decky-reloaded-x86_64.tar.gz` (or `arm64`)
+- `python-…-x86_64.tar.gz` (or `arm64`)
+- `SHA256SUMS`
+
+Then, in that folder:
+
+```bash
+sha256sum -c --ignore-missing SHA256SUMS
+bash decky-reloaded.sh install --file decky-reloaded-x86_64.tar.gz --python-file python-*-x86_64.tar.gz
+```
+
+Every file must be `OK` before you install: installed this way, the files are not checked against the release's signature.
+The store and updates need the network later.
+
 ## Coming from Decky Loader
 
 Your plugins and settings come along: DeckyReloaded gets a copy, and Decky Loader's own `~/homebrew` folder is kept

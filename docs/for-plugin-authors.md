@@ -53,6 +53,16 @@ separately. The user is asked when the address changes. Python plugins get nothi
 Calls and events that start with `drl/` are private to DeckyReloaded's own panel. They may change or disappear in any
 version, so do not use them in a plugin.
 
+### A backend that only answers its panel
+
+Add this to `plugin.json` and DeckyReloaded starts your backend at its first call instead of with the loader, which saves
+the memory of one that is never asked. Decky Loader ignores it. Do not add it when your backend works on its own (timers,
+watching files, events to the panel) or has to migrate right after an update: [design/lazy-start.md](design/lazy-start.md).
+
+```json
+"decky_reloaded": { "start": "on_first_call" }
+```
+
 ## Plugins with a backend in Rust
 
 A plugin's backend can be a Rust program instead of `main.py`: it uses less memory and starts sooner, can

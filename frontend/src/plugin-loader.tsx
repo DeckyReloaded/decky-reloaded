@@ -462,16 +462,21 @@ class PluginLoader extends Logger {
     await this.notifyPluginUpdates();
   }
 
+  /** Like `checkPluginUpdates`, but says why it could not look. */
+  public async findPluginUpdates(): Promise<PluginUpdateMapping> {
+    const frozenPlugins = this.deckyState.publicState().frozenPlugins;
+
+    const { updates, otherUpdates } = await checkForPluginUpdates(
+      this.deckyState.publicState().installedPlugins.filter((p) => !frozenPlugins.includes(p.name)),
+    );
+    this.deckyState.setUpdates(updates);
+    this.deckyState.setOtherUpdates(otherUpdates);
+    return updates;
+  }
+
   public async checkPluginUpdates(): Promise<PluginUpdateMapping | null> {
     try {
-      const frozenPlugins = this.deckyState.publicState().frozenPlugins;
-
-      const { updates, otherUpdates } = await checkForPluginUpdates(
-        this.deckyState.publicState().installedPlugins.filter((p) => !frozenPlugins.includes(p.name)),
-      );
-      this.deckyState.setUpdates(updates);
-      this.deckyState.setOtherUpdates(otherUpdates);
-      return updates;
+      return await this.findPluginUpdates();
     } catch (error) {
       this.error('Failed to check for plugin updates', error);
       return null;

@@ -22,11 +22,14 @@ export function mainActions(kind: CrashKind): MainAction[] {
 }
 
 /**
- * The places of the updates the crash screen leaves out: refused ones, and those that want more than the installed
- * version has, which only the install window can ask about.
+ * The places of the updates the crash screen leaves out: refused ones, and those only the install window can tell about:
+ * that they want more than the installed version has, or replace another plugin in the same folder.
  */
-export function leftOut<T extends { error?: unknown }>(checks: T[], wantsMore: (check: T) => unknown): number[] {
-  return checks.flatMap((check, i) => (check.error || wantsMore(check) ? [i] : []));
+export function leftOut<T extends { error?: unknown; same_folder?: unknown }>(
+  checks: T[],
+  wantsMore: (check: T) => unknown,
+): number[] {
+  return checks.flatMap((check, i) => (check.error || check.same_folder || wantsMore(check) ? [i] : []));
 }
 
 export interface Box {

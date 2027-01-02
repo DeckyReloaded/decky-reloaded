@@ -233,8 +233,7 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
   const updatePlugins = () =>
     run(text('updating_plugins'), async () => {
       setPlugins(null);
-      const updates = await answered(DeckyPluginLoader.checkPluginUpdates(), 60);
-      if (!updates) throw new Error(text('no_answer'));
+      const updates = await answered(DeckyPluginLoader.findPluginUpdates(), 60);
       if (updates.size === 0) return setPlugins(text('plugins_current'));
       const names = [...updates.keys()];
       const prompt = new Promise<string>((resolve, reject) => {

@@ -635,6 +635,7 @@
     "GoBack": {
         "button": "Palaa",
         "desc": "Laajennus palaa versioon {{version}} ja sen asetukset palautuvat ennen päivitystä olleiksi; se, mitä laajennus tallensi tietoihinsa, säilyy nykyisellään. Versiota {{current}} ei tarjota uudelleen, uudempaa tarjotaan.",
+        "desc_no_settings": "Laajennus palaa versioon {{version}}. Päivitystä edeltäviä asetuksia ei tallennettu, joten nykyiset säilyvät, samoin kuin se, mitä laajennus tallensi tietoihinsa. Versiota {{current}} ei tarjota uudelleen, uudempaa tarjotaan.",
         "done": "Palattu versioon {{version}}.",
         "failed": "Palaaminen ei onnistunut: {{reason}}",
         "menu": "Takaisin versioon {{version}}",

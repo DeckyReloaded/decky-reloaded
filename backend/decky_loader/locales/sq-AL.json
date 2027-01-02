@@ -635,6 +635,7 @@
     "GoBack": {
         "button": "Kthehu",
         "desc": "Shtesa kthehet te {{version}} me cilësimet e saj nga para përditësimit; ajo që ruajti te të dhënat e saj mbetet siç është tani. Versioni {{current}} nuk do të ofrohet më, një më i ri po.",
+        "desc_no_settings": "Shtesa kthehet te {{version}}. Nuk u ruajtën cilësime nga para përditësimit, ndaj mbeten ato të tanishmet, si edhe ajo që ruajti te të dhënat e saj. Versioni {{current}} nuk do të ofrohet më, një më i ri po.",
         "done": "U kthye te {{version}}.",
         "failed": "Kthimi nuk u bë dot: {{reason}}",
         "menu": "Kthehu te {{version}}",

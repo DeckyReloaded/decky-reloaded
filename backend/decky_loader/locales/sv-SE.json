@@ -635,6 +635,7 @@
     "GoBack": {
         "button": "Gå tillbaka",
         "desc": "Insticksmodulen går tillbaka till {{version}} med sina inställningar från före uppdateringen; det den sparat i sin data ligger kvar som nu. Version {{current}} erbjuds inte igen, men en nyare version erbjuds när den finns.",
+        "desc_no_settings": "Insticksmodulen går tillbaka till {{version}}. Inga inställningar från före uppdateringen sparades, så de nuvarande ligger kvar, liksom det den sparat i sin data. Version {{current}} erbjuds inte igen, men en nyare version erbjuds när den finns.",
         "done": "Tillbaka till {{version}}.",
         "failed": "Det gick inte att gå tillbaka: {{reason}}",
         "menu": "Tillbaka till {{version}}",

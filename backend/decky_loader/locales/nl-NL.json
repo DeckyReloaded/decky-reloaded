@@ -635,6 +635,7 @@
     "GoBack": {
         "button": "Versie terugzetten",
         "desc": "De plug-in gaat terug naar {{version}} met zijn instellingen van vóór de update; wat hij in zijn gegevens heeft opgeslagen, blijft zoals het nu is. Versie {{current}} wordt niet meer aangeboden, een nieuwere wel.",
+        "desc_no_settings": "De plug-in gaat terug naar {{version}}. Van vóór de update zijn geen instellingen bewaard, dus de huidige blijven, net als wat hij in zijn gegevens heeft opgeslagen. Versie {{current}} wordt niet meer aangeboden, een nieuwere wel.",
         "done": "Terug naar {{version}}.",
         "failed": "Teruggaan is niet gelukt: {{reason}}",
         "menu": "Terug naar {{version}}",

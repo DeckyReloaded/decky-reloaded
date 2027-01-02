@@ -667,6 +667,7 @@
     "GoBack": {
         "button": "Vrátit zpět",
         "desc": "Plugin se vrátí na {{version}} se svým nastavením z doby před aktualizací; to, co uložil do svých dat, zůstane tak, jak je teď. Verze {{current}} se už nabízet nebude, novější ano.",
+        "desc_no_settings": "Plugin se vrátí na {{version}}. Nastavení z doby před aktualizací se neuložilo, takže zůstane to současné, stejně jako to, co uložil do svých dat. Verze {{current}} se už nabízet nebude, novější ano.",
         "done": "Zpět na {{version}}.",
         "failed": "Nepodařilo se vrátit: {{reason}}",
         "menu": "Zpět na {{version}}",

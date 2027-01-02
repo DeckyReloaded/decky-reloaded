@@ -630,6 +630,7 @@
     "GoBack": {
         "button": "Geri dön",
         "desc": "Eklenti, güncellemeden önceki ayarlarıyla {{version}} sürümüne döner; verilerinde sakladıkları şu anki hâliyle kalır. {{current}} sürümü bir daha önerilmez, daha yenisi önerilir.",
+        "desc_no_settings": "Eklenti {{version}} sürümüne döner. Güncellemeden önceki ayarlar kaydedilmediği için şu ankiler ve verilerinde sakladıkları kalır. {{current}} sürümü bir daha önerilmez, daha yenisi önerilir.",
         "done": "{{version}} sürümüne dönüldü.",
         "failed": "Geri dönülemedi: {{reason}}",
         "menu": "{{version}} sürümüne dön",

@@ -651,6 +651,7 @@
     "GoBack": {
         "button": "Revenir en arrière",
         "desc": "Le plugin revient à {{version}} avec ses réglages d'avant la mise à jour ; ce qu'il a enregistré dans ses données reste tel quel. La version {{current}} ne sera plus proposée, une plus récente le sera.",
+        "desc_no_settings": "Le plugin revient à {{version}}. Aucun réglage d'avant la mise à jour n'a été enregistré : les réglages actuels restent, tout comme ce qu'il a enregistré dans ses données. La version {{current}} ne sera plus proposée, une plus récente le sera.",
         "done": "Retour à {{version}}.",
         "failed": "Retour impossible : {{reason}}",
         "menu": "Revenir à {{version}}",

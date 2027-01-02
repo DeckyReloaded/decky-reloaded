@@ -651,6 +651,7 @@
     "GoBack": {
         "button": "Reveniți",
         "desc": "Pluginul revine la {{version}} cu setările de dinainte de actualizare; ce a salvat în datele sale rămâne așa cum este acum. Versiunea {{current}} nu va mai fi oferită, una mai nouă da.",
+        "desc_no_settings": "Pluginul revine la {{version}}. Nu s-au salvat setări de dinainte de actualizare, așa că rămân cele actuale, la fel ca ce a salvat în datele sale. Versiunea {{current}} nu va mai fi oferită, una mai nouă da.",
         "done": "Revenit la {{version}}.",
         "failed": "Nu s-a putut reveni: {{reason}}",
         "menu": "Înapoi la {{version}}",

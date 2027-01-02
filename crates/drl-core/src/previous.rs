@@ -91,6 +91,11 @@ pub(crate) fn find(home: &Path, name: &str) -> Option<(PathBuf, Value)> {
         .find(|(dir, about)| about["name"] == name && whole(dir))
 }
 
+/// Whether going back to what is kept for `name` also puts back its settings from then.
+pub(crate) fn keeps_settings(home: &Path, name: &str) -> bool {
+    find(home, name).is_some_and(|(dir, _)| dir.join("settings").is_dir())
+}
+
 /// The kept version of each plugin that has one.
 pub(crate) fn all(home: &Path) -> Value {
     let mut found = Map::new();
@@ -260,6 +265,7 @@ mod tests {
         assert_eq!(all(&plugins), json!({"A": "2.0"}));
         let (dir, about) = find(&plugins, "A").unwrap();
         assert_eq!(about["settings"], true);
+        assert!(keeps_settings(&plugins, "A"));
 
         let away = home.join("away");
         assert!(restore_settings(&dir, &settings, "a", &away).unwrap());
@@ -347,6 +353,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(find(&plugins, "A").unwrap().1["settings"], false);
+        assert!(!keeps_settings(&plugins, "A"));
         fs::remove_dir_all(&home).unwrap();
     }
 }

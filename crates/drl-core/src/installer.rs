@@ -273,6 +273,10 @@ impl Installer {
                 let beside = self.manager.beside_plugins();
                 blocking(move || Ok(previous::all(&beside)))
             }
+            ("drl/keeps_settings", [Value::String(name)]) => {
+                let (beside, name) = (self.manager.beside_plugins(), name.clone());
+                blocking(move || Ok(previous::keeps_settings(&beside, &name).into()))
+            }
             // the version it went back to (docs/design/go-back.md)
             ("drl/go_back", [Value::String(name)]) => {
                 let name = name.clone();

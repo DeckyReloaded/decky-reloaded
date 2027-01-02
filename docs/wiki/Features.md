@@ -22,7 +22,8 @@ against its checksum; when the source gives none, the window says **No checksum*
 - A plugin whose backend crashes is started again, a few times, then stopped with a note in the plugin list.
 - A plugin that crashes Steam's interface twice within a minute is turned off by itself, and a notification says which.
 - When that does not help, a **crash screen** names the plugin it suspects and lets you turn it off, uninstall it or
-  go back to its previous version, without leaving Game Mode.
+  go back to its previous version, without leaving Game Mode. It can also update all
+  plugins at once.
 - After 3 crashes in a row, DeckyReloaded starts in **safe mode** with all plugins off, so you can find the one at fault.
 - A plugin's panel that fails to load shows an error instead of breaking the Quick Access menu.
 - A plugin that uses a lot of memory is reported.

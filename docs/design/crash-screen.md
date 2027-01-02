@@ -30,6 +30,7 @@ From the top:
    | Restart DeckyReloaded | |
    | Back to version Y of X, when one is kept; Uninstall X (its data stays) | both |
    | Turn off all plugins | yes |
+   | Update all plugins, without the install window: an update that wants root or another update address is named and left | yes |
    | Check for updates, with the channel (a press goes to the next one); when the channel's newest is older (Beta to Stable), "Go back to …" | |
    | Turn off DeckyReloaded until the device restarts | yes |
    | Remote debugging and SSH until the device restarts | yes |

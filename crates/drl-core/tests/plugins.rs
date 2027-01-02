@@ -1824,3 +1824,38 @@ async fn the_rescue_page_turns_plugins_off_and_on() {
     let page = polish("../../panel/locales/pl-PL").await;
     assert!(page.contains("lang=\"en-US\""), "{page}");
 }
+
+/// docs/design/lazy-start.md: no process until the first call, and calls keep their order.
+#[tokio::test]
+async fn a_backend_starts_at_its_first_call_when_the_plugin_asks() {
+    let mut core = Core::with_plugins("lazy", &["A"]).await;
+    let file = core.dir.join("plugins/a/plugin.json");
+    let lazy = r#"{"name": "A", "author": "x", "flags": [], "decky_reloaded": {"start": "on_first_call"}}"#;
+    std::fs::write(file, lazy).unwrap();
+    let mut page = core.frontend().await;
+
+    page.route(1, "loader/reload_plugin", json!(["A"])).await;
+    let stop = core.asked_to_stop("A").await;
+    core.done(&stop).await;
+    core.asks_nothing().await;
+
+    page.call(2, json!(["A", "first"])).await;
+    page.call(3, json!(["A", "second"])).await;
+    let start = core.asked_to_start("A").await;
+    let plugin = tokio::spawn(Plugin::listen(core.dir.join("plugin-1002")));
+    core.done(&start).await;
+    let mut plugin = plugin.await.unwrap();
+    assert!(plugin.line().await.contains("\"first\""));
+    assert!(plugin.line().await.contains("\"second\""));
+
+    // one never called starts to be uninstalled, so `_uninstall` runs
+    page.route(4, "loader/reload_plugin", json!(["A"])).await;
+    let stop = core.asked_to_stop("A").await;
+    core.done(&stop).await;
+    let host = agree(core, 2);
+    page.route(5, "utilities/uninstall_plugin", json!(["A"]))
+        .await;
+    let (_core, asked) = host.await.unwrap();
+    assert_eq!(asked[1], json!(["stop", "A"]));
+    assert_eq!(asked[0][0], "start");
+}

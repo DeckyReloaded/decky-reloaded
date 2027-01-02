@@ -141,9 +141,12 @@ impl LocalCalls {
         let field = |key: &str| msg.get(key).map_or("null", |v| v.get());
         let route: String = serde_json::from_str(field("route")).unwrap_or_default();
         let Ok(raw) = serde_json::from_str::<Vec<&RawValue>>(field("args")) else {
-            return Some(refusals::call(routes, &route, &[], id));
+            return Some(refusals::call(&routes.manager(), &route, &[], id));
         };
         if routes.processes().call(&route, &raw, id, token) {
+            return None;
+        }
+        if Self::wake(routes, &route, &raw, id, token) {
             return None;
         }
         let args: Vec<Value> = serde_json::from_str(field("args")).unwrap_or_default();
@@ -157,7 +160,38 @@ impl LocalCalls {
         }
         Some(match routes.call(&route, &args) {
             Some(answer) => reply(id, answer),
-            None => refusals::call(routes, &route, &args, id),
+            None => refusals::call(&routes.manager(), &route, &args, id),
+        })
+    }
+
+    /// A call of a plugin whose backend waits for its first one: it goes on once the backend runs.
+    fn wake(routes: &Routes, route: &str, raw: &[&RawValue], id: i64, token: u64) -> bool {
+        let calls = [
+            "loader/call_plugin_method",
+            "loader/call_legacy_plugin_method",
+        ];
+        let [name, method, ..] = raw else {
+            return false;
+        };
+        let text = |value: &RawValue| serde_json::from_str::<String>(value.get()).ok();
+        let (true, Some(name), Some(method)) = (calls.contains(&route), text(name), text(method))
+        else {
+            return false;
+        };
+        if method.starts_with('_') {
+            return false;
+        }
+        let (manager, processes) = (routes.manager(), routes.processes());
+        let route = route.to_owned();
+        let kept: Vec<Box<RawValue>> = raw.iter().map(|&a| a.to_owned()).collect();
+        routes.manager().wake_for(&name, move || {
+            let raw: Vec<&RawValue> = kept.iter().map(|a| &**a).collect();
+            if !processes.call(&route, &raw, id, token) {
+                let args = kept.iter().map(|a| serde_json::from_str(a.get()));
+                let args: Vec<Value> = args.collect::<Result<_, _>>().unwrap_or_default();
+                let text = refusals::call(&manager, &route, &args, id);
+                lock(&processes.frontend).finish(id, token, text);
+            }
         })
     }
 }

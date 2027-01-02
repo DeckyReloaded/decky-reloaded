@@ -94,6 +94,8 @@ struct State {
     supervisor: Supervisor,
     /// The process that runs each plugin now: on a reload the old one's end may be reported after the new one's start.
     pids: HashMap<String, i64>,
+    /// The start message of each backend that waits for its first call.
+    asleep: HashMap<String, Value>,
     /// Crashed plugins waiting for their restart, with the number of the crash. Reloading, disabling or removing the
     /// plugin meanwhile takes it out.
     restarts: HashMap<String, u64>,
@@ -324,6 +326,36 @@ impl Manager {
     // ---- operations: one at a time per plugin ----
 
     /// `queue`, and an answer when it is done.
+    /// Starts a backend that waits for its first call; nothing to do for any other plugin.
+    async fn wake(&self, name: &str) -> Result<(), String> {
+        let (host, msg) = {
+            let state = lock(&self.state);
+            let Some(msg) = state.asleep.get(name) else {
+                return Ok(());
+            };
+            (state.host.clone(), msg.clone())
+        };
+        host.ok_or(GONE)?.start(msg).await?;
+        lock(&self.state).asleep.remove(name);
+        Ok(())
+    }
+
+    /// A call for a backend that has not started: starts it, then `send` passes the call on. In the plugin's queue, so
+    /// calls stay in order. `false`: it does not wait for a call.
+    pub(crate) fn wake_for(&self, name: &str, send: impl FnOnce() + Send + 'static) -> bool {
+        if !lock(&self.state).asleep.contains_key(name) {
+            return false;
+        }
+        let (me, plugin) = (self.clone(), name.to_owned());
+        self.queue(name, async move {
+            if let Err(e) = me.wake(&plugin).await {
+                eprintln!("core: {plugin} did not start: {e}");
+            }
+            send();
+        });
+        true
+    }
+
     pub(crate) fn queued(
         &self,
         name: &str,
@@ -423,6 +455,9 @@ impl Manager {
         // Changed files may be the work of a program the plugin started to update itself.
         let clean = why != Why::FileChanged;
         self.run(&plugin, !disabled, clean).await?;
+        if why == Why::Crashed {
+            self.wake(&name).await?; // it had been called before
+        }
         let (event, args) = match disabled {
             // it stays off; the panel learns that it is here, and its version
             true => {
@@ -579,6 +614,11 @@ impl Manager {
                 "backend": plugin.backend.as_ref().map(|b| plugins.join(&plugin.folder).join(b)),
                 "protocol": crate::installed::PROTOCOL,
             });
+            if plugin.lazy {
+                lock(&self.state).asleep.insert(plugin.name.clone(), msg);
+                eprintln!("core: Plugin {label} starts at its first call");
+                return Ok(());
+            }
             let host = lock(&self.state).host.clone();
             host.ok_or(GONE)?.start(msg).await?;
         }
@@ -592,6 +632,7 @@ impl Manager {
         let (tx, ended) = oneshot::channel();
         let (host, pid) = {
             let mut state = lock(&self.state);
+            state.asleep.remove(name);
             let (Some(host), Some(pid)) = (state.host.clone(), state.pids.get(name).copied())
             else {
                 return;
@@ -606,6 +647,10 @@ impl Manager {
 
     /// Ends the plugin for good, so it also runs `_uninstall`.
     pub(crate) async fn end_for_good(&self, name: &str) {
+        // `_uninstall` runs also for a backend that was never called
+        if let Err(e) = self.wake(name).await {
+            eprintln!("core: {name} did not start to be uninstalled: {e}");
+        }
         #[cfg(unix)]
         self.processes.announce_uninstall(name).await;
         self.end(name, true).await;

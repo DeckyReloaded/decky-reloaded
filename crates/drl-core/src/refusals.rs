@@ -7,6 +7,7 @@ use hyper::{Method, Response, StatusCode};
 use serde_json::{Value, json};
 
 use crate::legacy::{failed, python_repr};
+use crate::manager::Manager;
 use crate::requests;
 use crate::routes::{RouteError, Routes};
 use crate::ws::reply;
@@ -56,7 +57,7 @@ const ROUTES: [&str; 39] = [
 ];
 
 /// The answer to call `id`, which no route of the core took.
-pub(crate) fn call(routes: &Routes, route: &str, args: &[Value], id: i64) -> String {
+pub(crate) fn call(manager: &Manager, route: &str, args: &[Value], id: i64) -> String {
     if !ROUTES.contains(&route) {
         let error = format!("Route {route} does not exist."); // here the text is in `error`, not `message`
         return json!({"type": -1, "id": id, "error": {"error": error, "name": "RouteNotFoundError", "traceback": null}})
@@ -68,7 +69,7 @@ pub(crate) fn call(routes: &Routes, route: &str, args: &[Value], id: i64) -> Str
             [Value::String(name), Value::String(method), ..],
         ) => {
             let legacy = route == "loader/call_legacy_plugin_method";
-            match routes.manager().refused_call(name, method) {
+            match manager.refused_call(name, method) {
                 None => Err(unknown(name)),
                 Some(message) if legacy => Ok(failed(&message)),
                 Some(message) => Err(RouteError {

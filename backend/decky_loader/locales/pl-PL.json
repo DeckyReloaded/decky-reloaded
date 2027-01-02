@@ -317,6 +317,7 @@
             "name": "Alfabetyczna",
             "own": "Własna"
         },
+        "pin": "Przypnij jako osobną kartę",
         "plugin_actions": "Akcje pluginów",
         "put_back": "Cofnij",
         "put_down": "Odłóż",
@@ -325,6 +326,7 @@
         "show": "Szybki dostęp: pokaż",
         "unfreeze": "Odblokuj aktualizacje",
         "uninstall": "Odinstaluj",
+        "unpin": "Odepnij kartę",
         "update_all_few": "Zaktualizuj {{count}} pluginy",
         "update_all_many": "Zaktualizuj {{count}} pluginów",
         "update_all_one": "Zaktualizuj 1 plugin",

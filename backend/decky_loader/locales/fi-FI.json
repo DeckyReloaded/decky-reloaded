@@ -135,11 +135,13 @@
     "PluginListIndex": {
         "hide": "Pikavalikko: piilota",
         "no_plugin": "Ei asennettuja laajennuksia!",
+        "pin": "Kiinnitä omaksi välilehdeksi",
         "plugin_actions": "Laajennustoiminnot",
         "reinstall": "Uudelleenasenna",
         "reload": "Lataa uudelleen",
         "show": "Pikavalikko: näytä",
         "uninstall": "Poista asennus",
+        "unpin": "Irrota välilehti",
         "update_all_one": "Päivitä yksi laajennus",
         "update_all_other": "Päivitä {{count}} laajennusta",
         "update_to": "Päivitä versioon {{name}}",

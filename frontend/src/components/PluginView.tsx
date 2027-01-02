@@ -1,12 +1,11 @@
 import { ButtonItem, Focusable, PanelSection, PanelSectionRow, joinClassNames, vrDashboardClasses } from '@decky/ui';
-import { FC, PropsWithChildren, useEffect, useMemo, useState } from 'react';
+import { FC, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaBan, FaExclamationTriangle, FaEyeSlash } from 'react-icons/fa';
 
 import { byOrder } from '../utils/order';
 import { useDeckyState } from './DeckyState';
-import PanelCrashed from './PanelCrashed';
-import PluginBoundary from './PluginBoundary';
+import PluginPanel from './PluginPanel';
 import { useQuickAccessVisible } from './QuickAccessVisibleState';
 import SafeModeBox from './SafeModeBox';
 import TitleView from './TitleView';
@@ -14,12 +13,6 @@ import UpdateBanner from './UpdateBanner';
 import UsageLine from './UsageLine';
 
 const updateDot = { width: '10px', height: '10px', borderRadius: '50%', background: 'orange', flexShrink: 0 };
-
-// Its effect runs only when the whole panel was drawn.
-const Opened: FC<PropsWithChildren<{ onOpened(): void }>> = ({ children, onOpened }) => {
-  useEffect(onOpened, []);
-  return <>{children}</>;
-};
 
 const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
   const {
@@ -35,12 +28,9 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
     sortPlugins,
     setActivePlugin,
     closeActivePlugin,
-    setPanelError,
-    clearPanelError,
   } = useDeckyState();
   const visible = useQuickAccessVisible();
   const { t } = useTranslation();
-  const [attempt, setAttempt] = useState(0); // another key draws the panel from the start
 
   const pluginList = useMemo(() => {
     console.log('updating PluginView after changes');
@@ -72,21 +62,7 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
       >
         <TitleView />
         <div style={{ paddingTop: '16px', overflowY: vr ? 'auto' : undefined }}>
-          <PluginBoundary
-            key={attempt}
-            onCrash={(error) => setPanelError(activePlugin.name, error, true)}
-            fallback={
-              <PanelCrashed
-                name={activePlugin.name}
-                onRetry={() => setAttempt(attempt + 1)}
-                onDisabled={closeActivePlugin}
-              />
-            }
-          >
-            {(visible || activePlugin.alwaysRender) && (
-              <Opened onOpened={() => clearPanelError(activePlugin.name, true)}>{activePlugin.content}</Opened>
-            )}
-          </PluginBoundary>
+          <PluginPanel key={activePlugin.name} plugin={activePlugin} onDisabled={closeActivePlugin} />
         </div>
       </Focusable>
     );

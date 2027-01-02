@@ -130,6 +130,7 @@
         "freeze": "アップデートを凍結",
         "hide": "クイックアクセスで非表示にする",
         "no_plugin": "プラグインがインストールされていません!",
+        "pin": "専用タブに固定",
         "plugin_actions": "プラグインの操作",
         "reinstall": "再インストール",
         "reload": "再読み込み",
@@ -155,6 +156,7 @@
         "put_back": "元に戻す",
         "put_down": "置く",
         "reloaded": "プラグインを再読み込みしました。",
+        "unpin": "タブの固定を解除",
         "update_all_other": "{{count}}個のプラグインをアップデート"
     },
     "PluginListLabel": {

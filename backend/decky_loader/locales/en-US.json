@@ -295,6 +295,7 @@
             "name": "Alphabetical",
             "own": "My own"
         },
+        "pin": "Pin as its own tab",
         "plugin_actions": "Plugin actions",
         "put_back": "Put back",
         "put_down": "Put down",
@@ -303,6 +304,7 @@
         "show": "Show in Quick Access",
         "unfreeze": "Allow updates",
         "uninstall": "Uninstall",
+        "unpin": "Unpin tab",
         "update_all_one": "Update 1 plugin",
         "update_all_other": "Update {{count}} plugins",
         "update_to": "Update to {{name}}",

@@ -3,7 +3,7 @@ import { FC, PropsWithChildren, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaBan, FaExclamationTriangle, FaEyeSlash } from 'react-icons/fa';
 
-import { byOrder } from '../utils/order';
+import { byOrder, linesAbove } from '../utils/order';
 import { useDeckyState } from './DeckyState';
 import PanelCrashed from './PanelCrashed';
 import PluginBoundary from './PluginBoundary';
@@ -45,18 +45,23 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
   const { t } = useTranslation();
   const [attempt, setAttempt] = useState(0); // another key draws the panel from the start
 
-  const pluginList = useMemo(() => {
+  const [pluginList, lines] = useMemo(() => {
     console.log('updating PluginView after changes');
 
-    return [...plugins]
+    const sorted = [...plugins]
       .sort((a, b) =>
         sortPlugins
           ? a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
           : byOrder(pluginOrder, a.name, b.name),
       )
-      .filter((p) => p.content)
-      .filter(({ name }) => !hiddenPlugins.includes(name));
-  }, [plugins, pluginOrder, sortPlugins, hiddenPlugins]);
+      .filter((p) => p.content);
+    // the lines are the user's own grouping, which an alphabetical list would tear apart
+    const names = sorted.map(({ name }) => name);
+    return [
+      sorted.filter(({ name }) => !hiddenPlugins.includes(name)),
+      sortPlugins ? [] : linesAbove(names, hiddenPlugins, dividers),
+    ] as const;
+  }, [plugins, pluginOrder, sortPlugins, hiddenPlugins, dividers]);
 
   const numberOfHidden = hiddenPlugins.filter((name) => !!plugins.find((p) => p.name === name)).length;
 
@@ -117,10 +122,9 @@ const PluginView: FC<{ vr?: boolean }> = ({ vr }) => {
           {pluginsLoaded && installedPlugins.length === 0 && (
             <PanelSectionRow>{t('PluginListIndex.no_plugin')}</PanelSectionRow>
           )}
-          {pluginList.map(({ name, icon }, i) => (
+          {pluginList.map(({ name, icon }) => (
             <PanelSectionRow key={name}>
-              {/* the lines are the user's own grouping, which an alphabetical list would tear apart */}
-              {i > 0 && !sortPlugins && dividers.includes(name) && <div style={divider} />}
+              {lines.includes(name) && <div style={divider} />}
               <ButtonItem layout="below" onClick={() => setActivePlugin(name)}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <span style={{ display: 'flex', justifyContent: 'center', width: '24px', flexShrink: 0 }}>

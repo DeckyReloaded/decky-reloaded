@@ -20,3 +20,18 @@ export function byOrder(order: string[], a: string, b: string): number {
   const place = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
   return place(a) - place(b);
 }
+
+/** The shown names that get a line above them. A hidden plugin's line moves to the next one shown; none tops the list. */
+export function linesAbove(names: string[], hidden: string[], dividers: string[]): string[] {
+  const lines: string[] = [];
+  let pending = false;
+  let shown = false;
+  for (const name of names) {
+    pending ||= dividers.includes(name);
+    if (hidden.includes(name)) continue;
+    if (pending && shown) lines.push(name);
+    pending = false;
+    shown = true;
+  }
+  return lines;
+}

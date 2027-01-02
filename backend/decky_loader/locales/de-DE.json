@@ -171,7 +171,8 @@
         "panel_error": "Das Panel hat einen Fehler gezeigt",
         "restarting": "Abgestürzt, startet neu…",
         "restarting_in": "Abgestürzt, startet neu in {{seconds}} s",
-        "stopped": "Nach {{count}} Abstürzen gestoppt. Lade es über das …-Menü neu"
+        "stopped": "Nach {{count}} Abstürzen gestoppt. Lade es über das …-Menü neu",
+        "waiting": "Startet bei der ersten Verwendung"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

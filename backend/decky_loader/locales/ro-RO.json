@@ -178,7 +178,8 @@
         "panel_error": "Panoul său a afișat o eroare",
         "restarting": "S-a oprit brusc, repornește…",
         "restarting_in": "S-a oprit brusc, repornește în {{seconds}} s",
-        "stopped": "Oprit după {{count}} opriri bruște. Reîncărcați-l din meniul …"
+        "stopped": "Oprit după {{count}} opriri bruște. Reîncărcați-l din meniul …",
+        "waiting": "Pornește la prima utilizare"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

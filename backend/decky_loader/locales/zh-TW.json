@@ -164,7 +164,8 @@
         "panel_error": "其面板出現了錯誤",
         "restarting": "已當機，正在重新啟動…",
         "restarting_in": "已當機，{{seconds}} 秒後重新啟動",
-        "stopped": "當機 {{count}} 次後已停止。請從 … 選單重新載入"
+        "stopped": "當機 {{count}} 次後已停止。請從 … 選單重新載入",
+        "waiting": "首次使用時啟動"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

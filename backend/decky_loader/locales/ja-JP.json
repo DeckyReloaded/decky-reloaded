@@ -164,7 +164,8 @@
         "panel_error": "パネルでエラーが発生しました",
         "restarting": "クラッシュしました。再起動しています…",
         "restarting_in": "クラッシュしました。{{seconds}}秒後に再起動します",
-        "stopped": "{{count}}回クラッシュしたため停止しました。…メニューから再読み込みしてください"
+        "stopped": "{{count}}回クラッシュしたため停止しました。…メニューから再読み込みしてください",
+        "waiting": "初回使用時に起動します"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

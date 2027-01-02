@@ -616,6 +616,7 @@ impl Manager {
             });
             if plugin.lazy {
                 lock(&self.state).asleep.insert(plugin.name.clone(), msg);
+                self.states.waiting(&plugin.name);
                 eprintln!("core: Plugin {label} starts at its first call");
                 return Ok(());
             }
@@ -632,7 +633,9 @@ impl Manager {
         let (tx, ended) = oneshot::channel();
         let (host, pid) = {
             let mut state = lock(&self.state);
-            state.asleep.remove(name);
+            if state.asleep.remove(name).is_some() {
+                self.states.running(name); // nothing waits any more
+            }
             let (Some(host), Some(pid)) = (state.host.clone(), state.pids.get(name).copied())
             else {
                 return;

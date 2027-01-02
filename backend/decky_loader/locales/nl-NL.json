@@ -171,7 +171,8 @@
         "panel_error": "Het paneel toonde een fout",
         "restarting": "Gecrasht, start opnieuw…",
         "restarting_in": "Gecrasht, start opnieuw over {{seconds}} s",
-        "stopped": "Gestopt na {{count}} crashes. Herstart via het …-menu"
+        "stopped": "Gestopt na {{count}} crashes. Herstart via het …-menu",
+        "waiting": "Start bij het eerste gebruik"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

@@ -171,7 +171,8 @@
         "panel_error": "Sen paneeli näytti virheen",
         "restarting": "Kaatui, käynnistyy uudelleen…",
         "restarting_in": "Kaatui, käynnistyy uudelleen {{seconds}} s kuluttua",
-        "stopped": "Pysäytetty {{count}} kaatumisen jälkeen. Lataa se uudelleen …-valikosta"
+        "stopped": "Pysäytetty {{count}} kaatumisen jälkeen. Lataa se uudelleen …-valikosta",
+        "waiting": "Käynnistyy ensimmäisellä käyttökerralla"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

@@ -178,7 +178,8 @@
         "panel_error": "Il suo pannello ha mostrato un errore",
         "restarting": "Arrestato, riavvio…",
         "restarting_in": "Arrestato, riavvio tra {{seconds}} s",
-        "stopped": "Fermato dopo {{count}} arresti anomali. Ricaricalo dal menu …"
+        "stopped": "Fermato dopo {{count}} arresti anomali. Ricaricalo dal menu …",
+        "waiting": "Si avvia al primo utilizzo"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

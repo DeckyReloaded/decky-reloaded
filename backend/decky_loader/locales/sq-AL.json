@@ -501,7 +501,8 @@
         "panel_error": "Paneli i saj tregoi një gabim",
         "restarting": "U rrëzua, po niset përsëri…",
         "restarting_in": "U rrëzua, niset përsëri pas {{seconds}} s",
-        "stopped": "U ndal pas {{count}} rrëzimesh. Ringarkoje nga menyja …"
+        "stopped": "U ndal pas {{count}} rrëzimesh. Ringarkoje nga menyja …",
+        "waiting": "Niset në përdorimin e parë"
     },
     "PluginSource": {
         "author_changes": "Autori ndryshon",

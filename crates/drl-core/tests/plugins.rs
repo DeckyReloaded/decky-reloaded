@@ -1838,6 +1838,14 @@ async fn a_backend_starts_at_its_first_call_when_the_plugin_asks() {
     let stop = core.asked_to_stop("A").await;
     core.done(&stop).await;
     core.asks_nothing().await;
+    page.route(6, "drl/plugin_states", json!([])).await;
+    loop {
+        let reply = page.message().await;
+        if reply["id"] == 6 {
+            assert_eq!(reply["result"], json!({"A": {"state": "waiting"}}));
+            break;
+        }
+    }
 
     page.call(2, json!(["A", "first"])).await;
     page.call(3, json!(["A", "second"])).await;

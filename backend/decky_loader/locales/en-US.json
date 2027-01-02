@@ -315,7 +315,8 @@
         "panel_error": "Its panel showed an error",
         "restarting": "Crashed, starting again…",
         "restarting_in": "Crashed, starting again in {{seconds}} s",
-        "stopped": "Stopped after {{count}} crashes. Reload it from the … menu."
+        "stopped": "Stopped after {{count}} crashes. Reload it from the … menu.",
+        "waiting": "Starts when first used"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

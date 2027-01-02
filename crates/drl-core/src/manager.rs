@@ -29,6 +29,9 @@ const WORKS_AFTER: Duration = Duration::from_secs(60);
 /// In the trusted settings (`Manager::trusted`): where a plugin was installed from, by its name.
 pub(crate) const ORIGINS: &str = "drl_plugin_origins";
 const GONE: &str = "the Python host is gone";
+/// How long a deleted plugin folder may take to come back before the plugin is stopped.
+#[cfg(target_os = "linux")]
+const GONE_WAIT: Duration = Duration::from_secs(10);
 /// The exit code a backend in Rust ends with to be started again at once (`EX_TEMPFAIL`).
 pub const RESTART_CODE: i64 = 75;
 const RESTART_AGAIN: Duration = Duration::from_secs(10);
@@ -740,6 +743,10 @@ impl Manager {
                 }
             }
             for folder in folders {
+                if !plugins.join(&folder).exists() {
+                    self.unload_deleted(folder);
+                    continue;
+                }
                 if !plugins.join(&folder).join("plugin.json").is_file() {
                     continue;
                 }
@@ -754,6 +761,28 @@ impl Manager {
                 }
             }
         }
+    }
+
+    /// Someone deleted the plugin's folder by hand. Its `_unload` runs, not `_uninstall`: the files are gone already.
+    /// A plugin that updates itself may take its folder away for a moment, so it has `GONE_WAIT` to come back, and the
+    /// programs it left running are not ended: one of them may be that update.
+    #[cfg(target_os = "linux")]
+    fn unload_deleted(&self, folder: String) {
+        let Some(name) = self.name_of(&folder) else {
+            return;
+        };
+        let me = self.clone();
+        self.queue(&name.clone(), async move {
+            // inside the queue, so that a folder that was only renamed is loaded after this, not before
+            tokio::time::sleep(GONE_WAIT).await;
+            // back already, or an install or uninstall has run since
+            if me.plugins_dir().join(&folder).exists() || me.name_of(&folder).is_none() {
+                return;
+            }
+            me.event("loader/unload_plugin", json!([name]));
+            me.end(&name, false).await;
+            me.forget(&name);
+        });
     }
 
     /// The host is gone; what waits for it goes on.

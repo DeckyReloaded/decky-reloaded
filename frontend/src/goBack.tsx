@@ -6,12 +6,13 @@ import { useTranslation } from 'react-i18next';
 
 export const getPreviousVersions = () => DeckyBackend.call<[], Record<string, string>>('drl/previous_versions');
 
-const GoBackModal: FC<{ name: string; version: string; current?: string; closeModal?(): void }> = ({
-  name,
-  version,
-  current,
-  closeModal,
-}) => {
+const GoBackModal: FC<{
+  name: string;
+  version: string;
+  current?: string;
+  withSettings: boolean;
+  closeModal?(): void;
+}> = ({ name, version, current, withSettings, closeModal }) => {
   const { t } = useTranslation();
   const goBack = async () => {
     try {
@@ -33,10 +34,13 @@ const GoBackModal: FC<{ name: string; version: string; current?: string; closeMo
       strOKButtonText={t('GoBack.button')}
       strCancelButtonText={t('PluginFacts.cancel')}
     >
-      {t('GoBack.desc', { version, current: current ?? '?' })}
+      {t(withSettings ? 'GoBack.desc' : 'GoBack.desc_no_settings', { version, current: current ?? '?' })}
     </ConfirmModal>
   );
 };
 
-export const confirmGoBack = (name: string, version: string, current?: string) =>
-  showModal(<GoBackModal name={name} version={version} current={current} />);
+export const confirmGoBack = async (name: string, version: string, current?: string) => {
+  // on failure promise less, not more
+  const withSettings = await DeckyBackend.call<[string], boolean>('drl/keeps_settings', name).catch(() => false);
+  showModal(<GoBackModal name={name} version={version} current={current} withSettings={withSettings} />);
+};

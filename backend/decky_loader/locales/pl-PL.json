@@ -667,6 +667,7 @@
     "GoBack": {
         "button": "Wróć",
         "desc": "Plugin wróci do wersji {{version}} razem z ustawieniami sprzed aktualizacji; jego dane zostaną takie, jakie są teraz. Wersja {{current}} nie będzie już proponowana, ale nowsza tak.",
+        "desc_no_settings": "Plugin wróci do wersji {{version}}. Ustawień sprzed aktualizacji nie zapisano, więc zostaną obecne, tak jak jego dane. Wersja {{current}} nie będzie już proponowana, ale nowsza tak.",
         "done": "Wrócono do wersji {{version}}.",
         "failed": "Nie udało się wrócić: {{reason}}",
         "menu": "Wróć do {{version}}",

@@ -651,6 +651,7 @@
     "GoBack": {
         "button": "Volver atrás",
         "desc": "El plugin vuelve a la {{version}} con los ajustes que tenía antes de la actualización; lo que guardó en sus datos se queda como está ahora. La versión {{current}} no se volverá a ofrecer, una más nueva sí.",
+        "desc_no_settings": "El plugin vuelve a la {{version}}. No se guardaron ajustes de antes de la actualización, así que se quedan los actuales, igual que lo que guardó en sus datos. La versión {{current}} no se volverá a ofrecer, una más nueva sí.",
         "done": "Se ha vuelto a la {{version}}.",
         "failed": "No se ha podido volver atrás: {{reason}}",
         "menu": "Volver a la {{version}}",

@@ -635,6 +635,7 @@
     "GoBack": {
         "button": "Go back",
         "desc": "The plugin goes back to {{version}} with its settings from before the update; what it stored in its data stays as it is now. Version {{current}} will not be offered again, a newer one will.",
+        "desc_no_settings": "The plugin goes back to {{version}}. No settings from before the update were saved, so the current ones stay, as does what it stored in its data. Version {{current}} will not be offered again, a newer one will.",
         "done": "Back to {{version}}.",
         "failed": "Could not go back: {{reason}}",
         "menu": "Back to {{version}}",

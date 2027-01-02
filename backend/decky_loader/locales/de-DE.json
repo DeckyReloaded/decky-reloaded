@@ -635,6 +635,7 @@
     "GoBack": {
         "button": "Zurückgehen",
         "desc": "Das Plugin geht mit seinen Einstellungen von vor dem Update auf {{version}} zurück; was es in seinen Daten gespeichert hat, bleibt wie jetzt. Version {{current}} wird nicht mehr angeboten, eine neuere schon.",
+        "desc_no_settings": "Das Plugin geht auf {{version}} zurück. Von vor dem Update wurden keine Einstellungen gesichert, daher bleiben die jetzigen, ebenso was es in seinen Daten gespeichert hat. Version {{current}} wird nicht mehr angeboten, eine neuere schon.",
         "done": "Zurück zu {{version}}.",
         "failed": "Zurückgehen nicht möglich: {{reason}}",
         "menu": "Zurück zu {{version}}",

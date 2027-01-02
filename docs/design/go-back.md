@@ -15,9 +15,9 @@ then, from the plugin's menu (Back to x.y) or from the crash screen when the plu
   file system as the plugins, so keeping and putting back are a move, not a copy; it is outside `plugins` because some
   plugins read that folder.
 - The folder above may belong to the user (a loader without the installer), so only folders that root owns (mode 0700) count. A folder of the user's or a link
-  in its place is removed and made again. The settings are copied without following links, each file opened below the
+  in its place is removed and made again. The settings are copied without following links (a link is copied as a link), each file opened below the
   plugin's settings folder, with owners and modes as they were, at most 50 MB; when the copy fails, going back keeps the
-  settings of now.
+  settings of now, and the panel says so before it goes back.
 - Uninstalling removes what was kept. The next update replaces it.
 
 ## Going back

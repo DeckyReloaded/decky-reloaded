@@ -619,6 +619,7 @@
     "GoBack": {
         "button": "回退",
         "desc": "插件会回到 {{version}}，并使用更新前的设置；它存放在数据中的内容保持现状。不会再提供 {{current}} 版，但会提供更新的版本。",
+        "desc_no_settings": "插件会回到 {{version}}。没有保存更新前的设置，因此保留当前设置，它存放在数据中的内容也保持现状。不会再提供 {{current}} 版，但会提供更新的版本。",
         "done": "已回到 {{version}}。",
         "failed": "无法回退：{{reason}}",
         "menu": "回到 {{version}}",

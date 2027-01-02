@@ -28,7 +28,7 @@ against its checksum; when the source gives none, the window says **No checksum*
 - A plugin that uses a lot of memory is reported.
 - **Turn all off / Turn all on** (Settings → Plugins) to look for the plugin behind a problem.
 - **Rescue page** for when the panel does not show: in Desktop Mode the shortcut **DeckyReloaded – rescue** opens a
-  page in the browser that turns plugins and safe mode on and off, switches to the version of DeckyReloaded you had
+  page in the browser that turns plugins and safe mode on and off, uninstalls a plugin or puts it back one version, switches to the version of DeckyReloaded you had
   before, goes back to Decky Loader and saves a report, also offline. Online it can update DeckyReloaded too.
 - **After a Steam update** that breaks the panel, a message in Game Mode says so, and DeckyReloaded installs a newer version by
   itself as soon as no game runs.

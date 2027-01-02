@@ -1528,6 +1528,15 @@ async fn goes_back_to_the_kept_version_with_its_settings() {
         json!({"Kept": "1.0"})
     );
 
+    // the rescue page offers it too, and asks first
+    let shown = rescue(core.addr, "GET", "", "").await;
+    assert!(shown.contains("value=\"go_back\""), "{shown}");
+    let asks = rescue(core.addr, "POST", "", "do=go_back&plugin=Kept").await;
+    assert!(
+        asks.contains("name=\"sure\"") && asks.contains("1.0"),
+        "{asks}"
+    );
+
     let host = agree(core, 2);
     page.route(13, "drl/go_back", json!(["Kept"])).await;
     let (_, answer) = page.until_answer(13).await;
@@ -1728,6 +1737,16 @@ async fn the_rescue_page_turns_plugins_off_and_on() {
     assert_eq!(core.disabled(), json!([]));
     let answer = post("do=off&plugin=nobody").await.unwrap();
     assert!(answer.contains("?failed=failed\r\n"), "{answer}");
+    for body in ["do=uninstall&plugin=nobody", "do=go_back&plugin=A"] {
+        let answer = post(body).await.unwrap();
+        assert!(answer.contains("?failed=failed\r\n"), "{answer}");
+    }
+    // uninstalling asks first
+    let asks = post("do=uninstall&plugin=%3Cb%3E").await.unwrap();
+    assert!(
+        asks.contains("name=\"sure\"") && asks.contains("&lt;b&gt;") && !asks.contains("<b>"),
+        "{asks}"
+    );
 
     let answer = post("do=all_off");
     for _ in 0..2 {
@@ -1823,4 +1842,11 @@ async fn the_rescue_page_turns_plugins_off_and_on() {
     assert!(page.contains("Turn off"), "{page}");
     let page = polish("../../panel/locales/pl-PL").await;
     assert!(page.contains("lang=\"en-US\""), "{page}");
+
+    let host = agree(core, 1);
+    let answer = rescue(addr, "POST", "", "do=uninstall&plugin=A&sure=1").await;
+    assert!(answer.contains("?done=uninstall\r\n"), "{answer}");
+    let (core, asked) = host.await.unwrap();
+    assert_eq!(asked, [json!(["stop", "A"])]);
+    assert_eq!(core.folders().len(), 1);
 }

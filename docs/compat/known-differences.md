@@ -51,7 +51,8 @@ These are left out of the comparison because DeckyReloaded does them differently
 - **Plugin files are in `/home/.decky-reloaded/plugins`**, a folder only root can change, so another program running
   as the user cannot swap a plugin's code. `~/homebrew/plugins` leads there and every `DECKY_*` path stays the same, but
   a backend without root cannot write into its own plugin folder, and `__file__`, with every path made from it, is in
-  `/home/.decky-reloaded/plugins`: going up from it does not lead to `~/homebrew`, `DECKY_HOME` does
+  `/home/.decky-reloaded/plugins`, except in `main.py` of such a backend, which sees `~/homebrew/plugins` as on Decky
+  Loader. Elsewhere, going up from it does not lead to `~/homebrew`, `DECKY_HOME` does
   ([for plugin authors](../for-plugin-authors.md)). Of 1218 plugins tested, one for SteamOS is hurt by this: the daemon of
   Cornerman 0.1.2 does not start.
 - **A plugin without root has none of root's groups.** Decky Loader leaves it the groups of its own process.

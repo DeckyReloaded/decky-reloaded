@@ -140,8 +140,8 @@ pub(crate) fn keep(home: &Path, settings: &Path, old: &Path, about: &Value) -> i
     fs::write(dir.join(ABOUT), serde_json::to_vec_pretty(&about)?)
 }
 
-/// Copies a plugin's settings folder, which is the user's: no link is followed, every file must still be below `from`
-/// once open, and the copies get the owners and modes of the files.
+/// Copies a plugin's settings folder, which is the user's: no link is followed (it is copied as a link), every file must
+/// still be below `from` once open, and the copies get the owners and modes of the files.
 fn copy_settings(from: &Path, to: &Path) -> io::Result<()> {
     let found = match fs::symlink_metadata(from) {
         Ok(found) => found,
@@ -170,10 +170,29 @@ fn copy_settings(from: &Path, to: &Path) -> io::Result<()> {
                 let mut out = fs::File::create_new(&copy)?;
                 io::copy(&mut file, &mut out)?;
                 same_owner(&copy, &file.metadata()?)?;
+            } else if kind.is_symlink() {
+                copy_link(&path, &copy)?;
             }
         }
         same_owner(&target, &meta)?;
     }
+    Ok(())
+}
+
+/// The link itself: going back replaces the whole folder, so one that is left out would be gone.
+#[cfg(unix)]
+fn copy_link(from: &Path, to: &Path) -> io::Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    std::os::unix::fs::symlink(fs::read_link(from)?, to)?;
+    if crate::owners::is_root() {
+        let like = fs::symlink_metadata(from)?;
+        std::os::unix::fs::lchown(to, Some(like.uid()), Some(like.gid()))?;
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn copy_link(_from: &Path, _to: &Path) -> io::Result<()> {
     Ok(())
 }
 
@@ -335,9 +354,12 @@ mod tests {
         )
         .unwrap();
         let (dir, _) = find(&plugins, "A").unwrap();
-        assert!(!dir.join("settings/s.json").exists());
+        assert_eq!(fs::read_link(dir.join("settings/s.json")).unwrap(), secret);
+        // going back keeps the link
+        assert!(restore_settings(&dir, &settings, "a", &home.join("away")).unwrap());
+        assert_eq!(fs::read_link(settings.join("a/s.json")).unwrap(), secret);
         assert_eq!(
-            fs::read_to_string(dir.join("settings/ok.json")).unwrap(),
+            fs::read_to_string(settings.join("a/ok.json")).unwrap(),
             "ok"
         );
 

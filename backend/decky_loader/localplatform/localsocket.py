@@ -126,7 +126,7 @@ class UnixSocket:
             self.server_writer = writer
         while self.active and self.on_new_message:
 
-            def _(task: asyncio.Task[str|None]):
+            def _(task: asyncio.Future[str|None]):
                 if task.cancelled():
                     return
                 res = task.result()

@@ -171,20 +171,35 @@ impl Processes {
         }
     }
 
-    /// Tells the plugin that it is stopped for good, so it runs `_uninstall` too; waits until it knows, or a second.
+    /// Tells the plugin that it is stopped for good, so it runs `_uninstall` too; waits until it knows. One that has
+    /// `just_started` listens only once it has loaded, so it is waited for; another one that does not listen never will.
     #[cfg(unix)]
-    pub async fn announce_uninstall(&self, name: &str) {
+    pub async fn announce_uninstall(&self, name: &str, just_started: bool) {
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
         let Some(socket) = lock(&self.running).get(name).map(|p| p.socket.clone()) else {
             return;
         };
+        let connect = async {
+            loop {
+                match tokio::net::UnixStream::connect(&socket).await {
+                    Ok(plugin) => break Some(plugin),
+                    Err(_) if !just_started => break None,
+                    Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+                }
+            }
+        };
+        let Ok(Some(mut plugin)) = tokio::time::timeout(Duration::from_secs(10), connect).await
+        else {
+            return eprintln!("core: {name} does not listen, its `_uninstall` does not run");
+        };
         let tell = async {
-            let mut plugin = tokio::net::UnixStream::connect(socket).await?;
             plugin
                 .write_all(b"{\"uninstall\": true, \"confirm\": true}\n")
                 .await?;
             // the whole answer: closing before it is read would be an error in the plugin
-            BufReader::new(plugin).read_line(&mut String::new()).await
+            BufReader::new(&mut plugin)
+                .read_line(&mut String::new())
+                .await
         };
         let _ = tokio::time::timeout(Duration::from_secs(1), tell).await;
     }

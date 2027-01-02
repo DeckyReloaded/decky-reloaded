@@ -1860,10 +1860,25 @@ async fn a_backend_starts_at_its_first_call_when_the_plugin_asks() {
     page.route(4, "loader/reload_plugin", json!(["A"])).await;
     let stop = core.asked_to_stop("A").await;
     core.done(&stop).await;
-    let host = agree(core, 2);
     page.route(5, "utilities/uninstall_plugin", json!(["A"]))
         .await;
-    let (_core, asked) = host.await.unwrap();
-    assert_eq!(asked[1], json!(["stop", "A"]));
-    assert_eq!(asked[0][0], "start");
+    let start = core.asked_to_start("A").await;
+    core.done(&start).await;
+    // it listens only once it has loaded, as a real one does
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let listener = UnixListener::bind(core.dir.join("plugin-1003")).unwrap();
+    let told = timeout(Duration::from_secs(5), async {
+        loop {
+            let (stream, _) = listener.accept().await.unwrap();
+            let (read, mut write) = stream.into_split();
+            let line = BufReader::new(read).lines().next_line().await.unwrap();
+            if line.is_some_and(|line| line.contains("\"uninstall\"")) {
+                write.write_all(b"{}\n").await.unwrap();
+                break;
+            }
+        }
+    });
+    told.await.expect("it was not told to run `_uninstall`");
+    let stop = core.asked_to_stop("A").await;
+    core.done(&stop).await;
 }

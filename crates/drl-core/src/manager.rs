@@ -326,18 +326,18 @@ impl Manager {
     // ---- operations: one at a time per plugin ----
 
     /// `queue`, and an answer when it is done.
-    /// Starts a backend that waits for its first call; nothing to do for any other plugin.
-    async fn wake(&self, name: &str) -> Result<(), String> {
+    /// Starts a backend that waits for its first call; nothing to do for any other plugin. `true`: it was started now.
+    async fn wake(&self, name: &str) -> Result<bool, String> {
         let (host, msg) = {
             let state = lock(&self.state);
             let Some(msg) = state.asleep.get(name) else {
-                return Ok(());
+                return Ok(false);
             };
             (state.host.clone(), msg.clone())
         };
         host.ok_or(GONE)?.start(msg).await?;
         lock(&self.state).asleep.remove(name);
-        Ok(())
+        Ok(true)
     }
 
     /// A call for a backend that has not started: starts it, then `send` passes the call on. In the plugin's queue, so
@@ -651,11 +651,14 @@ impl Manager {
     /// Ends the plugin for good, so it also runs `_uninstall`.
     pub(crate) async fn end_for_good(&self, name: &str) {
         // `_uninstall` runs also for a backend that was never called
-        if let Err(e) = self.wake(name).await {
+        let woken = self.wake(name).await.unwrap_or_else(|e| {
             eprintln!("core: {name} did not start to be uninstalled: {e}");
-        }
+            false
+        });
         #[cfg(unix)]
-        self.processes.announce_uninstall(name).await;
+        self.processes.announce_uninstall(name, woken).await;
+        #[cfg(not(unix))]
+        let _ = woken;
         self.end(name, true).await;
     }
 

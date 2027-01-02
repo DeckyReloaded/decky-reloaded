@@ -35,7 +35,8 @@ ignored, so either side can be newer.
 - `drl/plugin_states` (WebSocket route answered by the core): `{name: state}` for plugins that are not running
   normally; a running plugin has no entry.
 - `drl/plugin_state` (event, args `[name, state or null]`): sent by the core on every change.
-- States: `{"state": "restarting", "at": <ms since the epoch>}`, `{"state": "stopped", "crashes": <n>}`.
+- States: `{"state": "restarting", "at": <ms since the epoch>}`, `{"state": "stopped", "crashes": <n>}`,
+  `{"state": "waiting"}` ([lazy-start.md](lazy-start.md)).
 - The plugin list in the settings shows one line under the plugin, like "disabled" or "hidden"; reloading stays in
   the plugin's menu.
 

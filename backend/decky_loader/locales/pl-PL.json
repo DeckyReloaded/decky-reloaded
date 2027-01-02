@@ -339,7 +339,8 @@
         "panel_error": "Panel pokazał błąd",
         "restarting": "Przestał działać, uruchamiam ponownie…",
         "restarting_in": "Przestał działać, uruchamiam ponownie za {{seconds}} s",
-        "stopped": "Zatrzymany po {{count}} awariach. Załaduj go ponownie z menu „…”."
+        "stopped": "Zatrzymany po {{count}} awariach. Załaduj go ponownie z menu „…”.",
+        "waiting": "Uruchomi się przy pierwszym użyciu"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

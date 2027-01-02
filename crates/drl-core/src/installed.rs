@@ -21,6 +21,8 @@ pub struct Plugin {
     pub debug: bool,
     /// No `main.py` and no backend in Rust, so no process.
     pub passive: bool,
+    /// Its backend starts at the first call, not with the loader (docs/design/lazy-start.md).
+    pub lazy: bool,
     /// A backend in Rust for this device's CPU, its path in the plugin's folder (docs/design/rust-plugins.md).
     pub backend: Option<String>,
     /// What else the plugin's process is told, from `plugin.json`.
@@ -81,6 +83,9 @@ pub fn read(dir: &Path, folder: &str) -> Result<Plugin, String> {
         debug: has_flag(&flags, "debug"),
         passive: !root.join("main.py").is_file() && backend.is_none(),
         backend,
+        lazy: plugin
+            .get("decky_reloaded")
+            .is_some_and(|own| own["start"] == "on_first_call"),
         flags,
         author,
         api_version: plugin.get("api_version").cloned().unwrap_or(0.into()),
@@ -257,6 +262,7 @@ mod tests {
                 load_type: 1,
                 debug: true,
                 passive: false,
+                lazy: false,
                 backend: None,
                 flags: json!(["root", "debug"]),
                 author: json!("a"),

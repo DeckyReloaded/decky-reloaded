@@ -1,6 +1,6 @@
 import { FC } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FaBan, FaExclamationTriangle, FaEyeSlash, FaLock, FaRedo } from 'react-icons/fa';
+import { FaBan, FaClock, FaExclamationTriangle, FaEyeSlash, FaLock, FaRedo } from 'react-icons/fa';
 
 import { megabytes } from '../../../../utils/megabytes';
 import { PanelError } from '../../../DeckyState';
@@ -94,12 +94,14 @@ const PluginListLabel: FC<PluginListLabelProps> = ({
             gap: '10px',
           }}
         >
-          {state.state === 'stopped' ? <FaExclamationTriangle /> : <FaRedo />}
+          {state.state === 'stopped' ? <FaExclamationTriangle /> : state.state === 'waiting' ? <FaClock /> : <FaRedo />}
           {state.state === 'stopped'
             ? t('PluginListLabel.stopped', { count: state.crashes })
-            : seconds > 0
-              ? t('PluginListLabel.restarting_in', { seconds })
-              : t('PluginListLabel.restarting')}
+            : state.state === 'waiting'
+              ? t('PluginListLabel.waiting')
+              : seconds > 0
+                ? t('PluginListLabel.restarting_in', { seconds })
+                : t('PluginListLabel.restarting')}
         </div>
       )}
       {disabled && (

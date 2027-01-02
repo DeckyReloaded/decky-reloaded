@@ -185,7 +185,8 @@
         "panel_error": "Jeho panel zobrazil chybu",
         "restarting": "Spadl, spouští se znovu…",
         "restarting_in": "Spadl, znovu se spustí za {{seconds}} s",
-        "stopped": "Zastaven po {{count}} pádech. Znovu ho načtěte z nabídky „…“."
+        "stopped": "Zastaven po {{count}} pádech. Znovu ho načtěte z nabídky „…“.",
+        "waiting": "Spustí se při prvním použití"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

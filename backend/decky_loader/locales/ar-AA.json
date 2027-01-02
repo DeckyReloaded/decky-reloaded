@@ -192,7 +192,8 @@
         "panel_error": "ظهر خطأ في لوحتها",
         "restarting": "تعطّلت، جارٍ التشغيل مرة أخرى…",
         "restarting_in": "تعطّلت، التشغيل مرة أخرى بعد {{seconds}} ث",
-        "stopped": "توقفت بعد {{count}} من الأعطال. أعد تحميلها من قائمة …"
+        "stopped": "توقفت بعد {{count}} من الأعطال. أعد تحميلها من قائمة …",
+        "waiting": "تبدأ عند أول استخدام"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

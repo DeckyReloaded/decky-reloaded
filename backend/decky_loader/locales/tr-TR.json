@@ -166,7 +166,8 @@
         "panel_error": "Paneli bir hata gösterdi",
         "restarting": "Çöktü, yeniden başlıyor…",
         "restarting_in": "Çöktü, {{seconds}} sn içinde yeniden başlıyor",
-        "stopped": "{{count}} çökmeden sonra durdu. … menüsünden yenileyin"
+        "stopped": "{{count}} çökmeden sonra durdu. … menüsünden yenileyin",
+        "waiting": "İlk kullanımda başlar"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

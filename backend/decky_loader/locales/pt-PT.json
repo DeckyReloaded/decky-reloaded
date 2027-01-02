@@ -178,7 +178,8 @@
         "panel_error": "O painel dele mostrou um erro",
         "restarting": "Deixou de funcionar, a iniciar novamente…",
         "restarting_in": "Deixou de funcionar, a iniciar novamente dentro de {{seconds}} s",
-        "stopped": "Parou após {{count}} falhas. Recarrega-o no menu …"
+        "stopped": "Parou após {{count}} falhas. Recarrega-o no menu …",
+        "waiting": "Inicia na primeira utilização"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

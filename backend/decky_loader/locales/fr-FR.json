@@ -178,7 +178,8 @@
         "panel_error": "Son panneau a affiché une erreur",
         "restarting": "Plantage, redémarrage…",
         "restarting_in": "Plantage, redémarrage dans {{seconds}} s",
-        "stopped": "Arrêté après {{count}} plantages. Rechargez-le depuis le menu …"
+        "stopped": "Arrêté après {{count}} plantages. Rechargez-le depuis le menu …",
+        "waiting": "Démarre à la première utilisation"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

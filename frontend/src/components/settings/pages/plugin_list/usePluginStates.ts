@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 
 /** A plugin that is not running normally, as the DeckyReloaded core's supervisor sees it (docs/design/plugin-host.md). */
-export type PluginState = { state: 'restarting'; at: number } | { state: 'stopped'; crashes: number };
+export type PluginState =
+  | { state: 'restarting'; at: number }
+  | { state: 'stopped'; crashes: number }
+  | { state: 'waiting' }; // its backend starts at the first call
 
-/** `{name: state}` for plugins that crashed, kept current by the core's `drl/plugin_state` events. A running plugin
+/** `{name: state}` for plugins that crashed or wait, kept current by the core's `drl/plugin_state` events. A running plugin
  * has no entry. Without the core (plain backend) the route is missing and nothing is shown. */
 export function usePluginStates(): Record<string, PluginState> {
   const [states, setStates] = useState<Record<string, PluginState>>({});

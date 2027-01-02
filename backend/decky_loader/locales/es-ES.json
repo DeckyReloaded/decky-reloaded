@@ -178,7 +178,8 @@
         "panel_error": "Su panel ha mostrado un error",
         "restarting": "Se ha cerrado, iniciando de nuevo…",
         "restarting_in": "Se ha cerrado, se iniciará de nuevo en {{seconds}} s",
-        "stopped": "Detenido tras {{count}} fallos. Recárgalo desde el menú …"
+        "stopped": "Detenido tras {{count}} fallos. Recárgalo desde el menú …",
+        "waiting": "Se inicia al usarlo por primera vez"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

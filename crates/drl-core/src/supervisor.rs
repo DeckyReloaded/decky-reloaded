@@ -82,6 +82,11 @@ impl PluginStates {
         self.set(name, Some(json!({"state": "stopped", "crashes": crashes})));
     }
 
+    /// Its backend starts at the first call.
+    pub fn waiting(&self, name: &str) {
+        self.set(name, Some(json!({"state": "waiting"})));
+    }
+
     pub fn running(&self, name: &str) {
         self.set(name, None);
     }

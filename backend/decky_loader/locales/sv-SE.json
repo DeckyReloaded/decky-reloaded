@@ -171,7 +171,8 @@
         "panel_error": "Dess panel visade ett fel",
         "restarting": "Kraschade, startar igen…",
         "restarting_in": "Kraschade, startar igen om {{seconds}} s",
-        "stopped": "Stoppad efter {{count}} krascher. Starta om den från …-menyn"
+        "stopped": "Stoppad efter {{count}} krascher. Starta om den från …-menyn",
+        "waiting": "Startar vid första användningen"
     },
     "PluginLoader": {
         "decky_title": "DeckyReloaded",

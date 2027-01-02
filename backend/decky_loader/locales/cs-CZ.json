@@ -163,6 +163,8 @@
             "off_desc": "Zůstanou nainstalované se svým nastavením. Znovu je zapnete tady, všechny najednou nebo jednotlivě."
         },
         "disable": "Vypnout",
+        "divider_add": "Přidat čáru nad",
+        "divider_remove": "Odebrat čáru nad",
         "enable": "Zapnout",
         "move": "Přesunout",
         "order": {

@@ -126,6 +126,8 @@
             "off_desc": "Mbeten të instaluara me cilësimet e tyre. Ndizi përsëri këtu, të gjitha së bashku ose një nga një."
         },
         "disable": "Çaktivizo",
+        "divider_add": "Shto një vijë sipër",
+        "divider_remove": "Hiq vijën sipër",
         "enable": "Aktivizo",
         "freeze": "Ngri përditësimet",
         "hide": "Qasje e shpejtë: fshih",

@@ -157,6 +157,8 @@
             "off_desc": "Restano installati con le loro impostazioni. Riabilitali qui, tutti insieme o uno alla volta."
         },
         "disable": "Disabilita",
+        "divider_add": "Aggiungi una linea sopra",
+        "divider_remove": "Rimuovi la linea sopra",
         "enable": "Abilita",
         "move": "Sposta",
         "order": {

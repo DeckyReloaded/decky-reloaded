@@ -153,6 +153,8 @@
             "off_desc": "Ze blijven geïnstalleerd met hun instellingen. Schakel ze hier weer in, allemaal tegelijk of één voor één."
         },
         "disable": "Uitschakelen",
+        "divider_add": "Lijn erboven toevoegen",
+        "divider_remove": "Lijn erboven verwijderen",
         "enable": "Inschakelen",
         "move": "Verplaatsen",
         "order": {

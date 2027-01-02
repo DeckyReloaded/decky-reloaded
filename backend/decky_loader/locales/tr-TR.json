@@ -147,6 +147,8 @@
             "off_desc": "Ayarlarıyla birlikte yüklü kalırlar. Buradan hepsini birden ya da tek tek tekrar açabilirsiniz."
         },
         "disable": "Devre dışı bırak",
+        "divider_add": "Üstüne çizgi ekle",
+        "divider_remove": "Üstündeki çizgiyi kaldır",
         "enable": "Etkinleştir",
         "move": "Taşı",
         "order": {

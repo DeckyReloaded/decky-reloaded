@@ -153,6 +153,8 @@
             "off_desc": "Sie bleiben mit ihren Einstellungen installiert. Schalte sie hier wieder ein, alle auf einmal oder einzeln."
         },
         "disable": "Ausschalten",
+        "divider_add": "Linie darüber einfügen",
+        "divider_remove": "Linie darüber entfernen",
         "enable": "Einschalten",
         "move": "Verschieben",
         "order": {

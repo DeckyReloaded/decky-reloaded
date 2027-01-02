@@ -285,6 +285,8 @@
             "off_desc": "They stay installed with their settings. Turn them on again here, all at once or one by one."
         },
         "disable": "Turn off",
+        "divider_add": "Add a line above",
+        "divider_remove": "Remove the line above",
         "enable": "Turn on",
         "freeze": "Freeze updates",
         "hide": "Hide from Quick Access",

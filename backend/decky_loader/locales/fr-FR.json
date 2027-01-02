@@ -160,6 +160,8 @@
             "off_desc": "Ils restent installés avec leurs réglages. Réactivez-les ici, tous à la fois ou un par un."
         },
         "disable": "Désactiver",
+        "divider_add": "Ajouter un trait au-dessus",
+        "divider_remove": "Retirer le trait au-dessus",
         "enable": "Activer",
         "move": "Déplacer",
         "order": {

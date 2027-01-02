@@ -153,6 +153,8 @@
             "off_desc": "Ne pysyvät asennettuina asetuksineen. Ota ne takaisin käyttöön täällä, kaikki kerralla tai yksi kerrallaan."
         },
         "disable": "Poista käytöstä",
+        "divider_add": "Lisää viiva yläpuolelle",
+        "divider_remove": "Poista viiva yläpuolelta",
         "enable": "Ota käyttöön",
         "move": "Siirrä",
         "order": {

@@ -325,6 +325,7 @@ const DeckyErrorBoundary: FC<DeckyErrorBoundaryProps> = ({ error, identifier, re
                           await answered(uninstallPlugin(name), 60);
                           await DeckyPluginLoader.frozenPluginsService.invalidate();
                           await DeckyPluginLoader.hiddenPluginsService.invalidate();
+                          await DeckyPluginLoader.pinnedPluginsService.init();
                           await restartSteam();
                         }),
                       { confirm: true },

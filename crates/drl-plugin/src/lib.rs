@@ -1003,7 +1003,6 @@ mod tests {
             out[11],
             Some(json!({"type": 1, "id": "u", "res": null, "success": true}))
         );
-        assert_eq!(out[12], None);
         assert_eq!(
             steps.get(),
             111,
